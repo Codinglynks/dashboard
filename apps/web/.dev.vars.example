@@ -1,0 +1,6 @@
+# Le Worker « web » n'a ni variable ni secret : il relaie /api/* vers l'API par la Service Binding `API`
+# (déclarée dans wrangler.toml) et sert les assets. Les secrets sont tous côté `apps/api` (voir
+# apps/api/.dev.vars.example).
+#
+# Seule variable de développement (Vite, pas un secret) : URL de l'API locale pour le proxy /api.
+# API_DEV_URL=http://localhost:8787
