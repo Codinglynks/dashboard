@@ -118,3 +118,163 @@ export function googleOAuthHandler(state: GoogleMockState): MockHandler {
     return undefined;
   };
 }
+
+// --- École Directe -------------------------------------------------------------------------------
+
+export interface EdMockState {
+  identifiant: string;
+  password: string;
+  accountId: number;
+  typeCompte: 'E' | '1';
+  students: { id: number; prenom: string; nom: string }[];
+  requireMfa: boolean;
+  tokenValid: boolean;
+  homework: Record<string, { matiere: string; idDevoir: number; effectue: boolean }[]>;
+  /** Mots de passe reçus par le faux serveur (pour vérifier qu'ils ne fuient pas). */
+  received: string[];
+}
+
+export function newEdState(over: Partial<EdMockState> = {}): EdMockState {
+  return {
+    identifiant: 'parent.dupont',
+    password: 'Mot2Passe&Ed%1',
+    accountId: 4242,
+    typeCompte: 'E',
+    students: [],
+    requireMfa: false,
+    tokenValid: true,
+    homework: {
+      '2099-12-01': [{ matiere: 'MATHEMATIQUES', idDevoir: 111, effectue: false }],
+      '2099-12-02': [{ matiere: 'FRANCAIS', idDevoir: 222, effectue: false }],
+    },
+    received: [],
+    ...over,
+  };
+}
+
+const b64utf8 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+
+const edHeaders = { 'x-token': 'token-renewed' };
+
+export function edHandler(state: EdMockState): MockHandler {
+  return (call) => {
+    if (call.url.origin !== 'https://api.ecoledirecte.com') return undefined;
+    const path = call.url.pathname;
+    const payload = (): any => {
+      const raw = new URLSearchParams(call.body).get('data') ?? '{}';
+      return JSON.parse(raw);
+    };
+    if (path === '/v3/login.awp' && call.url.searchParams.get('gtk') === '1') {
+      return new Response('{}', { headers: { 'Set-Cookie': 'GTK=gtk-value; Path=/' } });
+    }
+    if (path === '/v3/login.awp') {
+      if (call.headers.get('X-GTK') !== 'gtk-value') return json({ code: 403 });
+      const p = payload();
+      const sentPassword = decodeURIComponent(p.motdepasse);
+      state.received.push(sentPassword);
+      if (p.identifiant !== state.identifiant || sentPassword !== state.password) {
+        return json({ code: 505, message: 'Identifiant et/ou mot de passe invalide !' });
+      }
+      const mfaOk =
+        Array.isArray(p.fa) && p.fa.some((f: any) => f.cn === 'cn-ok' && f.cv === 'cv-ok');
+      if (state.requireMfa && !mfaOk) return json({ code: 250, token: 'token-mfa' });
+      const account: any = {
+        id: state.accountId,
+        identifiant: state.identifiant,
+        typeCompte: state.typeCompte,
+        prenom: 'Camille',
+        nom: 'Dupont',
+      };
+      if (state.typeCompte === '1') account.profile = { eleves: state.students };
+      return json({ code: 200, token: 'token-1', data: { accounts: [account] } }, 200, edHeaders);
+    }
+    if (path === '/v3/connexion/doubleauth.awp') {
+      if (
+        call.headers.get('X-Token') !== 'token-mfa' &&
+        call.headers.get('X-Token') !== 'token-renewed'
+      ) {
+        return json({ code: 520 });
+      }
+      if (call.url.searchParams.get('verbe') === 'get') {
+        return json({
+          code: 200,
+          data: {
+            question: btoa('Quelle est la capitale de la France ?'),
+            propositions: [btoa('Lyon'), btoa('Paris')],
+          },
+        });
+      }
+      return payload().choix === btoa('Paris')
+        ? json({ code: 200, data: { cn: 'cn-ok', cv: 'cv-ok' } })
+        : json({ code: 500, message: 'Mauvaise réponse' });
+    }
+    if (/\/v3\/Eleves\/\d+\/cahierdetexte\.awp$/i.test(path)) {
+      if (!state.tokenValid) return json({ code: 520 });
+      return json({ code: 200, data: state.homework }, 200, edHeaders);
+    }
+    const detail = /\/v3\/Eleves\/\d+\/cahierdetexte\/(\d{4}-\d{2}-\d{2})\.awp$/i.exec(path);
+    if (detail) {
+      const day = state.homework[detail[1]!] ?? [];
+      return json(
+        {
+          code: 200,
+          data: {
+            matieres: day.map((h) => ({
+              matiere: h.matiere,
+              aFaire: {
+                idDevoir: h.idDevoir,
+                contenu: b64utf8(`<p>Exercices ${h.idDevoir} &amp; révisions</p>`),
+              },
+            })),
+          },
+        },
+        200,
+        edHeaders,
+      );
+    }
+    if (/\/v3\/eleves\/\d+\/notes\.awp$/i.test(path)) {
+      if (!state.tokenValid) return json({ code: 520 });
+      return json(
+        {
+          code: 200,
+          data: {
+            notes: [
+              {
+                id: 1,
+                devoir: 'DS 1',
+                libelleMatiere: 'MATHEMATIQUES',
+                date: '2026-11-20',
+                valeur: '15,5',
+                noteSur: '20',
+                coef: '2',
+                moyenneClasse: '12',
+              },
+              {
+                id: 2,
+                devoir: 'Dictée',
+                libelleMatiere: 'FRANCAIS',
+                date: '2026-11-22',
+                valeur: '',
+                noteSur: '20',
+                coef: '1',
+              },
+              {
+                id: 3,
+                devoir: 'Oral',
+                libelleMatiere: 'ANGLAIS',
+                date: '2026-11-25',
+                valeur: '17',
+                noteSur: '20',
+                coef: '1',
+                moyenneClasse: '13',
+              },
+            ],
+          },
+        },
+        200,
+        edHeaders,
+      );
+    }
+    return undefined;
+  };
+}

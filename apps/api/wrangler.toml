@@ -32,6 +32,6 @@ crons = ["*/15 * * * *", "30 3 * * *"]
 # Laisser vide : l'origine de la requête est alors utilisée (URLs de prévisualisation OK).
 APP_URL = ""
 # Nombre maximum d'utilisateurs synchronisés par exécution du cron (limite de sous-requêtes du plan gratuit).
-SYNC_BATCH_SIZE = "5"
+SYNC_BATCH_SIZE = "3"
 # Durée de rétention des logs, en jours.
 LOG_RETENTION_DAYS = "90"
