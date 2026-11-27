@@ -22,7 +22,10 @@ export function installFetchMock(handler: MockHandler) {
     const call: RecordedCall = {
       url: new URL(req.url),
       method: req.method,
-      body: req.method === 'GET' || req.method === 'HEAD' ? '' : await req.text(),
+      body:
+        req.method === 'GET' || req.method === 'HEAD'
+          ? ''
+          : new TextDecoder().decode(await req.arrayBuffer()),
       headers: req.headers,
     };
     calls.push(call);
