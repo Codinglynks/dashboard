@@ -61,7 +61,11 @@ function mapEdError(c: Ctx, err: EdError, purpose: Purpose): HttpError {
     case 'mfa_failed':
       return unauthorized('Mauvaise réponse à la question de sécurité', 'mfa_failed');
     case 'blocked':
-      return new HttpError(502, 'ecoledirecte_blocked', 'École Directe a refusé la connexion');
+      return new HttpError(
+        502,
+        'ecoledirecte_blocked',
+        'École Directe a refusé la requête (HTTP 403/429) : il bloque souvent les IP Cloudflare. Voir le README (relais ED_API_BASE).',
+      );
     case 'unavailable':
       return new HttpError(502, 'ecoledirecte_unavailable', 'École Directe est indisponible');
     default:

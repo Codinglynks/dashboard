@@ -1,5 +1,6 @@
 import type { Bindings } from './env';
 import { nowSec } from './lib/http';
+import { configureEd } from './integrations/ecoledirecte';
 import { writeLog } from './lib/logger';
 import { CRON_CLEANUP, CRON_ED, CRON_GMAIL, runEdSync, runGmailSync } from './services/cron-sync';
 
@@ -21,6 +22,7 @@ export async function cleanup(env: Bindings): Promise<void> {
 }
 
 export async function runScheduled(controller: ScheduledController, env: Bindings): Promise<void> {
+  configureEd(env.ED_API_BASE);
   try {
     switch (controller.cron) {
       case CRON_CLEANUP:
