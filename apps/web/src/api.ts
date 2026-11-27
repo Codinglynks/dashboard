@@ -1,0 +1,95 @@
+import type { ApiErrorBody } from '@panel/shared';
+
+/**
+ * Client HTTP : uniquement des chemins relatifs `/api/...` (même origine, pas de CORS).
+ * Le jeton CSRF est lu via /api/auth/csrf (ou /api/auth/session) puis envoyé sur chaque mutation.
+ */
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public issues?: { path: string; message: string }[],
+  ) {
+    super(message);
+  }
+}
+
+let csrfToken: string | null = null;
+
+export function setCsrfToken(token: string | null): void {
+  csrfToken = token;
+}
+
+async function loadCsrf(): Promise<string> {
+  if (csrfToken) return csrfToken;
+  const res = await fetch('/api/auth/csrf', { credentials: 'same-origin' });
+  const body = (await res.json()) as { csrfToken: string };
+  csrfToken = body.csrfToken;
+  return csrfToken;
+}
+
+async function parse<T>(res: Response): Promise<T> {
+  const text = await res.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+  }
+  if (!res.ok) {
+    const err = (data as ApiErrorBody | null)?.error;
+    throw new ApiError(
+      res.status,
+      err?.code ?? `http_${res.status}`,
+      err?.message ?? 'Une erreur est survenue',
+      err?.issues,
+    );
+  }
+  return data as T;
+}
+
+async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (method !== 'GET') headers['X-CSRF-Token'] = await loadCsrf();
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      headers,
+      credentials: 'same-origin',
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, 'network', 'Impossible de joindre le serveur');
+  }
+  try {
+    return await parse<T>(res);
+  } catch (err) {
+    // Jeton CSRF périmé (session renouvelée dans un autre onglet) : un seul nouvel essai.
+    if (retry && err instanceof ApiError && err.status === 403 && err.code === 'csrf') {
+      csrfToken = null;
+      return request<T>(method, path, body, false);
+    }
+    throw err;
+  }
+}
+
+export const api = {
+  get: <T>(path: string) => request<T>('GET', path),
+  post: <T>(path: string, body: unknown = {}) => request<T>('POST', path, body),
+  put: <T>(path: string, body: unknown = {}) => request<T>('PUT', path, body),
+  patch: <T>(path: string, body: unknown = {}) => request<T>('PATCH', path, body),
+  del: <T>(path: string) => request<T>('DELETE', path),
+};
+
+export function errorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.issues?.length) return err.issues.map((i) => i.message).join(' · ');
+    return err.message;
+  }
+  return 'Une erreur est survenue';
+}
