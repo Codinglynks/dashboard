@@ -6,6 +6,7 @@ import { errorSummary, logEvent } from './lib/logger';
 import { baseMiddleware, csrfProtection } from './lib/middleware';
 import { accountRoutes } from './routes/account';
 import { authRoutes } from './routes/auth';
+import { googleAuthRoutes, googleRoutes } from './routes/google';
 import { runScheduled } from './cron';
 import type { AppEnv } from './types';
 
@@ -16,6 +17,8 @@ app.use('/api/*', csrfProtection);
 
 app.get('/api/health', (c) => c.json({ ok: true }));
 app.route('/api/auth', authRoutes);
+app.route('/api/auth/google', googleAuthRoutes);
+app.route('/api/google', googleRoutes);
 app.route('/api/account', accountRoutes);
 
 app.notFound((c) => c.json({ error: { code: 'not_found', message: 'Introuvable' } }, 404));

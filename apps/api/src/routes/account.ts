@@ -7,9 +7,11 @@ import {
   type AccountInfo,
   type IdentityInfo,
 } from '@panel/shared';
-import { getUser, listIdentities } from '../db/users';
+import { getUser, listIdentities, type IdentityRow } from '../db/users';
 import { verifyPassword } from '../lib/crypto';
-import { badRequest, notFound, nowIso, parseJson, unauthorized } from '../lib/http';
+import { badRequest, conflict, notFound, nowIso, parseJson, unauthorized } from '../lib/http';
+import { readGoogleData } from '../integrations/google/tokens';
+import { revokeToken } from '../integrations/google/oauth';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
 import { enforceRateLimit, POLICIES } from '../lib/ratelimit';
@@ -130,5 +132,32 @@ accountRoutes.post('/totp/disable', async (c) => {
 accountRoutes.post('/sessions/revoke-others', async (c) => {
   const a = auth(c);
   await revokeUserSessions(c.env.DB, a.userId, a.sessionId);
+  return c.json({ ok: true });
+});
+
+/** Détache une méthode de connexion (jamais la dernière). */
+accountRoutes.delete('/identities/:id', async (c) => {
+  const a = auth(c);
+  const identity = await c.env.DB.prepare('SELECT * FROM identities WHERE id = ? AND user_id = ?')
+    .bind(c.req.param('id'), a.userId)
+    .first<IdentityRow>();
+  if (!identity) throw notFound('Méthode de connexion introuvable');
+  const all = await listIdentities(c.env.DB, a.userId);
+  if (all.length <= 1) {
+    throw conflict('Impossible de supprimer la dernière méthode de connexion', 'last_identity');
+  }
+  if (identity.provider === 'google') {
+    const data = await readGoogleData(c.env, identity).catch(() => null);
+    const token = data?.refreshToken ?? data?.accessToken;
+    if (token) await revokeToken(token);
+  }
+  await c.env.DB.prepare('DELETE FROM identities WHERE id = ?').bind(identity.id).run();
+  logEvent(c, {
+    level: 'info',
+    category: 'auth',
+    event: 'identity_unlinked',
+    userId: a.userId,
+    method: identity.provider,
+  });
   return c.json({ ok: true });
 });

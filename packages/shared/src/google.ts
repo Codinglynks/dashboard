@@ -1,0 +1,38 @@
+import { z } from 'zod';
+
+export const GOOGLE_SCOPES = {
+  login: ['openid', 'email', 'profile'],
+  calendar: [
+    'https://www.googleapis.com/auth/calendar.events',
+    'https://www.googleapis.com/auth/calendar.readonly',
+  ],
+  gmail: ['https://www.googleapis.com/auth/gmail.readonly'],
+  gmail_send: ['https://www.googleapis.com/auth/gmail.send'],
+} as const;
+
+export const googleFeatureSchema = z.enum(['calendar', 'gmail', 'gmail_send']);
+export type GoogleFeature = z.infer<typeof googleFeatureSchema>;
+
+/** Scopes nécessaires pour considérer une fonctionnalité comme active. */
+export const FEATURE_REQUIRED_SCOPES: Record<GoogleFeature, string[]> = {
+  calendar: ['https://www.googleapis.com/auth/calendar.events'],
+  gmail: ['https://www.googleapis.com/auth/gmail.readonly'],
+  gmail_send: ['https://www.googleapis.com/auth/gmail.send'],
+};
+
+export function featuresFromScopes(scopes: string[]): Record<GoogleFeature, boolean> {
+  const has = (f: GoogleFeature) => FEATURE_REQUIRED_SCOPES[f].every((s) => scopes.includes(s));
+  return { calendar: has('calendar'), gmail: has('gmail'), gmail_send: has('gmail_send') };
+}
+
+export const googleConnectSchema = z.object({
+  feature: googleFeatureSchema.nullable(),
+});
+
+export interface GoogleStatus {
+  linked: boolean;
+  email: string | null;
+  features: Record<GoogleFeature, boolean>;
+  /** Le jeton d'actualisation est absent ou révoqué : il faut reconnecter Google. */
+  needsReauth: boolean;
+}

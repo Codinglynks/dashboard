@@ -1,0 +1,296 @@
+import { Hono } from 'hono';
+import type { Context } from 'hono';
+import {
+  FEATURE_REQUIRED_SCOPES,
+  GOOGLE_SCOPES,
+  googleConnectSchema,
+  type GoogleStatus,
+} from '@panel/shared';
+import {
+  getIdentity,
+  getIdentityBySubject,
+  getUser,
+  insertIdentityStatement,
+  isUniqueViolation,
+  updateIdentityData,
+} from '../db/users';
+import { clearCookie, readCookie, writeCookie } from '../lib/cookies';
+import { encryptJson } from '../lib/crypto';
+import { getIp, parseJson } from '../lib/http';
+import { logEvent } from '../lib/logger';
+import { auth, requireAuth } from '../lib/middleware';
+import { enforceRateLimit, POLICIES } from '../lib/ratelimit';
+import {
+  buildAuthUrl,
+  decodeIdToken,
+  exchangeCode,
+  GoogleOAuthError,
+  newPkce,
+  pkceChallenge,
+  revokeToken,
+} from '../integrations/google/oauth';
+import {
+  featuresOf,
+  readGoogleData,
+  saveGoogleData,
+  scopesFromResponse,
+  type GoogleData,
+} from '../integrations/google/tokens';
+import { consumeOAuthState, createOAuthState } from '../services/oauth-state';
+import type { AppEnv } from '../types';
+import { finishLogin, logLoginFailure } from './auth';
+
+/** Origine publique : APP_URL si défini, sinon origine de la requête (URLs de prévisualisation). */
+export function appOrigin(c: Context<AppEnv>): string {
+  if (c.env.APP_URL) {
+    try {
+      return new URL(c.env.APP_URL).origin;
+    } catch {
+      /* APP_URL invalide : repli sur la requête */
+    }
+  }
+  return new URL(c.req.url).origin;
+}
+
+const redirectUri = (c: Context<AppEnv>) => `${appOrigin(c)}/api/auth/google/callback`;
+
+/** Routes publiques : connexion par Google + callback OAuth unique. Montées sur /api/auth/google. */
+export const googleAuthRoutes = new Hono<AppEnv>();
+
+googleAuthRoutes.get('/login', async (c) => {
+  await enforceRateLimit(
+    c.env.DB,
+    `oauth:ip:${getIp(c)}`,
+    POLICIES.oauthStart.limit,
+    POLICIES.oauthStart.windowSec,
+  );
+  const pkce = newPkce();
+  const { state, binding } = await createOAuthState(c.env, {
+    purpose: 'login',
+    userId: null,
+    verifier: pkce.verifier,
+    features: [],
+  });
+  writeCookie(c, 'oauth', binding, 600);
+  return c.redirect(
+    buildAuthUrl({
+      clientId: c.env.GOOGLE_CLIENT_ID,
+      redirectUri: redirectUri(c),
+      scopes: [...GOOGLE_SCOPES.login],
+      state,
+      codeChallenge: await pkceChallenge(pkce.verifier),
+      prompt: 'select_account',
+    }),
+  );
+});
+
+googleAuthRoutes.get('/callback', async (c) => {
+  const binding = readCookie(c, 'oauth');
+  clearCookie(c, 'oauth');
+  const state = c.req.query('state');
+  const st = state ? await consumeOAuthState(c.env, state, binding) : null;
+  if (!st) {
+    logLoginFailure(c, 'google', 'invalid_state');
+    return c.redirect('/login?error=invalid_state');
+  }
+  const failTo = (code: string) =>
+    st.purpose === 'login'
+      ? `/login?error=${code}`
+      : `/settings?google=error&reason=${encodeURIComponent(code)}`;
+
+  const oauthError = c.req.query('error');
+  const code = c.req.query('code');
+  if (oauthError || !code) {
+    if (st.purpose === 'login') logLoginFailure(c, 'google', oauthError ?? 'no_code');
+    return c.redirect(failTo(oauthError === 'access_denied' ? 'access_denied' : 'google_error'));
+  }
+
+  let tokens;
+  let claims;
+  try {
+    tokens = await exchangeCode(
+      { clientId: c.env.GOOGLE_CLIENT_ID, clientSecret: c.env.GOOGLE_CLIENT_SECRET },
+      { code, verifier: st.verifier, redirectUri: redirectUri(c) },
+    );
+    if (!tokens.id_token) throw new GoogleOAuthError('no_id_token', 400);
+    claims = decodeIdToken(tokens.id_token, c.env.GOOGLE_CLIENT_ID);
+  } catch (err) {
+    const reason = err instanceof GoogleOAuthError ? err.code : 'google_error';
+    if (st.purpose === 'login') logLoginFailure(c, 'google', reason);
+    else
+      logEvent(c, {
+        level: 'warn',
+        category: 'auth',
+        event: 'google_connect_failed',
+        userId: st.userId,
+        method: 'google',
+        detail: { reason },
+      });
+    return c.redirect(failTo('google_error'));
+  }
+
+  // --- Connexion ---------------------------------------------------------------------------
+  if (st.purpose === 'login') {
+    // Identification par `sub` uniquement, jamais par l'e-mail ; pas d'inscription automatique.
+    const identity = await getIdentityBySubject(c.env.DB, 'google', claims.sub);
+    if (!identity) {
+      logLoginFailure(c, 'google', 'not_whitelisted');
+      return c.redirect('/login?error=google_not_linked');
+    }
+    const user = await getUser(c.env.DB, identity.user_id);
+    if (!user || user.active !== 1) {
+      logLoginFailure(c, 'google', 'inactive_account', identity.user_id);
+      return c.redirect('/login?error=google_not_linked');
+    }
+    await finishLogin(c, user.id, 'google');
+    return c.redirect('/');
+  }
+
+  // --- Rattachement / activation d'une fonctionnalité -------------------------------------
+  const session = c.get('auth');
+  if (!session || session.userId !== st.userId) {
+    return c.redirect('/login?error=session_expired');
+  }
+  const userId = session.userId;
+  const existing = await getIdentity(c.env.DB, userId, 'google');
+  const bySub = await getIdentityBySubject(c.env.DB, 'google', claims.sub);
+  if (bySub && bySub.user_id !== userId) return c.redirect(failTo('google_already_linked'));
+  if (existing && existing.provider_subject !== claims.sub) {
+    return c.redirect(failTo('google_account_mismatch'));
+  }
+
+  const previous = existing ? await readGoogleData(c.env, existing) : { scopes: [] };
+  const scopes = scopesFromResponse(tokens.scope);
+  const data: GoogleData = {
+    refreshToken: tokens.refresh_token ?? previous.refreshToken,
+    accessToken: tokens.access_token,
+    accessExpiresAt: Math.floor(Date.now() / 1000) + tokens.expires_in,
+    scopes: scopes.length > 0 ? scopes : previous.scopes,
+    email: claims.email ?? previous.email,
+    needsReauth: false,
+  };
+  const label = claims.email ?? existing?.label ?? null;
+  if (existing) {
+    await updateIdentityData(
+      c.env.DB,
+      existing.id,
+      await encryptJson(c.env.ENCRYPTION_KEY, data),
+      label,
+    );
+  } else {
+    try {
+      await insertIdentityStatement(c.env.DB, {
+        userId,
+        provider: 'google',
+        subject: claims.sub,
+        label,
+        dataEnc: await encryptJson(c.env.ENCRYPTION_KEY, data),
+      }).run();
+    } catch (err) {
+      if (isUniqueViolation(err)) return c.redirect(failTo('google_already_linked'));
+      throw err;
+    }
+  }
+  logEvent(c, {
+    level: 'info',
+    category: 'auth',
+    event: existing ? 'google_scopes_updated' : 'google_linked',
+    userId,
+    method: 'google',
+    detail: { features: featuresOf(data) },
+  });
+
+  // L'utilisateur a pu décocher un scope sur l'écran de consentement : on le signale.
+  const missing = st.features.filter((f) => {
+    const required = FEATURE_REQUIRED_SCOPES[f as keyof typeof FEATURE_REQUIRED_SCOPES] ?? [];
+    return required.some((s) => !data.scopes.includes(s));
+  });
+  if (missing.length > 0) {
+    return c.redirect(`/settings?google=partial&missing=${encodeURIComponent(missing.join(','))}`);
+  }
+  return c.redirect('/settings?google=ok');
+});
+
+/** Routes authentifiées : état, connexion incrémentale, révocation. Montées sur /api/google. */
+export const googleRoutes = new Hono<AppEnv>();
+googleRoutes.use('*', requireAuth);
+
+googleRoutes.get('/status', async (c) => {
+  const identity = await getIdentity(c.env.DB, auth(c).userId, 'google');
+  if (!identity) {
+    return c.json({
+      linked: false,
+      email: null,
+      features: { calendar: false, gmail: false, gmail_send: false },
+      needsReauth: false,
+    } satisfies GoogleStatus);
+  }
+  const data = await readGoogleData(c.env, identity);
+  return c.json({
+    linked: true,
+    email: identity.label,
+    features: featuresOf(data),
+    needsReauth: data.needsReauth === true || (data.scopes.length > 0 && !data.refreshToken),
+  } satisfies GoogleStatus);
+});
+
+/**
+ * Démarre l'autorisation Google. `feature: null` = simple rattachement de l'identité de connexion
+ * (openid email profile) ; sinon autorisation incrémentale du scope de la fonctionnalité.
+ */
+googleRoutes.post('/connect', async (c) => {
+  const a = auth(c);
+  await enforceRateLimit(c.env.DB, `oauth:user:${a.userId}`, 20, 600);
+  const { feature } = await parseJson(c, googleConnectSchema);
+  const existing = await getIdentity(c.env.DB, a.userId, 'google');
+
+  const pkce = newPkce();
+  const { state, binding } = await createOAuthState(c.env, {
+    purpose: feature ? 'connect' : 'link',
+    userId: a.userId,
+    verifier: pkce.verifier,
+    features: feature ? [feature] : [],
+  });
+  writeCookie(c, 'oauth', binding, 600);
+  const featureScopes: string[] =
+    feature === 'calendar'
+      ? [...GOOGLE_SCOPES.calendar]
+      : feature === 'gmail'
+        ? [...GOOGLE_SCOPES.gmail]
+        : feature === 'gmail_send'
+          ? [...GOOGLE_SCOPES.gmail_send]
+          : [];
+  const url = buildAuthUrl({
+    clientId: c.env.GOOGLE_CLIENT_ID,
+    redirectUri: redirectUri(c),
+    scopes: [...GOOGLE_SCOPES.login, ...featureScopes],
+    state,
+    codeChallenge: await pkceChallenge(pkce.verifier),
+    incremental: feature !== null,
+    offline: feature !== null,
+    // prompt=consent garantit le renvoi d'un refresh token lors de l'ajout d'un scope.
+    prompt: feature !== null ? 'consent' : 'select_account',
+    loginHint: existing?.label ?? undefined,
+  });
+  return c.json({ url });
+});
+
+/** Révoque l'accès aux API Google (Calendar/Gmail) ; l'identité de connexion est conservée. */
+googleRoutes.post('/revoke', async (c) => {
+  const a = auth(c);
+  const identity = await getIdentity(c.env.DB, a.userId, 'google');
+  if (identity) {
+    const data = await readGoogleData(c.env, identity);
+    const token = data.refreshToken ?? data.accessToken;
+    if (token) await revokeToken(token);
+    await saveGoogleData(c.env, identity, { scopes: [], email: data.email });
+    logEvent(c, {
+      level: 'info',
+      category: 'auth',
+      event: 'google_revoked',
+      userId: a.userId,
+      method: 'google',
+    });
+  }
+  return c.json({ ok: true });
+});
