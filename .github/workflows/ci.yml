@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Format
+        run: pnpm run format:check
+      - name: Lint
+        run: pnpm run lint
+      - name: Typecheck
+        run: pnpm run typecheck
+      - name: Tests
+        run: pnpm run test
+      - name: Build web (standalone, depuis son dossier)
+        run: pnpm --filter @panel/web run build
+      - name: Dry-run deploy api (bundle < 3 Mo)
+        run: cd apps/api && pnpm exec wrangler deploy --dry-run --outdir=dist
+      - name: Dry-run deploy web
+        run: cd apps/web && pnpm exec wrangler deploy --dry-run --outdir=dist-worker

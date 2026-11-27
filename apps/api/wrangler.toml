@@ -1,0 +1,37 @@
+#:schema node_modules/wrangler/config-schema.json
+name = "panel-api"
+main = "src/index.ts"
+compatibility_date = "2025-10-01"
+
+# Le Worker API n'est joignable QUE via la Service Binding `API` du Worker web
+# (même origine, pas de CORS, cookies first-party).
+workers_dev = false
+preview_urls = false
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "panel-db"
+# À remplacer par l'ID retourné par `wrangler d1 create panel-db` (voir README).
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Cron Triggers (UTC) :
+#  - toutes les 15 min : synchro École Directe + Gmail
+#  - tous les jours à 03:30 : purge des logs (> 90 jours), sessions expirées, rate limits
+[triggers]
+crons = ["*/15 * * * *", "30 3 * * *"]
+
+# Variables non sensibles. Les secrets (ENCRYPTION_KEY, GOOGLE_CLIENT_ID,
+# GOOGLE_CLIENT_SECRET) se définissent avec `wrangler secret put` ou dans le
+# dashboard Cloudflare : jamais ici.
+[vars]
+# Origine publique de l'application (ex. https://panel.tondomaine.fr).
+# Laisser vide : l'origine de la requête est alors utilisée (URLs de prévisualisation OK).
+APP_URL = ""
+# Nombre maximum d'utilisateurs synchronisés par exécution du cron (limite de sous-requêtes du plan gratuit).
+SYNC_BATCH_SIZE = "5"
+# Durée de rétention des logs, en jours.
+LOG_RETENTION_DAYS = "90"
