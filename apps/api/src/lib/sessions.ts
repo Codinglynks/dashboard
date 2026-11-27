@@ -1,0 +1,109 @@
+import type { Context } from 'hono';
+import type { Role } from '@panel/shared';
+import type { AppEnv, AuthContext } from '../types';
+import { clearCookie, readCookie, writeCookie } from './cookies';
+import { randomToken, sha256Hex } from './crypto';
+import { getIp, nowSec } from './http';
+
+export const SESSION_TTL_SEC = 14 * 24 * 3600;
+
+interface SessionJoinRow {
+  id: string;
+  user_id: string;
+  csrf_token: string;
+  expires_at_ts: number;
+  last_seen_ts: number;
+  display_name: string;
+  role: Role;
+  active: number;
+}
+
+/** Crée une session, pose les cookies `session` (HttpOnly) et `csrf` (HttpOnly, double-submit). */
+export async function createSession(
+  c: Context<AppEnv>,
+  userId: string,
+  method: string,
+): Promise<{ csrfToken: string }> {
+  const token = randomToken(32);
+  const id = await sha256Hex(token);
+  const csrfToken = randomToken(24);
+  const now = nowSec();
+  await c.env.DB.prepare(
+    `INSERT INTO sessions (id, user_id, csrf_token, method, created_at_ts, expires_at_ts, last_seen_ts, ip, user_agent)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(
+      id,
+      userId,
+      csrfToken,
+      method,
+      now,
+      now + SESSION_TTL_SEC,
+      now,
+      getIp(c),
+      (c.req.header('User-Agent') ?? '').slice(0, 200),
+    )
+    .run();
+  writeCookie(c, 'session', token, SESSION_TTL_SEC);
+  writeCookie(c, 'csrf', csrfToken, SESSION_TTL_SEC);
+  return { csrfToken };
+}
+
+/** Résout la session du cookie ; null si absente, expirée ou si le compte est désactivé. */
+export async function resolveSession(c: Context<AppEnv>): Promise<AuthContext | null> {
+  const token = readCookie(c, 'session');
+  if (!token || token.length > 200) return null;
+  const id = await sha256Hex(token);
+  const now = nowSec();
+  const row = await c.env.DB.prepare(
+    `SELECT s.id, s.user_id, s.csrf_token, s.expires_at_ts, s.last_seen_ts,
+            u.display_name, u.role, u.active
+       FROM sessions s JOIN users u ON u.id = s.user_id
+      WHERE s.id = ?`,
+  )
+    .bind(id)
+    .first<SessionJoinRow>();
+  if (!row || row.expires_at_ts <= now || row.active !== 1) return null;
+  // Évite une écriture D1 à chaque requête.
+  if (now - row.last_seen_ts > 600) {
+    c.executionCtx.waitUntil(
+      c.env.DB.prepare('UPDATE sessions SET last_seen_ts = ? WHERE id = ?')
+        .bind(now, id)
+        .run()
+        .then(() => undefined),
+    );
+  }
+  return {
+    userId: row.user_id,
+    displayName: row.display_name,
+    role: row.role,
+    sessionId: row.id,
+    csrfToken: row.csrf_token,
+  };
+}
+
+export async function destroySession(c: Context<AppEnv>): Promise<void> {
+  const token = readCookie(c, 'session');
+  if (token) {
+    await c.env.DB.prepare('DELETE FROM sessions WHERE id = ?')
+      .bind(await sha256Hex(token))
+      .run();
+  }
+  clearCookie(c, 'session');
+  clearCookie(c, 'csrf');
+}
+
+export async function revokeUserSessions(
+  db: D1Database,
+  userId: string,
+  exceptSessionId?: string,
+): Promise<void> {
+  if (exceptSessionId) {
+    await db
+      .prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?')
+      .bind(userId, exceptSessionId)
+      .run();
+  } else {
+    await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
+  }
+}
