@@ -1,6 +1,41 @@
 import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
+import type { Bindings } from './env';
+import { HttpError } from './lib/http';
+import { errorSummary, logEvent } from './lib/logger';
+import { baseMiddleware, csrfProtection } from './lib/middleware';
+import { accountRoutes } from './routes/account';
+import { authRoutes } from './routes/auth';
+import { runScheduled } from './cron';
+import type { AppEnv } from './types';
 
-const app = new Hono();
+export const app = new Hono<AppEnv>();
+
+app.use('/api/*', baseMiddleware);
+app.use('/api/*', csrfProtection);
+
 app.get('/api/health', (c) => c.json({ ok: true }));
+app.route('/api/auth', authRoutes);
+app.route('/api/account', accountRoutes);
 
-export default app;
+app.notFound((c) => c.json({ error: { code: 'not_found', message: 'Introuvable' } }, 404));
+
+app.onError((err, c) => {
+  if (err instanceof HttpError) return c.json(err.toBody(), err.status, err.headers);
+  if (err instanceof HTTPException) return err.getResponse();
+  logEvent(c, {
+    level: 'error',
+    category: 'server',
+    event: 'unhandled_error',
+    userId: c.get('auth')?.userId ?? null,
+    detail: { path: new URL(c.req.url).pathname, method: c.req.method, ...errorSummary(err) },
+  });
+  return c.json({ error: { code: 'internal_error', message: 'Erreur interne' } }, 500);
+});
+
+export default {
+  fetch: app.fetch,
+  scheduled(controller: ScheduledController, env: Bindings, ctx: ExecutionContext) {
+    ctx.waitUntil(runScheduled(controller, env));
+  },
+} satisfies ExportedHandler<Bindings>;

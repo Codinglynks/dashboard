@@ -19,6 +19,8 @@ CREATE TABLE identities (
   user_id          TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   provider         TEXT NOT NULL CHECK (provider IN ('google', 'ecoledirecte', 'password')),
   provider_subject TEXT NOT NULL,
+  -- libellé d'affichage non sensible (nom d'utilisateur, e-mail Google, nom École Directe)
+  label            TEXT,
   data_enc         TEXT,
   created_at       TEXT NOT NULL,
   updated_at       TEXT NOT NULL,
@@ -54,6 +56,9 @@ CREATE TABLE rate_limits (
 CREATE TABLE invitations (
   id            TEXT PRIMARY KEY,
   token_hash    TEXT NOT NULL UNIQUE,
+  -- invite : crée un compte ; reset : réinitialise le mot de passe de target_user_id
+  kind          TEXT NOT NULL DEFAULT 'invite' CHECK (kind IN ('invite', 'reset')),
+  target_user_id TEXT REFERENCES users (id) ON DELETE CASCADE,
   role          TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'user')),
   note          TEXT,
   created_by    TEXT REFERENCES users (id) ON DELETE SET NULL,
