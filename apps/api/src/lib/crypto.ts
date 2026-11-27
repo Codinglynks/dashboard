@@ -104,6 +104,7 @@ export function dummyHash(): Promise<string> {
 const keyCache = new Map<string, Promise<CryptoKey>>();
 
 function getAesKey(secret: string): Promise<CryptoKey> {
+  if (!secret || !secret.trim()) throw new Error('ENCRYPTION_KEY manquant');
   let p = keyCache.get(secret);
   if (!p) {
     const raw = b64ToBytes(secret.trim());
