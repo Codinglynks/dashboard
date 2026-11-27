@@ -1,6 +1,7 @@
 import type { Bindings } from '../env';
 import { setSyncState } from '../db/sync';
 import { getIdentity } from '../db/users';
+import { googleEnabled } from '../lib/google-config';
 import { featuresOf, readGoogleData } from '../integrations/google/tokens';
 import { writeLog } from '../lib/logger';
 import { EdSyncError, syncEcoleDirecte } from './ed';
@@ -63,6 +64,7 @@ export async function runEdSync(env: Bindings): Promise<void> {
 }
 
 export async function runGmailSync(env: Bindings): Promise<void> {
+  if (!googleEnabled(env)) return; // intégration Google omise : ignorée
   for (const userId of await pickUsers(env, 'google', 'gmail')) {
     try {
       const identity = await getIdentity(env.DB, userId, 'google');

@@ -2,6 +2,7 @@ import { featuresFromScopes, type GoogleFeature, FEATURE_REQUIRED_SCOPES } from 
 import type { Bindings } from '../../env';
 import { getIdentity, updateIdentityData, type IdentityRow } from '../../db/users';
 import { decryptJson, encryptJson } from '../../lib/crypto';
+import { googleCreds } from '../../lib/google-config';
 import { writeLog } from '../../lib/logger';
 import { GoogleOAuthError, refreshAccessToken } from './oauth';
 
@@ -57,6 +58,8 @@ export async function getAccessToken(
   feature: GoogleFeature,
   opts: { forceRefresh?: boolean } = {},
 ): Promise<string> {
+  const creds = googleCreds(env);
+  if (!creds) throw new GoogleAccessError('not_linked');
   const identity = await getIdentity(env.DB, userId, 'google');
   if (!identity) throw new GoogleAccessError('not_linked');
   const data = await readGoogleData(env, identity);
@@ -69,10 +72,7 @@ export async function getAccessToken(
     return data.accessToken;
   }
   try {
-    const tok = await refreshAccessToken(
-      { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET },
-      data.refreshToken,
-    );
+    const tok = await refreshAccessToken(creds, data.refreshToken);
     const next: GoogleData = {
       ...data,
       accessToken: tok.access_token,

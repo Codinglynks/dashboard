@@ -4,6 +4,7 @@ import { getSettings } from '../db/settings';
 import { getSyncState } from '../db/sync';
 import { listTasks, toTask } from '../db/tasks';
 import { getIdentity } from '../db/users';
+import { googleEnabled } from '../lib/google-config';
 import { featuresOf, readGoogleData } from '../integrations/google/tokens';
 import { HttpError } from '../lib/http';
 import { mapGoogleError } from '../lib/google-errors';
@@ -31,7 +32,8 @@ export async function buildToday(env: Bindings, userId: string): Promise<TodayVi
   const dayEnd = startOfLocalDay(addDays(date, 1), tz);
 
   const googleIdentity = await getIdentity(env.DB, userId, 'google');
-  const gdata = googleIdentity ? await readGoogleData(env, googleIdentity) : null;
+  const gdata =
+    googleIdentity && googleEnabled(env) ? await readGoogleData(env, googleIdentity) : null;
   const features = gdata ? featuresOf(gdata) : { calendar: false, gmail: false, gmail_send: false };
   const ed = await getEdStatus(env, userId);
 
@@ -118,7 +120,8 @@ export async function buildWeek(
   const to = startOfLocalDay(addDays(monday, 7), tz);
 
   const googleIdentity = await getIdentity(env.DB, userId, 'google');
-  const gdata = googleIdentity ? await readGoogleData(env, googleIdentity) : null;
+  const gdata =
+    googleIdentity && googleEnabled(env) ? await readGoogleData(env, googleIdentity) : null;
   const calendar = gdata ? featuresOf(gdata).calendar : false;
   const notConnected = { ok: false, error: 'google_not_connected' } as const;
 

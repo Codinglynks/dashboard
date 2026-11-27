@@ -11,6 +11,7 @@ import {
 } from '@panel/shared';
 import { getIdentity } from '../db/users';
 import { badRequest, getIp, notFound, parseJson, unauthorized } from '../lib/http';
+import { googleEnabled } from '../lib/google-config';
 import { logEvent } from '../lib/logger';
 import { ensureCsrfToken } from '../lib/middleware';
 import { enforceRateLimit, hitRateLimit, POLICIES, resetRateLimit } from '../lib/ratelimit';
@@ -39,6 +40,9 @@ import {
 import type { AppEnv } from '../types';
 
 export const authRoutes = new Hono<AppEnv>();
+
+/** Configuration publique : permet au frontend de masquer les intégrations non configurées. */
+authRoutes.get('/config', (c) => c.json({ googleEnabled: googleEnabled(c.env) }));
 
 authRoutes.get('/csrf', (c) => c.json({ csrfToken: ensureCsrfToken(c) }));
 
