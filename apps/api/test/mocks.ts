@@ -7,7 +7,9 @@ export interface RecordedCall {
   headers: Headers;
 }
 
-export type MockHandler = (call: RecordedCall) => Response | Promise<Response> | undefined;
+export type MockHandler = (
+  call: RecordedCall,
+) => Response | Promise<Response | undefined> | undefined;
 
 /**
  * Remplace `fetch` global (utilisé par le Worker en test : même isolat) afin de simuler
@@ -274,6 +276,60 @@ export function edHandler(state: EdMockState): MockHandler {
         200,
         edHeaders,
       );
+    }
+    return undefined;
+  };
+}
+
+// --- Google Calendar -------------------------------------------------------------------------------
+
+export interface CalendarMockState {
+  busy: { start: string; end: string }[];
+  events: any[];
+  created: any[];
+  deleted: string[];
+}
+
+export function newCalendarState(over: Partial<CalendarMockState> = {}): CalendarMockState {
+  return { busy: [], events: [], created: [], deleted: [], ...over };
+}
+
+export function calendarHandler(state: CalendarMockState): MockHandler {
+  return (call) => {
+    if (call.url.origin !== 'https://www.googleapis.com') return undefined;
+    const p = call.url.pathname;
+    if (!call.headers.get('Authorization')?.startsWith('Bearer ')) return json({ error: {} }, 401);
+    if (p === '/calendar/v3/freeBusy') {
+      const body = JSON.parse(call.body);
+      const min = Date.parse(body.timeMin);
+      const max = Date.parse(body.timeMax);
+      const busy = state.busy.filter((b) => Date.parse(b.end) > min && Date.parse(b.start) < max);
+      return json({ calendars: { primary: { busy } } });
+    }
+    if (p === '/calendar/v3/calendars/primary/events' && call.method === 'GET') {
+      return json({ items: state.events });
+    }
+    if (p === '/calendar/v3/calendars/primary/events' && call.method === 'POST') {
+      const body = JSON.parse(call.body);
+      const id = `evt-${state.created.length + 1}`;
+      state.created.push({ id, ...body });
+      return json({ id, htmlLink: `https://calendar.google.com/event?eid=${id}` });
+    }
+    const del = /\/calendar\/v3\/calendars\/primary\/events\/(.+)$/.exec(p);
+    if (del && call.method === 'DELETE') {
+      state.deleted.push(decodeURIComponent(del[1]!));
+      return new Response(null, { status: 204 });
+    }
+    return undefined;
+  };
+}
+
+/** Compose plusieurs handlers : le premier qui répond l'emporte. */
+export function compose(...handlers: MockHandler[]): MockHandler {
+  return async (call) => {
+    for (const h of handlers) {
+      const res = await h(call);
+      if (res) return res;
     }
     return undefined;
   };

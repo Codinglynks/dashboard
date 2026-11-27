@@ -161,3 +161,41 @@ export async function bootstrapAdmin(username = 'admin', ip?: string): Promise<C
     throw new Error(`bootstrap failed ${res.status} ${JSON.stringify(res.body)}`);
   return c;
 }
+
+/** Active une fonctionnalité Google en simulant l'aller-retour OAuth (fetch Google mocké). */
+export async function connectGoogle(
+  client: Client,
+  feature: 'calendar' | 'gmail' | 'gmail_send' | null,
+): Promise<string | null> {
+  const res = await client.post('/api/google/connect', { feature });
+  const state = new URL(res.body.url).searchParams.get('state')!;
+  const cb = await client.raw(
+    'GET',
+    `/api/auth/google/callback?code=auth-code&state=${encodeURIComponent(state)}`,
+  );
+  return cb.headers.get('Location');
+}
+
+/** Crée un utilisateur « user » via une invitation ; retourne le client connecté. */
+export async function registerUser(username: string, ip = '198.51.100.200'): Promise<Client> {
+  const { createInvitation } = await import('../src/services/invitations');
+  const inv = await createInvitation(env, { kind: 'invite', createdBy: null });
+  const c = new Client(ip);
+  const res = await c.post('/api/auth/register', {
+    token: inv.token,
+    username,
+    password: PASSWORD,
+    displayName: username,
+  });
+  if (res.status !== 201) throw new Error(`register failed ${res.status}`);
+  return c;
+}
+
+export async function userIdOf(username: string): Promise<string> {
+  const r = await env.DB.prepare(
+    "SELECT user_id FROM identities WHERE provider = 'password' AND provider_subject = ?",
+  )
+    .bind(username)
+    .first<{ user_id: string }>();
+  return r!.user_id;
+}

@@ -6,6 +6,8 @@ import { errorSummary, logEvent } from './lib/logger';
 import { baseMiddleware, csrfProtection } from './lib/middleware';
 import { accountRoutes } from './routes/account';
 import { authRoutes } from './routes/auth';
+import { calendarRoutes, settingsRoutes } from './routes/calendar';
+import { taskRoutes } from './routes/tasks';
 import { edAuthRoutes, edRoutes } from './routes/ecoledirecte';
 import { googleAuthRoutes, googleRoutes } from './routes/google';
 import { runScheduled } from './cron';
@@ -23,6 +25,9 @@ app.route('/api/google', googleRoutes);
 app.route('/api/auth/ecoledirecte', edAuthRoutes);
 app.route('/api/ecoledirecte', edRoutes);
 app.route('/api/account', accountRoutes);
+app.route('/api/tasks', taskRoutes);
+app.route('/api/calendar', calendarRoutes);
+app.route('/api/settings', settingsRoutes);
 
 app.notFound((c) => c.json({ error: { code: 'not_found', message: 'Introuvable' } }, 404));
 
