@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { Bindings } from './env';
+import { googleEnabled } from './lib/google-config';
 import { HttpError } from './lib/http';
 import { errorSummary, logEvent } from './lib/logger';
 import { baseMiddleware, csrfProtection } from './lib/middleware';
@@ -18,10 +19,34 @@ import type { AppEnv } from './types';
 
 export const app = new Hono<AppEnv>();
 
+// Configuration minimale : sans ENCRYPTION_KEY valide, on répond clairement au lieu d'une erreur interne.
+app.use('/api/*', async (c, next) => {
+  if (c.req.path === '/api/health') return next();
+  if (!c.env.ENCRYPTION_KEY?.trim()) {
+    return c.json(
+      {
+        error: {
+          code: 'misconfigured',
+          message:
+            "Configuration incomplète : le secret ENCRYPTION_KEY n'est pas défini sur le Worker panel-api.",
+        },
+      },
+      503,
+    );
+  }
+  return next();
+});
 app.use('/api/*', baseMiddleware);
 app.use('/api/*', csrfProtection);
 
-app.get('/api/health', (c) => c.json({ ok: true }));
+/** Santé + état de configuration (booléens uniquement, jamais de valeur). */
+app.get('/api/health', (c) =>
+  c.json({
+    ok: true,
+    encryptionKey: Boolean(c.env.ENCRYPTION_KEY?.trim()),
+    google: googleEnabled(c.env),
+  }),
+);
 app.route('/api/auth', authRoutes);
 app.route('/api/auth/google', googleAuthRoutes);
 app.route('/api/google', googleRoutes);
