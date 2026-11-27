@@ -1,0 +1,22 @@
+#:schema node_modules/wrangler/config-schema.json
+name = "panel-web"
+main = "worker/index.ts"
+compatibility_date = "2025-10-01"
+
+[observability]
+enabled = true
+
+# Assets statiques du frontend (build Vite -> ./dist).
+# Seules les requêtes /api/* passent par le Worker (relais vers l'API) ; le reste
+# est servi directement par la plateforme d'assets (fallback SPA pour le routeur).
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+# Service Binding vers le Worker API : même origine, aucun CORS.
+# `service` doit être le nom du Worker API (`name` dans apps/api/wrangler.toml).
+[[services]]
+binding = "API"
+service = "panel-api"

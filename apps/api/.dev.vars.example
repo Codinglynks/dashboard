@@ -1,0 +1,13 @@
+# Copier vers `.dev.vars` (ignoré par git) pour `wrangler dev`.
+# NE JAMAIS commiter .dev.vars.
+
+# Clé AES-256 en base64 (32 octets). Génération : openssl rand -base64 32
+ENCRYPTION_KEY=
+
+# Client OAuth Google de type « Application Web »
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# Optionnel : origine publique. En local : http://localhost:8788 (le Worker web).
+# Si vide, l'origine de la requête est utilisée.
+APP_URL=http://localhost:8788
