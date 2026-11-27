@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { EdStatus, Priority, Suggestion, Task } from '@panel/shared';
 import { api, ApiError, errorMessage } from '../api';
+import { ED_ERROR_MESSAGES, EdBrowserError } from '../ed/client';
+import { syncEdFromBrowser } from '../ed/sync';
 import {
   DEFAULT_TZ,
   dueFromDateInput,
@@ -137,14 +139,35 @@ export function Tasks() {
   const syncEd = () =>
     action.run(async () => {
       try {
-        const r = await api.post<{ homework: number; grades: number }>('/api/ecoledirecte/sync');
-        setNotice({
-          tone: 'ok',
-          text: `École Directe synchronisé : ${r.homework} devoir(s), ${r.grades} note(s).`,
-        });
+        if (ed.data?.mode === 'browser') {
+          const r = await syncEdFromBrowser();
+          if (r.status === 'needs_login') {
+            setNotice({
+              tone: 'danger',
+              text: 'Session École Directe expirée dans ce navigateur : reconnectez-vous dans Réglages → École Directe.',
+            });
+            return;
+          }
+          if (r.status === 'ok') {
+            setNotice({
+              tone: 'ok',
+              text: `École Directe synchronisé : ${r.homework} devoir(s), ${r.grades} note(s).`,
+            });
+          }
+        } else {
+          const r = await api.post<{ homework: number; grades: number }>('/api/ecoledirecte/sync');
+          setNotice({
+            tone: 'ok',
+            text: `École Directe synchronisé : ${r.homework} devoir(s), ${r.grades} note(s).`,
+          });
+        }
         await tasks.reload();
+        await ed.reload();
       } catch (err) {
-        setNotice({ tone: 'danger', text: errorMessage(err) });
+        setNotice({
+          tone: 'danger',
+          text: err instanceof EdBrowserError ? ED_ERROR_MESSAGES[err.code] : errorMessage(err),
+        });
       }
     });
 

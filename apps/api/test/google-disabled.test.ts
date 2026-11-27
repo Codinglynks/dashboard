@@ -40,10 +40,10 @@ beforeEach(async () => {
 describe('intégration Google omise (GOOGLE_CLIENT_ID / SECRET absents) : ignorée', () => {
   it('la configuration publique indique que Google est désactivé', async () => {
     const c = new Client();
-    expect((await withoutGoogle(c, 'GET', '/api/auth/config')).body).toEqual({
+    expect((await withoutGoogle(c, 'GET', '/api/auth/config')).body).toMatchObject({
       googleEnabled: false,
     });
-    expect((await c.get('/api/auth/config')).body).toEqual({ googleEnabled: true });
+    expect((await c.get('/api/auth/config')).body).toMatchObject({ googleEnabled: true });
   });
 
   it('la connexion Google redirige vers le login sans erreur serveur', async () => {

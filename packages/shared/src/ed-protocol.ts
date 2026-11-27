@@ -1,0 +1,214 @@
+/**
+ * Protocole de l'API PRIVÉE École Directe (api.ecoledirecte.com, v3) — partie pure, sans I/O.
+ * Partagée entre l'API (relais optionnel côté serveur) et le frontend (appels depuis le navigateur,
+ * avec une extension anti-CORS), pour que les deux normalisent exactement les mêmes réponses.
+ *
+ * ⚠️ API non officielle : elle peut changer sans préavis. Référence : github.com/Scolup/docsdirecte
+ */
+
+export const ED_BASE_URL = 'https://api.ecoledirecte.com/v3';
+/** Paramètre `v` exigé par l'API (version du client officiel). */
+export const ED_API_VERSION = '4.75.0';
+
+export interface EdStudent {
+  id: number;
+  name: string;
+  className?: string;
+}
+
+export interface EdAccount {
+  id: number;
+  identifiant: string;
+  /** `E` = élève, `1`/`2`/`P` = famille/parent (plusieurs élèves possibles). */
+  accountType: string;
+  displayName: string;
+  students: EdStudent[];
+}
+
+export interface EdHomework {
+  /** Identifiant stable du devoir (dédoublonnage). */
+  id: string;
+  subject: string;
+  /** Date d'échéance (YYYY-MM-DD). */
+  dueDate: string;
+  done: boolean;
+  /** Texte du devoir (HTML retiré), tronqué. */
+  content: string;
+}
+
+export interface EdGrade {
+  id: string;
+  subject: string;
+  title: string;
+  date: string;
+  value: string;
+  outOf: string;
+  coef: string;
+  classAverage: string;
+}
+
+export interface FaToken {
+  cn: string;
+  cv: string;
+}
+
+/** Chemins (relatifs à la base) des endpoints utilisés. */
+export const edPaths = {
+  gtk: () => `/login.awp?gtk=1&v=${ED_API_VERSION}`,
+  login: () => `/login.awp?v=${ED_API_VERSION}`,
+  qcmGet: () => `/connexion/doubleauth.awp?verbe=get&v=${ED_API_VERSION}`,
+  qcmPost: () => `/connexion/doubleauth.awp?verbe=post&v=${ED_API_VERSION}`,
+  homework: (studentId: number) =>
+    `/Eleves/${studentId}/cahierdetexte.awp?verbe=get&v=${ED_API_VERSION}`,
+  homeworkDay: (studentId: number, date: string) =>
+    `/Eleves/${studentId}/cahierdetexte/${date}.awp?verbe=get&v=${ED_API_VERSION}`,
+  grades: (studentId: number) => `/eleves/${studentId}/notes.awp?verbe=get&v=${ED_API_VERSION}`,
+};
+
+export function loginPayload(identifiant: string, password: string, fa: FaToken[] = []) {
+  return {
+    identifiant,
+    // Le mot de passe est transmis encodé (URL-encoding) comme le fait le client officiel.
+    motdepasse: encodeURIComponent(password),
+    isReLogin: false,
+    uuid: '',
+    fa,
+  };
+}
+
+/** Corps `application/x-www-form-urlencoded` attendu par l'API : `data=<json encodé>`. */
+export function formBody(payload: unknown): string {
+  return `data=${encodeURIComponent(JSON.stringify(payload))}`;
+}
+
+export function b64decode(s: string): string {
+  try {
+    return new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
+  } catch {
+    return s;
+  }
+}
+
+export function stripHtml(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+export interface RawEdAccount {
+  id: number;
+  identifiant?: string;
+  typeCompte?: string;
+  prenom?: string;
+  nom?: string;
+  profile?: {
+    eleves?: { id: number; prenom?: string; nom?: string; classe?: { libelle?: string } }[];
+  };
+}
+
+export function toEdAccount(raw: RawEdAccount): EdAccount {
+  const type = raw.typeCompte ?? 'E';
+  const displayName = [raw.prenom, raw.nom].filter(Boolean).join(' ') || 'École Directe';
+  const students: EdStudent[] =
+    type === 'E'
+      ? [{ id: raw.id, name: displayName }]
+      : (raw.profile?.eleves ?? []).map((e) => ({
+          id: e.id,
+          name: [e.prenom, e.nom].filter(Boolean).join(' '),
+          className: e.classe?.libelle,
+        }));
+  return {
+    id: raw.id,
+    identifiant: raw.identifiant ?? '',
+    accountType: type,
+    displayName,
+    students,
+  };
+}
+
+export interface RawHomeworkItem {
+  matiere?: string;
+  codeMatiere?: string;
+  idDevoir?: number | string;
+  effectue?: boolean;
+  aFaire?: boolean;
+}
+
+export interface RawDayDetail {
+  matieres?: {
+    matiere?: string;
+    codeMatiere?: string;
+    aFaire?: { idDevoir?: number | string; contenu?: string; effectue?: boolean };
+  }[];
+}
+
+/** Liste triée par date des devoirs annoncés (réponse de cahierdetexte.awp). */
+export function homeworkDays(data: Record<string, RawHomeworkItem[]> | undefined) {
+  return Object.entries(data ?? {}).sort(([a], [b]) => a.localeCompare(b));
+}
+
+/** Combine la liste et le détail (texte) éventuel de chaque jour en devoirs normalisés. */
+export function buildHomework(
+  days: [string, RawHomeworkItem[]][],
+  detailsByDate: Record<string, RawDayDetail['matieres']>,
+): EdHomework[] {
+  const homework: EdHomework[] = [];
+  for (const [date, items] of days) {
+    const details = detailsByDate[date] ?? [];
+    for (const item of items) {
+      if (item.aFaire === false) continue;
+      const id = String(item.idDevoir ?? `${item.codeMatiere ?? 'x'}-${date}`);
+      const match = details.find((m) => String(m.aFaire?.idDevoir ?? '') === id);
+      homework.push({
+        id,
+        subject: item.matiere ?? 'Devoir',
+        dueDate: date,
+        done: item.effectue === true,
+        content: match?.aFaire?.contenu
+          ? stripHtml(b64decode(match.aFaire.contenu)).slice(0, 1500)
+          : '',
+      });
+    }
+  }
+  return homework;
+}
+
+export interface RawGrade {
+  id?: number | string;
+  devoir?: string;
+  libelleMatiere?: string;
+  date?: string;
+  valeur?: string;
+  noteSur?: string;
+  coef?: string;
+  moyenneClasse?: string;
+  nonSignificatif?: boolean;
+  codeMatiere?: string;
+}
+
+export function normalizeGrades(notes: RawGrade[] | undefined): EdGrade[] {
+  return (notes ?? [])
+    .filter((n) => n.valeur !== undefined && n.valeur !== '')
+    .map((n, i) => ({
+      id: String(n.id ?? `${n.codeMatiere ?? 'x'}-${n.date ?? i}-${n.devoir ?? ''}`),
+      subject: n.libelleMatiere ?? 'Matière',
+      title: n.devoir ?? '',
+      date: n.date ?? '',
+      value: n.valeur ?? '',
+      outOf: n.noteSur ?? '20',
+      coef: n.coef ?? '1',
+      classAverage: n.moyenneClasse ?? '',
+    }));
+}
+
+/** Nombre de prochains jours dont on charge le détail (texte) : limite les requêtes. */
+export const ED_MAX_DETAIL_DAYS = 3;
