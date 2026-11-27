@@ -7,6 +7,8 @@ export type Bindings = {
   GOOGLE_CLIENT_SECRET?: string;
   APP_URL?: string;
   ALLOWED_ORIGINS?: string;
+  /** Optionnel : base d'URL d'un relais HTTPS vers l'API École Directe (https://…/v3). */
+  ED_API_BASE?: string;
   SYNC_BATCH_SIZE?: string;
   LOG_RETENTION_DAYS?: string;
 };

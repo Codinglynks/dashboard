@@ -225,6 +225,29 @@ Commandes utiles : `pnpm run check` (format + lint + typecheck + tests), `pnpm t
 
 ---
 
+## École Directe bloqué (« HTTP 403 » / `ecoledirecte_blocked`)
+
+École Directe refuse fréquemment les requêtes issues des IP des datacenters, **Cloudflare Workers compris** : la
+liaison/connexion École Directe échoue alors avec un 403 (l'API et le protocole ont été vérifiés fonctionnels depuis une
+IP classique). Un Worker ne peut pas changer son IP de sortie ; la solution est un **petit relais HTTPS** hébergé
+ailleurs (VPS, box à domicile avec tunnel…) qui retransmet `/v3/*` vers `https://api.ecoledirecte.com/v3/*` :
+
+```
+# Caddyfile — relais minimal (à protéger : IP autorisée, secret d'URL ou Cloudflare Access service token)
+relais.exemple.fr {
+  handle_path /v3/* {
+    rewrite * /v3{path}
+    reverse_proxy https://api.ecoledirecte.com {
+      header_up Host api.ecoledirecte.com
+    }
+  }
+}
+```
+
+Puis définissez la variable `ED_API_BASE=https://relais.exemple.fr/v3` sur le Worker `panel-api`. Le relais voit les
+identifiants École Directe en transit : n'utilisez qu'une machine de confiance. Sans cette variable, le code appelle
+directement `https://api.ecoledirecte.com/v3`.
+
 ## Sécurité — ce qui est en place
 
 - **Sessions** : cookie `HttpOnly` + `Secure` + `SameSite=Lax` (préfixe `__Host-` en HTTPS), stockées en D1 sous forme

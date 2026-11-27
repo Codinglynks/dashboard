@@ -10,6 +10,18 @@
  */
 
 export const ED_BASE_URL = 'https://api.ecoledirecte.com/v3';
+
+/**
+ * Base d'URL effective. Peut être remplacée (variable ED_API_BASE) par un relais HTTPS que vous
+ * hébergez : École Directe bloque souvent les IP des Workers Cloudflare (HTTP 403).
+ */
+let baseUrl = ED_BASE_URL;
+
+export function configureEd(override: string | undefined): void {
+  const v = override?.trim();
+  if (v && /^https:\/\//i.test(v)) baseUrl = v.replace(/\/+$/, '');
+  else baseUrl = ED_BASE_URL;
+}
 /** Paramètre `v` exigé par l'API (version du client officiel). À ajuster si l'API le refuse. */
 export const ED_API_VERSION = '4.75.0';
 const USER_AGENT =
@@ -137,7 +149,7 @@ async function edPost<T>(
   }
   let res: Response;
   try {
-    res = await fetch(`${ED_BASE_URL}${path}`, {
+    res = await fetch(`${baseUrl}${path}`, {
       method: 'POST',
       headers,
       body: `data=${encodeURIComponent(JSON.stringify(payload))}`,
@@ -170,12 +182,15 @@ function assertOk(body: EdEnvelope): void {
 export async function fetchGtk(): Promise<string> {
   let res: Response;
   try {
-    res = await fetch(`${ED_BASE_URL}/login.awp?gtk=1&v=${ED_API_VERSION}`, {
+    res = await fetch(`${baseUrl}/login.awp?gtk=1&v=${ED_API_VERSION}`, {
       headers: { 'User-Agent': USER_AGENT },
     });
   } catch {
     throw new EdError('unavailable');
   }
+  // 403/429 : École Directe refuse la requête (typiquement les IP des datacenters Cloudflare).
+  if (res.status === 403 || res.status === 429) throw new EdError('blocked', res.status);
+  if (res.status >= 500) throw new EdError('unavailable', res.status);
   for (const line of res.headers.getSetCookie()) {
     const m = /^GTK=([^;]+)/.exec(line);
     if (m?.[1]) return m[1];

@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { Bindings } from './env';
+import { configureEd } from './integrations/ecoledirecte';
 import { googleEnabled } from './lib/google-config';
 import { HttpError } from './lib/http';
 import { errorSummary, logEvent } from './lib/logger';
@@ -34,6 +35,10 @@ app.use('/api/*', async (c, next) => {
       503,
     );
   }
+  return next();
+});
+app.use('/api/*', async (c, next) => {
+  configureEd(c.env.ED_API_BASE);
   return next();
 });
 app.use('/api/*', baseMiddleware);
