@@ -44,7 +44,12 @@ pnpm run check   # format + lint + typecheck + tests
 
 ---
 
-## 1. Projet Google Cloud (Calendar + Gmail + connexion Google)
+## 1. Projet Google Cloud (Calendar + Gmail + connexion Google) — _optionnel_
+
+> **L'intégration Google est facultative.** Si `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` sont omis (ou vides), elle est
+> simplement **ignorée** : pas de bouton « Se connecter avec Google », Calendar/Gmail désactivés, cron Gmail inactif, et
+> tout le reste (tâches, École Directe, login par mot de passe, admin) fonctionne normalement. Sautez ce §1 si vous n'en
+> voulez pas.
 
 1. <https://console.cloud.google.com> → créez un projet (ex. « Panel »).
 2. **API et services → Bibliothèque** : activez **Google Calendar API** et **Gmail API**.

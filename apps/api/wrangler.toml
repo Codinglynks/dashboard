@@ -27,7 +27,7 @@ migrations_dir = "migrations"
 crons = ["*/15 * * * *", "7,37 * * * *", "30 3 * * *"]
 
 # Variables non sensibles. Les secrets (ENCRYPTION_KEY, GOOGLE_CLIENT_ID,
-# GOOGLE_CLIENT_SECRET) se définissent avec `wrangler secret put` ou dans le
+# GOOGLE_CLIENT_SECRET ; les deux derniers sont optionnels) se définissent avec `wrangler secret put` ou dans le
 # dashboard Cloudflare : jamais ici.
 [vars]
 # Origine publique de l'application (ex. https://panel.tondomaine.fr).

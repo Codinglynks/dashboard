@@ -12,6 +12,7 @@ const LOGIN_ERRORS: Record<string, string> = {
   access_denied: 'Connexion Google annulée.',
   invalid_state: 'La connexion Google a expiré, réessayez.',
   google_error: 'Erreur lors de la connexion Google, réessayez.',
+  google_disabled: "La connexion Google n'est pas configurée sur cette instance.",
   session_expired: 'Votre session a expiré, reconnectez-vous.',
 };
 
@@ -23,6 +24,7 @@ export function Login() {
   const [params] = useSearchParams();
   const [tab, setTab] = useState<Tab>('password');
   const [needsSetup, setNeedsSetup] = useState<boolean | null>(null);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [challenge, setChallenge] = useState<string | null>(null);
@@ -30,6 +32,10 @@ export function Login() {
   const { busy, error, run } = useAction();
 
   useEffect(() => {
+    api
+      .get<{ googleEnabled: boolean }>('/api/auth/config')
+      .then((r) => setGoogleEnabled(r.googleEnabled))
+      .catch(() => setGoogleEnabled(false));
     api
       .get<{ needsBootstrap: boolean }>('/api/auth/bootstrap')
       .then((r) => setNeedsSetup(r.needsBootstrap))
@@ -161,14 +167,18 @@ export function Login() {
 
           {tab === 'ecoledirecte' && <EdForm mode="login" onDone={() => void done()} />}
 
-          <div className="divider">ou</div>
-          <a
-            className="btn btn-subtle"
-            href="/api/auth/google/login"
-            style={{ textAlign: 'center', textDecoration: 'none' }}
-          >
-            Se connecter avec Google
-          </a>
+          {googleEnabled && (
+            <>
+              <div className="divider">ou</div>
+              <a
+                className="btn btn-subtle"
+                href="/api/auth/google/login"
+                style={{ textAlign: 'center', textDecoration: 'none' }}
+              >
+                Se connecter avec Google
+              </a>
+            </>
+          )}
         </div>
         <p className="empty">
           Accès sur invitation uniquement. <Link to="/setup">Première installation ?</Link>

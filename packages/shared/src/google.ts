@@ -30,6 +30,8 @@ export const googleConnectSchema = z.object({
 });
 
 export interface GoogleStatus {
+  /** Faux quand GOOGLE_CLIENT_ID/SECRET sont omis : l'intégration Google est ignorée. */
+  enabled: boolean;
   linked: boolean;
   email: string | null;
   features: Record<GoogleFeature, boolean>;

@@ -16,7 +16,7 @@ import {
 } from '../db/users';
 import { clearCookie, readCookie, writeCookie } from '../lib/cookies';
 import { encryptJson } from '../lib/crypto';
-import { getIp, parseJson } from '../lib/http';
+import { conflict, getIp, parseJson } from '../lib/http';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
 import { enforceRateLimit, POLICIES } from '../lib/ratelimit';
@@ -36,6 +36,7 @@ import {
   scopesFromResponse,
   type GoogleData,
 } from '../integrations/google/tokens';
+import { googleCreds } from '../lib/google-config';
 import { appOrigin } from '../lib/origin';
 import { consumeOAuthState, createOAuthState } from '../services/oauth-state';
 import type { AppEnv } from '../types';
@@ -47,6 +48,8 @@ const redirectUri = (c: Context<AppEnv>) => `${appOrigin(c)}/api/auth/google/cal
 export const googleAuthRoutes = new Hono<AppEnv>();
 
 googleAuthRoutes.get('/login', async (c) => {
+  const creds = googleCreds(c.env);
+  if (!creds) return c.redirect('/login?error=google_disabled');
   await enforceRateLimit(
     c.env.DB,
     `oauth:ip:${getIp(c)}`,
@@ -63,7 +66,7 @@ googleAuthRoutes.get('/login', async (c) => {
   writeCookie(c, 'oauth', binding, 600);
   return c.redirect(
     buildAuthUrl({
-      clientId: c.env.GOOGLE_CLIENT_ID,
+      clientId: creds.clientId,
       redirectUri: redirectUri(c),
       scopes: [...GOOGLE_SCOPES.login],
       state,
@@ -74,6 +77,8 @@ googleAuthRoutes.get('/login', async (c) => {
 });
 
 googleAuthRoutes.get('/callback', async (c) => {
+  const creds = googleCreds(c.env);
+  if (!creds) return c.redirect('/login?error=google_disabled');
   const binding = readCookie(c, 'oauth');
   clearCookie(c, 'oauth');
   const state = c.req.query('state');
@@ -97,12 +102,13 @@ googleAuthRoutes.get('/callback', async (c) => {
   let tokens;
   let claims;
   try {
-    tokens = await exchangeCode(
-      { clientId: c.env.GOOGLE_CLIENT_ID, clientSecret: c.env.GOOGLE_CLIENT_SECRET },
-      { code, verifier: st.verifier, redirectUri: redirectUri(c) },
-    );
+    tokens = await exchangeCode(creds, {
+      code,
+      verifier: st.verifier,
+      redirectUri: redirectUri(c),
+    });
     if (!tokens.id_token) throw new GoogleOAuthError('no_id_token', 400);
-    claims = decodeIdToken(tokens.id_token, c.env.GOOGLE_CLIENT_ID);
+    claims = decodeIdToken(tokens.id_token, creds.clientId);
   } catch (err) {
     const reason = err instanceof GoogleOAuthError ? err.code : 'google_error';
     if (st.purpose === 'login') logLoginFailure(c, 'google', reason);
@@ -205,9 +211,19 @@ export const googleRoutes = new Hono<AppEnv>();
 googleRoutes.use('*', requireAuth);
 
 googleRoutes.get('/status', async (c) => {
+  if (!googleCreds(c.env)) {
+    return c.json({
+      enabled: false,
+      linked: false,
+      email: null,
+      features: { calendar: false, gmail: false, gmail_send: false },
+      needsReauth: false,
+    } satisfies GoogleStatus);
+  }
   const identity = await getIdentity(c.env.DB, auth(c).userId, 'google');
   if (!identity) {
     return c.json({
+      enabled: true,
       linked: false,
       email: null,
       features: { calendar: false, gmail: false, gmail_send: false },
@@ -216,6 +232,7 @@ googleRoutes.get('/status', async (c) => {
   }
   const data = await readGoogleData(c.env, identity);
   return c.json({
+    enabled: true,
     linked: true,
     email: identity.label,
     features: featuresOf(data),
@@ -228,6 +245,8 @@ googleRoutes.get('/status', async (c) => {
  * (openid email profile) ; sinon autorisation incrémentale du scope de la fonctionnalité.
  */
 googleRoutes.post('/connect', async (c) => {
+  const creds = googleCreds(c.env);
+  if (!creds) throw conflict("L'intégration Google n'est pas configurée", 'google_disabled');
   const a = auth(c);
   await enforceRateLimit(c.env.DB, `oauth:user:${a.userId}`, 20, 600);
   const { feature } = await parseJson(c, googleConnectSchema);
@@ -250,7 +269,7 @@ googleRoutes.post('/connect', async (c) => {
           ? [...GOOGLE_SCOPES.gmail_send]
           : [];
   const url = buildAuthUrl({
-    clientId: c.env.GOOGLE_CLIENT_ID,
+    clientId: creds.clientId,
     redirectUri: redirectUri(c),
     scopes: [...GOOGLE_SCOPES.login, ...featureScopes],
     state,

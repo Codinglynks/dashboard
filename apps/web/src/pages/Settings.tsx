@@ -78,7 +78,14 @@ function GoogleSection() {
     <Card title="Connexions Google">
       {status.loading && !s && <Spinner />}
       <ErrorBox error={status.error} />
-      {s && (
+      {s && !s.enabled && (
+        <p className="empty">
+          L'intégration Google n'est pas configurée sur cette instance (GOOGLE_CLIENT_ID /
+          GOOGLE_CLIENT_SECRET omis) : elle est ignorée. Le reste de l'application fonctionne
+          normalement.
+        </p>
+      )}
+      {s && s.enabled && (
         <>
           {s.linked ? (
             <p className="empty">
@@ -244,6 +251,7 @@ function EdSection() {
 
 function LoginMethods() {
   const account = useLoad(() => api.get<AccountInfo>('/api/account'));
+  const config = useLoad(() => api.get<{ googleEnabled: boolean }>('/api/auth/config'));
   const { busy, error, run } = useAction();
   const [linkEd, setLinkEd] = useState(false);
   const a = account.data;
@@ -291,7 +299,7 @@ function LoginMethods() {
       </ul>
       <ErrorBox error={error} />
       <div className="btn-row">
-        {!has('google') && (
+        {!has('google') && config.data?.googleEnabled && (
           <Button
             busy={busy}
             onClick={() =>
