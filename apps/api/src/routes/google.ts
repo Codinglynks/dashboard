@@ -36,21 +36,10 @@ import {
   scopesFromResponse,
   type GoogleData,
 } from '../integrations/google/tokens';
+import { appOrigin } from '../lib/origin';
 import { consumeOAuthState, createOAuthState } from '../services/oauth-state';
 import type { AppEnv } from '../types';
 import { finishLogin, logLoginFailure } from './auth';
-
-/** Origine publique : APP_URL si défini, sinon origine de la requête (URLs de prévisualisation). */
-export function appOrigin(c: Context<AppEnv>): string {
-  if (c.env.APP_URL) {
-    try {
-      return new URL(c.env.APP_URL).origin;
-    } catch {
-      /* APP_URL invalide : repli sur la requête */
-    }
-  }
-  return new URL(c.req.url).origin;
-}
 
 const redirectUri = (c: Context<AppEnv>) => `${appOrigin(c)}/api/auth/google/callback`;
 

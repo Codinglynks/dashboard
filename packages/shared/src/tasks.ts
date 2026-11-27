@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { EdGradeInfo } from './ecoledirecte';
+import type { MailSummary } from './gmail';
 
 export const prioritySchema = z.enum(['low', 'normal', 'high', 'urgent']);
 export type Priority = z.infer<typeof prioritySchema>;
@@ -95,3 +97,36 @@ export const scheduleSchema = z.object({
 export const suggestQuerySchema = z.object({
   days: z.coerce.number().int().min(1).max(21).default(7),
 });
+
+// --- Tableau de bord --------------------------------------------------------------------------
+
+/** Une section du tableau de bord peut échouer sans faire échouer les autres. */
+export type Section<T> = { ok: true; data: T } | { ok: false; error: string };
+
+export interface TodayView {
+  date: string;
+  timezone: string;
+  integrations: {
+    calendar: boolean;
+    gmail: boolean;
+    googleNeedsReauth: boolean;
+    ecoledirecte: boolean;
+    ecoledirecteNeedsReauth: boolean;
+  };
+  events: Section<CalendarEvent[]>;
+  freeSlots: Section<Slot[]>;
+  tasks: Task[];
+  homework: Task[];
+  mails: Section<{ messages: MailSummary[]; unreadTotal: number | null }>;
+  grades: EdGradeInfo[];
+}
+
+export interface WeekView {
+  from: string;
+  to: string;
+  timezone: string;
+  days: string[];
+  events: Section<CalendarEvent[]>;
+  freeSlots: Section<Slot[]>;
+  scheduledTasks: Task[];
+}
