@@ -8,6 +8,7 @@ import { accountRoutes } from './routes/account';
 import { authRoutes } from './routes/auth';
 import { calendarRoutes, settingsRoutes } from './routes/calendar';
 import { taskRoutes } from './routes/tasks';
+import { gmailRoutes } from './routes/gmail';
 import { edAuthRoutes, edRoutes } from './routes/ecoledirecte';
 import { googleAuthRoutes, googleRoutes } from './routes/google';
 import { runScheduled } from './cron';
@@ -26,6 +27,7 @@ app.route('/api/auth/ecoledirecte', edAuthRoutes);
 app.route('/api/ecoledirecte', edRoutes);
 app.route('/api/account', accountRoutes);
 app.route('/api/tasks', taskRoutes);
+app.route('/api/gmail', gmailRoutes);
 app.route('/api/calendar', calendarRoutes);
 app.route('/api/settings', settingsRoutes);
 

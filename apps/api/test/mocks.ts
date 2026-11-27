@@ -334,3 +334,94 @@ export function compose(...handlers: MockHandler[]): MockHandler {
     return undefined;
   };
 }
+
+// --- Gmail ---------------------------------------------------------------------------------------
+
+export interface MockMail {
+  id: string;
+  from: string;
+  subject: string;
+  date: number; // ms
+  unread: boolean;
+  body: string;
+}
+
+export interface GmailMockState {
+  mails: MockMail[];
+  historyId: number;
+  /** Événements d'historique à renvoyer à la prochaine requête history.list. */
+  history: any[];
+  historyExpired: boolean;
+  sent: any[];
+}
+
+export function newGmailState(mails: MockMail[] = []): GmailMockState {
+  return { mails, historyId: 1000, history: [], historyExpired: false, sent: [] };
+}
+
+const b64u = (s: string) =>
+  btoa(String.fromCharCode(...new TextEncoder().encode(s)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+
+export function gmailHandler(state: GmailMockState): MockHandler {
+  const labels = (m: MockMail) => ['INBOX', ...(m.unread ? ['UNREAD'] : [])];
+  return (call) => {
+    if (call.url.origin !== 'https://gmail.googleapis.com') return undefined;
+    const p = call.url.pathname.replace('/gmail/v1/users/me', '');
+    if (p === '/profile') return json({ historyId: String(state.historyId) });
+    if (p === '/labels/INBOX') {
+      return json({ messagesUnread: state.mails.filter((m) => m.unread).length });
+    }
+    if (p === '/messages' && call.method === 'GET') {
+      return json({
+        messages: [...state.mails].sort((a, b) => b.date - a.date).map((m) => ({ id: m.id })),
+      });
+    }
+    if (p === '/history') {
+      if (state.historyExpired) return json({ error: { errors: [{ reason: 'notFound' }] } }, 404);
+      return json({ history: state.history, historyId: String(state.historyId) });
+    }
+    if (p === '/messages/send') {
+      state.sent.push(JSON.parse(call.body));
+      return json({ id: 'sent-1' });
+    }
+    const m = /^\/messages\/([^/]+)$/.exec(p);
+    if (m) {
+      const mail = state.mails.find((x) => x.id === m[1]);
+      if (!mail) return json({ error: { errors: [{ reason: 'notFound' }] } }, 404);
+      const format = call.url.searchParams.get('format');
+      const headers = [
+        { name: 'From', value: mail.from },
+        { name: 'Subject', value: mail.subject },
+        { name: 'To', value: 'moi@example.com' },
+      ];
+      if (format === 'full') {
+        return json({
+          id: mail.id,
+          threadId: `t-${mail.id}`,
+          labelIds: labels(mail),
+          internalDate: String(mail.date),
+          payload: {
+            mimeType: 'multipart/alternative',
+            headers,
+            parts: [
+              { mimeType: 'text/plain', body: { data: b64u(mail.body) } },
+              { mimeType: 'text/html', body: { data: b64u(`<p>${mail.body}</p>`) } },
+            ],
+          },
+        });
+      }
+      return json({
+        id: mail.id,
+        threadId: `t-${mail.id}`,
+        labelIds: labels(mail),
+        internalDate: String(mail.date),
+        // format=metadata : jamais de corps
+        payload: { headers: headers.slice(0, 2) },
+      });
+    }
+    return undefined;
+  };
+}

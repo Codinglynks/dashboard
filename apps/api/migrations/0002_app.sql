@@ -61,6 +61,8 @@ CREATE TABLE sync_state (
   last_status  TEXT CHECK (last_status IN ('ok', 'error')),
   last_error   TEXT,
   cursor       TEXT,
+  -- JSON non sensible (ex. nombre total de mails non lus)
+  meta         TEXT,
   PRIMARY KEY (user_id, kind)
 );
 

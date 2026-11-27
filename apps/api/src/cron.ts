@@ -1,9 +1,7 @@
 import type { Bindings } from './env';
 import { nowSec } from './lib/http';
 import { writeLog } from './lib/logger';
-
-/** Cron quotidien (cf. wrangler.toml) : purge des données périmées. */
-export const CLEANUP_CRON = '30 3 * * *';
+import { CRON_CLEANUP, CRON_ED, CRON_GMAIL, runEdSync, runGmailSync } from './services/cron-sync';
 
 export async function cleanup(env: Bindings): Promise<void> {
   const now = nowSec();
@@ -24,9 +22,17 @@ export async function cleanup(env: Bindings): Promise<void> {
 
 export async function runScheduled(controller: ScheduledController, env: Bindings): Promise<void> {
   try {
-    if (controller.cron === CLEANUP_CRON) {
-      await cleanup(env);
-      await writeLog(env.DB, { level: 'info', category: 'sync', event: 'cleanup_done' });
+    switch (controller.cron) {
+      case CRON_CLEANUP:
+        await cleanup(env);
+        await writeLog(env.DB, { level: 'info', category: 'sync', event: 'cleanup_done' });
+        break;
+      case CRON_GMAIL:
+        await runGmailSync(env);
+        break;
+      case CRON_ED:
+        await runEdSync(env);
+        break;
     }
   } catch (err) {
     await writeLog(env.DB, {
