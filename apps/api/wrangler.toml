@@ -14,8 +14,8 @@ enabled = true
 [[d1_databases]]
 binding = "DB"
 database_name = "panel-db"
-# À remplacer par l'ID retourné par `wrangler d1 create panel-db` (voir README).
-database_id = "00000000-0000-0000-0000-000000000000"
+# ID de la base D1 « panel-db » (créée via `wrangler d1 create panel-db`).
+database_id = "921debba-9adc-47c5-a583-23ab6958088f"
 migrations_dir = "migrations"
 
 # Cron Triggers (UTC) :
