@@ -8,6 +8,7 @@ import type {
   IdentityInfo,
 } from '@panel/shared';
 import { api } from '../api';
+import { EdBrowserPanel } from '../components/EdBrowserPanel';
 import { EdForm } from '../components/EdForm';
 import { SecuritySection } from '../components/Security';
 import { TimeRulesSection } from '../components/TimeRules';
@@ -153,6 +154,8 @@ function GoogleSection() {
 
 function EdSection() {
   const status = useLoad(() => api.get<EdStatus>('/api/ecoledirecte/status'));
+  const config = useLoad(() => api.get<{ edServerEnabled: boolean }>('/api/auth/config'));
+  const [serverMode, setServerMode] = useState(false);
   const [reconnect, setReconnect] = useState(false);
   const { busy, error, run } = useAction();
   const [msg, setMsg] = useState<string | null>(null);
@@ -164,12 +167,32 @@ function EdSection() {
       </Card>
     );
 
+  const serverAvailable = config.data?.edServerEnabled === true;
+  // Mode navigateur par défaut ; mode serveur seulement si un relais ED_API_BASE est configuré.
+  const useBrowser = s.mode === 'browser' || (s.mode === null && !(serverAvailable && serverMode));
+
+  if (useBrowser) {
+    return (
+      <Card title="École Directe">
+        {s.mode === null && serverAvailable && (
+          <Button small variant="ghost" onClick={() => setServerMode(true)}>
+            Utiliser plutôt le mode serveur (relais)
+          </Button>
+        )}
+        <EdBrowserPanel status={s} onChanged={() => void status.reload()} />
+      </Card>
+    );
+  }
+
   return (
     <Card title="École Directe">
       {!s.linked && (
         <>
+          <Button small variant="ghost" onClick={() => setServerMode(false)}>
+            Utiliser plutôt le mode navigateur
+          </Button>
           <p className="empty">
-            Rattachez votre compte pour importer devoirs et notes et pouvoir vous connecter avec.
+            Rattachez votre compte via le relais serveur pour importer devoirs et notes.
           </p>
           <EdForm mode="link" onDone={() => void status.reload()} />
         </>
@@ -253,7 +276,6 @@ function LoginMethods() {
   const account = useLoad(() => api.get<AccountInfo>('/api/account'));
   const config = useLoad(() => api.get<{ googleEnabled: boolean }>('/api/auth/config'));
   const { busy, error, run } = useAction();
-  const [linkEd, setLinkEd] = useState(false);
   const a = account.data;
   if (!a)
     return (
@@ -314,19 +336,11 @@ function LoginMethods() {
             Rattacher Google
           </Button>
         )}
-        {!has('ecoledirecte') && (
-          <Button onClick={() => setLinkEd(!linkEd)}>Rattacher École Directe</Button>
-        )}
       </div>
-      {linkEd && !has('ecoledirecte') && (
-        <EdForm
-          mode="link"
-          onDone={() => {
-            setLinkEd(false);
-            void account.reload();
-          }}
-        />
-      )}
+      <p className="empty">
+        École Directe se rattache dans la carte « École Directe » ci-dessous. Rattaché depuis le
+        navigateur, il sert à importer devoirs et notes mais pas à se connecter.
+      </p>
     </Card>
   );
 }

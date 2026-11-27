@@ -1,6 +1,14 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { edLoginSchema, edMfaSchema, edStudentSchema, type LoginResult } from '@panel/shared';
+import {
+  edBrowserLinkSchema,
+  edImportSchema,
+  edLoginSchema,
+  edMfaSchema,
+  edStudentSchema,
+  type EdBrowserContext,
+  type LoginResult,
+} from '@panel/shared';
 import {
   getIdentity,
   getIdentityBySubject,
@@ -27,6 +35,7 @@ import {
   EdSyncError,
   getEdStatus,
   listGrades,
+  persistEdImport,
   readEdData,
   saveEdData,
   syncEcoleDirecte,
@@ -265,6 +274,8 @@ edRoutes.post('/sync', async (c) => {
         not_linked: 'École Directe non rattaché',
         reauth_required: 'Session École Directe expirée : reconnectez-vous',
         student_required: 'Choisissez un élève',
+        browser_sync_required:
+          'Ce compte est synchronisé depuis votre navigateur (extension anti-CORS) : utilisez « Synchroniser » dans Réglages.',
         ed_error: 'École Directe est en erreur',
       };
       throw new HttpError(
@@ -280,3 +291,103 @@ edRoutes.post('/sync', async (c) => {
 edRoutes.get('/grades', async (c) =>
   c.json({ grades: await listGrades(c.env.DB, auth(c).userId) }),
 );
+
+// --- Mode navigateur ---------------------------------------------------------------------------
+//
+// École Directe bloque les IP Cloudflare : les appels partent alors du navigateur de l'utilisateur
+// (avec une extension anti-CORS pour api.ecoledirecte.com) et ne font que transmettre ici le résultat.
+// Le serveur ne peut PAS vérifier ces données : une identité « browser » sert uniquement à
+// importer les devoirs/notes de son propriétaire, jamais à se connecter (sujet `browser:<userId>`).
+
+edRoutes.get('/browser-context', async (c) => {
+  const a = auth(c);
+  const identity = await getIdentity(c.env.DB, a.userId, 'ecoledirecte');
+  if (!identity) {
+    return c.json({
+      linked: false,
+      mode: null,
+      displayName: null,
+      students: [],
+      selectedStudentId: null,
+      fa: null,
+    } satisfies EdBrowserContext);
+  }
+  const data = await readEdData(c.env, identity);
+  const browser = data.mode === 'browser';
+  return c.json({
+    linked: true,
+    mode: browser ? 'browser' : 'server',
+    displayName: data.displayName,
+    students: data.students,
+    selectedStudentId: data.selectedStudentId,
+    fa: browser ? (data.fa ?? null) : null,
+  } satisfies EdBrowserContext);
+});
+
+edRoutes.post('/link-browser', async (c) => {
+  const a = auth(c);
+  await enforceRateLimit(c.env.DB, `link:ed-browser:${a.userId}`, 20, 600);
+  const { account, fa } = await parseJson(c, edBrowserLinkSchema);
+  const existing = await getIdentity(c.env.DB, a.userId, 'ecoledirecte');
+  const previous = existing ? await readEdData(c.env, existing).catch(() => undefined) : undefined;
+  if (existing && previous?.mode !== 'browser') {
+    throw conflict(
+      'Un compte École Directe est déjà rattaché en mode serveur ; détachez-le d’abord',
+      'ed_account_mismatch',
+    );
+  }
+  if (previous && previous.accountId !== account.id) {
+    throw conflict(
+      'Un autre compte École Directe est déjà rattaché ; détachez-le d’abord',
+      'ed_account_mismatch',
+    );
+  }
+  const data = {
+    ...buildEdData({ ...account, identifiant: '' }, '', fa, previous),
+    mode: 'browser' as const,
+    token: '',
+  };
+  if (existing) await saveEdData(c.env, existing, data);
+  else {
+    await insertIdentityStatement(c.env.DB, {
+      userId: a.userId,
+      provider: 'ecoledirecte',
+      subject: `browser:${a.userId}`,
+      label: account.displayName,
+      dataEnc: await encryptJson(c.env.ENCRYPTION_KEY, data),
+    }).run();
+  }
+  logEvent(c, {
+    level: 'info',
+    category: 'auth',
+    event: existing ? 'ed_relinked' : 'ed_linked',
+    userId: a.userId,
+    method: 'ecoledirecte',
+    detail: { mode: 'browser' },
+  });
+  return c.json({ ok: true, selectedStudentId: data.selectedStudentId });
+});
+
+/** Import des devoirs/notes récupérés par le navigateur. Uniquement pour son propre compte. */
+edRoutes.post('/import', async (c) => {
+  const a = auth(c);
+  await enforceRateLimit(c.env.DB, `sync:ed:${a.userId}`, 30, 600);
+  const input = await parseJson(c, edImportSchema);
+  const identity = await getIdentity(c.env.DB, a.userId, 'ecoledirecte');
+  if (!identity) throw notFound('École Directe non rattaché');
+  const data = await readEdData(c.env, identity);
+  if (data.mode !== 'browser') {
+    throw conflict('Ce compte est synchronisé par le serveur', 'not_browser_mode');
+  }
+  if (data.selectedStudentId !== input.studentId) {
+    throw conflict('Élève différent de celui sélectionné', 'student_mismatch');
+  }
+  const result = await persistEdImport(
+    c.env,
+    a.userId,
+    input.studentId,
+    input.homework,
+    input.grades,
+  );
+  return c.json({ ok: true, ...result });
+});

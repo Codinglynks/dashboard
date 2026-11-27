@@ -42,7 +42,13 @@ import type { AppEnv } from '../types';
 export const authRoutes = new Hono<AppEnv>();
 
 /** Configuration publique : permet au frontend de masquer les intégrations non configurées. */
-authRoutes.get('/config', (c) => c.json({ googleEnabled: googleEnabled(c.env) }));
+authRoutes.get('/config', (c) =>
+  c.json({
+    googleEnabled: googleEnabled(c.env),
+    // Connexion par École Directe : uniquement possible via un relais serveur (ED_API_BASE).
+    edServerEnabled: Boolean(c.env.ED_API_BASE?.trim()),
+  }),
+);
 
 authRoutes.get('/csrf', (c) => c.json({ csrfToken: ensureCsrfToken(c) }));
 

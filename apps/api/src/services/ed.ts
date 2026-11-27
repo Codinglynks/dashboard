@@ -9,6 +9,8 @@ import {
   edFetchGrades,
   edFetchHomework,
   type EdAccount,
+  type EdGrade,
+  type EdHomework,
   type EdStudent,
   type FaToken,
 } from '../integrations/ecoledirecte';
@@ -28,6 +30,11 @@ export interface EdIdentityData {
   students: EdStudent[];
   selectedStudentId: number | null;
   needsReauth?: boolean;
+  /**
+   * `browser` : compte rattaché depuis le navigateur (identité NON vérifiée par le serveur, donc jamais
+   * utilisable pour se connecter). Pas de jeton ED côté serveur : le navigateur envoie les données.
+   */
+  mode?: 'browser';
 }
 
 export async function readEdData(env: Bindings, identity: IdentityRow): Promise<EdIdentityData> {
@@ -72,7 +79,8 @@ export function buildEdData(
 
 export class EdSyncError extends Error {
   constructor(
-    public code: 'not_linked' | 'reauth_required' | 'student_required' | 'ed_error',
+    public code:
+      'not_linked' | 'reauth_required' | 'student_required' | 'ed_error' | 'browser_sync_required',
     public detail?: string,
   ) {
     super(code);
@@ -87,83 +95,102 @@ export interface EdSyncResult {
 const MAX_GRADES = 80;
 
 /**
- * Synchronise devoirs (→ tâches dédoublonnées) et dernières notes d'un utilisateur.
- * Sans mot de passe stocké, la synchro tant que le jeton École Directe est valide ;
- * à son expiration l'utilisateur doit se reconnecter (statut `needsReauth`).
+ * Enregistre devoirs (→ tâches dédoublonnées) et notes d'un élève pour un utilisateur.
+ * Commun à la synchro serveur (relais) et à l'import envoyé par le navigateur.
+ */
+export async function persistEdImport(
+  env: Bindings,
+  userId: string,
+  studentId: number,
+  homework: EdHomework[],
+  grades: EdGrade[],
+): Promise<EdSyncResult> {
+  const settings = await getSettings(env.DB, userId);
+  const nowMs = Date.now();
+  const statements: D1PreparedStatement[] = homework.map((h) => {
+    const dueMs = zonedToUtcMs(h.dueDate, '23:59', settings.timezone);
+    return upsertImportedTaskStatement(env.DB, userId, 'ecoledirecte', {
+      sourceRef: `${studentId}:${h.id}`,
+      title: `${h.subject} — devoir pour le ${h.dueDate.split('-').reverse().slice(0, 2).join('/')}`,
+      description: h.content || null,
+      dueAt: new Date(dueMs).toISOString(),
+      priority: dueMs - nowMs < 2 * 86400_000 ? 'high' : 'normal',
+      done: h.done,
+    });
+  });
+  const updatedAt = new Date().toISOString();
+  for (const g of grades.slice(0, MAX_GRADES)) {
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO ed_grades (user_id, ref, student_id, subject, title, date, value, out_of, coef, class_avg, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (user_id, ref) DO UPDATE SET subject = excluded.subject, title = excluded.title,
+           date = excluded.date, value = excluded.value, out_of = excluded.out_of, coef = excluded.coef,
+           class_avg = excluded.class_avg, updated_at = excluded.updated_at`,
+      ).bind(
+        userId,
+        `${studentId}:${g.id}`,
+        String(studentId),
+        g.subject,
+        g.title,
+        g.date,
+        g.value,
+        g.outOf,
+        g.coef,
+        g.classAverage,
+        updatedAt,
+      ),
+    );
+  }
+  for (let i = 0; i < statements.length; i += 40) {
+    await env.DB.batch(statements.slice(i, i + 40));
+  }
+  await env.DB.prepare(
+    `DELETE FROM ed_grades WHERE user_id = ? AND ref NOT IN
+       (SELECT ref FROM ed_grades WHERE user_id = ? ORDER BY date DESC LIMIT ${MAX_GRADES})`,
+  )
+    .bind(userId, userId)
+    .run();
+  await setSyncState(env.DB, userId, 'ecoledirecte', { status: 'ok' });
+  await writeLog(env.DB, {
+    level: 'info',
+    category: 'sync',
+    event: 'ed_sync_ok',
+    userId,
+    method: 'ecoledirecte',
+    detail: { homework: homework.length, grades: grades.length },
+  });
+  return { homework: homework.length, grades: grades.length };
+}
+
+/**
+ * Synchro SERVEUR (nécessite un accès sortant à École Directe, donc un relais ED_API_BASE).
+ * Les comptes rattachés en mode navigateur sont synchronisés par le navigateur (voir import).
  */
 export async function syncEcoleDirecte(env: Bindings, userId: string): Promise<EdSyncResult> {
   const identity = await getIdentity(env.DB, userId, 'ecoledirecte');
   if (!identity) throw new EdSyncError('not_linked');
   const data = await readEdData(env, identity);
+  if (data.mode === 'browser') throw new EdSyncError('browser_sync_required');
   if (data.needsReauth) throw new EdSyncError('reauth_required');
   if (!data.selectedStudentId) throw new EdSyncError('student_required');
 
   try {
-    const settings = await getSettings(env.DB, userId);
     const hw = await edFetchHomework(data.token, data.selectedStudentId);
     const gr = await edFetchGrades(hw.token, data.selectedStudentId);
-    const nowMs = Date.now();
-
-    const statements: D1PreparedStatement[] = hw.homework.map((h) => {
-      const dueMs = zonedToUtcMs(h.dueDate, '23:59', settings.timezone);
-      return upsertImportedTaskStatement(env.DB, userId, 'ecoledirecte', {
-        sourceRef: `${data.selectedStudentId}:${h.id}`,
-        title: `${h.subject} — devoir pour le ${h.dueDate.split('-').reverse().slice(0, 2).join('/')}`,
-        description: h.content || null,
-        dueAt: new Date(dueMs).toISOString(),
-        priority: dueMs - nowMs < 2 * 86400_000 ? 'high' : 'normal',
-        done: h.done,
-      });
-    });
-    const updatedAt = new Date().toISOString();
-    for (const g of gr.grades.slice(0, MAX_GRADES)) {
-      statements.push(
-        env.DB.prepare(
-          `INSERT INTO ed_grades (user_id, ref, student_id, subject, title, date, value, out_of, coef, class_avg, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT (user_id, ref) DO UPDATE SET subject = excluded.subject, title = excluded.title,
-             date = excluded.date, value = excluded.value, out_of = excluded.out_of, coef = excluded.coef,
-             class_avg = excluded.class_avg, updated_at = excluded.updated_at`,
-        ).bind(
-          userId,
-          `${data.selectedStudentId}:${g.id}`,
-          String(data.selectedStudentId),
-          g.subject,
-          g.title,
-          g.date,
-          g.value,
-          g.outOf,
-          g.coef,
-          g.classAverage,
-          updatedAt,
-        ),
-      );
-    }
-    for (let i = 0; i < statements.length; i += 40) {
-      await env.DB.batch(statements.slice(i, i + 40));
-    }
-    await env.DB.prepare(
-      `DELETE FROM ed_grades WHERE user_id = ? AND ref NOT IN
-         (SELECT ref FROM ed_grades WHERE user_id = ? ORDER BY date DESC LIMIT ${MAX_GRADES})`,
-    )
-      .bind(userId, userId)
-      .run();
-
+    const result = await persistEdImport(
+      env,
+      userId,
+      data.selectedStudentId,
+      hw.homework,
+      gr.grades,
+    );
     await saveEdData(env, identity, {
       ...data,
       token: gr.token,
-      tokenAt: Math.floor(nowMs / 1000),
+      tokenAt: Math.floor(Date.now() / 1000),
     });
-    await setSyncState(env.DB, userId, 'ecoledirecte', { status: 'ok' });
-    await writeLog(env.DB, {
-      level: 'info',
-      category: 'sync',
-      event: 'ed_sync_ok',
-      userId,
-      method: 'ecoledirecte',
-      detail: { homework: hw.homework.length, grades: gr.grades.length },
-    });
-    return { homework: hw.homework.length, grades: gr.grades.length };
+    return result;
   } catch (err) {
     if (err instanceof EdError) {
       if (err.code === 'token_expired') {
@@ -201,6 +228,7 @@ export async function getEdStatus(env: Bindings, userId: string): Promise<EdStat
   if (!identity) {
     return {
       linked: false,
+      mode: null,
       displayName: null,
       students: [],
       selectedStudentId: null,
@@ -214,6 +242,7 @@ export async function getEdStatus(env: Bindings, userId: string): Promise<EdStat
   const sync = await getSyncState(env.DB, userId, 'ecoledirecte');
   return {
     linked: true,
+    mode: data.mode === 'browser' ? 'browser' : 'server',
     displayName: data.displayName,
     students: data.students,
     selectedStudentId: data.selectedStudentId,

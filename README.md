@@ -225,28 +225,43 @@ Commandes utiles : `pnpm run check` (format + lint + typecheck + tests), `pnpm t
 
 ---
 
-## École Directe bloqué (« HTTP 403 » / `ecoledirecte_blocked`)
+## École Directe : mode navigateur (par défaut)
 
-École Directe refuse fréquemment les requêtes issues des IP des datacenters, **Cloudflare Workers compris** : la
-liaison/connexion École Directe échoue alors avec un 403 (l'API et le protocole ont été vérifiés fonctionnels depuis une
-IP classique). Un Worker ne peut pas changer son IP de sortie ; la solution est un **petit relais HTTPS** hébergé
-ailleurs (VPS, box à domicile avec tunnel…) qui retransmet `/v3/*` vers `https://api.ecoledirecte.com/v3/*` :
+École Directe refuse les requêtes issues des IP des datacenters, **Cloudflare Workers compris** (HTTP 403). Panel
+contourne donc le blocage en faisant les appels **depuis votre navigateur** (votre IP) :
+
+1. Installez une extension **anti-CORS** (ex. « CORS Unblock », « Allow CORS ») et activez-la **uniquement pour
+   `api.ecoledirecte.com`** (l'API n'envoie pas d'en-têtes CORS pour notre domaine). Le CSP de l'app autorise déjà
+   `connect-src https://api.ecoledirecte.com`.
+2. Réglages → carte **École Directe** → saisissez identifiant/mot de passe (et répondez au QCM si demandé).
+   Le mot de passe va **directement du navigateur à École Directe** : il ne transite jamais par le serveur Panel et
+   n'est jamais enregistré. Le serveur ne reçoit que le résultat (compte, devoirs, notes), validé strictement (zod).
+3. La synchro s'exécute dans le navigateur : bouton « Synchroniser » (Réglages / Tâches) et automatiquement à
+   l'ouverture de l'application si la dernière date de plus de 30 min. Le jeton École Directe est gardé dans
+   `sessionStorage` (effacé à la fermeture de l'onglet) ; à son expiration, reconnectez-vous.
+
+Conséquences assumées :
+
+- **Pas de connexion à Panel via École Directe** en mode navigateur : le serveur ne peut pas vérifier un compte annoncé
+  par le navigateur (sinon n'importe qui pourrait usurper un identifiant). L'identité est enregistrée sous le sujet
+  `browser:<id utilisateur>` et ne sert qu'à l'import ; la connexion se fait par mot de passe (+ TOTP) ou Google.
+- Le **cron École Directe ne synchronise pas** ces comptes (rien n'est stocké côté serveur pour appeler École Directe).
+
+_Option « relais serveur »_ (pour la connexion par École Directe et la synchro par cron) : hébergez un petit relais
+HTTPS sur une IP « normale » qui retransmet `/v3/*` vers `https://api.ecoledirecte.com/v3/*`, puis définissez
+`ED_API_BASE=https://relais.exemple.fr/v3` sur le Worker `panel-api` (onglet École Directe de la page de connexion
+et mode serveur alors disponibles). Exemple Caddy :
 
 ```
-# Caddyfile — relais minimal (à protéger : IP autorisée, secret d'URL ou Cloudflare Access service token)
 relais.exemple.fr {
   handle_path /v3/* {
     rewrite * /v3{path}
-    reverse_proxy https://api.ecoledirecte.com {
-      header_up Host api.ecoledirecte.com
-    }
+    reverse_proxy https://api.ecoledirecte.com { header_up Host api.ecoledirecte.com }
   }
 }
 ```
 
-Puis définissez la variable `ED_API_BASE=https://relais.exemple.fr/v3` sur le Worker `panel-api`. Le relais voit les
-identifiants École Directe en transit : n'utilisez qu'une machine de confiance. Sans cette variable, le code appelle
-directement `https://api.ecoledirecte.com/v3`.
+Le relais voit les identifiants École Directe en transit : machine de confiance uniquement, accès protégé.
 
 ## Sécurité — ce qui est en place
 
@@ -269,10 +284,10 @@ directement `https://api.ecoledirecte.com/v3`.
 
 ## Limites connues
 
-- **École Directe** : API privée non officielle, susceptible de changer sans préavis. Tout le code est dans
-  `apps/api/src/integrations/ecoledirecte.ts` (constante `ED_API_VERSION`, encodage du mot de passe, codes d'erreur
-  à ajuster au besoin). Le comportement réel n'a pas pu être testé sans identifiants : il est validé uniquement contre
-  des mocks. École Directe peut aussi refuser les IP des datacenters Cloudflare.
+- **École Directe** : API privée non officielle, susceptible de changer sans préavis. Le protocole (chemins, parsing)
+  est dans `packages/shared/src/ed-protocol.ts` (constante `ED_API_VERSION`), partagé entre le client navigateur
+  (`apps/web/src/ed/`) et l'intégration serveur (`apps/api/src/integrations/ecoledirecte.ts`). Le comportement réel n'a pas pu être testé sans identifiants : il est validé uniquement contre
+  des mocks (le protocole a été vérifié à la main depuis une IP hors Cloudflare avec de faux identifiants).
 - **Sans mot de passe stocké**, la synchro École Directe ne fonctionne que tant que le jeton École Directe est valide ;
   à son expiration l'app l'indique (« Reconnecter ») et le cron arrête d'essayer. Un QCM est redemandé à chaque connexion
   (hors reconnexion depuis Réglages, qui réutilise le jeton « appareil de confiance »).

@@ -25,6 +25,7 @@ export function Login() {
   const [tab, setTab] = useState<Tab>('password');
   const [needsSetup, setNeedsSetup] = useState<boolean | null>(null);
   const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [edEnabled, setEdEnabled] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [challenge, setChallenge] = useState<string | null>(null);
@@ -33,9 +34,12 @@ export function Login() {
 
   useEffect(() => {
     api
-      .get<{ googleEnabled: boolean }>('/api/auth/config')
-      .then((r) => setGoogleEnabled(r.googleEnabled))
-      .catch(() => setGoogleEnabled(false));
+      .get<{ googleEnabled: boolean; edServerEnabled: boolean }>('/api/auth/config')
+      .then((r) => {
+        setGoogleEnabled(r.googleEnabled);
+        setEdEnabled(r.edServerEnabled);
+      })
+      .catch(() => undefined);
     api
       .get<{ needsBootstrap: boolean }>('/api/auth/bootstrap')
       .then((r) => setNeedsSetup(r.needsBootstrap))
@@ -73,13 +77,15 @@ export function Login() {
             >
               Identifiant
             </button>
-            <button
-              role="tab"
-              aria-selected={tab === 'ecoledirecte'}
-              onClick={() => setTab('ecoledirecte')}
-            >
-              École Directe
-            </button>
+            {edEnabled && (
+              <button
+                role="tab"
+                aria-selected={tab === 'ecoledirecte'}
+                onClick={() => setTab('ecoledirecte')}
+              >
+                École Directe
+              </button>
+            )}
           </div>
 
           {tab === 'password' && !challenge && (
