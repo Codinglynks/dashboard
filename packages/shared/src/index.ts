@@ -3,6 +3,7 @@ export * from './google';
 export * from './ecoledirecte';
 export * from './tasks';
 export * from './gmail';
+export * from './admin';
 
 export interface ApiErrorBody {
   error: { code: string; message: string; issues?: { path: string; message: string }[] };

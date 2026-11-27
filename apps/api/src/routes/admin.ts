@@ -1,0 +1,358 @@
+import { Hono } from 'hono';
+import type { Context } from 'hono';
+import {
+  inviteSchema,
+  logQuerySchema,
+  roleChangeSchema,
+  type AdminInvitation,
+  type AdminUser,
+  type AuditEntryDto,
+  type LinkResponse,
+  type LogEntryDto,
+  type Provider,
+  type Role,
+  type SyncStatusDto,
+} from '@panel/shared';
+import { getUser, listIdentities } from '../db/users';
+import { conflict, getIp, nowIso, notFound, parseJson, validate } from '../lib/http';
+import { requireAdmin, auth } from '../lib/middleware';
+import { appOrigin } from '../lib/origin';
+import { revokeUserSessions } from '../lib/sessions';
+import { createInvitation } from '../services/invitations';
+import type { AppEnv } from '../types';
+
+/**
+ * Administration : gestion des comptes, invitations, logs techniques, audit.
+ * L'admin ne voit JAMAIS le contenu des données utilisateur (tâches, mails, agenda, notes) :
+ * aucun endpoint ci-dessous ne lit ces tables. Seules des métadonnées de compte sont exposées.
+ */
+export const adminRoutes = new Hono<AppEnv>();
+adminRoutes.use('*', requireAdmin);
+
+type Ctx = Context<AppEnv>;
+
+async function audit(
+  c: Ctx,
+  action: string,
+  targetUserId: string | null,
+  detail?: Record<string, unknown>,
+): Promise<void> {
+  await c.env.DB.prepare(
+    'INSERT INTO audit_log (created_at, actor_id, action, target_user_id, detail, ip) VALUES (?, ?, ?, ?, ?, ?)',
+  )
+    .bind(
+      nowIso(),
+      auth(c).userId,
+      action,
+      targetUserId,
+      detail ? JSON.stringify(detail) : null,
+      getIp(c),
+    )
+    .run();
+}
+
+async function activeAdminCount(db: D1Database, excludingUserId?: string): Promise<number> {
+  const row = await db
+    .prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1 AND id != ?")
+    .bind(excludingUserId ?? '')
+    .first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
+// --- Comptes ---------------------------------------------------------------------------------
+
+adminRoutes.get('/users', async (c) => {
+  const users = await c.env.DB.prepare(
+    'SELECT id, display_name, role, active, created_at FROM users ORDER BY created_at',
+  ).all<{ id: string; display_name: string; role: Role; active: number; created_at: string }>();
+  // Colonnes d'identité NON sensibles uniquement (jamais data_enc).
+  const identities = await c.env.DB.prepare(
+    'SELECT id, user_id, provider, label, created_at FROM identities ORDER BY created_at',
+  ).all<{
+    id: string;
+    user_id: string;
+    provider: Provider;
+    label: string | null;
+    created_at: string;
+  }>();
+  const out: AdminUser[] = users.results.map((u) => ({
+    id: u.id,
+    displayName: u.display_name,
+    role: u.role,
+    active: u.active === 1,
+    createdAt: u.created_at,
+    identities: identities.results
+      .filter((i) => i.user_id === u.id)
+      .map((i) => ({ id: i.id, provider: i.provider, label: i.label, createdAt: i.created_at })),
+  }));
+  return c.json({ users: out });
+});
+
+async function targetUser(c: Ctx) {
+  const user = await getUser(c.env.DB, c.req.param('id') ?? '');
+  if (!user) throw notFound('Utilisateur introuvable');
+  return user;
+}
+
+adminRoutes.post('/users/:id/deactivate', async (c) => {
+  const user = await targetUser(c);
+  if (user.id === auth(c).userId)
+    throw conflict('Vous ne pouvez pas vous désactiver vous-même', 'self_action');
+  if (
+    user.role === 'admin' &&
+    user.active === 1 &&
+    (await activeAdminCount(c.env.DB, user.id)) === 0
+  ) {
+    throw conflict('Impossible de désactiver le dernier administrateur actif', 'last_admin');
+  }
+  await c.env.DB.prepare('UPDATE users SET active = 0, updated_at = ? WHERE id = ?')
+    .bind(nowIso(), user.id)
+    .run();
+  await revokeUserSessions(c.env.DB, user.id);
+  await audit(c, 'user_deactivated', user.id);
+  return c.json({ ok: true });
+});
+
+adminRoutes.post('/users/:id/reactivate', async (c) => {
+  const user = await targetUser(c);
+  await c.env.DB.prepare('UPDATE users SET active = 1, updated_at = ? WHERE id = ?')
+    .bind(nowIso(), user.id)
+    .run();
+  await audit(c, 'user_reactivated', user.id);
+  return c.json({ ok: true });
+});
+
+adminRoutes.patch('/users/:id/role', async (c) => {
+  const user = await targetUser(c);
+  const { role } = await parseJson(c, roleChangeSchema);
+  if (user.role === role) return c.json({ ok: true });
+  if (user.role === 'admin' && (await activeAdminCount(c.env.DB, user.id)) === 0) {
+    throw conflict('Impossible de retirer le rôle du dernier administrateur actif', 'last_admin');
+  }
+  await c.env.DB.prepare('UPDATE users SET role = ?, updated_at = ? WHERE id = ?')
+    .bind(role, nowIso(), user.id)
+    .run();
+  // Les sessions en cours relisent le rôle à chaque requête (jointure users) : effet immédiat.
+  await audit(c, 'role_changed', user.id, { from: user.role, to: role });
+  return c.json({ ok: true });
+});
+
+/**
+ * Réinitialisation de mot de passe : l'admin ne choisit ni ne voit aucun mot de passe.
+ * Il obtient un lien à usage unique (24 h) à transmettre à la personne.
+ */
+adminRoutes.post('/users/:id/reset-password', async (c) => {
+  const user = await targetUser(c);
+  const inv = await createInvitation(c.env, {
+    kind: 'reset',
+    createdBy: auth(c).userId,
+    targetUserId: user.id,
+  });
+  await audit(c, 'password_reset_issued', user.id);
+  return c.json({
+    url: `${appOrigin(c)}/invite/${inv.token}`,
+    expiresAt: new Date(inv.expiresAtTs * 1000).toISOString(),
+  } satisfies LinkResponse);
+});
+
+adminRoutes.delete('/users/:id/identities/:identityId', async (c) => {
+  const user = await targetUser(c);
+  const identities = await listIdentities(c.env.DB, user.id);
+  const identity = identities.find((i) => i.id === c.req.param('identityId'));
+  if (!identity) throw notFound('Identité introuvable');
+  if (identities.length <= 1) {
+    throw conflict(
+      "Impossible de délier la dernière méthode de connexion de l'utilisateur",
+      'last_identity',
+    );
+  }
+  await c.env.DB.prepare('DELETE FROM identities WHERE id = ?').bind(identity.id).run();
+  await revokeUserSessions(c.env.DB, user.id);
+  await audit(c, 'identity_unlinked', user.id, { provider: identity.provider });
+  return c.json({ ok: true });
+});
+
+// --- Invitations -----------------------------------------------------------------------------
+
+adminRoutes.post('/invitations', async (c) => {
+  const input = await parseJson(c, inviteSchema);
+  const inv = await createInvitation(c.env, {
+    kind: 'invite',
+    createdBy: auth(c).userId,
+    role: input.role,
+    note: input.note ?? null,
+    ttlSec: input.ttlHours * 3600,
+  });
+  await audit(c, 'invitation_created', null, { role: input.role });
+  return c.json(
+    {
+      url: `${appOrigin(c)}/invite/${inv.token}`,
+      expiresAt: new Date(inv.expiresAtTs * 1000).toISOString(),
+    } satisfies LinkResponse,
+    201,
+  );
+});
+
+adminRoutes.get('/invitations', async (c) => {
+  const rows = await c.env.DB.prepare(
+    `SELECT i.id, i.kind, i.role, i.note, i.created_at_ts, i.expires_at_ts, u.display_name AS target_name
+       FROM invitations i LEFT JOIN users u ON u.id = i.target_user_id
+      WHERE i.used_at_ts IS NULL AND i.expires_at_ts > ?
+      ORDER BY i.created_at_ts DESC`,
+  )
+    .bind(Math.floor(Date.now() / 1000))
+    .all<{
+      id: string;
+      kind: 'invite' | 'reset';
+      role: Role;
+      note: string | null;
+      created_at_ts: number;
+      expires_at_ts: number;
+      target_name: string | null;
+    }>();
+  const out: AdminInvitation[] = rows.results.map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    role: r.role,
+    note: r.note,
+    targetUserName: r.target_name,
+    createdAt: new Date(r.created_at_ts * 1000).toISOString(),
+    expiresAt: new Date(r.expires_at_ts * 1000).toISOString(),
+  }));
+  return c.json({ invitations: out });
+});
+
+adminRoutes.delete('/invitations/:id', async (c) => {
+  const res = await c.env.DB.prepare('DELETE FROM invitations WHERE id = ? AND used_at_ts IS NULL')
+    .bind(c.req.param('id'))
+    .run();
+  if ((res.meta.changes ?? 0) === 0) throw notFound('Invitation introuvable');
+  await audit(c, 'invitation_revoked', null);
+  return c.json({ ok: true });
+});
+
+// --- Logs techniques -------------------------------------------------------------------------
+
+function parseDetail(raw: string | null): unknown {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+adminRoutes.get('/logs', async (c) => {
+  const q = validate(logQuerySchema, c.req.query());
+  const where: string[] = [];
+  const binds: unknown[] = [];
+  const add = (clause: string, value: unknown) => {
+    where.push(clause);
+    binds.push(value);
+  };
+  if (q.category) add('l.category = ?', q.category);
+  if (q.level) add('l.level = ?', q.level);
+  if (q.event) add('l.event = ?', q.event);
+  if (q.method) add('l.method = ?', q.method);
+  if (q.userId) add('l.user_id = ?', q.userId);
+  if (q.from) add('l.created_at >= ?', new Date(q.from).toISOString());
+  if (q.to) add('l.created_at <= ?', new Date(q.to).toISOString());
+  if (q.before) add('l.id < ?', q.before);
+  const rows = await c.env.DB.prepare(
+    `SELECT l.*, u.display_name AS user_name FROM logs l LEFT JOIN users u ON u.id = l.user_id
+      ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+      ORDER BY l.id DESC LIMIT ?`,
+  )
+    .bind(...binds, q.limit)
+    .all<{
+      id: number;
+      created_at: string;
+      level: LogEntryDto['level'];
+      category: LogEntryDto['category'];
+      event: string;
+      user_id: string | null;
+      user_name: string | null;
+      method: string | null;
+      ip: string | null;
+      detail: string | null;
+    }>();
+  const logs: LogEntryDto[] = rows.results.map((r) => ({
+    id: r.id,
+    createdAt: r.created_at,
+    level: r.level,
+    category: r.category,
+    event: r.event,
+    userId: r.user_id,
+    userName: r.user_name,
+    method: r.method,
+    ip: r.ip,
+    detail: parseDetail(r.detail),
+  }));
+  return c.json({ logs, nextBefore: logs.length === q.limit ? (logs.at(-1)?.id ?? null) : null });
+});
+
+adminRoutes.get('/audit', async (c) => {
+  const before = Number(c.req.query('before')) || null;
+  const limit = Math.min(Number(c.req.query('limit')) || 50, 200);
+  const rows = await c.env.DB.prepare(
+    `SELECT a.*, actor.display_name AS actor_name, target.display_name AS target_name
+       FROM audit_log a
+       LEFT JOIN users actor ON actor.id = a.actor_id
+       LEFT JOIN users target ON target.id = a.target_user_id
+      ${before ? 'WHERE a.id < ?' : ''}
+      ORDER BY a.id DESC LIMIT ?`,
+  )
+    .bind(...(before ? [before, limit] : [limit]))
+    .all<{
+      id: number;
+      created_at: string;
+      actor_id: string | null;
+      actor_name: string | null;
+      action: string;
+      target_user_id: string | null;
+      target_name: string | null;
+      detail: string | null;
+      ip: string | null;
+    }>();
+  const entries: AuditEntryDto[] = rows.results.map((r) => ({
+    id: r.id,
+    createdAt: r.created_at,
+    actorId: r.actor_id,
+    actorName: r.actor_name,
+    action: r.action,
+    targetUserId: r.target_user_id,
+    targetUserName: r.target_name,
+    detail: parseDetail(r.detail),
+    ip: r.ip,
+  }));
+  return c.json({
+    entries,
+    nextBefore: entries.length === limit ? (entries.at(-1)?.id ?? null) : null,
+  });
+});
+
+/** État de santé des synchros par utilisateur (aucun contenu, seulement statut et dernière erreur). */
+adminRoutes.get('/sync-status', async (c) => {
+  const rows = await c.env.DB.prepare(
+    `SELECT s.user_id, u.display_name, s.kind, s.last_sync_at, s.last_status, s.last_error
+       FROM sync_state s JOIN users u ON u.id = s.user_id
+      WHERE s.last_error IS NULL OR s.last_error != 'not_enabled'
+      ORDER BY (s.last_status = 'error') DESC, s.last_sync_at DESC`,
+  ).all<{
+    user_id: string;
+    display_name: string;
+    kind: 'ecoledirecte' | 'gmail';
+    last_sync_at: string | null;
+    last_status: 'ok' | 'error' | null;
+    last_error: string | null;
+  }>();
+  const out: SyncStatusDto[] = rows.results.map((r) => ({
+    userId: r.user_id,
+    userName: r.display_name,
+    kind: r.kind,
+    lastSyncAt: r.last_sync_at,
+    lastStatus: r.last_status,
+    lastError: r.last_error,
+  }));
+  return c.json({ sync: out });
+});
