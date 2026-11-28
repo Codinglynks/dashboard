@@ -28,7 +28,10 @@ import { capitalizeFirstLetter } from "../../../utils/utils";
 import TextInput from "../../generic/UserInputs/TextInput";
 
 
-export default function Messaging({ isLoggedIn, activeAccount, fetchMessages, fetchMessageContent, fetchMessageMarkAsUnread, renameFolder, deleteFolder, createFolder, archiveMessage, unarchiveMessage, moveMessage, deleteMessage }) {
+// Panel : dossier « Gmail » ajouté à la liste des dossiers (`gmailFolderLink`) ; quand il est ouvert
+// (`source === "gmail"`), la vue Gmail du panel (`gmailView`) remplace les fenêtres École Directe. Sans École
+// Directe rattaché (`edEnabled`), aucun message École Directe n'est chargé.
+export default function Messaging({ isLoggedIn, activeAccount, fetchMessages, fetchMessageContent, fetchMessageMarkAsUnread, renameFolder, deleteFolder, createFolder, archiveMessage, unarchiveMessage, moveMessage, deleteMessage, edEnabled = true, source = "ecoledirecte", gmailFolderLink = null, gmailView = null }) {
     // States
     const navigate = useNavigate();
     const location = useLocation();
@@ -60,12 +63,12 @@ export default function Messaging({ isLoggedIn, activeAccount, fetchMessages, fe
 
     // behavior
     useEffect(() => {
-        document.title = "Messagerie • Panel";
-    }, []);
+        document.title = source === "gmail" ? "Gmail • Panel" : "Messagerie • Panel";
+    }, [source]);
 
     useEffect(() => {
         const controller = new AbortController();
-        if (isLoggedIn) {
+        if (isLoggedIn && edEnabled && source !== "gmail") {
             if (folders === undefined || !folders.find((folder) => folder.id === selectedFolder)?.fetchInitiated) {
                 fetchMessages(selectedFolder, controller);
             }
@@ -74,9 +77,13 @@ export default function Messaging({ isLoggedIn, activeAccount, fetchMessages, fe
         return () => {
             controller.abort();
         }
-    }, [isLoggedIn, activeAccount, selectedFolder, messages.get(), folders]);
+    }, [isLoggedIn, activeAccount, selectedFolder, messages.get(), folders, edEnabled, source]);
 
     useEffect(() => {
+        // Panel : le hash appartient à la vue Gmail quand elle est affichée.
+        if (source === "gmail" || !edEnabled) {
+            return;
+        }
         if (messages.get() === undefined) {
             return;
         }
@@ -104,6 +111,9 @@ export default function Messaging({ isLoggedIn, activeAccount, fetchMessages, fe
     }, [location, selectedMessage, messages.get()]);
 
     useEffect(() => {
+        if (source === "gmail" || !edEnabled) {
+            return;
+        }
         if (oldSelectedMessage.current !== selectedMessage) {
             return;
         }
@@ -235,6 +245,10 @@ export default function Messaging({ isLoggedIn, activeAccount, fetchMessages, fe
     }, [selectedFolder]);
 
     // JSX
+    if (source === "gmail" || !edEnabled) {
+        return gmailView;
+    }
+
     return (
         <div id="messaging">
             <WindowsContainer name="timetable" allowWindowsManagement={!isEditingFolder}>
@@ -286,6 +300,7 @@ export default function Messaging({ isLoggedIn, activeAccount, fetchMessages, fe
                                                     }
                                                 } className="folder-button create-folder"><NewFolderIcon className="folder-icon-tooltip" />Créer un dossier</button>
                                             </li>
+                                            {gmailFolderLink && <li className="folder-button-container">{gmailFolderLink}</li>}
                                         </ul>
                                     </TooltipContent>
                                 </Tooltip>
