@@ -12,6 +12,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@blockshub/blocksdirecte": "0.0.10-alpha",
     "@panel/shared": "workspace:*",
     "corsfix": "^2.1.0",
     "react": "^19.1.0",
