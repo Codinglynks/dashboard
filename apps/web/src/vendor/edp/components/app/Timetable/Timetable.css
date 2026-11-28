@@ -1209,3 +1209,118 @@
         transition: none;
     }
 }
+
+/* Panel : couches du panel superposées aux cours (agenda Google, créneaux libres, tâches planifiées). */
+.timetable-overlay {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 8px;
+    border-radius: 10px;
+    overflow: hidden;
+    font: inherit;
+    text-align: left;
+    color: rgb(var(--text-color-main));
+    border: none;
+}
+
+button.timetable-overlay {
+    cursor: pointer;
+}
+
+.timetable-overlay.event {
+    z-index: 2;
+    left: 18%;
+    background-color: rgba(var(--background-color-header), .85);
+    color: #fff;
+    box-shadow: var(--box-shadow-element);
+}
+
+.timetable-overlay.task {
+    z-index: 3;
+    left: 30%;
+    background-color: rgb(var(--background-color-warning-1));
+    color: rgb(var(--text-color-main-reverse));
+    box-shadow: var(--box-shadow-element);
+}
+
+.timetable-overlay.slot {
+    z-index: 0;
+    background: repeating-linear-gradient(135deg, rgba(var(--background-color-success), .22) 0 8px, rgba(var(--background-color-success), .12) 8px 16px);
+    border: 1px dashed rgba(var(--border-color-success), .8);
+}
+
+.timetable-overlay:is(:hover, :focus-visible) {
+    filter: brightness(1.08);
+    outline: none;
+}
+
+.timetable-overlay:focus-visible {
+    outline: 2px solid rgb(var(--text-color-main));
+}
+
+.timetable-overlay .overlay-title {
+    font-weight: var(--font-weight-semi-bold);
+    font-size: var(--font-size-14);
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.timetable-overlay .overlay-time {
+    font-size: var(--font-size-12);
+    opacity: .85;
+}
+
+.timetable-overlay.compact {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding-block: 2px;
+}
+
+.timetable-overlay.compact .overlay-time {
+    display: none;
+}
+
+.timetable-layer-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.timetable-layer-toggles button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid rgb(var(--background-color-3));
+    background-color: transparent;
+    color: rgb(var(--text-color-alt));
+    font: inherit;
+    font-size: var(--font-size-14);
+    cursor: pointer;
+    transition: .15s;
+}
+
+.timetable-layer-toggles button[aria-pressed="true"] {
+    background-color: rgb(var(--background-color-2));
+    color: rgb(var(--text-color-main));
+}
+
+.timetable-layer-toggles .layer-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+
+.layer-swatch.courses { background-color: rgb(var(--text-color-alt)); }
+.layer-swatch.event { background-color: rgb(var(--background-color-header)); }
+.layer-swatch.task { background-color: rgb(var(--background-color-warning-1)); }
+.layer-swatch.slot { background-color: rgb(var(--background-color-success)); }

@@ -237,6 +237,26 @@ function CourseCard({ course, gridStart, gridEnd, onSelect, isStreamerModeEnable
     );
 }
 
+// Panel : élément d'une couche du panel (événement Google Calendar, créneau libre, tâche planifiée), positionné
+// comme les cours d'EDP dans la colonne du jour.
+function OverlayCard({ item, gridStart, gridEnd, onSelect }) {
+    const startMinutes = minutesSinceMidnight(item.start);
+    const endMinutes = isSameDay(item.start, item.end) ? minutesSinceMidnight(item.end) : 24 * 60;
+    const visibleStart = Math.max(startMinutes, gridStart);
+    const visibleEnd = Math.min(endMinutes, gridEnd);
+    if (visibleStart >= visibleEnd) return null;
+    const top = ((visibleStart - gridStart) / 60) * HOUR_HEIGHT;
+    const height = Math.max(((visibleEnd - visibleStart) / 60) * HOUR_HEIGHT - 5, 26);
+    const label = `${item.title}, de ${format(item.start, "HH:mm")} à ${format(item.end, "HH:mm")}`;
+    const content = <>
+        <span className="overlay-title">{item.title}</span>
+        <span className="overlay-time">{format(item.start, "HH:mm")}–{format(item.end, "HH:mm")}</span>
+    </>;
+    return onSelect && item.kind !== "slot"
+        ? <button type="button" className={`timetable-overlay ${item.kind}${height < 44 ? " compact" : ""}`} style={{ top, height }} onClick={() => onSelect(item)} aria-label={label}>{content}</button>
+        : <div className={`timetable-overlay ${item.kind}${height < 44 ? " compact" : ""}`} style={{ top, height }} aria-label={label} role="note">{content}</div>;
+}
+
 function CourseworkFiles({ files }) {
     if (!files?.length) return null;
 
@@ -329,7 +349,10 @@ function CourseworkPanel({ activeAccount, course, coursework, onRetry, isStreame
     );
 }
 
-export default function Timetable({ isLoggedIn, activeAccount, fetchTimetable, fetchCoursework }) {
+// Panel : couches supplémentaires (`overlayItems` : agenda Google, créneaux libres, tâches planifiées) et leurs
+// boutons (`layerControls`) ; `onPeriodChange` signale la semaine affichée ; sans École Directe (`edEnabled`),
+// aucun cours n'est chargé.
+export default function Timetable({ isLoggedIn, activeAccount, fetchTimetable, fetchCoursework, edEnabled = true, overlayItems = [], layerControls = null, onPeriodChange, onOverlaySelect, title = "Emploi du temps" }) {
     const today = useMemo(() => new Date(), []);
     const currentDayStart = useMemo(() => startOfDay(today), [today]);
     const currentWeekStart = useMemo(() => startOfWeek(today, { weekStartsOn: 1 }), [today]);
@@ -387,7 +410,11 @@ export default function Timetable({ isLoggedIn, activeAccount, fetchTimetable, f
         () => periodCourses.filter((course) => showCancelled || !course.isCancelled),
         [periodCourses, showCancelled],
     );
-    const gridRange = useMemo(() => getGridRange(displayedCourses), [displayedCourses]);
+    const visibleOverlay = useMemo(
+        () => overlayItems.filter((item) => visibleDays.some((day) => isSameDay(item.start, day))),
+        [overlayItems, visibleDays],
+    );
+    const gridRange = useMemo(() => getGridRange([...displayedCourses, ...visibleOverlay]), [displayedCourses, visibleOverlay]);
     const gridHeight = ((gridRange.end - gridRange.start) / 60) * HOUR_HEIGHT;
     const timeMarkers = useMemo(
         () => Array.from(
@@ -416,7 +443,7 @@ export default function Timetable({ isLoggedIn, activeAccount, fetchTimetable, f
     useEffect(() => () => courseworkController.current?.abort(), []);
 
     useEffect(() => {
-        document.title = "Emploi du temps • Panel";
+        document.title = `${title} • Panel`;
         const interval = window.setInterval(() => setNow(new Date()), 60_000);
         return () => window.clearInterval(interval);
     }, []);
@@ -430,6 +457,13 @@ export default function Timetable({ isLoggedIn, activeAccount, fetchTimetable, f
         //     setLoading(false);
         //     return undefined;
         // }
+
+        if (!edEnabled) {
+            setCourses([]);
+            setLoading(false);
+            setError("");
+            return undefined;
+        }
 
         const cached = cache.current.get(periodKey);
         if (cached) {
@@ -474,7 +508,11 @@ export default function Timetable({ isLoggedIn, activeAccount, fetchTimetable, f
             });
 
         return () => controller.abort();
-    }, [activeAccount, fetchEnd, fetchStart, isLoggedIn, periodKey, refreshRequest]);
+    }, [activeAccount, fetchEnd, fetchStart, isLoggedIn, periodKey, refreshRequest, edEnabled]);
+
+    useEffect(() => {
+        onPeriodChange?.(fetchStart, fetchEnd);
+    }, [fetchStart.getTime(), fetchEnd.getTime()]);
 
     const totalMinutes = periodCourses.reduce((total, course) => (
         course.isCancelled ? total : total + Math.round((course.end - course.start) / 60_000)
@@ -577,7 +615,7 @@ export default function Timetable({ isLoggedIn, activeAccount, fetchTimetable, f
                     <WindowsLayout direction="row" ultimateContainer={true}>
                         <Window allowFullscreen={true} className="timetable-window">
                             <WindowHeader>
-                                <h2>Emploi du temps</h2>
+                                <h2>{title}</h2>
                             </WindowHeader>
                             <WindowContent>
                                 <section className={`timetable-content ${refreshing ? "refreshing" : ""}`} aria-busy={loading || refreshing}>
@@ -620,11 +658,12 @@ export default function Timetable({ isLoggedIn, activeAccount, fetchTimetable, f
                                                     </dl>
                                                 </div>
                                             </details> */}
-                                            <label className="cancelled-toggle">
+                                            {layerControls}
+                                            {edEnabled && <label className="cancelled-toggle">
                                                 <input type="checkbox" checked={showCancelled} onChange={(event) => setShowCancelled(event.target.checked)} aria-label="Afficher les cours annulés" />
                                                 <span aria-hidden="true" />
                                                 <span className="cancelled-toggle-label">Cours annulés</span>
-                                            </label>
+                                            </label>}
                                             <div className="timetable-output-actions">
                                                 <button type="button" onClick={() => exportCalendar(displayedCourses, periodStart)}>Exporter .ics</button>
                                                 <button type="button" onClick={() => window.print()}>Imprimer</button>
@@ -695,6 +734,7 @@ export default function Timetable({ isLoggedIn, activeAccount, fetchTimetable, f
                                                             const showNow = isSameDay(day, now) && nowMinutes >= gridRange.start && nowMinutes <= gridRange.end;
                                                             return (
                                                                 <div className={`day-column${isSameDay(day, today) ? " today" : ""}`} key={dateKey(day)}>
+                                                                    {visibleOverlay.filter((item) => isSameDay(item.start, day)).map((item) => <OverlayCard item={item} gridStart={gridRange.start} gridEnd={gridRange.end} onSelect={onOverlaySelect} key={`${item.kind}-${item.id}`} />)}
                                                                     {dayCourses.map((course) => <CourseCard course={course} gridStart={gridRange.start} gridEnd={gridRange.end} onSelect={openCourse} key={course.id} isStreamerModeEnabled={settings.get("isStreamerModeEnabled")} />)}
                                                                     {showNow && (
                                                                         <span className="current-time-line" style={{ top: ((nowMinutes - gridRange.start) / 60) * HOUR_HEIGHT }} aria-label={`Heure actuelle : ${format(now, "HH:mm")}`}>
