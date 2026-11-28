@@ -112,6 +112,11 @@ li#grades.header-button-container { order: 2; }
 li#homeworks.header-button-container { order: 3; }
 li#timetable.header-button-container { order: 4; }
 li#messaging.header-button-container { order: 5; }
+/* Panel : entrées propres au panel */
+li#tasks.header-button-container { order: 6; }
+li#agenda.header-button-container { order: 7; }
+li#gmail.header-button-container { order: 8; }
+li#admin.header-button-container { order: 9; }
 
 
 /* - - - account-selection - - - */

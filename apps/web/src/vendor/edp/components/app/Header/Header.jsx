@@ -171,7 +171,7 @@ export default function Header({ accountsList, setActiveAccount, activeAccount, 
             notifications: notifications?.messaging || 0,
             isNew: false
         }
-    ];
+    ].concat(extraNavigationButtons);
     // Behavior
 
 
@@ -184,7 +184,7 @@ export default function Header({ accountsList, setActiveAccount, activeAccount, 
                 </ul>
             )}
             {!isFullScreen && <div className={`header-container${isStandaloneApp ? " standalone" : ""}`}>
-                <header className="header-menu">
+                <header className={`header-menu${headerNavigationButtons.filter((button) => button.enabled).length > 5 ? " crowded" : ""}`}>
                     <div className="header-logo-container">
                         <Link to="dashboard" tabIndex="-1" ref={headerLogoRef} >
                             <PanelLogo id="header-logo" />

@@ -414,7 +414,15 @@ export function EdpProvider({
         }
         return;
       }
-      const day = await guard(() => edData.homeworkDay(date));
+      // Le Notebook d'EDP appelle aussi la fonction sans date sélectionnée (hash vide) : rien à charger.
+      const iso =
+        date instanceof Date
+          ? Number.isNaN(date.getTime())
+            ? ''
+            : localIsoDate(date)
+          : String(date ?? '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+      const day = await guard(() => edData.homeworkDay(iso));
       if (day) {
         changeUserData('sortedHomeworks', {
           ...((getUserData('sortedHomeworks') as object) ?? {}),

@@ -139,3 +139,52 @@
         height: 45px;
     }
 }
+
+/* Panel : header « chargé » (entrées Tâches, Agenda, Gmail, Admin en plus de celles d'EDP). */
+.header-menu.crowded .header-button svg,
+.header-menu.crowded .header-button .icon-container {
+    width: 48px;
+    height: 48px;
+    flex-basis: 48px;
+}
+
+.header-menu.crowded .header-button .notifications {
+    left: 32px;
+}
+
+@media only screen and (min-width: 870px) {
+    .header-menu.crowded .header-button .header-button-title {
+        max-width: 100%;
+        padding-inline: 2px;
+        white-space: normal;
+        font-size: var(--font-size-13);
+        line-height: 1.15;
+        min-height: 2.3em;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+    }
+}
+
+@media only screen and (max-width: 869px) {
+    .header-menu.crowded .header-button-container {
+        min-width: 0;
+    }
+
+    .header-menu.crowded .header-button .header-button-title {
+        display: none;
+    }
+}
+
+@media only screen and (max-width: 450px) {
+    .header-menu.crowded .header-button svg,
+    .header-menu.crowded .header-button .icon-container {
+        width: 34px;
+        height: 34px;
+        flex-basis: 34px;
+    }
+
+    .header-menu.crowded .header-button .notifications {
+        left: 22px;
+    }
+}

@@ -1699,5 +1699,6 @@ createServer(async (req, res) => {
     }
     return;
   }
+  console.warn(`[mock] route inconnue : ${req.method} ${url.pathname}`);
   err(res, 404, 'not_found', 'Introuvable');
 }).listen(PORT, () => console.info(`API factice sur http://localhost:${PORT}`));

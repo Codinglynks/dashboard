@@ -1,3 +1,248 @@
+/**
+ * Accueil : tableau de bord d'EDP (dernières notes, devoirs surveillés, cahier de texte) et, dans la colonne
+ * de droite, les fenêtres du panel : agenda du jour, créneaux libres, tâches prioritaires, mails non lus
+ * (`/api/dashboard/today`).
+ */
+import type { ComponentType } from 'react';
+import { useNavigate } from 'react-router-dom';
+import type { CalendarEvent, MailSummary, Section, Slot, Task, TodayView } from '@panel/shared';
+import { api } from '../../api';
+import { useEdp } from '../../edp/EdpProvider';
+import { Window, WindowContent, WindowHeader } from '../../edp/components';
+import VDashboard from '../../vendor/edp/components/app/Dashboard/Dashboard';
+import {
+  durationMinutes,
+  fmtDayShort,
+  fmtDuration,
+  fmtTime,
+  PRIORITY_LABEL,
+  relativeDue,
+} from '../../format';
+import { useIntegrations } from '../AppShell';
+import { PanelEmpty, PanelError, PanelLoading, PanelNotice, useLoad } from '../ui';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const Dashboard = VDashboard as ComponentType<any>;
+
+const SECTION_ERRORS: Record<string, string> = {
+  google_disabled: 'Google n’est pas configuré sur cette instance.',
+  google_not_connected: 'Connectez Google Calendar dans les paramètres pour afficher votre agenda.',
+  google_reauth_required: 'La connexion Google a expiré : reconnectez-la dans les paramètres.',
+  google_error: 'Google est momentanément indisponible.',
+};
+
+function SectionError({ section }: { section: Section<unknown> }) {
+  if (section.ok) return null;
+  return (
+    <p className="panel-muted">{SECTION_ERRORS[section.error] ?? 'Indisponible pour le moment.'}</p>
+  );
+}
+
+function AgendaWindow({ today, tz }: { today: TodayView | undefined; tz: string }) {
+  const navigate = useNavigate();
+  const events: CalendarEvent[] = today?.events.ok ? today.events.data : [];
+  return (
+    <Window className="panel-window panel-agenda-window">
+      <WindowHeader onClick={() => navigate('../agenda')}>
+        <h2>Agenda du jour</h2>
+      </WindowHeader>
+      <WindowContent>
+        {!today ? (
+          <PanelLoading />
+        ) : !today.events.ok ? (
+          <SectionError section={today.events} />
+        ) : events.length === 0 ? (
+          <PanelEmpty>Rien de prévu aujourd’hui dans votre agenda.</PanelEmpty>
+        ) : (
+          <ul className="panel-list">
+            {events.map((e) => (
+              <li key={e.id} className={`panel-list-item${e.taskId ? ' is-task' : ''}`}>
+                <span className="panel-list-time">
+                  {e.allDay ? 'Journée' : `${fmtTime(e.start, tz)} – ${fmtTime(e.end, tz)}`}
+                </span>
+                <span className="panel-list-title">{e.title}</span>
+                {e.location && <span className="panel-list-meta">{e.location}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </WindowContent>
+    </Window>
+  );
+}
+
+function SlotsWindow({ today, tz }: { today: TodayView | undefined; tz: string }) {
+  const navigate = useNavigate();
+  const slots: Slot[] = today?.freeSlots.ok ? today.freeSlots.data : [];
+  return (
+    <Window className="panel-window panel-slots-window">
+      <WindowHeader onClick={() => navigate('../agenda')}>
+        <h2>Créneaux libres</h2>
+      </WindowHeader>
+      <WindowContent>
+        {!today ? (
+          <PanelLoading />
+        ) : !today.freeSlots.ok ? (
+          <SectionError section={today.freeSlots} />
+        ) : slots.length === 0 ? (
+          <PanelEmpty>Aucun créneau libre aujourd’hui.</PanelEmpty>
+        ) : (
+          <ul className="panel-chips">
+            {slots.map((s) => (
+              <li key={s.start} className="panel-chip">
+                <strong>
+                  {fmtTime(s.start, tz)} – {fmtTime(s.end, tz)}
+                </strong>
+                <span>{fmtDuration(durationMinutes(s.start, s.end))}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </WindowContent>
+    </Window>
+  );
+}
+
+function TasksWindow({ today, tz }: { today: TodayView | undefined; tz: string }) {
+  const navigate = useNavigate();
+  const tasks: Task[] = (today?.tasks ?? []).slice(0, 6);
+  return (
+    <Window className="panel-window panel-tasks-window">
+      <WindowHeader onClick={() => navigate('../tasks')}>
+        <h2>Tâches prioritaires</h2>
+      </WindowHeader>
+      <WindowContent>
+        {!today ? (
+          <PanelLoading />
+        ) : tasks.length === 0 ? (
+          <PanelEmpty>Aucune tâche en cours.</PanelEmpty>
+        ) : (
+          <ul className="panel-list">
+            {tasks.map((t) => {
+              const due = relativeDue(t.dueAt, tz);
+              return (
+                <li key={t.id} className="panel-list-item">
+                  <span className={`panel-priority panel-priority-${t.priority}`}>
+                    {PRIORITY_LABEL[t.priority]}
+                  </span>
+                  <span className="panel-list-title">{t.title}</span>
+                  <span className={`panel-list-meta${due?.overdue ? ' is-overdue' : ''}`}>
+                    {[
+                      due?.label,
+                      t.estimatedMinutes ? fmtDuration(t.estimatedMinutes) : null,
+                      t.scheduledStart
+                        ? `planifiée ${fmtDayShort(t.scheduledStart, tz)} ${fmtTime(t.scheduledStart, tz)}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' • ')}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </WindowContent>
+    </Window>
+  );
+}
+
+function MailWindow({ today, tz }: { today: TodayView | undefined; tz: string }) {
+  const navigate = useNavigate();
+  const mails: MailSummary[] = today?.mails.ok ? today.mails.data.messages.slice(0, 5) : [];
+  const unread = today?.mails.ok ? today.mails.data.unreadTotal : null;
+  return (
+    <Window className="panel-window panel-mail-window">
+      <WindowHeader onClick={() => navigate('../gmail')}>
+        <h2>Mails non lus{unread ? ` (${unread})` : ''}</h2>
+      </WindowHeader>
+      <WindowContent>
+        {!today ? (
+          <PanelLoading />
+        ) : !today.mails.ok ? (
+          <SectionError section={today.mails} />
+        ) : mails.length === 0 ? (
+          <PanelEmpty>Aucun mail non lu.</PanelEmpty>
+        ) : (
+          <ul className="panel-list">
+            {mails.map((m) => (
+              <li key={m.id} className="panel-list-item is-clickable">
+                <button
+                  type="button"
+                  className="panel-list-button"
+                  onClick={() => navigate(`../gmail#${m.id}`)}
+                >
+                  <span className="panel-list-title">{m.subject || '(sans objet)'}</span>
+                  <span className="panel-list-meta">
+                    {m.fromName || m.fromAddr}
+                    {m.date ? ` • ${fmtTime(m.date, tz)}` : ''}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </WindowContent>
+    </Window>
+  );
+}
+
 export function DashboardPage() {
-  return <div id="dashboard">Dashboard</div>;
+  const edp = useEdp();
+  const { ed, google, config } = useIntegrations();
+  const today = useLoad(() => api.get<TodayView>('/api/dashboard/today'));
+  const tz = today.data?.timezone ?? 'Europe/Paris';
+  const edEnabled = Boolean(ed?.linked);
+  const googleEnabled = Boolean(google?.enabled);
+
+  const panelWindows = (
+    <>
+      {today.error ? (
+        <Window className="panel-window">
+          <WindowContent>
+            <PanelError error={today.error} onRetry={() => void today.reload()} />
+          </WindowContent>
+        </Window>
+      ) : null}
+      {googleEnabled && <AgendaWindow today={today.data} tz={tz} />}
+      <SlotsWindow today={today.data} tz={tz} />
+      <TasksWindow today={today.data} tz={tz} />
+      {googleEnabled && <MailWindow today={today.data} tz={tz} />}
+    </>
+  );
+
+  const edPlaceholder = (
+    <Window className="panel-window panel-ed-placeholder" growthFactor={2.5}>
+      <WindowHeader>
+        <h2>École Directe</h2>
+      </WindowHeader>
+      <WindowContent>
+        <PanelNotice
+          title="École Directe n’est pas rattaché"
+          to="../settings#connexions"
+          linkLabel={config.edServerEnabled ? 'Rattacher École Directe' : 'Voir les paramètres'}
+        >
+          {config.edServerEnabled
+            ? 'Rattachez votre compte École Directe pour afficher vos notes, le cahier de texte et l’emploi du temps.'
+            : 'Le relais École Directe n’est pas configuré sur cette instance : les notes et devoirs ne sont pas disponibles.'}
+        </PanelNotice>
+      </WindowContent>
+    </Window>
+  );
+
+  return (
+    <Dashboard
+      fetchUserGrades={edp.fetchUserGrades}
+      grades={edp.grades}
+      fetchHomeworks={edp.fetchHomeworks}
+      activeAccount={edp.activeAccount}
+      isLoggedIn={edp.isLoggedIn}
+      useUserData={edp.useUserData}
+      sortGrades={edp.sortGrades}
+      isTabletLayout={edp.isTabletLayout}
+      edEnabled={edEnabled}
+      panelWindows={panelWindows}
+      edPlaceholder={edPlaceholder}
+    />
+  );
 }
