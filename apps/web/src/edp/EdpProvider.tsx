@@ -21,6 +21,8 @@ import { AppContext as EdpAppContext } from '../vendor/edp/App';
 import { createGradesStore } from '../vendor/edp/gradesStore';
 import { createSorters, mapTimetableCoursework } from '../vendor/edp/sorters';
 import { getCurrentSchoolYear } from '../vendor/edp/utils/date';
+import { normalizeLiveGrades, periodsOf, toEdRawWithPeriods } from './adapter';
+import type { EdPeriodInfo } from './adapter';
 import { edData, edDownload, edTimetable, isReauthError, localIsoDate } from './data';
 import type { EdMessageFolderType, EdpAccount, Raw } from './data';
 
@@ -391,16 +393,36 @@ export function EdpProvider({
     [onReauthRequired],
   );
 
+  /** Dernières périodes connues (chargement en direct), pour le repli sur les notes synchronisées. */
+  const periodsRef = useRef<EdPeriodInfo[]>([]);
+
   const fetchUserGrades = useCallback(async () => {
     const idx = accountRef.current;
-    const raw = await guard(() => edData.grades());
-    if (!raw) return;
+    let raw: unknown;
+    try {
+      const live = normalizeLiveGrades(await edData.grades());
+      periodsRef.current = periodsOf(live);
+      raw = live;
+      setLastError(null);
+    } catch (err) {
+      if (isReauthError(err)) {
+        setIsLoggedIn(false);
+        onReauthRequired();
+        setLastError(err);
+        return;
+      }
+      // École Directe injoignable (relais, panne) : notes enregistrées par la dernière synchronisation.
+      const stored = await guard(() => edData.storedGrades());
+      if (!stored) return;
+      raw = toEdRawWithPeriods(stored, periodsRef.current);
+      setLastError(err);
+    }
     setGrades((old) => {
       const next = [...old];
       next[idx] = raw;
       return next;
     });
-  }, [guard]);
+  }, [guard, onReauthRequired]);
 
   const fetchHomeworks = useCallback(
     async (_controller?: AbortController, date: Date | 'incoming' = 'incoming') => {
