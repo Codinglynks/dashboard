@@ -1,6 +1,31 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import {
+  currentSchoolYear,
+  edCoursesQuerySchema,
+  edDateParamSchema,
+  edDocumentsQuerySchema,
+  edFileIdSchema,
+  edFileQuerySchema,
+  edFileTypeSchema,
+  edFolderIdSchema,
+  edFolderSchema,
+  edHomeworkDoneSchema,
+  edMessageIdSchema,
+  edMessageIdsSchema,
+  edMessageMoveSchema,
+  edMessageQuerySchema,
+  edMessagesQuerySchema,
+  pickEdCourses,
+  pickEdDocuments,
+  pickEdGrades,
+  pickEdHomeworkDay,
+  pickEdHomeworkList,
+  pickEdMessage,
+  pickEdMessages,
+  pickEdSchoolLife,
+  pickEdTimeline,
+  pickKeys,
   edLoginSchema,
   edMfaSchema,
   edStudentSchema,
@@ -18,7 +43,23 @@ import {
 import {
   EdError,
   edAnswerQcm,
+  edCreateFolder,
+  edDeleteFolder,
+  edDownload,
+  edGetCourses,
+  edGetDocuments,
+  edGetGradesRaw,
+  edGetHomeworkDay,
+  edGetHomeworkList,
+  edGetMessage,
+  edGetMessages,
   edGetQcm,
+  edGetSchoolLife,
+  edGetTimeline,
+  edMessagesAction,
+  edMessagesOwner,
+  edRenameFolder,
+  edSetHomeworkDone,
   edFetchTimetable,
   edLogin,
   getEdProtocol,
@@ -369,4 +410,330 @@ edRoutes.get('/timetable', async (c) => {
     }
     throw err;
   }
+});
+
+// --- Données École Directe pour l'interface (reprise d'Ecole Directe Plus) ---------------------------
+//
+// Un endpoint par fonctionnalité : le navigateur n'appelle jamais École Directe et ne choisit jamais
+// l'URL appelée. Le jeton reste chiffré en base ; il est renouvelé à chaque réponse. Le compte et l'élève
+// sont ceux de l'identité de la session (isolation par user_id).
+
+/** Limite par utilisateur (lecture de l'interface) et pour les téléchargements. */
+const ED_API_LIMIT = { limit: 300, windowSec: 600 };
+const ED_DOWNLOAD_LIMIT = { limit: 60, windowSec: 600 };
+
+interface EdSession {
+  token: string;
+  studentId: number;
+  accountType: string;
+  accountId: number;
+  /** Propriétaire de la messagerie (`eleves/{id}` ou `familles/{id}`). */
+  owner: string;
+  userId: string;
+}
+
+function reauthRequired(): HttpError {
+  return new HttpError(409, 'reauth_required', 'Session École Directe expirée : reconnectez-vous');
+}
+
+/**
+ * Exécute un appel École Directe pour l'utilisateur de la session : vérifie le rattachement, applique
+ * le rate limiting, enregistre le jeton renouvelé et traduit les erreurs (jeton expiré → 409).
+ */
+async function withEd<T>(
+  c: Ctx,
+  run: (s: EdSession) => Promise<{ data: T; token: string }>,
+  limit: { limit: number; windowSec: number } = ED_API_LIMIT,
+): Promise<T> {
+  const a = auth(c);
+  await enforceRateLimit(
+    c.env.DB,
+    `ed:${limit === ED_API_LIMIT ? 'api' : 'dl'}:${a.userId}`,
+    limit.limit,
+    limit.windowSec,
+  );
+  const identity = await getIdentity(c.env.DB, a.userId, 'ecoledirecte');
+  if (!identity) throw notFound('École Directe non rattaché', 'ed_not_linked');
+  const data = await readEdData(c.env, identity);
+  if (data.needsReauth) throw reauthRequired();
+  if (!data.selectedStudentId) throw new HttpError(409, 'student_required', 'Choisissez un élève');
+  const session: EdSession = {
+    token: data.token,
+    studentId: data.selectedStudentId,
+    accountType: data.accountType,
+    accountId: data.accountId,
+    owner: edMessagesOwner(data.accountType, data.accountId, data.selectedStudentId),
+    userId: a.userId,
+  };
+  try {
+    const result = await run(session);
+    if (result.token !== data.token) {
+      await saveEdData(c.env, identity, {
+        ...data,
+        token: result.token,
+        tokenAt: Math.floor(Date.now() / 1000),
+      });
+    }
+    return result.data;
+  } catch (err) {
+    if (err instanceof EdError && err.code === 'token_expired') {
+      await saveEdData(c.env, identity, { ...data, needsReauth: true });
+      logEvent(c, {
+        level: 'warn',
+        category: 'sync',
+        event: 'ed_token_expired',
+        userId: a.userId,
+        method: 'ecoledirecte',
+      });
+      throw reauthRequired();
+    }
+    if (err instanceof EdError) {
+      logEvent(c, {
+        level: 'warn',
+        category: 'sync',
+        event: 'ed_data_failed',
+        userId: a.userId,
+        method: 'ecoledirecte',
+        detail: { reason: err.code, edCode: err.edCode, path: new URL(c.req.url).pathname },
+      });
+      if (err.code === 'relay' || err.code === 'blocked' || err.code === 'unavailable')
+        throw mapEdError(c, err, 'link');
+      throw new HttpError(502, 'ecoledirecte_error', 'École Directe est en erreur');
+    }
+    throw err;
+  }
+}
+
+function query<T>(c: Ctx, schema: { safeParse: (v: unknown) => { success: boolean; data?: T } }) {
+  const parsed = schema.safeParse(c.req.query());
+  if (!parsed.success) throw badRequest('Paramètres invalides', 'invalid_query');
+  return parsed.data as T;
+}
+
+const yearOrCurrent = (year: string) => year || currentSchoolYear();
+
+/** Fil d'actualité (notifications du header). */
+edRoutes.get('/timeline', async (c) =>
+  c.json({
+    timeline: await withEd(c, async (s) => {
+      const r = await edGetTimeline(s.token, s.studentId);
+      return { data: pickEdTimeline(r.data), token: r.token };
+    }),
+  }),
+);
+
+/** Notes en direct : périodes, notes et paramétrage (format de notes.awp, filtré). */
+edRoutes.get('/notes', async (c) => {
+  const { year } = query(c, edDocumentsQuerySchema);
+  return c.json(
+    await withEd(c, async (s) => {
+      const r = await edGetGradesRaw(s.token, s.studentId, year);
+      return { data: pickEdGrades(r.data), token: r.token };
+    }),
+  );
+});
+
+/** Devoirs à venir (liste par date, format de cahierdetexte.awp). */
+edRoutes.get('/homework', async (c) =>
+  c.json({
+    days: await withEd(c, async (s) => {
+      const r = await edGetHomeworkList(s.token, s.studentId);
+      return { data: pickEdHomeworkList(r.data), token: r.token };
+    }),
+  }),
+);
+
+/** Détail d'un jour du cahier de texte (devoirs, contenus de séance, documents). */
+edRoutes.get('/homework/:date', async (c) => {
+  const date = edDateParamSchema.safeParse(c.req.param('date'));
+  if (!date.success) throw badRequest('Date invalide', 'invalid_date');
+  return c.json(
+    await withEd(c, async (s) => {
+      const r = await edGetHomeworkDay(s.token, s.studentId, date.data);
+      return { data: pickEdHomeworkDay(r.data, date.data), token: r.token };
+    }),
+  );
+});
+
+/** Marque des devoirs comme faits / à faire, sur École Directe et dans les tâches importées. */
+edRoutes.put('/homework/done', async (c) => {
+  const { done, notDone } = await parseJson(c, edHomeworkDoneSchema);
+  const studentId = await withEd(c, async (s) => {
+    const r = await edSetHomeworkDone(s.token, s.studentId, done, notDone);
+    return { data: s.studentId, token: r.token };
+  });
+  const userId = auth(c).userId;
+  const now = new Date().toISOString();
+  const statements = [
+    ...done.map((id) =>
+      c.env.DB.prepare(
+        `UPDATE tasks SET status = 'done', completed_at = COALESCE(completed_at, ?), updated_at = ?
+         WHERE user_id = ? AND source = 'ecoledirecte' AND source_ref = ?`,
+      ).bind(now, now, userId, `${studentId}:${id}`),
+    ),
+    ...notDone.map((id) =>
+      c.env.DB.prepare(
+        `UPDATE tasks SET status = 'todo', completed_at = NULL, updated_at = ?
+         WHERE user_id = ? AND source = 'ecoledirecte' AND source_ref = ? AND status = 'done'`,
+      ).bind(now, userId, `${studentId}:${id}`),
+    ),
+  ];
+  if (statements.length) await c.env.DB.batch(statements);
+  return c.json({ ok: true });
+});
+
+/** Cours au format École Directe (emploi du temps d'EDP), 14 jours au plus. */
+edRoutes.get('/timetable/courses', async (c) => {
+  const q = query(c, edCoursesQuerySchema);
+  const span = (Date.parse(q.end) - Date.parse(q.start)) / 86400_000;
+  if (!(span >= 0 && span < MAX_TIMETABLE_DAYS)) {
+    throw badRequest('Période trop longue (14 jours maximum)', 'invalid_range');
+  }
+  return c.json({
+    courses: await withEd(c, async (s) => {
+      const r = await edGetCourses(s.token, s.studentId, q.start, q.end);
+      return { data: pickEdCourses(r.data), token: r.token };
+    }),
+  });
+});
+
+/** Liste des messages d'un dossier (réception, envoyés, archivés, brouillons) et des classeurs. */
+edRoutes.get('/messages', async (c) => {
+  const q = query(c, edMessagesQuerySchema);
+  return c.json(
+    await withEd(c, async (s) => {
+      const r = await edGetMessages(s.token, s.owner, q.folder, q.classeur, yearOrCurrent(q.year));
+      return { data: pickEdMessages(r.data), token: r.token };
+    }),
+  );
+});
+
+/** Contenu d'un message (HTML en base64, assaini par le frontend avec DOMPurify). */
+edRoutes.get('/messages/:id', async (c) => {
+  const id = edMessageIdSchema.safeParse(c.req.param('id'));
+  if (!id.success) throw badRequest('Message invalide', 'invalid_message');
+  const q = query(c, edMessageQuerySchema);
+  return c.json(
+    await withEd(c, async (s) => {
+      const r = await edGetMessage(s.token, s.owner, id.data, q.mode, yearOrCurrent(q.year));
+      return { data: pickEdMessage(r.data), token: r.token };
+    }),
+  );
+});
+
+function messageAction(name: 'marquerCommeNonLu' | 'archiver' | 'desarchiver' | 'supprimer') {
+  return async (c: Ctx) => {
+    const { ids } = await parseJson(c, edMessageIdsSchema);
+    await withEd(c, async (s) => {
+      const r = await edMessagesAction(s.token, s.owner, currentSchoolYear(), {
+        action: name,
+        ids,
+      });
+      return { data: null, token: r.token };
+    });
+    return c.json({ ok: true });
+  };
+}
+
+edRoutes.post('/messages/unread', messageAction('marquerCommeNonLu'));
+edRoutes.post('/messages/archive', messageAction('archiver'));
+edRoutes.post('/messages/unarchive', messageAction('desarchiver'));
+edRoutes.post('/messages/delete', messageAction('supprimer'));
+edRoutes.post('/messages/move', async (c) => {
+  const { ids, folderId } = await parseJson(c, edMessageMoveSchema);
+  await withEd(c, async (s) => {
+    const r = await edMessagesAction(s.token, s.owner, currentSchoolYear(), {
+      action: 'deplacer',
+      ids,
+      idClasseur: folderId,
+    });
+    return { data: null, token: r.token };
+  });
+  return c.json({ ok: true });
+});
+
+/** Classeurs (dossiers) de la messagerie. */
+edRoutes.post('/folders', async (c) => {
+  const { name } = await parseJson(c, edFolderSchema);
+  const created = await withEd(c, async (s) => {
+    const r = await edCreateFolder(s.token, name);
+    return { data: pickKeys(r.data, ['id', 'libelle']), token: r.token };
+  });
+  return c.json({ folder: created });
+});
+
+edRoutes.patch('/folders/:id', async (c) => {
+  const id = edFolderIdSchema.safeParse(c.req.param('id'));
+  if (!id.success) throw badRequest('Dossier invalide', 'invalid_folder');
+  const { name } = await parseJson(c, edFolderSchema);
+  await withEd(c, async (s) => {
+    const r = await edRenameFolder(s.token, id.data, name);
+    return { data: null, token: r.token };
+  });
+  return c.json({ ok: true });
+});
+
+edRoutes.delete('/folders/:id', async (c) => {
+  const id = edFolderIdSchema.safeParse(c.req.param('id'));
+  if (!id.success) throw badRequest('Dossier invalide', 'invalid_folder');
+  await withEd(c, async (s) => {
+    const r = await edDeleteFolder(s.token, id.data);
+    return { data: null, token: r.token };
+  });
+  return c.json({ ok: true });
+});
+
+/** Vie scolaire : absences, retards, sanctions et encouragements. */
+edRoutes.get('/schoollife', async (c) =>
+  c.json(
+    await withEd(c, async (s) => {
+      const r = await edGetSchoolLife(s.token, s.studentId);
+      return { data: pickEdSchoolLife(r.data), token: r.token };
+    }),
+  ),
+);
+
+/** Documents administratifs (bulletins, certificats…), par année scolaire. */
+edRoutes.get('/documents', async (c) => {
+  const { year } = query(c, edDocumentsQuerySchema);
+  return c.json(
+    await withEd(c, async (s) => {
+      const r = await edGetDocuments(s.token, s.accountType, year);
+      return { data: pickEdDocuments(r.data), token: r.token };
+    }),
+  );
+});
+
+/** Nom de fichier sûr pour Content-Disposition (ASCII + forme encodée RFC 5987). */
+function contentDisposition(name: string | undefined): string {
+  const clean = (name ?? 'fichier').replace(/[\r\n"\\/]/g, '').slice(0, 150) || 'fichier';
+  const ascii = clean.normalize('NFD').replace(/[^\x20-\x7e]/g, '_');
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(clean)}`;
+}
+
+/** Téléchargement d'un fichier École Directe, relayé en streaming (jamais mis en mémoire). */
+edRoutes.get('/files/:type/:id', async (c) => {
+  const type = edFileTypeSchema.safeParse(c.req.param('type'));
+  const id = edFileIdSchema.safeParse(c.req.param('id'));
+  if (!type.success || !id.success) throw badRequest('Fichier invalide', 'invalid_file');
+  const q = query(c, edFileQuerySchema);
+  const upstream = await withEd(
+    c,
+    async (s) => {
+      const res = await edDownload(s.token, id.data, type.data, q.idDevoir);
+      return { data: res, token: res.headers.get('x-token') ?? s.token };
+    },
+    ED_DOWNLOAD_LIMIT,
+  );
+  const headers = new Headers({
+    // Le fichier n'est jamais interprété par le navigateur dans notre origine.
+    'Content-Type': 'application/octet-stream',
+    'Content-Disposition': contentDisposition(q.name),
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "sandbox; default-src 'none'",
+    'Cache-Control': 'private, no-store',
+  });
+  const length = upstream.headers.get('content-length');
+  if (length) headers.set('Content-Length', length);
+  return new Response(upstream.body, { status: 200, headers });
 });

@@ -141,6 +141,8 @@ export interface EdMockState {
   protocol: 'web' | 'mobile';
   /** Requêtes de connexion reçues (en-têtes et charge utile), pour vérifier le protocole. */
   logins: { version: string | null; headers: Headers; payload: any }[];
+  /** Appels de données reçus (chemin, paramètres, charge utile, jeton). */
+  dataCalls: { path: string; search: string; payload: any; token: string | null }[];
 }
 
 export function newEdState(over: Partial<EdMockState> = {}): EdMockState {
@@ -159,6 +161,7 @@ export function newEdState(over: Partial<EdMockState> = {}): EdMockState {
     received: [],
     protocol: 'web',
     logins: [],
+    dataCalls: [],
     ...over,
   };
 }
@@ -301,6 +304,150 @@ export function edHandler(state: EdMockState): MockHandler {
         200,
         edHeaders,
       );
+    }
+    // --- Données de l'interface (endpoints /api/ecoledirecte/* du frontend) ---
+    state.dataCalls.push({
+      path,
+      search: call.url.search,
+      payload: call.body ? payload() : {},
+      token: call.headers.get('X-Token'),
+    });
+    if (/\/v3\/eleves\/\d+\/timeline\.awp$/i.test(path)) {
+      if (!state.tokenValid) return json({ code: 520 });
+      return json(
+        {
+          code: 200,
+          data: [
+            {
+              date: '2026-11-27',
+              typeElement: 'Note',
+              titre: 'Nouvelle évaluation',
+              contenu: 'Mathématiques',
+              secret: 'x',
+            },
+          ],
+        },
+        200,
+        edHeaders,
+      );
+    }
+    if (
+      /\/v3\/Eleves\/\d+\/cahierdetexte\.awp$/i.test(path) &&
+      call.url.searchParams.get('verbe') === 'put'
+    ) {
+      if (!state.tokenValid) return json({ code: 520 });
+      return json({ code: 200, data: {} }, 200, edHeaders);
+    }
+    if (/\/v3\/(eleves|familles)\/\d+\/messages\.awp$/i.test(path)) {
+      if (!state.tokenValid) return json({ code: 520 });
+      if (call.url.searchParams.get('verbe') === 'put')
+        return json({ code: 200, data: {} }, 200, edHeaders);
+      return json(
+        {
+          code: 200,
+          data: {
+            classeurs: [{ id: 7, libelle: 'Profs', interne: true }],
+            messages: {
+              received: [
+                {
+                  id: 501,
+                  subject: 'Sortie scolaire',
+                  date: '2026-11-26 10:00:00',
+                  read: false,
+                  idClasseur: 0,
+                  from: { name: 'M. Durand', role: 'P', email: 'secret@x' },
+                  files: [],
+                  to: [],
+                },
+              ],
+              sent: [],
+              archived: [],
+              draft: [],
+            },
+            pagination: {},
+          },
+        },
+        200,
+        edHeaders,
+      );
+    }
+    const msg = /\/v3\/(eleves|familles)\/\d+\/messages\/(\d+)\.awp$/i.exec(path);
+    if (msg) {
+      if (!state.tokenValid) return json({ code: 520 });
+      return json(
+        {
+          code: 200,
+          data: {
+            id: Number(msg[2]),
+            subject: 'Sortie scolaire',
+            date: '2026-11-26 10:00:00',
+            content: b64utf8('<p>Bonjour</p>'),
+            files: [{ id: 9, libelle: 'autorisation.pdf', type: 'PIECE_JOINTE' }],
+            from: { name: 'M. Durand' },
+          },
+        },
+        200,
+        edHeaders,
+      );
+    }
+    if (/\/v3\/messagerie\/classeurs?(\/\d+)?\.awp$/i.test(path)) {
+      if (!state.tokenValid) return json({ code: 520 });
+      return json({ code: 200, data: { id: 8, libelle: payload().libelle ?? '' } }, 200, edHeaders);
+    }
+    if (/\/v3\/eleves\/\d+\/viescolaire\.awp$/i.test(path)) {
+      if (!state.tokenValid) return json({ code: 520 });
+      return json(
+        {
+          code: 200,
+          data: {
+            absencesRetards: [
+              {
+                id: 1,
+                typeElement: 'Retard',
+                date: '2026-11-02',
+                displayDate: 'lundi 2 novembre',
+                libelle: '5 minutes',
+                motif: 'Transport',
+                justifie: true,
+                par: 'Vie scolaire',
+              },
+            ],
+            sanctionsEncouragements: [],
+          },
+        },
+        200,
+        edHeaders,
+      );
+    }
+    if (/\/v3\/(eleves|famille)Documents\.awp$/i.test(path)) {
+      if (!state.tokenValid) return json({ code: 520 });
+      return json(
+        {
+          code: 200,
+          data: {
+            administratifs: [
+              {
+                id: 31,
+                libelle: 'Certificat de scolarité',
+                date: '2026-09-10',
+                type: 'ADMINISTRATIF',
+              },
+            ],
+            notes: [],
+            viescolaire: [],
+            entreprises: [],
+            factures: [],
+          },
+        },
+        200,
+        edHeaders,
+      );
+    }
+    if (path === '/v3/telechargement.awp') {
+      if (!state.tokenValid) return json({ code: 520 });
+      return new Response('%PDF-1.4 contenu', {
+        headers: { 'Content-Type': 'application/pdf', 'x-token': 'token-dl' },
+      });
     }
     if (/\/v3\/eleves\/\d+\/notes\.awp$/i.test(path)) {
       if (!state.tokenValid) return json({ code: 520 });
