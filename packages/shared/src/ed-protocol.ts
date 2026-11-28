@@ -6,6 +6,9 @@
  * ⚠️ API non officielle : elle peut changer sans préavis. Référence : github.com/Scolup/docsdirecte
  */
 
+import type { EdTimetableEvent } from './ecoledirecte';
+import { zonedToUtcMs } from './time';
+
 export const ED_BASE_URL = 'https://api.ecoledirecte.com/v3';
 /** Paramètre `v` exigé par l'API pour le protocole « web » (même valeur que hacf-fr/ecoledirecte_api). */
 export const ED_API_VERSION = '4.104.3';
@@ -67,7 +70,52 @@ export const edPaths = {
   homeworkDay: (studentId: number, date: string) =>
     `/Eleves/${studentId}/cahierdetexte/${date}.awp?verbe=get&v=${ED_API_VERSION}`,
   grades: (studentId: number) => `/eleves/${studentId}/notes.awp?verbe=get&v=${ED_API_VERSION}`,
+  timetable: (studentId: number) =>
+    `/E/${studentId}/emploidutemps.awp?verbe=get&v=${ED_API_VERSION}`,
 };
+
+/** Cours brut de l'emploi du temps (champs tels que renvoyés par l'API ; certains peuvent être absents). */
+export interface RawTimetableItem {
+  id?: number | string;
+  start_date?: string;
+  end_date?: string;
+  matiere?: string;
+  prof?: string;
+  salle?: string;
+  isAnnule?: boolean;
+  isModifie?: boolean;
+}
+
+/**
+ * Normalise l'emploi du temps : `start_date` / `end_date` sont de la forme « AAAA-MM-JJ HH:MM » (heure locale
+ * de l'établissement, fuseau `tz`). Les cours sans horaire exploitable sont ignorés.
+ */
+export function normalizeTimetable(raw: RawTimetableItem[], tz: string): EdTimetableEvent[] {
+  const out: EdTimetableEvent[] = [];
+  raw.forEach((item, index) => {
+    const start = parseEdDateTime(item.start_date, tz);
+    const end = parseEdDateTime(item.end_date, tz);
+    if (!start || !end || end <= start) return;
+    out.push({
+      id: String(item.id ?? `${start}-${index}`),
+      start,
+      end,
+      subject: item.matiere?.trim() || 'Cours',
+      room: item.salle?.trim() || null,
+      teacher: item.prof?.trim() || null,
+      cancelled: item.isAnnule === true,
+      modified: item.isModifie === true,
+    });
+  });
+  return out.sort((a, b) => a.start.localeCompare(b.start));
+}
+
+function parseEdDateTime(value: string | undefined, tz: string): string | null {
+  const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/.exec(value ?? '');
+  if (!m) return null;
+  const ms = zonedToUtcMs(m[1]!, m[2]!, tz);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
 
 /**
  * Message de connexion. Mot de passe BRUT : l'encodage URL est fait UNE seule fois, sur le corps du

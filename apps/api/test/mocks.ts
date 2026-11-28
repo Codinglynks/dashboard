@@ -247,6 +247,37 @@ export function edHandler(state: EdMockState): MockHandler {
         ? json({ code: 200, data: { cn: 'cn-ok', cv: 'cv-ok' } })
         : json({ code: 500, message: 'Mauvaise réponse' });
     }
+    if (/\/v3\/E\/\d+\/emploidutemps\.awp$/i.test(path)) {
+      if (!state.tokenValid) return json({ code: 520 });
+      const p = payload();
+      return json(
+        {
+          code: 200,
+          data: [
+            {
+              id: 1,
+              start_date: `${p.dateDebut} 08:00`,
+              end_date: `${p.dateDebut} 09:00`,
+              matiere: 'MATHEMATIQUES',
+              salle: 'B12',
+              prof: 'M. DURAND',
+              isAnnule: false,
+            },
+            {
+              id: 2,
+              start_date: `${p.dateDebut} 10:00`,
+              end_date: `${p.dateDebut} 11:30`,
+              matiere: 'HISTOIRE',
+              salle: '',
+              prof: 'Mme LEROY',
+              isAnnule: true,
+            },
+          ],
+        },
+        200,
+        edHeaders,
+      );
+    }
     if (/\/v3\/Eleves\/\d+\/cahierdetexte\.awp$/i.test(path)) {
       if (!state.tokenValid) return json({ code: 520 });
       return json({ code: 200, data: state.homework }, 200, edHeaders);

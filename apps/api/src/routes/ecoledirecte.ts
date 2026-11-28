@@ -1,6 +1,13 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { edLoginSchema, edMfaSchema, edStudentSchema, type LoginResult } from '@panel/shared';
+import {
+  edLoginSchema,
+  edMfaSchema,
+  edStudentSchema,
+  edTimetableQuerySchema,
+  type EdTimetableResponse,
+  type LoginResult,
+} from '@panel/shared';
 import {
   getIdentity,
   getIdentityBySubject,
@@ -12,6 +19,7 @@ import {
   EdError,
   edAnswerQcm,
   edGetQcm,
+  edFetchTimetable,
   edLogin,
   getEdProtocol,
   type EdAccount,
@@ -19,7 +27,16 @@ import {
   type FaToken,
 } from '../integrations/ecoledirecte';
 import { encryptJson, sha256Hex } from '../lib/crypto';
-import { conflict, getIp, HttpError, notFound, parseJson, unauthorized } from '../lib/http';
+import {
+  badRequest,
+  conflict,
+  getIp,
+  HttpError,
+  notFound,
+  parseJson,
+  unauthorized,
+} from '../lib/http';
+import { getSettings } from '../db/settings';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
 import { enforceRateLimit, POLICIES, resetRateLimit } from '../lib/ratelimit';
@@ -290,5 +307,66 @@ edRoutes.post('/sync', async (c) => {
 });
 
 edRoutes.get('/grades', async (c) =>
-  c.json({ grades: await listGrades(c.env.DB, auth(c).userId) }),
+  c.json({ grades: await listGrades(c.env.DB, auth(c).userId, 80) }),
 );
+
+const MAX_TIMETABLE_DAYS = 14;
+
+/** Emploi du temps École Directe sur une période (14 jours au plus). */
+edRoutes.get('/timetable', async (c) => {
+  const a = auth(c);
+  const q = edTimetableQuerySchema.safeParse({
+    start: c.req.query('start'),
+    end: c.req.query('end'),
+  });
+  if (!q.success) throw badRequest('Période invalide', 'invalid_range');
+  const span = (Date.parse(q.data.end) - Date.parse(q.data.start)) / 86400_000;
+  if (!(span >= 0 && span < MAX_TIMETABLE_DAYS)) {
+    throw badRequest('Période trop longue (14 jours maximum)', 'invalid_range');
+  }
+  const identity = await getIdentity(c.env.DB, a.userId, 'ecoledirecte');
+  if (!identity) throw notFound('École Directe non rattaché');
+  const data = await readEdData(c.env, identity);
+  if (data.needsReauth) {
+    throw new HttpError(409, 'reauth_required', 'Session École Directe expirée : reconnectez-vous');
+  }
+  if (!data.selectedStudentId) throw new HttpError(409, 'student_required', 'Choisissez un élève');
+
+  const settings = await getSettings(c.env.DB, a.userId);
+  try {
+    const result = await edFetchTimetable(
+      data.token,
+      data.selectedStudentId,
+      q.data.start,
+      q.data.end,
+      settings.timezone,
+    );
+    await saveEdData(c.env, identity, {
+      ...data,
+      token: result.token,
+      tokenAt: Math.floor(Date.now() / 1000),
+    });
+    return c.json({ events: result.events } satisfies EdTimetableResponse);
+  } catch (err) {
+    if (err instanceof EdError && err.code === 'token_expired') {
+      await saveEdData(c.env, identity, { ...data, needsReauth: true });
+      throw new HttpError(
+        409,
+        'reauth_required',
+        'Session École Directe expirée : reconnectez-vous',
+      );
+    }
+    if (err instanceof EdError) {
+      logEvent(c, {
+        level: 'warn',
+        category: 'sync',
+        event: 'ed_timetable_failed',
+        userId: a.userId,
+        method: 'ecoledirecte',
+        detail: { reason: err.code, edCode: err.edCode },
+      });
+      throw new HttpError(502, 'ecoledirecte_error', 'École Directe est en erreur');
+    }
+    throw err;
+  }
+});

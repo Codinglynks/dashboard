@@ -43,3 +43,25 @@ export interface EdGradeInfo {
   coef: string | null;
   classAvg: string | null;
 }
+
+/** Période demandée pour l'emploi du temps École Directe (dates locales AAAA-MM-JJ). */
+export const edTimetableQuerySchema = z.object({
+  start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+/** Cours de l'emploi du temps École Directe, normalisé (horaires en ISO avec fuseau). */
+export interface EdTimetableEvent {
+  id: string;
+  start: string;
+  end: string;
+  subject: string;
+  room: string | null;
+  teacher: string | null;
+  cancelled: boolean;
+  modified: boolean;
+}
+
+export interface EdTimetableResponse {
+  events: EdTimetableEvent[];
+}
