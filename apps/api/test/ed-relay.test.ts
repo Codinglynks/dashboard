@@ -198,6 +198,32 @@ describe('relais VPS (ED_API_BASE + ED_RELAY_KEY)', () => {
     expect(mock.calls.every((c) => c.headers.get('x-relay-key') === null)).toBe(true);
   });
 
+  it('accepte ED_API_BASE sans schéma (https:// ajouté) et avec / final, refuse http://', async () => {
+    const ed = newEdState();
+    mock = relayMock(ed);
+    const admin = await bootstrapAdmin('admin');
+    const res = await callWithEnv(
+      admin,
+      '/api/ecoledirecte/link',
+      { identifiant: ed.identifiant, password: ed.password },
+      { ED_API_BASE: 'relais.exemple.fr/v3/', ED_RELAY_KEY: KEY },
+    );
+    expect(res.status).toBe(200);
+    expect(
+      mock.calls.every((c) => c.url.protocol === 'https:' && c.url.host === 'relais.exemple.fr'),
+    ).toBe(true);
+    const cfg = async (v: string) =>
+      (await (
+        await app.fetch(
+          new Request(`${ORIGIN}/api/auth/config`),
+          { ...env, ED_API_BASE: v } as typeof env,
+          createExecutionContext(),
+        )
+      ).json()) as any;
+    expect((await cfg('relais.exemple.fr/v3')).edServerEnabled).toBe(true);
+    expect((await cfg('http://relais.exemple.fr/v3')).edServerEnabled).toBe(false);
+  });
+
   it('signale clairement un relais qui refuse la clé (401) comme une erreur École Directe', async () => {
     const ed = newEdState();
     mock = relayMock(ed, 'une-autre-cle');
