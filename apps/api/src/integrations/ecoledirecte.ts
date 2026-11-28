@@ -478,10 +478,19 @@ export function edMessagesAction(
   schoolYear: string,
   action: EdMessageAction,
 ) {
-  return edAuthed<unknown>(edPaths.messagesPut(owner), token, {
-    anneeMessages: schoolYear,
-    ...action,
-  });
+  // Formats observés sur l'API (repris d'Ecole Directe Plus) : déplacement avec des identifiants
+  // « id:-1 », suppression depuis le dossier virtuel -5.
+  const payload =
+    action.action === 'deplacer'
+      ? {
+          action: 'deplacer',
+          idClasseur: action.idClasseur,
+          ids: action.ids.map((id) => `${id}:-1`),
+        }
+      : action.action === 'supprimer'
+        ? { action: 'supprimer', ids: action.ids, anneeMessages: schoolYear, idDossier: -5 }
+        : { action: action.action, ids: action.ids, anneeMessages: schoolYear };
+  return edAuthed<unknown>(edPaths.messagesPut(owner), token, payload);
 }
 
 export function edCreateFolder(token: string, name: string) {
@@ -489,7 +498,13 @@ export function edCreateFolder(token: string, name: string) {
 }
 
 export function edRenameFolder(token: string, id: number, name: string) {
-  return edAuthed<unknown>(edPaths.folderRename(id), token, { libelle: name });
+  return edAuthed<unknown>(edPaths.folderRename(id), token, {
+    id,
+    type: 'classeur',
+    icon: 'fa-folder',
+    order: 1,
+    libelle: name,
+  });
 }
 
 export function edDeleteFolder(token: string, id: number) {
