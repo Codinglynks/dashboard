@@ -1,56 +1,91 @@
 :root {
-  --bg: #f4f6fb;
-  --surface: #ffffff;
-  --surface-2: #eef1f8;
-  --text: #0f172a;
-  --muted: #5b6577;
-  --border: #dfe4ee;
-  --primary: #3b5bdb;
+  /* Palette inspirée d'Ecole Directe Plus (thème sombre par défaut). */
+  --bg: #181829;
+  --surface: #323257;
+  --surface-2: #484866;
+  --surface-3: #5e5e88;
+  --header: #37398f;
+  --text: #ffffff;
+  --text-reverse: #191919;
+  --muted: #b4b4f0;
+  --border: #4b48d9;
+  --border-soft: rgba(109, 106, 251, 0.35);
+  --primary: #6d6afb;
+  --primary-strong: #4b48d9;
   --primary-text: #ffffff;
-  --ok: #2b8a3e;
-  --ok-bg: #e6f6ea;
-  --warn: #b45309;
-  --warn-bg: #fff4e0;
-  --danger: #c92a2a;
-  --danger-bg: #fdeaea;
-  --info: #1864ab;
-  --info-bg: #e7f1fb;
-  --free: #d3f2dc;
-  --free-border: #8fd5a2;
-  --event: #dbe4ff;
-  --event-border: #91a7ff;
-  --task: #ffe8cc;
-  --task-border: #ffc078;
-  --radius: 14px;
+  --ok: #00ffc8;
+  --ok-bg: rgba(0, 255, 200, 0.12);
+  --warn: #ffa500;
+  --warn-bg: rgba(255, 165, 0, 0.14);
+  --danger: #ff9999;
+  --danger-bg: rgba(255, 66, 66, 0.16);
+  --info: #74c0fc;
+  --info-bg: rgba(109, 106, 251, 0.18);
+  --good: #00ff00;
+  --average: #c8ff34;
+  --bad: #ffa500;
+  --very-bad: #ff9999;
+  --free: rgba(0, 255, 200, 0.16);
+  --free-border: #00ffc8;
+  --event: rgba(109, 106, 251, 0.35);
+  --event-border: #6d6afb;
+  --task: rgba(255, 165, 0, 0.22);
+  --task-border: #ffa500;
+  --shadow: 0 0 20px rgba(0, 0, 60, 0.6);
+  --radius: 12px;
   --nav-h: 62px;
-  color-scheme: light dark;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: dark;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0b1020;
-    --surface: #141b2e;
-    --surface-2: #1c2540;
-    --text: #e8ecf6;
-    --muted: #96a0b8;
-    --border: #28324f;
-    --primary: #748ffc;
-    --primary-text: #0b1020;
-    --ok: #69db7c;
-    --ok-bg: #12301c;
-    --warn: #ffc078;
-    --warn-bg: #3a2810;
-    --danger: #ff8787;
-    --danger-bg: #3d1717;
-    --info: #74c0fc;
-    --info-bg: #11283d;
-    --free: #173a24;
-    --free-border: #2f7a47;
-    --event: #1f2d63;
-    --event-border: #4c63c9;
-    --task: #46300f;
-    --task-border: #a8691a;
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    --bg: #e4e4ff;
+    --surface: #d2d2ff;
+    --surface-2: #c8c8f0;
+    --surface-3: #b0b0e1;
+    --header: #bbbbff;
+    --text: #000000;
+    --text-reverse: #ffffff;
+    --muted: #4c4cb8;
+    --border: #6d6afb;
+    --border-soft: rgba(75, 72, 217, 0.35);
+    --primary: #4b48d9;
+    --primary-strong: #3f3cc0;
+    --primary-text: #ffffff;
+    --ok: #1e5757;
+    --ok-bg: rgba(30, 255, 100, 0.2);
+    --warn: #96501f;
+    --warn-bg: rgba(255, 165, 0, 0.2);
+    --danger: #752d2d;
+    --danger-bg: rgba(255, 66, 66, 0.15);
+    --info: #3f3cc0;
+    --info-bg: rgba(75, 72, 217, 0.15);
+    --good: #1e5030;
+    --average: #465019;
+    --bad: #96501f;
+    --very-bad: #752d2d;
+    --free: rgba(30, 255, 100, 0.2);
+    --free-border: #1e5757;
+    --event: rgba(109, 106, 251, 0.25);
+    --event-border: #4b48d9;
+    --task: rgba(255, 165, 0, 0.25);
+    --task-border: #96501f;
+    --shadow: 0 0 15px rgba(0, 0, 0, 0.25);
+    color-scheme: light;
   }
+}
+
+:root[data-theme='light'] {
+  --bg: #e4e4ff;
+  --surface: #d2d2ff;
+  --surface-2: #c8c8f0;
+  --header: #bbbbff;
+  --text: #000000;
+  --muted: #4c4cb8;
+  --border: #6d6afb;
+  --primary: #4b48d9;
+  color-scheme: light;
 }
 
 * {
@@ -62,12 +97,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
+  font-family: var(--font);
   font-size: 16px;
   line-height: 1.45;
   -webkit-text-size-adjust: 100%;
@@ -90,6 +120,7 @@ h1 {
 
 h2 {
   font-size: 1.05rem;
+  font-weight: 700;
 }
 
 /* --- Mise en page (mobile first : barre d'onglets en bas) --- */
@@ -107,13 +138,15 @@ h2 {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 16px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  background: var(--header);
+  color: var(--text);
+  box-shadow: var(--shadow);
 }
 
 .brand {
-  font-weight: 700;
-  letter-spacing: 0.2px;
+  font-weight: 800;
+  font-size: 1.1rem;
+  letter-spacing: 0.3px;
 }
 
 .topbar .who {
@@ -134,8 +167,9 @@ h2 {
   justify-content: space-around;
   height: calc(var(--nav-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
-  background: var(--surface);
+  background: var(--header);
   border-top: 1px solid var(--border);
+  box-shadow: var(--shadow);
 }
 
 .nav a {
@@ -148,6 +182,7 @@ h2 {
   font-size: 0.72rem;
   color: var(--muted);
   text-decoration: none;
+  border-radius: 10px;
 }
 
 .nav a .ico {
@@ -156,8 +191,9 @@ h2 {
 }
 
 .nav a.active {
-  color: var(--primary);
+  color: var(--text);
   font-weight: 600;
+  background: var(--surface-2);
 }
 
 .page {
@@ -208,7 +244,8 @@ h2 {
     gap: 4px;
     padding: 72px 12px 12px;
     border-top: none;
-    border-right: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: var(--shadow);
   }
   .nav a {
     flex: none;
@@ -220,7 +257,8 @@ h2 {
     border-radius: 10px;
   }
   .nav a.active {
-    background: var(--surface-2);
+    background: var(--primary-strong);
+    color: #fff;
   }
   .topbar {
     padding-left: 216px;
@@ -243,6 +281,7 @@ h2 {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
@@ -263,8 +302,11 @@ h2 {
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text);
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 10px 14px;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
   min-height: 44px;
   touch-action: manipulation;
 }
@@ -280,6 +322,13 @@ h2 {
   font-size: 0.88rem;
 }
 
+.btn:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-strong) !important;
+}
+
 .btn-primary {
   background: var(--primary);
   border-color: var(--primary);
@@ -291,6 +340,9 @@ h2 {
   color: var(--danger);
   border-color: var(--danger);
   background: transparent;
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-bg) !important;
 }
 
 .btn-ghost {
@@ -309,8 +361,9 @@ h2 {
   display: inline-block;
   font-size: 0.72rem;
   padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-weight: 600;
+  border: 1px solid var(--border-soft);
   background: var(--surface-2);
   color: var(--muted);
   white-space: nowrap;
@@ -343,7 +396,7 @@ h2 {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: 8px;
   font-size: 0.93rem;
 }
 .alert-info {
@@ -388,9 +441,9 @@ select,
 textarea {
   font: inherit;
   color: var(--text);
-  background: var(--surface);
+  background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 10px 12px;
   min-height: 44px;
   width: 100%;
@@ -439,9 +492,9 @@ input[type='checkbox'] {
   align-items: flex-start;
   gap: 10px;
   padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--surface-2);
 }
 
 .item .main {
@@ -486,7 +539,7 @@ input[type='checkbox'] {
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
-  border-radius: 999px;
+  border-radius: 8px;
   padding: 8px 14px;
   min-height: 40px;
 }
@@ -550,7 +603,7 @@ input[type='checkbox'] {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   background: var(--surface-2);
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 12px;
   max-height: 55vh;
   overflow: auto;
@@ -657,4 +710,47 @@ td {
 }
 .table-wrap {
   overflow-x: auto;
+}
+
+/* --- Notes : pastilles colorées selon la valeur (couleurs d'Ecole Directe Plus) --- */
+.grade-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid currentColor;
+}
+.grade-very-good {
+  color: var(--ok);
+  background: var(--ok-bg);
+}
+.grade-good {
+  color: var(--good);
+  background: rgba(0, 255, 0, 0.1);
+}
+.grade-average {
+  color: var(--average);
+  background: rgba(200, 255, 52, 0.12);
+}
+.grade-bad {
+  color: var(--bad);
+  background: var(--warn-bg);
+}
+.grade-very-bad {
+  color: var(--very-bad);
+  background: var(--danger-bg);
+}
+
+/* Mode sans animation si l'utilisateur le demande. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation-duration: 0.01ms !important;
+  }
 }
