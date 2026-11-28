@@ -360,7 +360,24 @@ aussi l'IP de votre VPS (essayez un autre hébergeur/une IP résidentielle).
 - **Mails** : seules les métadonnées (expéditeur, objet, date, non lu) sont mises en cache ; le corps est chargé à
   l'ouverture et n'est jamais stocké ; rendu en texte brut (pas de HTML).
 
+## Crédits
+
+L'interface reprend le design d'**[Ecole Directe Plus](https://github.com/Magic-Fish-Labs/Ecole-Directe-Plus)**
+(Copyright (c) 2024 Magic-Fish), publié sous **licence MIT** :
+
+- `apps/web/src/vendor/edp/tokens.css` : couleurs et typographie (`src/App.css` d'EDP) ;
+- `apps/web/src/vendor/edp/Header.css`, `Grades.css`, `graphics.css` et `icons/` : barre de navigation, tableau des notes
+  et icônes SVG ;
+- le texte de la licence est dans `apps/web/src/vendor/edp/LICENSE.md`, et chaque fichier repris porte un commentaire d'origine.
+
+Le gestionnaire de fenêtres d'EDP n'est pas repris : la mise en page est reconstruite avec leurs classes et leurs tokens.
+Ecole Directe Plus n'est affilié ni à École Directe ni à Aplim.
+
 ## Limites connues
+
+- **Emploi du temps École Directe** (`/E/{id}/emploidutemps.awp`, dans `packages/shared/src/ed-protocol.ts`) : ce chemin et
+  le format des champs (`start_date`, `end_date`, `matiere`, `salle`, `prof`, `isAnnule`) sont issus de la documentation
+  communautaire, pas vérifiés sur un compte réel. Si l'affichage est vide ou en erreur, vérifiez-les d'abord.
 
 - **École Directe** : API privée non officielle, susceptible de changer sans préavis. Le protocole (chemins, parsing)
   est dans `packages/shared/src/ed-protocol.ts` (constante `ED_API_VERSION`), le client dans

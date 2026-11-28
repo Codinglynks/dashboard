@@ -10,7 +10,10 @@ import {
   homeworkDays,
   loginPayload,
   normalizeGrades,
+  normalizeTimetable,
   toEdAccount,
+  type EdTimetableEvent,
+  type RawTimetableItem,
   type EdAccount,
   type EdProtocol,
   type EdGrade,
@@ -318,6 +321,23 @@ export async function edAnswerQcm(auth: EdMfaAuth, rawChoice: string): Promise<F
     throw new EdError('mfa_failed', body.code);
   }
   return { cn: body.data.cn, cv: body.data.cv };
+}
+
+/** Emploi du temps d'un élève sur une période (dates AAAA-MM-JJ incluses). */
+export async function edFetchTimetable(
+  token: string,
+  studentId: number,
+  from: string,
+  to: string,
+  tz: string,
+): Promise<{ events: EdTimetableEvent[]; token: string }> {
+  const { body, token: next } = await edPost<RawTimetableItem[]>(
+    edPaths.timetable(studentId),
+    { dateDebut: from, dateFin: to, avecTrous: false },
+    { token },
+  );
+  assertOk(body);
+  return { events: normalizeTimetable(body.data ?? [], tz), token: next ?? token };
 }
 
 /**

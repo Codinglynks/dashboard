@@ -3,18 +3,7 @@ import { Link } from 'react-router-dom';
 import type { GoogleStatus, MailDetail, MailListResponse } from '@panel/shared';
 import { api } from '../api';
 import { fmtDateTime } from '../format';
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  Empty,
-  ErrorBox,
-  Field,
-  Spinner,
-  useAction,
-  useLoad,
-} from '../ui';
+import { Alert, Button, Card, Empty, ErrorBox, Field, Spinner, useAction, useLoad } from '../ui';
 
 function Compose({ onClose }: { onClose: () => void }) {
   const [form, setForm] = useState({ to: '', subject: '', body: '' });
@@ -163,70 +152,81 @@ export function Mail() {
         </Card>
       )}
 
-      {open && (
-        <Card
-          title={open.subject || '(sans objet)'}
-          action={
-            <Button small variant="ghost" onClick={() => setOpen(null)}>
-              Fermer
-            </Button>
-          }
-        >
-          <div className="meta">
-            De {open.fromName ? `${open.fromName} <${open.fromAddr}>` : open.fromAddr}
-            {open.date && ` · ${fmtDateTime(open.date)}`}
-          </div>
-          {open.hasHtmlOnly && (
-            <Alert tone="info">Ce mail est au format HTML : affiché en texte brut.</Alert>
-          )}
-          <div className="mail-body">{open.text || '(message vide)'}</div>
-          <div className="btn-row">
-            <Button variant="primary" onClick={() => void toTask(open.id)} busy={action.busy}>
-              Créer une tâche
-            </Button>
-          </div>
-        </Card>
-      )}
-
       {list.loading && !list.data && !notConnected && <Spinner />}
-      {list.data && (
-        <Card
-          title={`Boîte de réception${list.data.unreadTotal !== null ? ` · ${list.data.unreadTotal} non lu(s)` : ''}`}
-        >
-          {list.data.messages.length === 0 && <Empty>Aucun mail.</Empty>}
-          <ul className="list">
-            {list.data.messages.map((m) => (
-              <li key={m.id} className={`item ${m.unread ? 'unread' : ''}`}>
-                <div className="main">
-                  <div className="title">{m.subject || '(sans objet)'}</div>
-                  <div className="meta">
-                    <span>{m.fromName ?? m.fromAddr}</span>
-                    {m.date && <span>{fmtDateTime(m.date)}</span>}
-                    {m.unread && <Badge tone="info">Non lu</Badge>}
-                  </div>
-                </div>
-                <Button small onClick={() => void openMail(m.id)}>
-                  Ouvrir
-                </Button>
-                <Button
-                  small
-                  variant="ghost"
-                  onClick={() => void toTask(m.id)}
-                  aria-label="Créer une tâche"
+      <div className={`mail-layout ${open ? 'has-detail' : ''}`}>
+        {list.data && (
+          <Card
+            className="mail-list-card"
+            title={`Boîte de réception${list.data.unreadTotal !== null ? ` · ${list.data.unreadTotal} non lu(s)` : ''}`}
+          >
+            {list.data.messages.length === 0 && <Empty>Aucun mail.</Empty>}
+            <ul className="list mail-list">
+              {list.data.messages.map((m) => (
+                <li
+                  key={m.id}
+                  className={`item mail-row ${m.unread ? 'unread' : ''} ${open?.id === m.id ? 'active' : ''}`}
                 >
-                  ＋ Tâche
-                </Button>
-              </li>
-            ))}
-          </ul>
-          {list.data.lastSyncAt && (
-            <p className="empty">
-              Métadonnées synchronisées le {fmtDateTime(list.data.lastSyncAt)}. Le contenu des mails
-              n'est jamais enregistré.
-            </p>
-          )}
-        </Card>
-      )}
+                  <button
+                    type="button"
+                    className="mail-row-open"
+                    onClick={() => void openMail(m.id)}
+                    aria-label={`Ouvrir : ${m.subject || '(sans objet)'}`}
+                  >
+                    <span className={`mail-dot ${m.unread ? 'on' : ''}`} aria-hidden="true" />
+                    <span className="main">
+                      <span className="title">{m.subject || '(sans objet)'}</span>
+                      <span className="meta">
+                        <span>{m.fromName ?? m.fromAddr}</span>
+                        {m.date && <span>{fmtDateTime(m.date)}</span>}
+                      </span>
+                    </span>
+                  </button>
+                  <Button
+                    small
+                    variant="ghost"
+                    onClick={() => void toTask(m.id)}
+                    aria-label="Créer une tâche"
+                  >
+                    ＋ Tâche
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            {list.data.lastSyncAt && (
+              <p className="empty">
+                Métadonnées synchronisées le {fmtDateTime(list.data.lastSyncAt)}. Le contenu des
+                mails n'est jamais enregistré.
+              </p>
+            )}
+          </Card>
+        )}
+
+        {open && (
+          <Card
+            className="mail-detail"
+            title={open.subject || '(sans objet)'}
+            action={
+              <Button small variant="ghost" onClick={() => setOpen(null)}>
+                Fermer
+              </Button>
+            }
+          >
+            <div className="meta">
+              De {open.fromName ? `${open.fromName} <${open.fromAddr}>` : open.fromAddr}
+              {open.date && ` · ${fmtDateTime(open.date)}`}
+            </div>
+            {open.hasHtmlOnly && (
+              <Alert tone="info">Ce mail est au format HTML : affiché en texte brut.</Alert>
+            )}
+            <div className="mail-body">{open.text || '(message vide)'}</div>
+            <div className="btn-row">
+              <Button variant="primary" onClick={() => void toTask(open.id)} busy={action.busy}>
+                Créer une tâche
+              </Button>
+            </div>
+          </Card>
+        )}
+      </div>
     </div>
   );
 }

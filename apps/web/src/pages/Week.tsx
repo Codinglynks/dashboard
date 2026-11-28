@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { addDays } from '@panel/shared';
-import type { WeekView } from '@panel/shared';
+import type { EdTimetableResponse, WeekView } from '@panel/shared';
 import { api } from '../api';
 import { dayOf, fmtDayShort, fmtTime, minutesInDay, todayStr } from '../format';
 import { Alert, Button, Card, ErrorBox, Spinner, useLoad } from '../ui';
@@ -30,6 +30,10 @@ function position(startIso: string, endIso: string, day: string, tz: string): Po
   };
 }
 
+function dayMatches(startIso: string, day: string, tz: string): boolean {
+  return dayOf(startIso, tz) === day;
+}
+
 export function Week() {
   const [start, setStart] = useState<string | undefined>(undefined);
   const view = useLoad(
@@ -37,6 +41,19 @@ export function Week() {
     [start],
   );
   const v = view.data;
+  const firstDay = v?.days[0];
+  const lastDay = v?.days[v.days.length - 1];
+  // Emploi du temps École Directe, sur la même semaine que la grille. Absent si non rattaché.
+  const timetable = useLoad<EdTimetableResponse>(
+    () =>
+      firstDay && lastDay
+        ? api.get<EdTimetableResponse>(
+            `/api/ecoledirecte/timetable?start=${firstDay}&end=${lastDay}`,
+          )
+        : Promise.resolve({ events: [] }),
+    [firstDay, lastDay],
+  );
+  const timetableError = timetable.error && timetable.error.status !== 404 ? timetable.error : null;
 
   if (view.loading && !v)
     return (
@@ -97,6 +114,10 @@ export function Week() {
             <i style={{ background: 'var(--task)', borderColor: 'var(--task-border)' }} />
             Tâche planifiée
           </span>
+          <span>
+            <i className="legend-timetable" />
+            Cours (École Directe)
+          </span>
         </div>
         <div className="week-scroll">
           <div className="week">
@@ -141,6 +162,23 @@ export function Week() {
                           )
                         );
                       })}
+                  {timetable.data?.events.map((ev) => {
+                    if (!dayMatches(ev.start, day, tz)) return null;
+                    const p = position(ev.start, ev.end, day, tz);
+                    return (
+                      p && (
+                        <div
+                          key={`ed-${ev.id}`}
+                          className={`block timetable ${ev.cancelled ? 'cancelled' : ''}`}
+                          style={{ ...p, left: 3, right: 3 }}
+                          title={`${ev.subject}${ev.room ? ` · ${ev.room}` : ''}${ev.cancelled ? ' (annulé)' : ''}`}
+                        >
+                          {fmtTime(ev.start, tz)} {ev.subject}
+                          {ev.room && <span className="block-sub"> · {ev.room}</span>}
+                        </div>
+                      )
+                    );
+                  })}
                   {v.scheduledTasks.map((t) => {
                     if (!t.scheduledStart || !t.scheduledEnd) return null;
                     const p = position(t.scheduledStart, t.scheduledEnd, day, tz);
@@ -162,6 +200,14 @@ export function Week() {
             ))}
           </div>
         </div>
+        {timetableError && (
+          <Alert tone="warn">
+            Emploi du temps indisponible :{' '}
+            {timetableError.code === 'reauth_required'
+              ? 'reconnectez École Directe dans les réglages.'
+              : 'réessayez plus tard.'}
+          </Alert>
+        )}
         {v.events.ok && v.events.data.some((e) => e.allDay) && (
           <p className="empty">
             Toute la journée :{' '}
