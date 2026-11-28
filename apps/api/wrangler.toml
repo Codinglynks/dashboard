@@ -36,7 +36,7 @@ APP_URL = ""
 # École Directe bloque les IP Cloudflare : les appels passent par un relais hébergé sur un VPS
 # (voir deploy/ed-proxy et le README). Renseigner l'URL du relais, ex. "https://relais.exemple.fr/v3".
 # Le secret associé (ED_RELAY_KEY) se définit dans Cloudflare, jamais ici. Vide = École Directe désactivé.
-ED_API_BASE = ""
+ED_API_BASE = "silverlantern610.ddns.net/v3"
 # Nombre maximum d'utilisateurs synchronisés par exécution du cron (limite de sous-requêtes du plan gratuit).
 SYNC_BATCH_SIZE = "3"
 # Durée de rétention des logs, en jours.
