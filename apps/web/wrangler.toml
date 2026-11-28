@@ -20,3 +20,8 @@ run_worker_first = ["/api/*"]
 [[services]]
 binding = "API"
 service = "panel-api"
+[[previews.unsafe.bindings]]
+name = "API"
+type = "service"
+service = "panel-api"
+environment = "production"
