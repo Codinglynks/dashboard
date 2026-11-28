@@ -1,4 +1,4 @@
-import { Navigate, NavLink, Route, Routes } from 'react-router-dom';
+import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { Admin } from './pages/Admin';
 import { Invite } from './pages/Invite';
@@ -14,6 +14,7 @@ import { Button, Spinner } from './ui';
 
 function Shell({ children }: { children: ReactNode }) {
   const { user, logout } = useSession();
+  const { pathname } = useLocation();
   const items: { to: string; label: string; ico: string }[] = [
     { to: '/', label: "Aujourd'hui", ico: '🏠' },
     { to: '/week', label: 'Semaine', ico: '🗓️' },
@@ -43,7 +44,12 @@ function Shell({ children }: { children: ReactNode }) {
           </NavLink>
         ))}
       </nav>
-      <main>{children}</main>
+      <main>
+        {/* La clé relance l'animation d'entrée à chaque changement de page. */}
+        <div key={pathname} className="page-enter">
+          {children}
+        </div>
+      </main>
     </div>
   );
 }
