@@ -1,0 +1,193 @@
+
+import { useState, useEffect, useRef, useContext } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+
+import DisplayThemeController from "../../generic/UserInputs/DisplayThemeController";
+
+// graphics
+import SwitchArrows from "../../graphics/SwitchArrows";
+import DropDownArrow from "../../graphics/DropDownArrow";
+import SettingsIcon from "../../graphics/SettingsIcon";
+import AccountIcon from "../../graphics/AccountIcon";
+import LogoutIcon from "../../graphics/LogoutIcon";
+
+import { AppContext } from "../../../App";
+
+import "./AccountSelector.css";
+
+// Panel : liens « Faire un retour » et « Patch Notes » d'EDP retirés ; liens du panel ajoutés (`extraLinks`) ;
+// photo de profil remplacée par les initiales quand École Directe n'en fournit pas.
+function ProfilePicture({ account, hidden, pictureRef }) {
+    if (!hidden && account.picture) {
+        return <img ref={pictureRef} className="profile-picture" src={account.picture} alt={"Photo de profil de " + account.firstName} />;
+    }
+    const initials = hidden ? "" : ((account.firstName?.[0] ?? "") + (account.lastName?.[0] ?? "")).toUpperCase();
+    return <span ref={pictureRef} className="profile-picture profile-initials" aria-hidden="true">{initials}</span>;
+}
+
+export default function AccountSelector({ accountsList, activeAccount, setActiveAccount, isTabletLayout, logout, extraLinks = [], ...props }) {
+
+    const location = useLocation();
+    const navigate = useNavigate();
+
+    const { useUserSettings } = useContext(AppContext);
+
+    const settings = useUserSettings();
+    
+    const [isOpen, setIsOpen] = useState(false);
+
+    const accountSelectorRef = useRef(null);
+    const profilePictureRefs = useRef([]);
+
+
+    useEffect(() => {
+        profilePictureRefs.current = [...profilePictureRefs.current]; // Met à jour les références
+
+        const isPhotoBlurEnabled = settings.get("isPhotoBlurEnabled");
+
+        for (let profilePictureRef of profilePictureRefs.current) {
+            const imageLoaded = () => {
+                profilePictureRef?.classList.add("loaded");
+                profilePictureRef?.removeEventListener("load", imageLoaded);
+            }
+            profilePictureRef?.addEventListener("load", imageLoaded);
+
+            if (profilePictureRef) {
+                if (isPhotoBlurEnabled) {
+                    profilePictureRef.style.filter = "blur(5px)";
+                } else {
+                    profilePictureRef.style.filter = "";
+                }
+            }
+        }
+
+    }, [profilePictureRefs.current, settings.get("isPhotoBlurEnabled")]);
+
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            // détecte si la cible du clic appartient au accountSelector
+            if (event.target !== accountSelectorRef.current && !accountSelectorRef.current?.contains(event.target)) {
+                setIsOpen(false);
+            }
+        }
+
+        const handleKeyDown = (event) => {
+            if (event.key === "Escape") {
+                setIsOpen(false);
+            }
+        }
+
+        if (isOpen) {
+            document.addEventListener("click", handleClickOutside);
+            document.addEventListener("keydown", handleKeyDown);
+        } else {
+            document.removeEventListener("click", handleClickOutside);
+            document.removeEventListener("keydown", handleKeyDown);
+        }
+
+        return () => {
+            document.removeEventListener("click", handleClickOutside);
+            document.removeEventListener("keydown", handleKeyDown);
+        }
+    }, [isOpen]);
+
+    // Behavior
+    const handleClick = () => {
+        setIsOpen(!isOpen);
+    }
+
+    const handleClose = () => {
+        setIsOpen(false);
+    }
+
+    const handleKeyDown = (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+            setIsOpen((isOpen) => !isOpen);
+        }
+    }
+    const handleKeyDown2 = (event, callback) => {
+        if (event.key === "Enter" || event.key === " ") {
+            callback();
+        }
+    }
+
+    const getSiteMap = () => {
+        let siteMap;
+        if (isTabletLayout) {
+            siteMap = ["grades", "homeworks", "dashboard", "timetable", "messaging", "settings"];
+        } else {
+            siteMap = ["dashboard", "grades", "homeworks", "timetable", "messaging", "settings"];
+        }
+
+        return siteMap
+    }
+
+    const switchAccount = (value) => {
+        const account = value;
+        const siteMap = getSiteMap();
+        const currentLocation = location?.pathname.split("/");
+        const activePage = currentLocation[currentLocation.length - 1];
+        let pageId = siteMap.indexOf(activePage);
+        if (pageId !== -1) {
+            // l'utilisateur n'est pas sur une page du header
+            navigate(`/app/${account}/${activePage}`);
+        }
+        setActiveAccount(account);
+    }
+
+
+    // JSX
+    return (
+        <div ref={accountSelectorRef} id="account-selector" data-state={isOpen ? "open" : "closed"} {...props}>
+            <div id="options-wrapper">
+                <div id="active-account" onClick={handleClick} role="button" tabIndex="0" onKeyDown={handleKeyDown}>
+                    <div className="account">
+                        <div className="pp-container">
+                            <ProfilePicture account={accountsList[activeAccount]} hidden={settings.get("isStreamerModeEnabled")} pictureRef={(el) => (profilePictureRefs.current[0] = el)} />
+                        </div>
+                        <address className="account-info">
+                            <span className="school-name">{settings.get("isStreamerModeEnabled") ? "ÉTABLISSEMENT" : accountsList[activeAccount].schoolName}</span>
+                            <span className="name"><span className="first-name">{settings.get("isStreamerModeEnabled") ? "Élève" : accountsList[activeAccount].firstName}</span> <span className="last-name">{settings.get("isStreamerModeEnabled") ? "" : accountsList[activeAccount].lastName.toUpperCase()}</span></span>
+                            <span className="class">{settings.get("isStreamerModeEnabled") ? "Classe" : accountsList[activeAccount].class[1]}</span>
+                        </address>
+                        <DropDownArrow className="drop-down-arrow" />
+                    </div>
+                </div>
+                <div className="animation-wrapper">
+                    <div className="options-container">
+                        <div className="alt-accounts">
+                            {accountsList.map((account, index) => {
+                                if (index !== activeAccount) {
+                                    return <div className="alt-account" key={account.id} role="button" tabIndex="0" onKeyDown={(event) => handleKeyDown2(event, () => { switchAccount(index); handleClose() })} onClick={() => { switchAccount(index); handleClose() }}>
+                                        <div className="account">
+                                            <div className="pp-container">
+                                                <ProfilePicture account={account} pictureRef={(el) => (profilePictureRefs.current[index+1] = el)} />
+                                            </div>
+                                            <address className="account-info">
+                                                <span className="name"><span className="first-name">{account.firstName}</span> <span className="last-name">{account.lastName.toUpperCase()}</span></span>
+                                                <span className="class">{account.class[1]}</span>
+                                            </address>
+                                            <SwitchArrows className="switch-arrows"/>
+                                        </div>
+                                    </div>
+                                }
+                            })}
+                        </div>
+                        <div className="links">
+                            <Link to={`/app/${activeAccount}/settings`} id="settings-page" onClick={handleClose}><SettingsIcon /> <span className="link-text">Paramètres</span></Link>
+                            <Link to={`/app/${activeAccount}/account`} id="account-page" onClick={handleClose}><AccountIcon /> <span className="link-text">Compte</span></Link>
+                            {extraLinks.map((link) => <Link key={link.id} to={link.to} id={link.id} onClick={handleClose}>{link.icon} <span className="link-text">{link.title}</span></Link>)}
+                        </div>
+                        <div className="change-display-theme-shortcut">
+                            <DisplayThemeController selected={settings.get("displayTheme")} onChange={(newValue) => settings.set("displayTheme", newValue)} fieldsetName="display-theme-shortcut" />
+                        </div>
+                        <div className="logout">
+                            <button id="logout-button" onClick={logout}><span>Se déconnecter</span><LogoutIcon className="logout-icon" /></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    )
+}
+

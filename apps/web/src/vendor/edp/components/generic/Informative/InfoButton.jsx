@@ -1,7 +1,3 @@
-/*
- * Source : Ecole Directe Plus, src/components/generic/Informative/InfoButton.jsx (github.com/Magic-Fish-Labs/Ecole-Directe-Plus).
- * Auteur : Magic-Fish, 2024. Licence MIT : voir LICENSE.md dans ce dossier.
- */
 
 import { useState } from "react";
 

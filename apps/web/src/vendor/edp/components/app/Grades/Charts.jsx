@@ -1,7 +1,3 @@
-/*
- * Source : Ecole Directe Plus, src/components/app/Grades/Charts.jsx (github.com/Magic-Fish-Labs/Ecole-Directe-Plus).
- * Auteur : Magic-Fish, 2024. Licence MIT : voir LICENSE.md dans ce dossier.
- */
 import { useState, useEffect, useRef, useContext } from "react";
 // import { Chart } from 'chart.js';
 import { applyZoom, getZoomedBoudingClientRect } from "../../../utils/zoom";
@@ -10,6 +6,7 @@ import "./Charts.css";
 import DropDownMenu from "../../generic/UserInputs/DropDownMenu";
 
 import { AppContext } from "../../../App";
+import { loadChart } from "../../../utils/vendorLibs";
 
 export default function Charts({ selectedPeriod }) {
     /**
@@ -316,17 +313,10 @@ export default function Charts({ selectedPeriod }) {
     }, [selectedChart, activeAccount, selectedPeriod]);
 
     useEffect(() => {
-        const script = document.createElement("script");
-
-        script.src = "https://cdn.jsdelivr.net/npm/chart.js";
-        script.async = true;
-        script.onload = buildChart;
-
-        document.body.appendChild(script);
-
-        return () => {
-            document.body.removeChild(script);
-        }
+        // Panel : Chart.js chargé depuis le paquet npm (au lieu du CDN jsdelivr).
+        let cancelled = false;
+        loadChart().then(() => { if (!cancelled) buildChart(); });
+        return () => { cancelled = true; };
     }, []);
 
     // JSX

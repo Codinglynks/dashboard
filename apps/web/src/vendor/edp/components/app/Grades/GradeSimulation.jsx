@@ -1,7 +1,3 @@
-/*
- * Source : Ecole Directe Plus, src/components/app/Grades/GradeSimulation.jsx (github.com/Magic-Fish-Labs/Ecole-Directe-Plus).
- * Auteur : Magic-Fish, 2024. Licence MIT : voir LICENSE.md dans ce dossier.
- */
 import { useState, createContext, useContext } from "react";
 
 import PopUp from "../../generic/PopUps/PopUp";

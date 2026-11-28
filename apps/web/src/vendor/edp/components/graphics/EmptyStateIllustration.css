@@ -1,0 +1,43 @@
+/* Panel : styles de l'illustration neutre (couleurs du thème repris d'EDP). */
+.empty-state-illustration .esi-card-back {
+    fill: rgb(var(--background-color-2));
+    opacity: .6;
+}
+
+.empty-state-illustration .esi-card-front {
+    fill: rgb(var(--background-color-1));
+    stroke: rgb(var(--text-color-alt));
+    stroke-opacity: .25;
+    stroke-width: 1.5;
+}
+
+.empty-state-illustration .esi-line {
+    fill: rgb(var(--text-color-alt));
+    opacity: .5;
+}
+
+.empty-state-illustration .esi-badge-circle {
+    fill: rgb(var(--background-color-header));
+}
+
+.empty-state-illustration .esi-badge-check {
+    fill: none;
+    stroke: white;
+    stroke-width: 3.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.empty-state-illustration.animated .esi-badge {
+    transform-origin: 82px 72px;
+    animation: esi-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes esi-pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .empty-state-illustration.animated .esi-badge { animation: none; }
+}

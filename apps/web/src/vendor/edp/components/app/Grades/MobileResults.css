@@ -1,7 +1,3 @@
-/*
- * Source : Ecole Directe Plus, src/components/app/Grades/MobileResults.css (github.com/Magic-Fish-Labs/Ecole-Directe-Plus).
- * Auteur : Magic-Fish, 2024. Licence MIT : voir LICENSE.md dans ce dossier.
- */
 
 .results-container :is(#periods-ddm, #display-type-ddm) {
     animation: mobile-results-pop-in .2s ease forwards;
