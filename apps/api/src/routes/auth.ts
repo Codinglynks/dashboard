@@ -11,6 +11,7 @@ import {
 } from '@panel/shared';
 import { getIdentity } from '../db/users';
 import { badRequest, getIp, notFound, parseJson, unauthorized } from '../lib/http';
+import { edServerReachable } from '../integrations/ecoledirecte';
 import { googleEnabled } from '../lib/google-config';
 import { logEvent } from '../lib/logger';
 import { ensureCsrfToken } from '../lib/middleware';
@@ -45,8 +46,22 @@ export const authRoutes = new Hono<AppEnv>();
 authRoutes.get('/config', (c) =>
   c.json({
     googleEnabled: googleEnabled(c.env),
-    // Connexion par École Directe : uniquement possible via un relais serveur (ED_API_BASE).
-    edServerEnabled: Boolean(c.env.ED_API_BASE?.trim()),
+    // Connexion par École Directe (vérifiée par le serveur) : possible seulement si le serveur peut joindre
+    // École Directe : relais (ED_API_BASE) ou Corsfix avec clé API (ED_PROXY + CORSFIX_API_KEY).
+    edServerEnabled: edServerReachable({
+      apiBase: c.env.ED_API_BASE,
+      proxy: c.env.ED_PROXY,
+      corsfixKey: c.env.CORSFIX_API_KEY,
+    }),
+    // Connexion École Directe de confiance navigateur (option, voir ED_TRUST_BROWSER_LOGIN).
+    edBrowserLogin: ['true', 'all'].includes(
+      (c.env.ED_TRUST_BROWSER_LOGIN ?? '').trim().toLowerCase(),
+    ),
+    // Pour le navigateur (publics, jamais de secret) : `corsfix` = SDK Corsfix gratuit ; `edBase` = relais.
+    edProxy: c.env.ED_PROXY?.trim().toLowerCase() === 'corsfix' ? 'corsfix' : null,
+    edBase: /^https:\/\//i.test(c.env.ED_API_BASE?.trim() ?? '')
+      ? c.env.ED_API_BASE!.trim().replace(/\/+$/, '')
+      : null,
   }),
 );
 

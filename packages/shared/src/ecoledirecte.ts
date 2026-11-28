@@ -107,3 +107,10 @@ export interface EdBrowserContext {
   /** Rendu uniquement en mode navigateur, à l'utilisateur authentifié concerné. */
   fa: { cn: string; cv: string } | null;
 }
+
+/**
+ * Connexion « de confiance navigateur » : le navigateur a authentifié l'utilisateur auprès d'École Directe
+ * et annonce le compte obtenu. ⚠️ Le serveur ne peut pas le vérifier (voir README) : option à activer
+ * explicitement (ED_TRUST_BROWSER_LOGIN).
+ */
+export const edBrowserLoginSchema = edBrowserLinkSchema;

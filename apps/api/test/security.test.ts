@@ -30,6 +30,7 @@ const PUBLIC_POST = new Set([
   '/api/auth/reset-password',
   '/api/auth/ecoledirecte/login',
   '/api/auth/ecoledirecte/mfa',
+  '/api/auth/ecoledirecte/browser-login',
   '/api/auth/logout',
 ]);
 
@@ -103,7 +104,7 @@ describe('configuration de déploiement', () => {
     // Commentaires exclus : seules les valeurs configurées comptent.
     const config = wranglerToml
       .split('\n')
-      .filter((l) => !l.trim().startsWith('#'))
+      .filter((l) => !l.trim().startsWith('#') && !l.startsWith('ED_API_BASE')) // URL du proxy tiers
       .join('\n');
     expect(config).not.toMatch(/ENCRYPTION_KEY\s*=|CLIENT_SECRET\s*=|CLIENT_ID\s*=/);
     expect(config).not.toMatch(/https?:\/\//);

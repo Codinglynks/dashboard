@@ -4,6 +4,14 @@ import { configureEd } from './integrations/ecoledirecte';
 import { writeLog } from './lib/logger';
 import { CRON_CLEANUP, CRON_ED, CRON_GMAIL, runEdSync, runGmailSync } from './services/cron-sync';
 
+function originOf(url: string | undefined): string | undefined {
+  try {
+    return url ? new URL(url).origin : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function cleanup(env: Bindings): Promise<void> {
   const now = nowSec();
   const retentionDays = Number(env.LOG_RETENTION_DAYS ?? '90') || 90;
@@ -22,7 +30,13 @@ export async function cleanup(env: Bindings): Promise<void> {
 }
 
 export async function runScheduled(controller: ScheduledController, env: Bindings): Promise<void> {
-  configureEd(env.ED_API_BASE);
+  // Sans requête entrante, l'origine vient d'APP_URL (à définir avec Corsfix).
+  configureEd({
+    apiBase: env.ED_API_BASE,
+    proxy: env.ED_PROXY,
+    corsfixKey: env.CORSFIX_API_KEY,
+    origin: originOf(env.APP_URL),
+  });
   try {
     switch (controller.cron) {
       case CRON_CLEANUP:

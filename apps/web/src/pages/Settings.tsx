@@ -155,7 +155,7 @@ function GoogleSection() {
 function EdSection() {
   const status = useLoad(() => api.get<EdStatus>('/api/ecoledirecte/status'));
   const config = useLoad(() => api.get<{ edServerEnabled: boolean }>('/api/auth/config'));
-  const [serverMode, setServerMode] = useState(false);
+  const [browserMode, setBrowserMode] = useState(false);
   const [reconnect, setReconnect] = useState(false);
   const { busy, error, run } = useAction();
   const [msg, setMsg] = useState<string | null>(null);
@@ -169,14 +169,17 @@ function EdSection() {
 
   const serverAvailable = config.data?.edServerEnabled === true;
   // Mode navigateur par défaut ; mode serveur seulement si un relais ED_API_BASE est configuré.
-  const useBrowser = s.mode === 'browser' || (s.mode === null && !(serverAvailable && serverMode));
+  // Si un proxy/relais est configuré (ED_API_BASE), le mode serveur est le défaut : connexion par
+  // École Directe et synchro par cron. Le mode navigateur reste disponible.
+  const useBrowser =
+    s.mode === 'browser' || (s.mode === null && !(serverAvailable && !browserMode));
 
   if (useBrowser) {
     return (
       <Card title="École Directe">
         {s.mode === null && serverAvailable && (
-          <Button small variant="ghost" onClick={() => setServerMode(true)}>
-            Utiliser plutôt le mode serveur (relais)
+          <Button small variant="ghost" onClick={() => setBrowserMode(false)}>
+            Utiliser plutôt le mode serveur (proxy)
           </Button>
         )}
         <EdBrowserPanel status={s} onChanged={() => void status.reload()} />
@@ -188,7 +191,7 @@ function EdSection() {
     <Card title="École Directe">
       {!s.linked && (
         <>
-          <Button small variant="ghost" onClick={() => setServerMode(false)}>
+          <Button small variant="ghost" onClick={() => setBrowserMode(true)}>
             Utiliser plutôt le mode navigateur
           </Button>
           <p className="empty">

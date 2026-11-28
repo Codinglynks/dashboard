@@ -1,3 +1,5 @@
+import corsfix, { CorsfixError } from 'corsfix';
+import { api } from '../api';
 import {
   b64decode,
   buildHomework,
@@ -30,8 +32,35 @@ import {
  * navigateur à École Directe. Le serveur ne reçoit que le résultat (compte, devoirs, notes).
  */
 
+/**
+ * Transport des appels École Directe, choisi par la configuration publique du serveur (/api/auth/config) :
+ *  - `corsfix` : SDK Corsfix (palier gratuit, aucune extension) — les requêtes passent par proxy.corsfix.com ;
+ *  - `edBase` : relais HTTPS à vous (le chemin est ajouté à la base) ;
+ *  - sinon appels directs (une extension anti-CORS pour api.ecoledirecte.com est alors nécessaire).
+ */
+let baseUrl = ED_BASE_URL;
+let useCorsfix = false;
+let configLoaded: Promise<void> | null = null;
+
+export function setEdTransport(t: { base?: string | null; corsfix?: boolean } = {}): void {
+  baseUrl = t.base ? t.base.replace(/\/+$/, '') : ED_BASE_URL;
+  useCorsfix = Boolean(t.corsfix) && !t.base;
+  configLoaded = Promise.resolve();
+}
+
+export function loadEdConfig(): Promise<void> {
+  configLoaded ??= api
+    .get<{ edBase?: string | null; edProxy?: string | null }>('/api/auth/config')
+    .then((c) => {
+      baseUrl = c.edBase ? c.edBase.replace(/\/+$/, '') : ED_BASE_URL;
+      useCorsfix = c.edProxy === 'corsfix' && !c.edBase;
+    })
+    .catch(() => undefined);
+  return configLoaded;
+}
+
 export type EdBrowserErrorCode =
-  'cors' | 'bad_credentials' | 'token_expired' | 'mfa_failed' | 'blocked' | 'unexpected';
+  'cors' | 'proxy' | 'bad_credentials' | 'token_expired' | 'mfa_failed' | 'blocked' | 'unexpected';
 
 export class EdBrowserError extends Error {
   constructor(
@@ -43,13 +72,30 @@ export class EdBrowserError extends Error {
 }
 
 export const ED_ERROR_MESSAGES: Record<EdBrowserErrorCode, string> = {
-  cors: 'Impossible de joindre École Directe depuis le navigateur. Activez votre extension anti-CORS pour api.ecoledirecte.com (uniquement), puis réessayez.',
+  cors: 'Impossible de joindre École Directe depuis le navigateur. Activez votre extension anti-CORS pour api.ecoledirecte.com (uniquement), ou configurez ED_PROXY=corsfix côté serveur, puis réessayez.',
+  proxy: 'Le proxy Corsfix a refusé la requête.',
   bad_credentials: 'Identifiants École Directe invalides.',
   token_expired: 'Session École Directe expirée : reconnectez-vous.',
   mfa_failed: 'Mauvaise réponse à la question de sécurité. Recommencez la connexion.',
   blocked: 'École Directe a refusé la connexion (trop de tentatives ou compte bloqué).',
   unexpected: "Réponse inattendue d'École Directe (l'API a peut-être changé).",
 };
+
+function corsfixMessage(err: CorsfixError): string {
+  switch (err.code) {
+    case 'free_tier_transfer_limit':
+      return 'Limite gratuite Corsfix atteinte (10 Mo/mois pour ce domaine). Réessayez le mois prochain ou enregistrez le domaine chez Corsfix.';
+    case 'free_tier_concurrency_limit':
+      return 'Palier gratuit Corsfix : un seul utilisateur à la fois. Réessayez dans un instant.';
+    case 'rate_limited':
+      return 'Corsfix : trop de requêtes (60 par minute et par IP). Patientez une minute.';
+    case 'domain_not_registered':
+    case 'invalid_origin':
+      return `Corsfix : domaine non autorisé (${err.code}).`;
+    default:
+      return `Corsfix : ${err.ifYouAreUser ?? err.message}`;
+  }
+}
 
 interface Envelope<T> {
   code: number;
@@ -68,16 +114,22 @@ async function post<T>(
     'Content-Type': 'application/x-www-form-urlencoded',
   };
   if (token) headers['X-Token'] = token;
+  await loadEdConfig();
+  const init: RequestInit = {
+    method: 'POST',
+    headers,
+    body: formBody(payload),
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+  };
   let res: Response;
   try {
-    res = await fetch(`${ED_BASE_URL}${path}`, {
-      method: 'POST',
-      headers,
-      body: formBody(payload),
-      credentials: 'omit',
-      referrerPolicy: 'no-referrer',
-    });
-  } catch {
+    res = useCorsfix
+      ? await corsfix.fetch(`${ED_BASE_URL}${path}`, init)
+      : await fetch(`${baseUrl}${path}`, init);
+  } catch (err) {
+    // Refus du proxy Corsfix (limite gratuite, domaine, quota…) : message explicite.
+    if (err instanceof CorsfixError) throw new EdBrowserError('proxy', corsfixMessage(err));
     // Un refus CORS est indiscernable d'une panne réseau côté navigateur.
     throw new EdBrowserError('cors');
   }
