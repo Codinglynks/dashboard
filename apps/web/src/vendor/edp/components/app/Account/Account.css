@@ -292,3 +292,25 @@ body:has(#account) {
     height: 100px;
     margin: 0 auto;
 }
+/* Panel : avatar à initiales (pas de photo de profil). */
+#account #profile-picture-container .profile-picture.profile-initials {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    opacity: 1;
+    filter: none;
+    background-color: rgb(var(--background-color-header));
+    color: rgb(255, 255, 255);
+    font-size: var(--font-size-48);
+    font-weight: var(--font-weight-extra-bold);
+}
+
+/* Panel : cadres supplémentaires (méthodes de connexion, à propos) sous ceux d'EDP. */
+#account.with-panel-frames {
+    height: auto;
+    min-height: 100%;
+    grid-template-rows: minmax(420px, auto) minmax(220px, auto);
+    grid-auto-rows: auto;
+}

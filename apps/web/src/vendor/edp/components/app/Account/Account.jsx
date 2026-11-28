@@ -10,7 +10,9 @@ import EmptyStateIllustration from "../../graphics/EmptyStateIllustration";
 
 import "./Account.css";
 
-export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrativeDocuments, sortSchoolLife, isLoggedIn, activeAccount }) {
+// Panel : cadres du panel (`panelFrames` : méthodes de connexion, à propos et licence) ajoutés après ceux d'EDP ;
+// sans École Directe rattaché (`edEnabled`), documents et vie scolaire ne sont ni chargés ni affichés.
+export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrativeDocuments, sortSchoolLife, isLoggedIn, activeAccount , edEnabled = true, panelFrames = null }) {
     const { actualDisplayTheme, accountsListState, useUserData, useUserSettings } = useContext(AppContext)
 
     const settings = useUserSettings();
@@ -48,7 +50,7 @@ export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrati
 
     useEffect(() => {
         const controller = new AbortController();
-        if (isLoggedIn) {
+        if (isLoggedIn && edEnabled) {
             if (schoolLife.length < 1 || schoolLife[activeAccount] === undefined) {
                 console.log("fetchSchoolLife");
                 fetchSchoolLife(controller);
@@ -77,7 +79,7 @@ export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrati
 
     // fetch documents on page load and year change
     useEffect(() => {
-        if (isLoggedIn && selectedYear) {
+        if (isLoggedIn && edEnabled && selectedYear) {
             let data = userData.get("administrativeDocuments");
             if (data === undefined || oldCurrentYear !== selectedYear) {
                 setOldCurrentYear(selectedYear);
@@ -102,17 +104,18 @@ export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrati
     }, [oldCurrentYear, selectedYear, isLoggedIn, userData.get("administrativeDocuments")]);
 
     return (
-        <div id="account">
+        <div id="account" className={panelFrames ? "with-panel-frames" : ""}>
             <HolographicDiv borderRadius={10} intensity={.2} className="frame" id="profile">
                 <h2 className="frame-heading">Profil</h2>
                 <div id="student-informations">
                     <div id="profile-picture-container">
-                        <img
+                        {/* Panel : École Directe ne fournit pas la photo au panel (et aucune image externe n'est chargée) :
+                            avatar à initiales, masqué en mode streamer. */}
+                        <span
                             ref={(el) => (profilePictureRefs.current[0] = el)}
-                            className="profile-picture"
-                            src={(settings.get("isStreamerModeEnabled") ? "/images/scholar-illustration.png" : ((accountsListState[activeAccount].firstName !== "Guest") ? "https:" + accountsListState[activeAccount].picture : accountsListState[activeAccount].picture))}
-                            alt={"Photo de profil de " + accountsListState[activeAccount].firstName}
-                        />
+                            className="profile-picture profile-initials loaded"
+                            aria-hidden="true"
+                        >{settings.get("isStreamerModeEnabled") ? "" : ((accountsListState[activeAccount].firstName?.[0] ?? "") + (accountsListState[activeAccount].lastName?.[0] ?? "")).toUpperCase()}</span>
                     </div>
                     <address id="informations-container">
                         <span>Dernière connexion : <time dateTime={(new Date(accountsListState[activeAccount].lastConnection ?? Date.now())).toISOString()}>
@@ -134,7 +137,7 @@ export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrati
                     En cours de développement (bientôt disponible)
                 </div>
             </HolographicDiv>
-            <section className="frame" id="documents">
+            {edEnabled && <section className="frame" id="documents">
                 {module?.enable ? (
                     <>
                         <div className="frame-heading-container">
@@ -295,8 +298,8 @@ export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrati
                         <EmptyStateIllustration className="sleeping-logo" />
                     </div>
                 )}
-            </section>
-            <section className="frame" id="behavior">
+            </section>}
+            {edEnabled && <section className="frame" id="behavior">
                 <h2 className="frame-heading">Comportement</h2>
                 <div className="behavior-types">
                     <div className="behavior-type">
@@ -316,7 +319,8 @@ export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrati
                         <span className={"count" + (!userData.get("sortedSchoolLife")?.incidents.length ? " loading" : "")}>{userData.get("sortedSchoolLife")?.incidents.length ?? <><span style={{ "--index": 9 }}>.</span><span style={{ "--index": 10 }}>.</span><span style={{ "--index": 11 }}>.</span></>}</span>
                     </div>
                 </div>
-            </section>
+            </section>}
+            {panelFrames}
         </div>
     )
 }

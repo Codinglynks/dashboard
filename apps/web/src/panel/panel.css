@@ -729,3 +729,60 @@
 .button.panel-danger-button {
   color: rgb(var(--text-color-error));
 }
+
+/* Compte : cadres du panel (même style que les cadres de la page Compte d'EDP) */
+
+.panel-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panel-frame p {
+  color: rgb(var(--text-color-main));
+  line-height: 1.5;
+}
+
+.panel-frame .panel-muted {
+  color: rgb(var(--text-color-alt));
+}
+
+.panel-identities {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+}
+
+.panel-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background-color: rgb(var(--background-color-0));
+  color: rgb(var(--text-color-main));
+}
+
+.panel-identity > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.panel-pop-up-buttons.panel-left {
+  justify-content: flex-start;
+}
+
+.panel-pop-up-buttons .button {
+  text-decoration: none;
+}
+
+.panel-credit a {
+  color: rgb(var(--text-color-alt));
+  font-weight: var(--font-weight-semi-bold);
+}

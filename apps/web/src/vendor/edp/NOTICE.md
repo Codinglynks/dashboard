@@ -24,7 +24,7 @@ Plus » ont été remplacés.
 | `utils/*` | `src/utils/*` (sauf `iframeRequest`) |
 | `sorters.js`, `gradesStore.js` | fonctions de tri extraites de `src/App.jsx` (`sortGrades`, `sortNextHomeworks`, `sortDayHomeworks`, `sortMessages`, `sortMessageFolders`, `sortMessageContent`, `sortSchoolLife`, `enrichTimetableWithHomework`, `addNewGrade`, `deleteFakeGrade`…) |
 
-Polices : Inter (paquet npm `@fontsource-variable/inter`, OFL) et Luciole (CC BY 4.0, <https://luciole-vision.com>,
+Polices : Inter (paquet npm `@fontsource-variable/inter`, OFL) et Luciole (© Laurent Bourcellier & Jonathan Perez, CC BY 4.0, <https://luciole-vision.com>,
 fichiers `woff2`/`woff` dans `apps/web/public/fonts/Luciole`).
 
 ## Non repris
