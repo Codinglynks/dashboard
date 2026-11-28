@@ -207,10 +207,13 @@ export function edHandler(state: EdMockState): MockHandler {
         ? p.cn === 'cn-ok' && p.cv === 'cv-ok'
         : Array.isArray(p.fa) && p.fa.some((f: any) => f.cn === 'cn-ok' && f.cv === 'cv-ok');
       if (state.requireMfa && !mfaOk) {
+        // Web : x-token + 2fa-token ; mobile : 2fa-token seul (comme l'API réelle).
         return json(
           { code: 250, token: mobile ? '' : 'token-mfa' },
           200,
-          mobile ? { '2fa-token': 'token-mfa' } : {},
+          mobile
+            ? { '2fa-token': 'token-mfa' }
+            : { 'x-token': 'token-mfa', '2fa-token': 'tfa-web' },
         );
       }
       const account: any = {
@@ -227,8 +230,9 @@ export function edHandler(state: EdMockState): MockHandler {
       const tokenOk =
         state.protocol === 'mobile'
           ? call.headers.get('2fa-token') === 'token-mfa'
-          : call.headers.get('X-Token') === 'token-mfa' ||
-            call.headers.get('X-Token') === 'token-renewed';
+          : (call.headers.get('X-Token') === 'token-mfa' ||
+              call.headers.get('X-Token') === 'token-renewed') &&
+            call.headers.get('2fa-token') === 'tfa-web';
       if (!tokenOk) return json({ code: 520 });
       if (call.url.searchParams.get('verbe') === 'get') {
         return json({

@@ -138,10 +138,16 @@ export interface EdLoginSuccess {
   token: string;
   account: EdAccount;
 }
-export interface EdLoginMfa {
-  kind: 'mfa';
+/** Jetons à présenter pour les appels de double authentification (QCM). */
+export interface EdMfaAuth {
+  /** `x-token` (protocole web ; vide en mobile). */
   token: string;
+  /** `2fa-token` renvoyé par l'API (obligatoire en mobile, envoyé aussi en web quand il existe). */
+  twoFa?: string;
   gtkCookie: string;
+}
+export interface EdLoginMfa extends EdMfaAuth {
+  kind: 'mfa';
 }
 export type EdLoginResult = EdLoginSuccess | EdLoginMfa;
 
@@ -151,7 +157,8 @@ export interface EdQcm {
   propositions: string[];
   /** Propositions telles que renvoyées (base64), à retransmettre pour répondre. */
   rawPropositions: string[];
-  token: string;
+  /** Jetons à jour après la requête (ils tournent à chaque réponse). */
+  auth: EdMfaAuth;
 }
 
 interface EdEnvelope<T = unknown> {
@@ -254,9 +261,12 @@ export async function edLogin(
     { gtkCookie },
   );
   if (body.code === 250) {
-    const qcmToken = protocol === 'mobile' ? twoFaToken : token;
-    if (!qcmToken) throw new EdError('unexpected', 250);
-    return { kind: 'mfa', token: qcmToken, gtkCookie };
+    if (protocol === 'mobile') {
+      if (!twoFaToken) throw new EdError('unexpected', 250);
+      return { kind: 'mfa', token: '', twoFa: twoFaToken, gtkCookie };
+    }
+    if (!token && !twoFaToken) throw new EdError('unexpected', 250);
+    return { kind: 'mfa', token: token ?? '', twoFa: twoFaToken, gtkCookie };
   }
   if (body.code === 505 || body.code === 522) throw new EdError('bad_credentials', body.code);
   if (body.code === 74 || body.code === 535) throw new EdError('blocked', body.code);
@@ -266,16 +276,22 @@ export async function edLogin(
   return { kind: 'ok', token, account: toEdAccount(raw) };
 }
 
-const qcmAuth = (token: string, gtkCookie: string) =>
-  protocol === 'mobile' ? { twoFa: token } : { token, gtkCookie };
+/** En-têtes d'authentification du QCM : mobile = `2fa-token` seul ; web = `x-token` + `2fa-token` + cookies. */
+const qcmAuth = (a: EdMfaAuth) =>
+  protocol === 'mobile'
+    ? { twoFa: a.twoFa }
+    : { token: a.token || undefined, twoFa: a.twoFa, gtkCookie: a.gtkCookie };
 
 /** Demande la question du QCM de double authentification. */
-export async function edGetQcm(token: string, gtkCookie: string): Promise<EdQcm> {
-  const { body, token: next } = await edPost<{ question?: string; propositions?: string[] }>(
-    edPaths.qcmGet(),
-    {},
-    qcmAuth(token, gtkCookie),
-  );
+export async function edGetQcm(auth: EdMfaAuth): Promise<EdQcm> {
+  const {
+    body,
+    token: next,
+    twoFaToken,
+  } = await edPost<{
+    question?: string;
+    propositions?: string[];
+  }>(edPaths.qcmGet(), {}, qcmAuth(auth));
   assertOk(body);
   const q = body.data;
   if (!q?.question || !Array.isArray(q.propositions)) throw new EdError('unexpected', body.code);
@@ -283,20 +299,20 @@ export async function edGetQcm(token: string, gtkCookie: string): Promise<EdQcm>
     question: b64decode(q.question),
     propositions: q.propositions.map(b64decode),
     rawPropositions: q.propositions,
-    token: protocol === 'mobile' ? token : (next ?? token),
+    auth: {
+      token: protocol === 'mobile' ? '' : (next ?? auth.token),
+      twoFa: twoFaToken ?? auth.twoFa,
+      gtkCookie: auth.gtkCookie,
+    },
   };
 }
 
 /** Soumet la réponse au QCM ; retourne les valeurs `cn`/`cv` à fournir ensuite au login. */
-export async function edAnswerQcm(
-  token: string,
-  gtkCookie: string,
-  rawChoice: string,
-): Promise<FaToken> {
+export async function edAnswerQcm(auth: EdMfaAuth, rawChoice: string): Promise<FaToken> {
   const { body } = await edPost<{ cn?: string; cv?: string }>(
     edPaths.qcmPost(),
     { choix: rawChoice },
-    qcmAuth(token, gtkCookie),
+    qcmAuth(auth),
   );
   if (body.code !== 200 || !body.data?.cn || !body.data.cv) {
     throw new EdError('mfa_failed', body.code);
