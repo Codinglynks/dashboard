@@ -11,6 +11,8 @@ export default tseslint.config(
       '**/dist-worker/**',
       '**/.wrangler/**',
       '**/coverage/**',
+      // Code d'Ecole Directe Plus repris tel quel (JSX, MIT) : voir apps/web/src/vendor/edp/LICENSE.md
+      '**/vendor/edp/**',
     ],
   },
   js.configs.recommended,
