@@ -1,163 +1,59 @@
-import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { DashboardIcon } from './vendor/edp/icons/DashboardIcon';
-import { GradesIcon } from './vendor/edp/icons/GradesIcon';
-import { HomeworksIcon } from './vendor/edp/icons/HomeworksIcon';
-import { MessagingIcon } from './vendor/edp/icons/MessagingIcon';
-import { TimetableIcon } from './vendor/edp/icons/TimetableIcon';
-import type { ReactNode } from 'react';
-import { Admin } from './pages/Admin';
-import { Invite } from './pages/Invite';
-import { Login } from './pages/Login';
-import { Mail } from './pages/Mail';
-import { Notes } from './pages/Notes';
-import { Settings } from './pages/Settings';
-import { Setup } from './pages/Setup';
-import { Tasks } from './pages/Tasks';
-import { Today } from './pages/Today';
-import { Week } from './pages/Week';
-import { useSession } from './session';
-import { Button, Spinner } from './ui';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { AdminOnly, AppShell } from './panel/AppShell';
+import { InvitePage, SetupPage } from './panel/auth/AccountForms';
+import { LoginPage } from './panel/auth/LoginPage';
+import { DashboardPage } from './panel/pages/DashboardPage';
+import { GradesPage } from './panel/pages/GradesPage';
+import { HomeworksPage } from './panel/pages/HomeworksPage';
+import { TimetablePage } from './panel/pages/TimetablePage';
+import { MessagingPage } from './panel/pages/MessagingPage';
+import { SettingsPage } from './panel/pages/SettingsPage';
+import { AccountPage } from './panel/pages/AccountPage';
+import { AdminPage } from './panel/pages/AdminPage';
+import { NotFoundPage } from './panel/pages/NotFoundPage';
 
-/** Icônes de la barre de navigation : SVG d'Ecole Directe Plus (vendor/edp), emojis pour le reste. */
-const NAV_ITEMS: { id: string; to: string; label: string; icon: ReactNode; admin?: boolean }[] = [
-  { id: 'dashboard', to: '/', label: 'Tableau de bord', icon: <DashboardIcon /> },
-  { id: 'grades', to: '/notes', label: 'Notes', icon: <GradesIcon /> },
-  { id: 'homeworks', to: '/tasks', label: 'Devoirs', icon: <HomeworksIcon /> },
-  { id: 'timetable', to: '/week', label: 'Calendrier', icon: <TimetableIcon /> },
-  { id: 'messaging', to: '/mail', label: 'Messagerie', icon: <MessagingIcon /> },
-  { id: 'settings', to: '/settings', label: 'Réglages', icon: <span aria-hidden="true">⚙️</span> },
-  {
-    id: 'admin',
-    to: '/admin',
-    label: 'Admin',
-    icon: <span aria-hidden="true">🛡️</span>,
-    admin: true,
-  },
-];
-
-function Shell({ children }: { children: ReactNode }) {
-  const { user, logout } = useSession();
-  const { pathname } = useLocation();
-  const items = NAV_ITEMS.filter((i) => !i.admin || user?.role === 'admin');
-  return (
-    <div className="app">
-      <div className="header-container">
-        <header className="header-menu">
-          <div className="header-logo-container">
-            <span className="brand">Panel</span>
-          </div>
-          <nav className="navbar" aria-label="Navigation principale">
-            <ul className="header-button-list">
-              {items.map((i) => (
-                <li key={i.id} id={i.id} className="header-button-container">
-                  <NavLink
-                    to={i.to}
-                    end={i.to === '/'}
-                    className={({ isActive }) => `header-button ${isActive ? 'selected' : ''}`}
-                    aria-label={i.label}
-                  >
-                    <div className="icon-container">{i.icon}</div>
-                    <span className="header-button-title">{i.label}</span>
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <div className="header-account">
-            <span className="who">{user?.displayName}</span>
-            <Button small variant="ghost" onClick={() => void logout()}>
-              Déconnexion
-            </Button>
-          </div>
-        </header>
-      </div>
-      <main className="content">
-        {/* La clé relance l'animation d'entrée à chaque changement de page. */}
-        <div key={pathname} className="page-enter">
-          {children}
-        </div>
-      </main>
-    </div>
-  );
-}
-
-function Protected({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
-  const { user, loading } = useSession();
-  if (loading) {
-    return (
-      <div className="center">
-        <Spinner />
-      </div>
-    );
-  }
-  if (!user) return <Navigate to="/login" replace />;
-  if (admin && user.role !== 'admin') return <Navigate to="/" replace />;
-  return <Shell>{children}</Shell>;
-}
-
+/**
+ * Routes : mêmes chemins qu'Ecole Directe Plus (`/app/:userId/<page>`, `userId` = index de l'élève), plus
+ * les pages du panel (tâches, agenda, Gmail, admin). Les anciens chemins du panel redirigent ici.
+ */
 export function App() {
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/setup" element={<Setup />} />
-      <Route path="/invite/:token" element={<Invite />} />
-      <Route
-        path="/"
-        element={
-          <Protected>
-            <Today />
-          </Protected>
-        }
-      />
-      <Route
-        path="/notes"
-        element={
-          <Protected>
-            <Notes />
-          </Protected>
-        }
-      />
-      <Route
-        path="/week"
-        element={
-          <Protected>
-            <Week />
-          </Protected>
-        }
-      />
-      <Route
-        path="/tasks"
-        element={
-          <Protected>
-            <Tasks />
-          </Protected>
-        }
-      />
-      <Route
-        path="/mail"
-        element={
-          <Protected>
-            <Mail />
-          </Protected>
-        }
-      />
-      <Route
-        path="/settings"
-        element={
-          <Protected>
-            <Settings />
-          </Protected>
-        }
-      />
-      <Route
-        path="/admin"
-        element={
-          <Protected admin>
-            <Admin />
-          </Protected>
-        }
-      />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/setup" element={<SetupPage />} />
+      <Route path="/invite/:token" element={<InvitePage />} />
+      <Route path="/" element={<Navigate to="/app" replace />} />
+      <Route path="/app" element={<AppShell />} />
+      <Route path="/app/:userId" element={<AppShell />}>
+        <Route index element={<Navigate to="dashboard" replace />} />
+        <Route path="dashboard" element={<DashboardPage />} />
+        <Route path="grades" element={<GradesPage />} />
+        <Route path="homeworks" element={<HomeworksPage view="homeworks" />} />
+        <Route path="tasks" element={<HomeworksPage view="tasks" />} />
+        <Route path="timetable" element={<TimetablePage view="timetable" />} />
+        <Route path="agenda" element={<TimetablePage view="agenda" />} />
+        <Route path="messaging" element={<MessagingPage source="ecoledirecte" />} />
+        <Route path="gmail" element={<MessagingPage source="gmail" />} />
+        <Route path="settings" element={<SettingsPage />} />
+        <Route path="account" element={<AccountPage />} />
+        <Route
+          path="admin"
+          element={
+            <AdminOnly>
+              <AdminPage />
+            </AdminOnly>
+          }
+        />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+      {/* Anciens chemins du panel */}
+      <Route path="/notes" element={<Navigate to="/app/0/grades" replace />} />
+      <Route path="/tasks" element={<Navigate to="/app/0/tasks" replace />} />
+      <Route path="/week" element={<Navigate to="/app/0/agenda" replace />} />
+      <Route path="/mail" element={<Navigate to="/app/0/gmail" replace />} />
+      <Route path="/settings" element={<Navigate to="/app/0/settings" replace />} />
+      <Route path="/admin" element={<Navigate to="/app/0/admin" replace />} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }
