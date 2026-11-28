@@ -500,3 +500,89 @@
 .panel-overlay-details .panel-pop-up-buttons .button {
   text-decoration: none;
 }
+
+/* Messagerie : dossier Gmail (mêmes fenêtres que l'Inbox et le MessageReader d'EDP) */
+
+.panel-gmail #inbox {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+}
+
+.panel-gmail-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.panel-gmail-toolbar .inbox-search-input {
+  flex: 1 1 180px;
+}
+
+.panel-gmail-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.panel-mail-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  color: rgb(var(--text-color-main));
+  padding: 4px 2px;
+}
+
+.panel-mail-notice {
+  min-height: 1.4em;
+  color: rgb(var(--text-color-alt));
+  font-size: var(--font-size-14);
+}
+
+.panel-text-action {
+  width: auto !important;
+  padding-inline: 12px !important;
+  font: inherit;
+  font-weight: var(--font-weight-semi-bold);
+  color: rgb(var(--text-color-main));
+  white-space: nowrap;
+}
+
+.panel-folder-trigger {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: rgb(var(--text-color-alt));
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.folders-container a.folder-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.folders-container a.folder-button .folder-icon-tooltip {
+  width: 22px;
+  height: 22px;
+}
+
+.panel-gmail .actions-container {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.panel-gmail .action-button-main {
+  width: auto;
+}
+
+.panel-gmail .action-button.panel-text-action {
+  width: auto;
+  min-width: 40px;
+}

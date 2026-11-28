@@ -260,6 +260,8 @@ export function AppShell() {
         accounts={accounts}
         activeAccount={activeAccount}
         onActiveAccountChange={(index) => {
+          // Le header d'EDP rappelle setActiveAccount au montage : rien à faire si l'élève ne change pas.
+          if (index === activeAccount) return;
           const rest = window.location.pathname.split('/').slice(3).join('/') || 'dashboard';
           navigate(`/app/${index}/${rest}`);
         }}
