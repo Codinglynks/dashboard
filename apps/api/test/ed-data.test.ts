@@ -205,7 +205,7 @@ describe('actions', () => {
     expect(move.status).toBe(200);
     expect(ed.dataCalls.at(-1)?.payload).toMatchObject({
       action: 'deplacer',
-      ids: [501],
+      ids: ['501:-1'],
       idClasseur: 7,
     });
     expect((await admin.post('/api/ecoledirecte/messages/archive', { ids: [] })).status).toBe(400);
