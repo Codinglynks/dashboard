@@ -1,0 +1,280 @@
+/**
+ * Enveloppe des pages connectées (`/app/:userId/*`) : header et navigation d'EDP, sélecteur d'élève
+ * (comptes parents, `PUT /api/ecoledirecte/student`), feuille de reconnexion École Directe quand le jeton
+ * a expiré, et état des intégrations (École Directe, Google) partagé avec les pages.
+ */
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import type { ComponentType, ReactNode } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import type { EdStatus, GoogleStatus, SessionUser } from '@panel/shared';
+import { api } from '../api';
+import { useSession } from '../session';
+import { EdpProvider, useEdp } from '../edp/EdpProvider';
+import { edData, toEdpAccounts } from '../edp/data';
+import VHeader from '../vendor/edp/components/app/Header/Header';
+import VLoginBottomSheet from '../vendor/edp/components/Login/LoginBottomSheet';
+import { AccountIcon, SettingsIcon } from '../edp/components';
+import { EdLinkForm } from './EdLinkForm';
+import { AdminIcon, AgendaIcon, MailIcon, TasksIcon } from './icons';
+import { FullPageLoading, useAuthConfig } from './auth/LoginPage';
+import type { AuthConfig } from './auth/LoginPage';
+import './panel.css';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const Header = VHeader as ComponentType<any>;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const LoginBottomSheet = VLoginBottomSheet as ComponentType<any>;
+
+export interface Integrations {
+  user: SessionUser;
+  config: AuthConfig;
+  ed: EdStatus | null;
+  google: GoogleStatus | null;
+  /** École Directe rattaché, élève choisi et jeton valide : les pages École Directe peuvent charger. */
+  edReady: boolean;
+  reloadEd: () => Promise<void>;
+  reloadGoogle: () => Promise<void>;
+  openEdReconnect: () => void;
+}
+
+const IntegrationsContext = createContext<Integrations | null>(null);
+
+export function useIntegrations(): Integrations {
+  const value = useContext(IntegrationsContext);
+  if (!value) throw new Error('useIntegrations doit être utilisé dans <AppShell>');
+  return value;
+}
+
+/** Lien vers une page de l'application pour l'élève actif. */
+export function useAppLink(): (page: string) => string {
+  const { activeAccount } = useEdp();
+  return useCallback((page: string) => `/app/${activeAccount}/${page}`, [activeAccount]);
+}
+
+/** Header d'EDP (il rend lui-même la page courante, via <Outlet />, dans `main.content`). */
+function ShellContent() {
+  const edp = useEdp();
+  const integrations = useIntegrations();
+  const { logout } = useSession();
+  const navigate = useNavigate();
+  const { user, ed, google, config } = integrations;
+  const account = edp.activeAccount;
+  const edEnabled = Boolean(ed?.linked);
+  const googleEnabled = Boolean(google?.enabled);
+
+  const extraNavigationButtons = useMemo(
+    () =>
+      [
+        {
+          enabled: true,
+          id: 6,
+          name: 'tasks',
+          title: 'Tâches',
+          link: `/app/${account}/tasks`,
+          icon: <TasksIcon />,
+          notifications: 0,
+          isNew: false,
+        },
+        {
+          enabled: true,
+          id: 7,
+          name: 'agenda',
+          title: 'Agenda',
+          link: `/app/${account}/agenda`,
+          icon: <AgendaIcon />,
+          notifications: 0,
+          isNew: false,
+        },
+        {
+          enabled: googleEnabled,
+          id: 8,
+          name: 'gmail',
+          title: 'Gmail',
+          link: `/app/${account}/gmail`,
+          icon: <MailIcon />,
+          notifications: 0,
+          isNew: false,
+        },
+        {
+          enabled: user.role === 'admin',
+          id: 9,
+          name: 'admin',
+          title: 'Admin',
+          link: `/app/${account}/admin`,
+          icon: <AdminIcon />,
+          notifications: 0,
+          isNew: false,
+        },
+      ].filter((b) => b.enabled),
+    [account, googleEnabled, user.role],
+  );
+
+  const accountMenuLinks = useMemo(
+    () => [
+      {
+        id: 'settings-page',
+        to: `/app/${account}/settings`,
+        title: 'Paramètres',
+        icon: <SettingsIcon />,
+      },
+      { id: 'account-page', to: `/app/${account}/account`, title: 'Compte', icon: <AccountIcon /> },
+    ],
+    [account],
+  );
+
+  const doLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
+
+  return (
+    <>
+      <Header
+        accountsList={edp.accountsListState}
+        activeAccount={account}
+        setActiveAccount={edp.setActiveAccount}
+        isLoggedIn={edp.isLoggedIn}
+        fetchUserTimeline={edp.fetchUserTimeline}
+        timeline={edp.timeline}
+        isFullScreen={edp.isFullScreen}
+        isTabletLayout={edp.isTabletLayout}
+        logout={() => void doLogout()}
+        edEnabled={edEnabled}
+        extraNavigationButtons={extraNavigationButtons}
+        accountMenuLinks={accountMenuLinks}
+      />
+      {edEnabled && !edp.isLoggedIn && ed?.needsReauth && (
+        <LoginBottomSheet
+          explanation={
+            config.edServerEnabled
+              ? 'Votre session École Directe a expiré : reconnectez-vous pour mettre à jour vos données.'
+              : 'Votre session École Directe a expiré, mais le relais École Directe n’est pas configuré sur cette instance.'
+          }
+          onClose={() => undefined}
+        >
+          {config.edServerEnabled && (
+            <EdLinkForm
+              mode="link"
+              id="login-form"
+              onDone={async () => {
+                await integrations.reloadEd();
+                edp.setIsLoggedIn(true);
+                edp.refreshApp();
+              }}
+            />
+          )}
+        </LoginBottomSheet>
+      )}
+    </>
+  );
+}
+
+/** Route protégée `/app/:userId` : session requise, puis chargement des statuts d'intégration. */
+export function AppShell() {
+  const { user, loading } = useSession();
+  const config = useAuthConfig();
+  const { userId } = useParams();
+  const navigate = useNavigate();
+  const [ed, setEd] = useState<EdStatus | null | undefined>(undefined);
+  const [google, setGoogle] = useState<GoogleStatus | null | undefined>(undefined);
+
+  const reloadEd = useCallback(async () => {
+    try {
+      setEd(await edData.status());
+    } catch {
+      setEd(null);
+    }
+  }, []);
+  const reloadGoogle = useCallback(async () => {
+    try {
+      setGoogle(await api.get<GoogleStatus>('/api/google/status'));
+    } catch {
+      setGoogle(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    void reloadEd();
+    void reloadGoogle();
+  }, [user, reloadEd, reloadGoogle]);
+
+  const accounts = useMemo(
+    () => toEdpAccounts(ed ?? null, user?.displayName ?? ''),
+    [ed, user?.displayName],
+  );
+  const selectedIndex = Math.max(
+    0,
+    ed?.linked ? ed.students.findIndex((s) => s.id === ed.selectedStudentId) : 0,
+  );
+  const requested = Number.parseInt(userId ?? '', 10);
+  const activeAccount =
+    Number.isInteger(requested) && requested >= 0 && requested < accounts.length
+      ? requested
+      : selectedIndex;
+
+  // Un autre élève choisi dans l'URL ou le sélecteur : on l'enregistre côté serveur.
+  useEffect(() => {
+    if (!ed?.linked) return;
+    const student = ed.students[activeAccount];
+    if (student && student.id !== ed.selectedStudentId) {
+      void edData
+        .selectStudent(student.id)
+        .then(reloadEd)
+        .catch(() => undefined);
+    }
+  }, [activeAccount, ed, reloadEd]);
+
+  const onReauthRequired = useCallback(() => {
+    setEd((old) => (old ? { ...old, needsReauth: true } : old));
+  }, []);
+
+  const integrations = useMemo<Integrations | null>(() => {
+    if (!user || !config || ed === undefined || google === undefined) return null;
+    const edReady = Boolean(ed?.linked && !ed.needsReauth && ed.selectedStudentId);
+    return {
+      user,
+      config,
+      ed,
+      google,
+      edReady,
+      reloadEd,
+      reloadGoogle,
+      openEdReconnect: () => {
+        setEd((old) => (old ? { ...old, needsReauth: true } : old));
+      },
+    };
+  }, [user, config, ed, google, reloadEd, reloadGoogle]);
+
+  if (loading) return <FullPageLoading />;
+  if (!user) return <Navigate to="/login" replace />;
+  if (!integrations) return <FullPageLoading />;
+  if (userId !== String(activeAccount)) {
+    const rest = window.location.pathname.split('/').slice(3).join('/') || 'dashboard';
+    return <Navigate to={`/app/${activeAccount}/${rest}`} replace />;
+  }
+
+  return (
+    <IntegrationsContext.Provider value={integrations}>
+      <EdpProvider
+        accounts={accounts}
+        activeAccount={activeAccount}
+        onActiveAccountChange={(index) => {
+          const rest = window.location.pathname.split('/').slice(3).join('/') || 'dashboard';
+          navigate(`/app/${index}/${rest}`);
+        }}
+        edReady={integrations.edReady}
+        onReauthRequired={onReauthRequired}
+      >
+        <ShellContent />
+      </EdpProvider>
+    </IntegrationsContext.Provider>
+  );
+}
+
+/** Route réservée aux administrateurs. */
+export function AdminOnly({ children }: { children: ReactNode }) {
+  const { user } = useIntegrations();
+  if (user.role !== 'admin') return <Navigate to="../dashboard" replace />;
+  return <>{children}</>;
+}
