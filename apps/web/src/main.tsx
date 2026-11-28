@@ -7,7 +7,6 @@ import { SessionProvider } from './session';
 import './vendor/edp/tokens.css';
 import './vendor/edp/graphics.css';
 import './vendor/edp/Header.css';
-import './vendor/edp/Grades.css';
 import './styles.css';
 
 /** Le thème suit le système ; la classe `dark` ou `light` est posée sur <html> (sélecteurs EDP). */

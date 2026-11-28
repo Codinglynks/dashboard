@@ -4,3 +4,4 @@ dist
 pnpm-lock.yaml
 coverage
 dist-worker
+apps/web/src/vendor/edp
