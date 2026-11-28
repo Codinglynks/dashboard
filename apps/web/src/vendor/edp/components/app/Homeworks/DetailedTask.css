@@ -154,3 +154,14 @@
     stroke: rgb(var(--text-color-alt));
 }
 
+
+/* Panel : bouton « Planifier » (créneau libre → Google Calendar). */
+.task-footer button.task-footer-button {
+    border: none;
+    font: inherit;
+}
+
+.task-footer .task-footer-button .plan-icon {
+    height: 20px;
+    margin-right: 10px;
+}

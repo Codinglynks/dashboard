@@ -31,7 +31,10 @@ const supposedNoSessionContent = [
     "",
 ]
 
-export default function Homeworks({ isLoggedIn, activeAccount, fetchHomeworks }) {
+// Panel : les tâches du panel (manuelles, depuis un mail) sont affichées dans des fenêtres fournies par Panel
+// (`panelWindows`), à côté du cahier de texte. Vue « tasks » : fenêtres du panel en premier ; sans École
+// Directe rattaché (`edEnabled`), les fenêtres École Directe sont remplacées par `edPlaceholder`.
+export default function Homeworks({ isLoggedIn, activeAccount, fetchHomeworks, edEnabled = true, view = "homeworks", panelWindows = null, edPlaceholder = null }) {
     // States
 
     const { useUserData } = useContext(AppContext);
@@ -45,12 +48,12 @@ export default function Homeworks({ isLoggedIn, activeAccount, fetchHomeworks })
 
     // behavior
     useEffect(() => {
-        document.title = "Cahier de texte • Panel";
+        document.title = view === "tasks" ? "Tâches • Panel" : "Cahier de texte • Panel";
     }, []);
 
     useEffect(() => {
         const controller = new AbortController();
-        if (isLoggedIn) {
+        if (isLoggedIn && edEnabled) {
             if (homeworks === undefined) {
                 fetchHomeworks(controller);
             }
@@ -78,7 +81,8 @@ export default function Homeworks({ isLoggedIn, activeAccount, fetchHomeworks })
         <div id="homeworks">
             <WindowsContainer name="homeworks">
                 <WindowsLayout direction="row" ultimateContainer={true}>
-                    <WindowsLayout direction="column">
+                    {view === "tasks" && <WindowsLayout direction="column" growthFactor={2.2}>{panelWindows}</WindowsLayout>}
+                    {edEnabled ? <><WindowsLayout direction="column">
                         <Window>
                             <WindowHeader>
                                 <h2>Prochains devoirs surveillés</h2>
@@ -105,14 +109,15 @@ export default function Homeworks({ isLoggedIn, activeAccount, fetchHomeworks })
                             </WindowContent>
                         </Window>
                     </WindowsLayout>
-                    <Window growthFactor={2.2} allowFullscreen={true} className="notebook-window">
+                    {view !== "tasks" && <Window growthFactor={2.2} allowFullscreen={true} className="notebook-window">
                         <WindowHeader>
                             <h2>Cahier de texte</h2>
                         </WindowHeader>
                         <WindowContent id="notebook">
                             <Notebook />
                         </WindowContent>
-                    </Window>
+                    </Window>}</> : edPlaceholder}
+                    {view !== "tasks" && <WindowsLayout direction="column" growthFactor={1.3}>{panelWindows}</WindowsLayout>}
                 </WindowsLayout>
             </WindowsContainer>
         </div>
