@@ -255,7 +255,7 @@ dont vous gérez le DNS, et les ports **80 et 443** ouverts chez l'hébergeur.
    ```bash
    ssh root@IP_DU_VPS
    apt-get update && apt-get install -y git
-   git clone https://github.com/Codinglynks/dashboard.git
+   git clone https://github.com/Codinglynks/dashboard.git   # dépôt privé : identifiant GitHub + jeton d'accès personnel (PAT) comme mot de passe
    cd dashboard/deploy/ed-proxy
    ```
 3. **Installer** (Node.js 22, Caddy avec HTTPS automatique Let's Encrypt, service systemd durci, pare-feu `ufw`
@@ -308,6 +308,10 @@ sudo ufw allow OpenSSH && sudo ufw allow 80,443/tcp && sudo ufw enable
 | Changer la clé             | `sudoedit /etc/ed-proxy.env` → `sudo systemctl restart ed-proxy`, puis mettre à jour le secret `ED_RELAY_KEY`                   |
 | Variables du relais        | `PORT`, `HOST`, `RELAY_KEY` (≥ 24 car.), `TRUST_PROXY` (1 derrière Caddy), `RATE_LIMIT_PER_MINUTE` (défaut 120), `UPSTREAM_URL` |
 | Tests du relais            | `pnpm --filter @panel/ed-proxy run test` (aussi exécutés par `pnpm test` et la CI)                                              |
+
+Si Caddy refuse de démarrer : `sudo caddy validate --config /etc/caddy/Caddyfile` donne l'erreur exacte, et
+`sudo journalctl -u caddy -n 40 --no-pager` les logs. Le fichier doit simplement contenir
+`votre.domaine { reverse_proxy 127.0.0.1:8080 }`.
 
 Diagnostic côté Panel : le message « Le relais École Directe a refusé la clé » (`ecoledirecte_relay`) signifie que
 `ED_RELAY_KEY` ≠ `RELAY_KEY` ; « École Directe a refusé la requête (HTTP 403/429) » signifie qu'École Directe bloque

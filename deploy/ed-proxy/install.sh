@@ -58,10 +58,17 @@ chmod 600 /etc/ed-proxy.env
 echo "==> Caddy : https://$DOMAIN -> 127.0.0.1:8080"
 cat > /etc/caddy/Caddyfile <<CADDY
 $DOMAIN {
-	encode off
+	# Pas de journal d'accès (aucune directive « log ») : les requêtes contiennent des identifiants.
 	reverse_proxy 127.0.0.1:8080
 }
 CADDY
+
+echo "==> Validation de la configuration Caddy"
+if ! caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1; then
+  echo "Caddyfile invalide :" >&2
+  caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >&2 || true
+  exit 1
+fi
 
 echo "==> Pare-feu (SSH, HTTP pour Let's Encrypt, HTTPS)"
 ufw allow OpenSSH >/dev/null
@@ -73,7 +80,7 @@ echo "==> Démarrage"
 systemctl daemon-reload
 systemctl enable --now ed-proxy
 systemctl restart ed-proxy
-systemctl reload caddy || systemctl restart caddy
+systemctl restart caddy || { journalctl -u caddy -n 30 --no-pager; exit 1; }
 sleep 2
 
 systemctl is-active --quiet ed-proxy && echo "ed-proxy : actif" || { journalctl -u ed-proxy -n 20 --no-pager; exit 1; }
