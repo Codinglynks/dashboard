@@ -8,7 +8,6 @@ import type {
   IdentityInfo,
 } from '@panel/shared';
 import { api } from '../api';
-import { EdBrowserPanel } from '../components/EdBrowserPanel';
 import { EdForm } from '../components/EdForm';
 import { SecuritySection } from '../components/Security';
 import { TimeRulesSection } from '../components/TimeRules';
@@ -155,7 +154,6 @@ function GoogleSection() {
 function EdSection() {
   const status = useLoad(() => api.get<EdStatus>('/api/ecoledirecte/status'));
   const config = useLoad(() => api.get<{ edServerEnabled: boolean }>('/api/auth/config'));
-  const [browserMode, setBrowserMode] = useState(false);
   const [reconnect, setReconnect] = useState(false);
   const { busy, error, run } = useAction();
   const [msg, setMsg] = useState<string | null>(null);
@@ -167,22 +165,15 @@ function EdSection() {
       </Card>
     );
 
-  const serverAvailable = config.data?.edServerEnabled === true;
-  // Mode navigateur par défaut ; mode serveur seulement si un relais ED_API_BASE est configuré.
-  // Si un proxy/relais est configuré (ED_API_BASE), le mode serveur est le défaut : connexion par
-  // École Directe et synchro par cron. Le mode navigateur reste disponible.
-  const useBrowser =
-    s.mode === 'browser' || (s.mode === null && !(serverAvailable && !browserMode));
-
-  if (useBrowser) {
+  // École Directe bloque les IP Cloudflare : sans relais VPS (ED_API_BASE), l'intégration est inactive.
+  if (config.data && !config.data.edServerEnabled && !s.linked) {
     return (
       <Card title="École Directe">
-        {s.mode === null && serverAvailable && (
-          <Button small variant="ghost" onClick={() => setBrowserMode(false)}>
-            Utiliser plutôt le mode serveur (proxy)
-          </Button>
-        )}
-        <EdBrowserPanel status={s} onChanged={() => void status.reload()} />
+        <p className="empty">
+          École Directe n'est pas configuré sur cette instance : il faut un relais hébergé sur un
+          VPS (variable ED_API_BASE du Worker, voir le README). Le reste de l'application fonctionne
+          normalement.
+        </p>
       </Card>
     );
   }
@@ -191,11 +182,9 @@ function EdSection() {
     <Card title="École Directe">
       {!s.linked && (
         <>
-          <Button small variant="ghost" onClick={() => setBrowserMode(true)}>
-            Utiliser plutôt le mode navigateur
-          </Button>
           <p className="empty">
-            Rattachez votre compte via le relais serveur pour importer devoirs et notes.
+            Rattachez votre compte pour importer devoirs et notes et pour pouvoir vous connecter
+            avec.
           </p>
           <EdForm mode="link" onDone={() => void status.reload()} />
         </>
@@ -340,10 +329,7 @@ function LoginMethods() {
           </Button>
         )}
       </div>
-      <p className="empty">
-        École Directe se rattache dans la carte « École Directe » ci-dessous. Rattaché depuis le
-        navigateur, il sert à importer devoirs et notes mais pas à se connecter.
-      </p>
+      <p className="empty">École Directe se rattache dans la carte « École Directe » ci-dessous.</p>
     </Card>
   );
 }

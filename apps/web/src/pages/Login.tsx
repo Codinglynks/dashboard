@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import type { LoginResult } from '@panel/shared';
 import { api } from '../api';
-import { BrowserLogin } from '../components/EdBrowserPanel';
 import { EdForm } from '../components/EdForm';
 import { useSession } from '../session';
 import { Alert, Button, ErrorBox, Field, Spinner, useAction } from '../ui';
@@ -27,7 +26,6 @@ export function Login() {
   const [needsSetup, setNeedsSetup] = useState<boolean | null>(null);
   const [googleEnabled, setGoogleEnabled] = useState(false);
   const [edServer, setEdServer] = useState(false);
-  const [edBrowser, setEdBrowser] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [challenge, setChallenge] = useState<string | null>(null);
@@ -36,13 +34,10 @@ export function Login() {
 
   useEffect(() => {
     api
-      .get<{ googleEnabled: boolean; edServerEnabled: boolean; edBrowserLogin: boolean }>(
-        '/api/auth/config',
-      )
+      .get<{ googleEnabled: boolean; edServerEnabled: boolean }>('/api/auth/config')
       .then((r) => {
         setGoogleEnabled(r.googleEnabled);
         setEdServer(r.edServerEnabled);
-        setEdBrowser(r.edBrowserLogin);
       })
       .catch(() => undefined);
     api
@@ -82,7 +77,7 @@ export function Login() {
             >
               Identifiant
             </button>
-            {(edServer || edBrowser) && (
+            {edServer && (
               <button
                 role="tab"
                 aria-selected={tab === 'ecoledirecte'}
@@ -176,31 +171,7 @@ export function Login() {
             </form>
           )}
 
-          {tab === 'ecoledirecte' &&
-            (edServer ? (
-              <EdForm mode="login" onDone={() => void done()} />
-            ) : (
-              <>
-                <p className="empty">
-                  Connexion vérifiée par votre navigateur (via Corsfix). Le compte École Directe
-                  doit déjà être rattaché à un compte Panel.
-                </p>
-                <BrowserLogin
-                  onDone={async ({ account, fa }) => {
-                    await api.post('/api/auth/ecoledirecte/browser-login', {
-                      account: {
-                        id: account.id,
-                        accountType: account.accountType,
-                        displayName: account.displayName,
-                        students: account.students,
-                      },
-                      ...(fa ? { fa } : {}),
-                    });
-                    await done();
-                  }}
-                />
-              </>
-            ))}
+          {tab === 'ecoledirecte' && edServer && <EdForm mode="login" onDone={() => void done()} />}
 
           {googleEnabled && (
             <>

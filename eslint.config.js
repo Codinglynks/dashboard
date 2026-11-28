@@ -43,6 +43,11 @@ export default tseslint.config(
     },
   },
   {
+    files: ['deploy/**/*.mjs'],
+    languageOptions: { globals: { ...globals.node } },
+    rules: { 'no-console': 'off' },
+  },
+  {
     files: ['**/*.config.{js,ts}'],
     languageOptions: { globals: { ...globals.node } },
   },

@@ -34,53 +34,38 @@ export type { EdAccount, EdGrade, EdHomework, EdStudent, FaToken } from '@panel/
  */
 
 /**
- * Transport vers École Directe. École Directe bloque souvent les IP des Workers Cloudflare (HTTP 403) :
- *  - par défaut, appels directs ;
- *  - `ED_PROXY=corsfix` + secret `CORSFIX_API_KEY` : appels via Corsfix côté serveur (plan Corsfix actif requis ;
- *    le palier gratuit n'est ouvert qu'au SDK navigateur) ;
- *  - `ED_API_BASE` : relais HTTPS à vous (le chemin est ajouté à la base).
+ * Transport vers École Directe. École Directe bloque les IP des Workers Cloudflare (HTTP 403) : le Worker
+ * appelle donc un relais (deploy/ed-proxy) hébergé sur un VPS, défini par `ED_API_BASE`
+ * (ex. https://relais.exemple.fr/v3), et lui présente la clé secrète `ED_RELAY_KEY` (en-tête x-relay-key).
+ * Sans `ED_API_BASE`, appels directs (utile en test ou si l'IP du Worker n'est pas bloquée).
  */
 export interface EdTransportConfig {
   apiBase?: string;
-  proxy?: string;
-  corsfixKey?: string;
-  /** Origine du site, envoyée à Corsfix en l'absence de clé API. */
-  origin?: string;
+  relayKey?: string;
 }
 
-const CORSFIX_URL = 'https://proxy.corsfix.com/';
-
 let relayBase: string | undefined;
-let corsfix = false;
-/** Clé API Corsfix (secret Worker) : envoyée UNIQUEMENT à proxy.corsfix.com. */
-let corsfixKey: string | undefined;
-let proxyOrigin: string | undefined;
+/** Clé du relais : envoyée UNIQUEMENT au relais configuré, jamais à École Directe. */
+let relayKey: string | undefined;
 
 export function configureEd(cfg: EdTransportConfig = {}): void {
   const base = cfg.apiBase?.trim();
   relayBase = base && /^https:\/\//i.test(base) ? base.replace(/\/+$/, '') : undefined;
-  corsfix = !relayBase && cfg.proxy?.trim().toLowerCase() === 'corsfix';
-  corsfixKey = corsfix ? cfg.corsfixKey?.trim() || undefined : undefined;
-  proxyOrigin = relayBase || corsfix ? cfg.origin : undefined;
+  relayKey = relayBase ? cfg.relayKey?.trim() || undefined : undefined;
 }
 
-/** Vrai si le serveur peut joindre École Directe par un chemin non bloqué (relais ou Corsfix avec clé). */
+/** Vrai si le serveur dispose d'un chemin vers École Directe qui n'est pas bloqué (relais configuré). */
 export function edServerReachable(cfg: EdTransportConfig): boolean {
-  const base = cfg.apiBase?.trim();
-  if (base && /^https:\/\//i.test(base)) return true;
-  return cfg.proxy?.trim().toLowerCase() === 'corsfix' && Boolean(cfg.corsfixKey?.trim());
+  return Boolean(cfg.apiBase?.trim() && /^https:\/\//i.test(cfg.apiBase.trim()));
 }
 
 /** URL effective d'un chemin École Directe (`/login.awp?v=…`). */
 function edUrl(path: string): string {
-  if (corsfix) return `${CORSFIX_URL}?url=${encodeURIComponent(`${ED_BASE_URL}${path}`)}`;
   return `${relayBase ?? ED_BASE_URL}${path}`;
 }
 
-/** Avec une clé API Corsfix, l'Origin n'est pas nécessaire ; sinon le domaine doit être enregistré chez Corsfix. */
-function applyProxyHeaders(headers: Record<string, string>): void {
-  if (corsfixKey) headers['x-corsfix-key'] = corsfixKey;
-  else if (proxyOrigin) headers.Origin = proxyOrigin;
+function applyRelayHeaders(headers: Record<string, string>): void {
+  if (relayKey) headers['x-relay-key'] = relayKey;
 }
 
 const USER_AGENT =
@@ -91,7 +76,7 @@ export type EdErrorCode =
   | 'token_expired'
   | 'unavailable'
   | 'blocked'
-  | 'proxy'
+  | 'relay'
   | 'mfa_failed'
   | 'unexpected';
 
@@ -99,8 +84,6 @@ export class EdError extends Error {
   constructor(
     public code: EdErrorCode,
     public edCode?: number,
-    /** Précision du proxy (ex. statut Corsfix : no_active_plan, invalid_api_key, invalid_origin). */
-    public detail?: string,
   ) {
     super(`ecoledirecte:${code}${edCode !== undefined ? `:${edCode}` : ''}`);
   }
@@ -145,7 +128,7 @@ async function edPost<T>(
     Accept: 'application/json, text/plain, */*',
   };
   if (opts.token) headers['X-Token'] = opts.token;
-  applyProxyHeaders(headers);
+  applyRelayHeaders(headers);
   if (opts.gtkCookie) {
     headers['X-GTK'] = opts.gtkCookie;
     headers.Cookie = `GTK=${opts.gtkCookie}`;
@@ -160,9 +143,8 @@ async function edPost<T>(
   } catch {
     throw new EdError('unavailable');
   }
-  // Corsfix signale ses propres refus (domaine non enregistré, plan inactif, quota) via x-corsfix-status.
-  const proxyStatus = res.headers.get('x-corsfix-status');
-  if (proxyStatus && res.status >= 400) throw new EdError('proxy', res.status, proxyStatus);
+  // 401 d'un relais configuré : clé ED_RELAY_KEY absente ou incorrecte.
+  if (res.status === 401 && relayBase) throw new EdError('relay', 401);
   if (res.status === 403 || res.status === 429) throw new EdError('blocked', res.status);
   if (res.status >= 500) throw new EdError('unavailable', res.status);
   let body: EdEnvelope<T>;
@@ -190,7 +172,7 @@ function assertOk(body: EdEnvelope): void {
  */
 export async function fetchGtk(): Promise<string | undefined> {
   const headers: Record<string, string> = { 'User-Agent': USER_AGENT };
-  applyProxyHeaders(headers);
+  applyRelayHeaders(headers);
   let res: Response;
   try {
     res = await fetch(edUrl(edPaths.gtk()), { headers });

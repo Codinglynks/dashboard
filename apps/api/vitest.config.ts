@@ -18,11 +18,9 @@ export default defineConfig(async () => {
             GOOGLE_CLIENT_ID: 'test-client-id',
             GOOGLE_CLIENT_SECRET: 'test-client-secret',
             APP_URL: '',
-            // Les tests simulent École Directe en direct (pas de proxy) sauf mention contraire.
+            // Les tests simulent École Directe en direct (pas de relais) sauf mention contraire.
             ED_API_BASE: '',
-            ED_PROXY: '',
-            ED_TRUST_BROWSER_LOGIN: '',
-            CORSFIX_API_KEY: '',
+            ED_RELAY_KEY: '',
           },
         },
       }),

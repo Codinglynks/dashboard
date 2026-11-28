@@ -30,11 +30,6 @@ export interface EdIdentityData {
   students: EdStudent[];
   selectedStudentId: number | null;
   needsReauth?: boolean;
-  /**
-   * `browser` : compte rattaché depuis le navigateur (identité NON vérifiée par le serveur, donc jamais
-   * utilisable pour se connecter). Pas de jeton ED côté serveur : le navigateur envoie les données.
-   */
-  mode?: 'browser';
 }
 
 export async function readEdData(env: Bindings, identity: IdentityRow): Promise<EdIdentityData> {
@@ -79,8 +74,7 @@ export function buildEdData(
 
 export class EdSyncError extends Error {
   constructor(
-    public code:
-      'not_linked' | 'reauth_required' | 'student_required' | 'ed_error' | 'browser_sync_required',
+    public code: 'not_linked' | 'reauth_required' | 'student_required' | 'ed_error',
     public detail?: string,
   ) {
     super(code);
@@ -171,7 +165,6 @@ export async function syncEcoleDirecte(env: Bindings, userId: string): Promise<E
   const identity = await getIdentity(env.DB, userId, 'ecoledirecte');
   if (!identity) throw new EdSyncError('not_linked');
   const data = await readEdData(env, identity);
-  if (data.mode === 'browser') throw new EdSyncError('browser_sync_required');
   if (data.needsReauth) throw new EdSyncError('reauth_required');
   if (!data.selectedStudentId) throw new EdSyncError('student_required');
 
@@ -228,7 +221,6 @@ export async function getEdStatus(env: Bindings, userId: string): Promise<EdStat
   if (!identity) {
     return {
       linked: false,
-      mode: null,
       displayName: null,
       students: [],
       selectedStudentId: null,
@@ -242,7 +234,6 @@ export async function getEdStatus(env: Bindings, userId: string): Promise<EdStat
   const sync = await getSyncState(env.DB, userId, 'ecoledirecte');
   return {
     linked: true,
-    mode: data.mode === 'browser' ? 'browser' : 'server',
     displayName: data.displayName,
     students: data.students,
     selectedStudentId: data.selectedStudentId,

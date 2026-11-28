@@ -1,15 +1,6 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import {
-  edBrowserLinkSchema,
-  edBrowserLoginSchema,
-  edImportSchema,
-  edLoginSchema,
-  edMfaSchema,
-  edStudentSchema,
-  type EdBrowserContext,
-  type LoginResult,
-} from '@panel/shared';
+import { edLoginSchema, edMfaSchema, edStudentSchema, type LoginResult } from '@panel/shared';
 import {
   getIdentity,
   getIdentityBySubject,
@@ -28,7 +19,6 @@ import {
 import { encryptJson, sha256Hex } from '../lib/crypto';
 import { conflict, getIp, HttpError, notFound, parseJson, unauthorized } from '../lib/http';
 import { logEvent } from '../lib/logger';
-import { appOrigin } from '../lib/origin';
 import { auth, requireAuth } from '../lib/middleware';
 import { enforceRateLimit, POLICIES, resetRateLimit } from '../lib/ratelimit';
 import { createChallenge, deleteChallenge, getChallenge } from '../services/challenges';
@@ -37,7 +27,6 @@ import {
   EdSyncError,
   getEdStatus,
   listGrades,
-  persistEdImport,
   readEdData,
   saveEdData,
   syncEcoleDirecte,
@@ -55,20 +44,6 @@ interface EdChallengeData {
   rawPropositions: string[];
 }
 
-/** Message lisible pour un refus du proxy Corsfix (statut `x-corsfix-status`). */
-function proxyMessage(status: string | undefined, origin: string): string {
-  switch (status) {
-    case 'no_active_plan':
-      return "Corsfix : aucun plan actif sur ce compte. Activez l'essai ou le plan gratuit dans https://app.corsfix.com/billing.";
-    case 'invalid_api_key':
-      return 'Corsfix : clé API invalide ou révoquée (secret CORSFIX_API_KEY du Worker panel-api).';
-    case 'invalid_origin':
-      return `Corsfix : domaine non autorisé. Enregistrez ${origin} dans votre tableau de bord Corsfix ou définissez CORSFIX_API_KEY.`;
-    default:
-      return `Corsfix a refusé la requête${status ? ` (${status})` : ''}. Vérifiez votre tableau de bord Corsfix.`;
-  }
-}
-
 function mapEdError(c: Ctx, err: EdError, purpose: Purpose): HttpError {
   if (purpose === 'login') logLoginFailure(c, 'ecoledirecte', err.code);
   else
@@ -78,21 +53,25 @@ function mapEdError(c: Ctx, err: EdError, purpose: Purpose): HttpError {
       event: 'ed_link_failed',
       userId: c.get('auth')?.userId ?? null,
       method: 'ecoledirecte',
-      detail: { reason: err.code, edCode: err.edCode, proxy: err.detail },
+      detail: { reason: err.code, edCode: err.edCode },
     });
   switch (err.code) {
     case 'bad_credentials':
       return unauthorized('Identifiants École Directe invalides', 'invalid_credentials');
     case 'mfa_failed':
       return unauthorized('Mauvaise réponse à la question de sécurité', 'mfa_failed');
+    case 'relay':
+      return new HttpError(
+        502,
+        'ecoledirecte_relay',
+        'Le relais École Directe a refusé la clé : vérifiez le secret ED_RELAY_KEY du Worker panel-api (il doit égaler RELAY_KEY du VPS).',
+      );
     case 'blocked':
       return new HttpError(
         502,
         'ecoledirecte_blocked',
-        'École Directe a refusé la requête (HTTP 403/429) : il bloque souvent les IP Cloudflare. Voir le README (relais ED_API_BASE).',
+        'École Directe a refusé la requête (HTTP 403/429) : il bloque les IP Cloudflare. Configurez le relais VPS (README, ED_API_BASE).',
       );
-    case 'proxy':
-      return new HttpError(502, 'ecoledirecte_proxy', proxyMessage(err.detail, appOrigin(c)));
     case 'unavailable':
       return new HttpError(502, 'ecoledirecte_unavailable', 'École Directe est indisponible');
     default:
@@ -292,8 +271,6 @@ edRoutes.post('/sync', async (c) => {
         not_linked: 'École Directe non rattaché',
         reauth_required: 'Session École Directe expirée : reconnectez-vous',
         student_required: 'Choisissez un élève',
-        browser_sync_required:
-          'Ce compte est synchronisé depuis votre navigateur (extension anti-CORS) : utilisez « Synchroniser » dans Réglages.',
         ed_error: 'École Directe est en erreur',
       };
       throw new HttpError(
@@ -309,169 +286,3 @@ edRoutes.post('/sync', async (c) => {
 edRoutes.get('/grades', async (c) =>
   c.json({ grades: await listGrades(c.env.DB, auth(c).userId) }),
 );
-
-// --- Mode navigateur ---------------------------------------------------------------------------
-//
-// École Directe bloque les IP Cloudflare : les appels partent alors du navigateur de l'utilisateur
-// (avec une extension anti-CORS pour api.ecoledirecte.com) et ne font que transmettre ici le résultat.
-// Le serveur ne peut PAS vérifier ces données : une identité « browser » sert uniquement à
-// importer les devoirs/notes de son propriétaire, jamais à se connecter (sujet `browser:<userId>`).
-
-edRoutes.get('/browser-context', async (c) => {
-  const a = auth(c);
-  const identity = await getIdentity(c.env.DB, a.userId, 'ecoledirecte');
-  if (!identity) {
-    return c.json({
-      linked: false,
-      mode: null,
-      displayName: null,
-      students: [],
-      selectedStudentId: null,
-      fa: null,
-    } satisfies EdBrowserContext);
-  }
-  const data = await readEdData(c.env, identity);
-  const browser = data.mode === 'browser';
-  return c.json({
-    linked: true,
-    mode: browser ? 'browser' : 'server',
-    displayName: data.displayName,
-    students: data.students,
-    selectedStudentId: data.selectedStudentId,
-    fa: browser ? (data.fa ?? null) : null,
-  } satisfies EdBrowserContext);
-});
-
-edRoutes.post('/link-browser', async (c) => {
-  const a = auth(c);
-  await enforceRateLimit(c.env.DB, `link:ed-browser:${a.userId}`, 20, 600);
-  const { account, fa } = await parseJson(c, edBrowserLinkSchema);
-  const existing = await getIdentity(c.env.DB, a.userId, 'ecoledirecte');
-  const previous = existing ? await readEdData(c.env, existing).catch(() => undefined) : undefined;
-  if (existing && previous?.mode !== 'browser') {
-    throw conflict(
-      'Un compte École Directe est déjà rattaché en mode serveur ; détachez-le d’abord',
-      'ed_account_mismatch',
-    );
-  }
-  if (previous && previous.accountId !== account.id) {
-    throw conflict(
-      'Un autre compte École Directe est déjà rattaché ; détachez-le d’abord',
-      'ed_account_mismatch',
-    );
-  }
-  const data = {
-    ...buildEdData({ ...account, identifiant: '' }, '', fa, previous),
-    mode: 'browser' as const,
-    token: '',
-  };
-  if (existing) await saveEdData(c.env, existing, data);
-  else {
-    const taken = await getIdentityBySubject(c.env.DB, 'ecoledirecte', `ed:${account.id}`);
-    if (taken) {
-      throw conflict(
-        'Ce compte École Directe est déjà rattaché à un autre utilisateur',
-        'ed_already_linked',
-      );
-    }
-    await insertIdentityStatement(c.env.DB, {
-      userId: a.userId,
-      provider: 'ecoledirecte',
-      subject: `ed:${account.id}`,
-      label: account.displayName,
-      dataEnc: await encryptJson(c.env.ENCRYPTION_KEY, data),
-    }).run();
-  }
-  logEvent(c, {
-    level: 'info',
-    category: 'auth',
-    event: existing ? 'ed_relinked' : 'ed_linked',
-    userId: a.userId,
-    method: 'ecoledirecte',
-    detail: { mode: 'browser' },
-  });
-  return c.json({ ok: true, selectedStudentId: data.selectedStudentId });
-});
-
-/** Import des devoirs/notes récupérés par le navigateur. Uniquement pour son propre compte. */
-edRoutes.post('/import', async (c) => {
-  const a = auth(c);
-  await enforceRateLimit(c.env.DB, `sync:ed:${a.userId}`, 30, 600);
-  const input = await parseJson(c, edImportSchema);
-  const identity = await getIdentity(c.env.DB, a.userId, 'ecoledirecte');
-  if (!identity) throw notFound('École Directe non rattaché');
-  const data = await readEdData(c.env, identity);
-  if (data.mode !== 'browser') {
-    throw conflict('Ce compte est synchronisé par le serveur', 'not_browser_mode');
-  }
-  if (data.selectedStudentId !== input.studentId) {
-    throw conflict('Élève différent de celui sélectionné', 'student_mismatch');
-  }
-  const result = await persistEdImport(
-    c.env,
-    a.userId,
-    input.studentId,
-    input.homework,
-    input.grades,
-  );
-  return c.json({ ok: true, ...result });
-});
-
-/**
- * Connexion par École Directe « de confiance navigateur » (option ED_TRUST_BROWSER_LOGIN).
- * Le serveur n'a aucun moyen de vérifier le compte annoncé : n'importe qui connaissant l'id de compte
- * École Directe d'un utilisateur rattaché peut s'en servir. Garde-fous : option explicite, comptes admin exclus
- * par défaut, rate limiting, journalisation de chaque connexion.
- */
-export const edBrowserLoginRoutes = new Hono<AppEnv>();
-edBrowserLoginRoutes.post('/browser-login', async (c) => {
-  const mode = (c.env.ED_TRUST_BROWSER_LOGIN ?? '').trim().toLowerCase();
-  if (mode !== 'true' && mode !== 'all') {
-    throw new HttpError(
-      409,
-      'browser_login_disabled',
-      'La connexion École Directe depuis le navigateur est désactivée',
-    );
-  }
-  const ip = getIp(c);
-  await enforceRateLimit(
-    c.env.DB,
-    `login:edb:ip:${ip}`,
-    POLICIES.loginIp.limit,
-    POLICIES.loginIp.windowSec,
-  );
-  const { account } = await parseJson(c, edBrowserLoginSchema);
-  await enforceRateLimit(
-    c.env.DB,
-    `login:edb:id:${account.id}`,
-    POLICIES.loginIdentifier.limit,
-    POLICIES.loginIdentifier.windowSec,
-  );
-  const identity = await getIdentityBySubject(c.env.DB, 'ecoledirecte', `ed:${account.id}`);
-  const user = identity ? await getUser(c.env.DB, identity.user_id) : null;
-  if (!identity || !user || user.active !== 1) {
-    logLoginFailure(c, 'ecoledirecte', identity ? 'inactive_account' : 'not_whitelisted', user?.id);
-    throw unauthorized(
-      'Ce compte École Directe n’est rattaché à aucun compte Panel actif.',
-      'ed_not_linked',
-    );
-  }
-  if (user.role === 'admin' && mode !== 'all') {
-    logLoginFailure(c, 'ecoledirecte', 'admin_excluded', user.id);
-    throw unauthorized(
-      'Connexion École Directe non autorisée pour les administrateurs : utilisez votre mot de passe.',
-      'ed_admin_excluded',
-    );
-  }
-  await resetRateLimit(c.env.DB, `login:edb:id:${account.id}`);
-  await finishLogin(c, user.id, 'ecoledirecte');
-  logEvent(c, {
-    level: 'warn',
-    category: 'auth',
-    event: 'login_trusted_browser',
-    userId: user.id,
-    method: 'ecoledirecte',
-    detail: { trust: 'browser' },
-  });
-  return c.json({ status: 'ok' } satisfies LoginResult);
-});

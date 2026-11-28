@@ -31,7 +31,7 @@ async function pickUsers(
        FROM identities i
        JOIN users u ON u.id = i.user_id AND u.active = 1
        LEFT JOIN sync_state s ON s.user_id = i.user_id AND s.kind = ?
-      WHERE i.provider = ? AND i.provider_subject NOT LIKE 'ed:%'
+      WHERE i.provider = ?
       ORDER BY s.last_sync_at IS NOT NULL, s.last_sync_at
       LIMIT ?`,
   )
