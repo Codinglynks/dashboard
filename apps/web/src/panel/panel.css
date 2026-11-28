@@ -462,3 +462,41 @@
   gap: 12px;
   align-items: flex-start;
 }
+
+/* Emploi du temps / Agenda */
+
+.panel-floating-error {
+  position: fixed;
+  right: 16px;
+  bottom: 110px;
+  z-index: 50;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 12px 16px;
+  border-radius: 12px;
+  background-color: rgb(var(--background-color-1));
+  border: 1px solid rgb(var(--border-color-soft-error));
+  color: rgb(var(--text-color-main));
+  box-shadow: var(--box-shadow-window);
+}
+
+.panel-floating-error button {
+  margin-left: 8px;
+  border: none;
+  background: none;
+  color: rgb(var(--text-color-alt));
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+
+.panel-overlay-card.event {
+  --course-color: rgb(var(--background-color-header));
+}
+
+.panel-overlay-card.task {
+  --course-color: rgb(var(--background-color-warning-1));
+}
+
+.panel-overlay-details .panel-pop-up-buttons .button {
+  text-decoration: none;
+}

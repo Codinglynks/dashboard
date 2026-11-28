@@ -1460,7 +1460,8 @@ route(
   'GET',
   '/api/dashboard/week',
   needUser(({ query }) => {
-    const from = query.get('from') ? new Date(`${query.get('from')}T00:00:00`) : today;
+    const start = query.get('start') ? new Date(`${query.get('start')}T00:00:00`) : today;
+    const from = addDays(start, -((start.getDay() + 6) % 7));
     const to = addDays(from, 7);
     const days = Array.from({ length: 7 }, (_, i) => isoDate(addDays(from, i)));
     return {
