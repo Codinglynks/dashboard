@@ -164,7 +164,7 @@ export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrati
                                 <div>
                                     <div className="document-category">
                                         {Array.from({ length: 3 }).map((_, index) => (
-                                            <div style={{ padding: "15px" }}>
+                                            <div style={{ padding: "15px" }} key={index}>
                                                 <h3 style={{ paddingBottom: "10px" }}>
                                                     <ContentLoader
                                                         animate={settings.get("displayMode") === "quality"}
@@ -178,7 +178,7 @@ export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrati
                                                     </ContentLoader>
                                                 </h3>
                                                 {Array.from({ length: contentLoaderRandomValues.current.documentsNumber[index] }, (_, index) => (
-                                                    <div className="file-box-loader " style={{ marginBottom: "10px" }}>
+                                                    <div className="file-box-loader " style={{ marginBottom: "10px" }} key={index}>
                                                         <ContentLoader
                                                             animate={settings.get("displayMode") === "quality"}
                                                             speed={1}
@@ -224,8 +224,8 @@ export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrati
                                             <div className="document-category">
                                                 <h3>Inscriptions & Réinscriptions</h3>
                                                 {documents.inscriptionsReinscriptions.map(file => (
-                                                    <div className="file-box">
-                                                        <FileComponent key={file.id} file={file} />
+                                                    <div className="file-box" key={file.id}>
+                                                        <FileComponent file={file} />
                                                         <h2 className="file-date">{file.specialParams.date}</h2>
                                                     </div>
                                                 ))}
@@ -236,8 +236,8 @@ export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrati
                                                 <div className="document-category">
                                                     <h3>Factures</h3>
                                                     {documents.factures.map(file => (
-                                                        <div className="file-box">
-                                                            <FileComponent key={file.id} file={file} />
+                                                        <div className="file-box" key={file.id}>
+                                                            <FileComponent file={file} />
                                                             <h2 className="file-date">{file.specialParams.date}</h2>
                                                         </div>
                                                     ))}
@@ -247,8 +247,8 @@ export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrati
                                                 <div className="document-category">
                                                     <h3>Documents administratifs</h3>
                                                     {documents.administratifs.map(file => (
-                                                        <div className="file-box">
-                                                            <FileComponent key={file.id} file={file} />
+                                                        <div className="file-box" key={file.id}>
+                                                            <FileComponent file={file} />
                                                             <h2 className="file-date">{file.specialParams.date}</h2>
                                                         </div>
                                                     ))}
@@ -258,8 +258,8 @@ export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrati
                                                 <div className="document-category">
                                                     <h3>Notes</h3>
                                                     {documents.notes.map(file => (
-                                                        <div className="file-box">
-                                                            <FileComponent key={file.id} file={file} />
+                                                        <div className="file-box" key={file.id}>
+                                                            <FileComponent file={file} />
                                                             <h2 className="file-date">{file.specialParams.date}</h2>
                                                         </div>
                                                     ))}
@@ -269,8 +269,8 @@ export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrati
                                                 <div className="document-category">
                                                     <h3>Vie scolaire</h3>
                                                     {documents.viescolaire.map(file => (
-                                                        <div className="file-box">
-                                                            <FileComponent key={file.id} file={file} />
+                                                        <div className="file-box" key={file.id}>
+                                                            <FileComponent file={file} />
                                                             <h2 className="file-date">{file.specialParams.date}</h2>
                                                         </div>
                                                     ))}
@@ -280,8 +280,8 @@ export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrati
                                                 <div className="document-category">
                                                     <h3>Documents entreprise</h3>
                                                     {documents.entreprises.map(file => (
-                                                        <div className="file-box">
-                                                            <FileComponent key={file.id} file={file} />
+                                                        <div className="file-box" key={file.id}>
+                                                            <FileComponent file={file} />
                                                             <h2 className="file-date">{file.specialParams.date}</h2>
                                                         </div>
                                                     ))}

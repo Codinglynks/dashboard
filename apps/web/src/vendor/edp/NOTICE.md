@@ -56,7 +56,10 @@ Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache dis
 - **Aucune requête externe** : Chart.js et les confettis viennent des paquets npm (`utils/vendorLibs.js`) au
   lieu de `cdn.jsdelivr.net` ; police Inter servie localement au lieu de Google Fonts ; `utils/html.js` retire
   avec DOMPurify les ressources externes (images, médias, styles) du contenu des messages.
-- **Divers** : accès au `localStorage` protégés par try/catch (`Timetable.jsx`, `Settings.jsx`).
+- **Divers** : accès au `localStorage` protégés par try/catch (`Timetable.jsx`, `Settings.jsx`) ; clés React des
+  listes de documents (`Account.jsx`) ; attributs SVG en camelCase (`FolderIcon.jsx`) ; couleur des matières sans
+  `js-sha256` (`utils/utils.js`) ; images distantes du cadre holographique et du fond des paramètres remplacées
+  par des dégradés CSS ; liens promotionnels d'EDP (Discord, GitHub) retirés des textes.
 
 Les autres fichiers sont repris sans modification de fond. Les modifications sont signalées par un
 commentaire « Panel : » dans le code.
