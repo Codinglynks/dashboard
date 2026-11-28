@@ -293,7 +293,7 @@ curl -fsSL https://deb.nodesource.com/setup_22.x | sudo bash - && sudo apt-get i
 # Caddy : https://caddyserver.com/docs/install#debian-ubuntu-raspbian
 sudo install -d /opt/ed-proxy && sudo cp server.mjs /opt/ed-proxy/
 sudo cp ed-proxy.service /etc/systemd/system/
-sudo sh -c 'umask 077; printf "RELAY_KEY=%s\nPORT=8080\nHOST=127.0.0.1\nTRUST_PROXY=1\n" "$(openssl rand -base64 36)" > /etc/ed-proxy.env'
+sudo sh -c 'umask 077; printf "RELAY_KEY=%s\nPORT=18080\nHOST=127.0.0.1\nTRUST_PROXY=1\n" "$(openssl rand -base64 36)" > /etc/ed-proxy.env'
 sudo cp Caddyfile.example /etc/caddy/Caddyfile && sudoedit /etc/caddy/Caddyfile      # votre domaine
 sudo systemctl daemon-reload && sudo systemctl enable --now ed-proxy && sudo systemctl reload caddy
 sudo ufw allow OpenSSH && sudo ufw allow 80,443/tcp && sudo ufw enable
@@ -311,7 +311,11 @@ sudo ufw allow OpenSSH && sudo ufw allow 80,443/tcp && sudo ufw enable
 
 Si Caddy refuse de démarrer : `sudo caddy validate --config /etc/caddy/Caddyfile` donne l'erreur exacte, et
 `sudo journalctl -u caddy -n 40 --no-pager` les logs. Le fichier doit simplement contenir
-`votre.domaine { reverse_proxy 127.0.0.1:8080 }`.
+`votre.domaine { reverse_proxy 127.0.0.1:18080 }`.
+
+Si le journal du service indique `EADDRINUSE` : un autre programme utilise déjà le port (`sudo ss -tlnp | grep :18080`).
+Le script choisit automatiquement un port libre ; à la main, changez `PORT` dans `/etc/ed-proxy.env` **et** le port du
+`reverse_proxy` dans `/etc/caddy/Caddyfile`, puis `sudo systemctl restart ed-proxy caddy`.
 
 Diagnostic côté Panel : le message « Le relais École Directe a refusé la clé » (`ecoledirecte_relay`) signifie que
 `ED_RELAY_KEY` ≠ `RELAY_KEY` ; « École Directe a refusé la requête (HTTP 403/429) » signifie qu'École Directe bloque
