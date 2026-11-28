@@ -164,3 +164,88 @@ export function toEdRaw(list: EdGradeInfo[]): EdRawGrades {
     },
   };
 }
+
+// --- Périodes réelles ----------------------------------------------------------------------------
+
+/** Période École Directe (trimestre, semestre…) telle que renvoyée par `/api/ecoledirecte/notes`. */
+export interface EdPeriodInfo {
+  code: string;
+  name: string;
+  start: string;
+  end: string;
+}
+
+/** Périodes d'une réponse `notes.awp` (hors période annuelle et examens blancs). */
+export function periodsOf(raw: { periodes?: unknown[] } | null | undefined): EdPeriodInfo[] {
+  const out: EdPeriodInfo[] = [];
+  for (const p of raw?.periodes ?? []) {
+    const period = p as Record<string, unknown>;
+    if (period.annuel === true || period.examenBlanc === true) continue;
+    const code = String(period.codePeriode ?? '');
+    const start = String(period.dateDebut ?? '');
+    const end = String(period.dateFin ?? '');
+    if (!code || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) continue;
+    out.push({ code, name: String(period.periode ?? code), start, end });
+  }
+  return out.sort((a, b) => a.start.localeCompare(b.start));
+}
+
+/** Période qui contient une date (AAAA-MM-JJ), sinon la plus proche avant, sinon la première. */
+export function periodForDate(date: string | null, periods: EdPeriodInfo[]): EdPeriodInfo | null {
+  if (periods.length === 0) return null;
+  const d = (date ?? '').slice(0, 10);
+  const inside = periods.find((p) => d >= p.start && d <= p.end);
+  if (inside) return inside;
+  const before = periods.filter((p) => p.end < d).at(-1);
+  return before ?? periods[0] ?? null;
+}
+
+/**
+ * Notes enregistrées (synchronisation) → JSON École Directe avec les VRAIES périodes, quand elles sont
+ * connues (dernier chargement en direct) : chaque note est rattachée à la période qui contient sa date.
+ * Sans périodes connues, une seule période « Année » (comportement de `toEdRaw`).
+ */
+export function toEdRawWithPeriods(list: EdGradeInfo[], periods: EdPeriodInfo[]): EdRawGrades {
+  const base = toEdRaw(list);
+  if (periods.length === 0) return base;
+  const template = base.periodes[0]!;
+  return {
+    ...base,
+    periodes: periods.map((p) => ({
+      ...template,
+      codePeriode: p.code,
+      periode: p.name,
+      dateDebut: p.start,
+      dateFin: p.end,
+    })),
+    notes: base.notes.map((n, i) => ({
+      ...n,
+      codePeriode: periodForDate(list[i]?.date ?? n.date, periods)?.code ?? EDP_PERIOD_CODE,
+    })),
+  };
+}
+
+/**
+ * Réponse en direct : les notes dont la période est inconnue (période supprimée, code vide…) sont
+ * rattachées par leur date, pour que le tri d'EDP ne les perde pas.
+ */
+export function normalizeLiveGrades<
+  T extends { periodes: unknown[]; notes: Record<string, unknown>[] },
+>(raw: T): T {
+  const periods = periodsOf(raw);
+  const known = new Set(
+    raw.periodes.map((p) => String((p as Record<string, unknown>).codePeriode ?? '')),
+  );
+  return {
+    ...raw,
+    notes: raw.notes.map((n) =>
+      known.has(String(n.codePeriode ?? ''))
+        ? n
+        : {
+            ...n,
+            codePeriode:
+              periodForDate(String(n.date ?? ''), periods)?.code ?? String(n.codePeriode ?? ''),
+          },
+    ),
+  };
+}
