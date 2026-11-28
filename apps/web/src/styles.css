@@ -745,12 +745,172 @@ td {
   background: var(--danger-bg);
 }
 
+/* --- Animations (inspirées d'Ecole Directe Plus : ressorts doux, entrées échelonnées) --- */
+:root {
+  --ease-spring: cubic-bezier(0.18, 0.89, 0.32, 1.27);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes item-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.85);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.page-enter {
+  animation: page-in 0.45s var(--ease-out) both;
+}
+.page-enter .card {
+  animation: item-in 0.5s var(--ease-out) both;
+}
+.page-enter .card:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.page-enter .card:nth-child(3) {
+  animation-delay: 0.12s;
+}
+.page-enter .card:nth-child(4) {
+  animation-delay: 0.18s;
+}
+.page-enter .list > .item {
+  animation: item-in 0.4s var(--ease-out) both;
+}
+.page-enter .list > .item:nth-child(2) {
+  animation-delay: 0.04s;
+}
+.page-enter .list > .item:nth-child(3) {
+  animation-delay: 0.08s;
+}
+.page-enter .list > .item:nth-child(4) {
+  animation-delay: 0.12s;
+}
+.page-enter .list > .item:nth-child(n + 5) {
+  animation-delay: 0.16s;
+}
+
+.card {
+  transition:
+    transform 0.25s var(--ease-spring),
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+@media (hover: hover) {
+  .card:hover {
+    transform: translateY(-2px);
+    border-color: var(--primary);
+  }
+}
+
+.item {
+  transition:
+    background 0.2s ease,
+    transform 0.2s var(--ease-spring);
+}
+@media (hover: hover) {
+  .item:hover {
+    background: var(--surface-3);
+    transform: translateX(3px);
+  }
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.nav a {
+  transition:
+    background 0.25s ease,
+    color 0.25s ease;
+}
+.nav a .ico {
+  transition: transform 0.35s var(--ease-spring);
+}
+.nav a:hover .ico {
+  transform: translateY(-2px) scale(1.1);
+}
+.nav a.active .ico {
+  animation: pop 0.45s var(--ease-spring);
+}
+
+.tabs button {
+  transition:
+    background 0.25s ease,
+    transform 0.2s var(--ease-spring);
+}
+.tabs button:active {
+  transform: scale(0.94);
+}
+
+.badge {
+  animation: fade-in 0.4s ease both;
+}
+
+input,
+select,
+textarea {
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--info-bg);
+}
+
+.topbar .brand {
+  transition: letter-spacing 0.4s var(--ease-out);
+}
+.topbar .brand:hover {
+  letter-spacing: 1.2px;
+}
+
 /* Mode sans animation si l'utilisateur le demande. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition: none !important;
-    animation-duration: 0.01ms !important;
+    animation: none !important;
+  }
+  .card:hover,
+  .item:hover {
+    transform: none;
   }
 }
