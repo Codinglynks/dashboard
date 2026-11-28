@@ -20,7 +20,10 @@ import "./Dashboard.css";
 import { formatDateRelative } from "../../../utils/date";
 import FileComponent from "../../generic/FileComponent";
 
-export default function Dashboard({ fetchUserGrades, grades, fetchHomeworks, activeAccount, isLoggedIn, useUserData, sortGrades, isTabletLayout }) {
+// Panel : la colonne de droite (aperçu de l'emploi du temps, encore en développement dans EDP) affiche les
+// fenêtres du panel (`panelWindows` : agenda du jour, créneaux libres, tâches, mails) ; sans École Directe
+// rattaché (`edEnabled`), les fenêtres École Directe sont remplacées par `edPlaceholder`.
+export default function Dashboard({ fetchUserGrades, grades, fetchHomeworks, activeAccount, isLoggedIn, useUserData, sortGrades, isTabletLayout, edEnabled = true, panelWindows = null, edPlaceholder = null }) {
     const navigate = useNavigate();
     const userData = useUserData();
     const location = useLocation()
@@ -38,7 +41,7 @@ export default function Dashboard({ fetchUserGrades, grades, fetchHomeworks, act
 
     useEffect(() => {
         const controller = new AbortController();
-        if (isLoggedIn) {
+        if (isLoggedIn && edEnabled) {
             if (grades.length < 1 || grades[activeAccount] === undefined) {
                 fetchUserGrades(controller);
             } else if (!sortedGrades) {
@@ -53,7 +56,7 @@ export default function Dashboard({ fetchUserGrades, grades, fetchHomeworks, act
 
     useEffect(() => {
         const controller = new AbortController();
-        if (isLoggedIn) {
+        if (isLoggedIn && edEnabled) {
             if (homeworks.get() === undefined) {
                 fetchHomeworks(controller);
             }
@@ -75,7 +78,7 @@ export default function Dashboard({ fetchUserGrades, grades, fetchHomeworks, act
         <div id="dashboard">
             <WindowsContainer name="dashboard">
                 <WindowsLayout direction="row" ultimateContainer={true}>
-                    <WindowsLayout direction="column" growthFactor={2.5}>
+                    {edEnabled ? <WindowsLayout direction="column" growthFactor={2.5}>
                         <WindowsLayout direction="row">
                             <LastGrades activeAccount={activeAccount} />
                             {/* <Window WIP={true}>
@@ -105,16 +108,9 @@ export default function Dashboard({ fetchUserGrades, grades, fetchHomeworks, act
                                 <Notebook hideDateController={!isTabletLayout} />
                             </WindowContent>
                         </Window>
-                    </WindowsLayout>
-                    <WindowsLayout>
-                        <Window>
-                            <WindowHeader onClick={() => navigate("../timetable")}>
-                                <h2>Emploi du temps</h2>
-                            </WindowHeader>
-                            <WindowContent>
-                                <p className="dashboard-timetable-info">L'emploi du temps est enfin disponible, merci pour votre patience !<Link className="timetable-page-link" to={`/app/${activeAccount}/timetable`}>Accéder à l'emploi du temps</Link>L'aperçu rapide supposé apparaître ici est encore en cours de développement...<br/>Rejoignez le <a href="https://discord.gg/AKAqXfTgvE" target="_blank">serveur Discord d'EDP</a> pour en suivre l'avancée !</p>
-                            </WindowContent>
-                        </Window>
+                    </WindowsLayout> : edPlaceholder}
+                    <WindowsLayout direction="column">
+                        {panelWindows}
                     </WindowsLayout>
                 </WindowsLayout>
             </WindowsContainer>

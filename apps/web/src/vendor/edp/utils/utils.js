@@ -92,11 +92,20 @@ export function getOS() {
     return os;
 }
 
+function fnv1a(str) {
+    let hash = 0x811c9dc5;
+    for (const char of String(str ?? "")) {
+        hash ^= char.codePointAt(0);
+        hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return hash;
+}
+
 export function textToHSL(str, initialS = 42, initialL = 73, variationS = 10, variationL = 10) {
-    const int = parseInt(sha256(str), 16);
-    const l = int % 10000;
-    const h = Math.round((int % (10 ** 8)) / (10 ** 4));
-    const s = Math.round((int % (10 ** 12)) / (10 ** 8));
+    // Panel : hachage FNV-1a 32 bits (au lieu de js-sha256, retiré) : même principe, couleur stable par texte.
+    const l = fnv1a(str + "#l") % 10000;
+    const h = fnv1a(str + "#h") % 10000;
+    const s = fnv1a(str + "#s") % 10000;
     return [360 * (h / 9999), initialS + variationS * (s / 9999), initialL + variationL * (l / 9999)]; // [{0-360}, {70-100}, {40-70}]
 }
 

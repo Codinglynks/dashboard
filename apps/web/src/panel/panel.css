@@ -1,1 +1,213 @@
-/* Panel : styles communs des pages du panel intégrées à l'interface d'EDP. */
+/* Panel : styles des contenus propres au panel, dans les fenêtres (Window) d'EDP. Uniquement les variables
+   de thème d'EDP (App.css) : thèmes clair et sombre, modes d'affichage et filtres s'appliquent tels quels. */
+
+.panel-muted {
+  color: rgb(var(--text-color-alt));
+  font-size: var(--font-size-15);
+}
+
+.panel-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  min-height: 80px;
+}
+
+.panel-loading svg {
+  width: 42px;
+  height: 42px;
+}
+
+.panel-empty,
+.panel-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px 12px;
+  text-align: center;
+  color: rgb(var(--text-color-alt));
+  font-size: var(--font-size-16);
+}
+
+.panel-empty .panel-empty-illustration {
+  width: 84px;
+  height: auto;
+  opacity: 0.9;
+}
+
+.panel-notice .panel-empty-illustration {
+  width: 130px;
+  height: auto;
+}
+
+.panel-notice h3 {
+  color: rgb(var(--text-color-main));
+  font-size: var(--font-size-20);
+  font-weight: var(--font-weight-extra-bold);
+}
+
+.panel-notice p {
+  max-width: 46ch;
+  line-height: 1.45;
+}
+
+.panel-notice .button {
+  text-decoration: none;
+}
+
+.panel-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  color: rgb(var(--text-color-main));
+  background-color: rgba(var(--background-color-soft-error), 0.3);
+  border: 1px solid rgb(var(--border-color-soft-error));
+  text-align: center;
+}
+
+/* Listes (agenda, tâches, mails) */
+
+.panel-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+}
+
+.panel-list-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background-color: rgb(var(--background-color-0));
+  color: rgb(var(--text-color-main));
+  transition:
+    background-color 0.2s,
+    transform 0.2s;
+}
+
+.panel-list-item.is-task {
+  border-left: 4px solid rgb(var(--background-color-header));
+}
+
+.panel-list-item.is-clickable {
+  padding: 0;
+}
+
+.panel-list-button {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.panel-list-button:hover,
+.panel-list-button:focus-visible {
+  background-color: rgb(var(--background-color-1));
+}
+
+.panel-list-button:focus-visible {
+  outline: 2px solid rgb(var(--background-color-header));
+}
+
+.panel-list-time {
+  font-weight: var(--font-weight-semi-bold);
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--text-color-alt));
+  min-width: 7.5em;
+}
+
+.panel-list-title {
+  flex: 1 1 12em;
+  font-weight: var(--font-weight-semi-bold);
+  overflow-wrap: anywhere;
+}
+
+.panel-list-meta {
+  flex-basis: 100%;
+  color: rgb(var(--text-color-alt));
+  font-size: var(--font-size-14);
+}
+
+.panel-list-meta.is-overdue {
+  color: rgb(var(--text-color-error));
+}
+
+/* Puces (créneaux libres) */
+
+.panel-chips {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+}
+
+.panel-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background-color: rgba(var(--background-color-success), 0.18);
+  border: 1px solid rgba(var(--border-color-success), 0.6);
+  color: rgb(var(--text-color-main));
+  font-size: var(--font-size-15);
+}
+
+.panel-chip span {
+  color: rgb(var(--text-color-alt));
+  font-size: var(--font-size-13);
+}
+
+/* Priorités */
+
+.panel-priority {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: var(--font-size-12);
+  font-weight: var(--font-weight-extra-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background-color: rgb(var(--background-color-2));
+  color: rgb(var(--text-color-main));
+}
+
+.panel-priority-urgent {
+  background-color: rgb(var(--background-color-error));
+  color: #fff;
+}
+
+.panel-priority-high {
+  background-color: rgb(var(--background-color-warning-1));
+  color: rgb(var(--text-color-main-reverse));
+}
+
+.panel-priority-low {
+  background-color: transparent;
+  border: 1px solid rgb(var(--background-color-3));
+  color: rgb(var(--text-color-alt));
+}
+
+/* Fenêtres du panel dans le tableau de bord */
+
+.panel-window .window-content {
+  overflow-y: auto;
+}
