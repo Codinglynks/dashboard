@@ -48,7 +48,7 @@ describe('École Directe bloque les IP Cloudflare (HTTP 403)', () => {
     ).first<{
       detail: string;
     }>();
-    expect(JSON.parse(log!.detail)).toEqual({ reason: 'blocked', edCode: 403 });
+    expect(JSON.parse(log!.detail)).toEqual({ reason: 'blocked', edCode: 403, protocol: 'web' });
   });
 });
 

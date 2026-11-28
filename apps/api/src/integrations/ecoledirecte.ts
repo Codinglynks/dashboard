@@ -1,7 +1,9 @@
 import {
   b64decode,
   buildHomework,
+  ED_API_VERSION,
   ED_BASE_URL,
+  ED_MOBILE_API_VERSION,
   ED_MAX_DETAIL_DAYS,
   edPaths,
   formBody,
@@ -10,6 +12,7 @@ import {
   normalizeGrades,
   toEdAccount,
   type EdAccount,
+  type EdProtocol,
   type EdGrade,
   type EdHomework,
   type FaToken,
@@ -42,9 +45,12 @@ export type { EdAccount, EdGrade, EdHomework, EdStudent, FaToken } from '@panel/
 export interface EdTransportConfig {
   apiBase?: string;
   relayKey?: string;
+  /** `web` (défaut, comme hacf-fr/ecoledirecte_api) ou `mobile` (comme BlocksHub/BlocksDirecte). */
+  protocol?: string;
 }
 
 let relayBase: string | undefined;
+let protocol: EdProtocol = 'web';
 /** Clé du relais : envoyée UNIQUEMENT au relais configuré, jamais à École Directe. */
 let relayKey: string | undefined;
 
@@ -64,7 +70,12 @@ export function normalizeEdBase(value: string | undefined): string | undefined {
   }
 }
 
+export function getEdProtocol(): EdProtocol {
+  return protocol;
+}
+
 export function configureEd(cfg: EdTransportConfig = {}): void {
+  protocol = cfg.protocol?.trim().toLowerCase() === 'mobile' ? 'mobile' : 'web';
   relayBase = normalizeEdBase(cfg.apiBase);
   relayKey = relayBase ? cfg.relayKey?.trim() || undefined : undefined;
 }
@@ -74,17 +85,35 @@ export function edServerReachable(cfg: EdTransportConfig): boolean {
   return normalizeEdBase(cfg.apiBase) !== undefined;
 }
 
-/** URL effective d'un chemin École Directe (`/login.awp?v=…`). */
+/** URL effective d'un chemin École Directe (`/login.awp?v=…`), avec la version du protocole actif. */
 function edUrl(path: string): string {
-  return `${relayBase ?? ED_BASE_URL}${path}`;
+  const v = protocol === 'mobile' ? ED_MOBILE_API_VERSION : ED_API_VERSION;
+  return `${relayBase ?? ED_BASE_URL}${path.replace(`v=${ED_API_VERSION}`, `v=${v}`)}`;
 }
 
 function applyRelayHeaders(headers: Record<string, string>): void {
   if (relayKey) headers['x-relay-key'] = relayKey;
 }
 
-const USER_AGENT =
-  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+const WEB_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
+const MOBILE_USER_AGENT =
+  'BlocksDirecte/1.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148  EDMOBILE v8.0.0';
+
+/** En-têtes propres au protocole : navigateur (web) ou application mobile. */
+function protocolHeaders(): Record<string, string> {
+  if (protocol === 'mobile') {
+    return { 'Content-Type': 'x-www-form-urlencoded', 'User-Agent': MOBILE_USER_AGENT };
+  }
+  return {
+    'Content-Type': 'application/x-www-form-urlencoded',
+    'User-Agent': WEB_USER_AGENT,
+    Accept: 'application/json, text/plain, */*',
+    'Accept-Language': 'fr-FR,fr;q=0.9',
+    Origin: 'https://www.ecoledirecte.com',
+    Referer: 'https://www.ecoledirecte.com/',
+  };
+}
 
 export type EdErrorCode =
   | 'bad_credentials'
@@ -135,18 +164,18 @@ interface EdEnvelope<T = unknown> {
 async function edPost<T>(
   path: string,
   payload: unknown,
-  opts: { token?: string; gtkCookie?: string } = {},
-): Promise<{ body: EdEnvelope<T>; token: string | undefined }> {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/x-www-form-urlencoded',
-    'User-Agent': USER_AGENT,
-    Accept: 'application/json, text/plain, */*',
-  };
+  opts: { token?: string; twoFa?: string; gtkCookie?: string } = {},
+): Promise<{ body: EdEnvelope<T>; token: string | undefined; twoFaToken: string | undefined }> {
+  const headers = protocolHeaders();
   if (opts.token) headers['X-Token'] = opts.token;
+  // Protocole mobile : le jeton de double authentification voyage dans l'en-tête `2fa-token`.
+  if (opts.twoFa) headers['2fa-token'] = opts.twoFa;
   applyRelayHeaders(headers);
   if (opts.gtkCookie) {
-    headers['X-GTK'] = opts.gtkCookie;
-    headers.Cookie = `GTK=${opts.gtkCookie}`;
+    // `gtkCookie` = en-tête Cookie complet issu de l'étape GTK (tous les cookies, comme un navigateur).
+    headers.Cookie = opts.gtkCookie;
+    const gtk = /(?:^|;\s*)GTK=([^;]+)/.exec(opts.gtkCookie)?.[1];
+    if (gtk) headers['X-GTK'] = gtk;
   }
   let res: Response;
   try {
@@ -169,7 +198,11 @@ async function edPost<T>(
     throw new EdError('unexpected', res.status);
   }
   // L'API renouvelle le jeton à chaque réponse (en-tête `x-token`).
-  return { body, token: res.headers.get('x-token') ?? body.token ?? opts.token };
+  return {
+    body,
+    token: res.headers.get('x-token') ?? body.token ?? opts.token,
+    twoFaToken: res.headers.get('2fa-token') ?? undefined,
+  };
 }
 
 function assertOk(body: EdEnvelope): void {
@@ -182,11 +215,14 @@ function assertOk(body: EdEnvelope): void {
 }
 
 /**
- * Récupère le cookie GTK (best effort). Il n'est pas exigé par l'API pour se connecter et n'est pas
- * transmissible par un proxy : en cas d'absence on continue sans (retourne undefined).
+ * Étape GTK (protocole web, comme hacf-fr/ecoledirecte_api) : retourne l'en-tête `Cookie` complet formé de
+ * TOUS les cookies reçus (`GTK` et le cookie d'accompagnement) ; `X-GTK` en est dérivé. Best effort :
+ * en cas d'échec on continue sans (undefined). Ignoré par le protocole mobile.
  */
 export async function fetchGtk(): Promise<string | undefined> {
-  const headers: Record<string, string> = { 'User-Agent': USER_AGENT };
+  if (protocol === 'mobile') return undefined;
+  const headers = protocolHeaders();
+  delete headers['Content-Type'];
   applyRelayHeaders(headers);
   let res: Response;
   try {
@@ -194,16 +230,17 @@ export async function fetchGtk(): Promise<string | undefined> {
   } catch {
     return undefined;
   }
-  for (const line of res.headers.getSetCookie()) {
-    const m = /^GTK=([^;]+)/.exec(line);
-    if (m?.[1]) return m[1];
-  }
-  return undefined;
+  const pairs = res.headers
+    .getSetCookie()
+    .map((line) => line.split(';')[0]?.trim() ?? '')
+    .filter((kv) => kv.includes('='));
+  return pairs.some((kv) => kv.startsWith('GTK=')) ? pairs.join('; ') : undefined;
 }
 
 /**
  * Connexion. Le mot de passe n'est jamais stocké : il n'est transmis qu'à École Directe.
- * Retourne `mfa` quand l'API demande la double authentification (code 250).
+ * Retourne `mfa` quand l'API demande la double authentification (code 250) ; `token` est alors celui à
+ * présenter pour les appels de QCM (x-token en protocole web, 2fa-token en protocole mobile).
  */
 export async function edLogin(
   identifiant: string,
@@ -211,14 +248,15 @@ export async function edLogin(
   opts: { fa?: FaToken[]; gtkCookie?: string } = {},
 ): Promise<EdLoginResult> {
   const gtkCookie = opts.gtkCookie ?? (await fetchGtk()) ?? '';
-  const { body, token } = await edPost<{ accounts?: RawEdAccount[] }>(
+  const { body, token, twoFaToken } = await edPost<{ accounts?: RawEdAccount[] }>(
     edPaths.login(),
-    loginPayload(identifiant, password, opts.fa),
+    loginPayload(identifiant, password, opts.fa, protocol),
     { gtkCookie },
   );
   if (body.code === 250) {
-    if (!token) throw new EdError('unexpected', 250);
-    return { kind: 'mfa', token, gtkCookie };
+    const qcmToken = protocol === 'mobile' ? twoFaToken : token;
+    if (!qcmToken) throw new EdError('unexpected', 250);
+    return { kind: 'mfa', token: qcmToken, gtkCookie };
   }
   if (body.code === 505 || body.code === 522) throw new EdError('bad_credentials', body.code);
   if (body.code === 74 || body.code === 535) throw new EdError('blocked', body.code);
@@ -228,12 +266,15 @@ export async function edLogin(
   return { kind: 'ok', token, account: toEdAccount(raw) };
 }
 
+const qcmAuth = (token: string, gtkCookie: string) =>
+  protocol === 'mobile' ? { twoFa: token } : { token, gtkCookie };
+
 /** Demande la question du QCM de double authentification. */
 export async function edGetQcm(token: string, gtkCookie: string): Promise<EdQcm> {
   const { body, token: next } = await edPost<{ question?: string; propositions?: string[] }>(
     edPaths.qcmGet(),
     {},
-    { token, gtkCookie },
+    qcmAuth(token, gtkCookie),
   );
   assertOk(body);
   const q = body.data;
@@ -242,7 +283,7 @@ export async function edGetQcm(token: string, gtkCookie: string): Promise<EdQcm>
     question: b64decode(q.question),
     propositions: q.propositions.map(b64decode),
     rawPropositions: q.propositions,
-    token: next ?? token,
+    token: protocol === 'mobile' ? token : (next ?? token),
   };
 }
 
@@ -255,7 +296,7 @@ export async function edAnswerQcm(
   const { body } = await edPost<{ cn?: string; cv?: string }>(
     edPaths.qcmPost(),
     { choix: rawChoice },
-    { token, gtkCookie },
+    qcmAuth(token, gtkCookie),
   );
   if (body.code !== 200 || !body.data?.cn || !body.data.cv) {
     throw new EdError('mfa_failed', body.code);

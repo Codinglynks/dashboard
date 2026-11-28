@@ -105,6 +105,11 @@ describe('ed-proxy', () => {
         'x-token': 'tok-in',
         'x-gtk': 'gtk-in',
         cookie: 'GTK=gtk-in',
+        'user-agent': 'Mozilla/5.0 (test) EDMOBILE',
+        origin: 'https://www.ecoledirecte.com',
+        referer: 'https://www.ecoledirecte.com/',
+        'accept-language': 'fr-FR',
+        '2fa-token': 'tok-2fa-in',
         authorization: 'Bearer ne-pas-transmettre',
         'x-forwarded-for': '1.2.3.4',
       },
@@ -126,7 +131,11 @@ describe('ed-proxy', () => {
     assert.equal(got.headers['x-relay-key'], undefined); // la clé ne va jamais à École Directe
     assert.equal(got.headers.authorization, undefined);
     assert.equal(got.headers['x-forwarded-for'], undefined);
-    assert.match(got.headers['user-agent'], /Mozilla/);
+    assert.equal(got.headers['user-agent'], 'Mozilla/5.0 (test) EDMOBILE'); // celui du Worker est conservé
+    assert.equal(got.headers.origin, 'https://www.ecoledirecte.com');
+    assert.equal(got.headers.referer, 'https://www.ecoledirecte.com/');
+    assert.equal(got.headers['accept-language'], 'fr-FR');
+    assert.equal(got.headers['2fa-token'], 'tok-2fa-in');
   });
 
   it("n'est pas un proxy ouvert : chemins hors /v3/, traversées et méthodes refusés", async () => {

@@ -15,7 +15,18 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import http from 'node:http';
 
-const REQUEST_HEADERS = ['content-type', 'accept', 'x-token', 'x-gtk', '2fa-token', 'cookie'];
+const REQUEST_HEADERS = [
+  'content-type',
+  'accept',
+  'accept-language',
+  'origin',
+  'referer',
+  'user-agent',
+  'x-token',
+  'x-gtk',
+  '2fa-token',
+  'cookie',
+];
 const RESPONSE_HEADERS = ['content-type', 'x-token', 'x-code', '2fa-token'];
 const DEFAULT_UA =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
@@ -147,7 +158,7 @@ export function createProxy(options = {}) {
       }
 
       // 5. Requête amont avec en-têtes autorisés uniquement.
-      const headers = { 'user-agent': DEFAULT_UA };
+      const headers = { 'user-agent': DEFAULT_UA }; // remplacé par celui du Worker s'il en envoie un
       for (const name of REQUEST_HEADERS) {
         const v = req.headers[name];
         if (typeof v === 'string') headers[name] = v;

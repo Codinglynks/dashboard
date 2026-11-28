@@ -38,7 +38,11 @@ app.use('/api/*', async (c, next) => {
   return next();
 });
 app.use('/api/*', async (c, next) => {
-  configureEd({ apiBase: c.env.ED_API_BASE, relayKey: c.env.ED_RELAY_KEY });
+  configureEd({
+    apiBase: c.env.ED_API_BASE,
+    relayKey: c.env.ED_RELAY_KEY,
+    protocol: c.env.ED_PROTOCOL,
+  });
   return next();
 });
 app.use('/api/*', baseMiddleware);

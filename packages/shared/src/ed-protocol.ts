@@ -7,8 +7,12 @@
  */
 
 export const ED_BASE_URL = 'https://api.ecoledirecte.com/v3';
-/** Paramètre `v` exigé par l'API (version du client officiel). */
-export const ED_API_VERSION = '4.75.0';
+/** Paramètre `v` exigé par l'API pour le protocole « web » (même valeur que hacf-fr/ecoledirecte_api). */
+export const ED_API_VERSION = '4.104.3';
+/** Version du protocole « mobile » (application EDMOBILE, comme BlocksHub/BlocksDirecte). */
+export const ED_MOBILE_API_VERSION = '8.0.0';
+
+export type EdProtocol = 'web' | 'mobile';
 
 export interface EdStudent {
   id: number;
@@ -65,16 +69,24 @@ export const edPaths = {
   grades: (studentId: number) => `/eleves/${studentId}/notes.awp?verbe=get&v=${ED_API_VERSION}`,
 };
 
-export function loginPayload(identifiant: string, password: string, fa: FaToken[] = []) {
-  return {
-    identifiant,
-    // Mot de passe BRUT : l'encodage URL est fait UNE seule fois, sur le corps du formulaire (formBody).
-    // L'encoder aussi ici le déformerait (`&`, `%`, `+`, accents…) et École Directe répondrait « invalide ».
-    motdepasse: password,
-    isReLogin: false,
-    uuid: '',
-    fa,
-  };
+/**
+ * Message de connexion. Mot de passe BRUT : l'encodage URL est fait UNE seule fois, sur le corps du
+ * formulaire (formBody). L'encoder aussi ici le déformerait (`&`, `%`, `+`, accents…).
+ *  - `web`    (hacf-fr/ecoledirecte_api) : après le QCM, `cn`, `cv`, `uuid` et `fa:[{cn,cv}]` ;
+ *  - `mobile` (BlocksHub/BlocksDirecte)   : après le QCM, seulement `cn` et `cv`.
+ */
+export function loginPayload(
+  identifiant: string,
+  password: string,
+  fa: FaToken[] = [],
+  style: EdProtocol = 'web',
+) {
+  const base = { identifiant, motdepasse: password, isReLogin: false };
+  const first = fa[0];
+  if (!first) return style === 'mobile' ? { ...base, uuid: '' } : base;
+  return style === 'mobile'
+    ? { ...base, cn: first.cn, cv: first.cv, uuid: '' }
+    : { ...base, cn: first.cn, cv: first.cv, uuid: '', fa: [{ cn: first.cn, cv: first.cv }] };
 }
 
 /** Corps `application/x-www-form-urlencoded` attendu par l'API : `data=<json encodé>`. */
