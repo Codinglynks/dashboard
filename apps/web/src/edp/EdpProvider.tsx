@@ -1,4 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import type { Context, ReactNode } from 'react';
 import { AppContext as EdpAppContext } from '../vendor/edp/App';
 import { createGradesStore } from '../vendor/edp/gradesStore';
@@ -137,7 +146,13 @@ export function EdpProvider({ children }: { children: ReactNode }) {
       }
       return {
         get: () => settingsRef.current[setting],
-        set: (value: unknown) => setSetting(setting, typeof value === 'function' ? (value as (v: unknown) => unknown)(settingsRef.current[setting]) : value),
+        set: (value: unknown) =>
+          setSetting(
+            setting,
+            typeof value === 'function'
+              ? (value as (v: unknown) => unknown)(settingsRef.current[setting])
+              : value,
+          ),
         object: () => GRADE_SCALE_BOUNDS,
       };
     },
@@ -162,7 +177,15 @@ export function EdpProvider({ children }: { children: ReactNode }) {
     }),
     // `version` : nouvelle valeur à chaque modification des données ou réglages.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [useUserData, useUserSettings, store, isMobileLayout, isTabletLayout, actualDisplayTheme, version],
+    [
+      useUserData,
+      useUserSettings,
+      store,
+      isMobileLayout,
+      isTabletLayout,
+      actualDisplayTheme,
+      version,
+    ],
   );
 
   // AppContext d'EDP (lu par les composants repris), avec le même objet de valeurs.

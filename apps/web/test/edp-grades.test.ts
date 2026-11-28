@@ -43,7 +43,10 @@ describe('toEdRaw + tri EDP', () => {
     const { data, store } = makeStore();
     store.sortGrades({ [EDP_ACCOUNT]: raw }, EDP_ACCOUNT);
 
-    const sorted = data.sortedGrades as Record<string, { subjects: Record<string, { average: number }>; generalAverage: number }>;
+    const sorted = data.sortedGrades as Record<
+      string,
+      { subjects: Record<string, { average: number }>; generalAverage: number }
+    >;
     // (14 × 2 + 10 × 1) / 3 = 12,67
     expect(sorted.ANNEE?.subjects.MATHEMATIQUES?.average).toBeCloseTo(12.67, 2);
     expect(sorted.ANNEE?.generalAverage).toBeCloseTo(12.67, 2);
@@ -57,7 +60,10 @@ describe('toEdRaw + tri EDP', () => {
     const { data, store } = makeStore();
     store.sortGrades({ [EDP_ACCOUNT]: raw }, EDP_ACCOUNT);
 
-    const sorted = data.sortedGrades as Record<string, { subjects: Record<string, { average: number; grades: unknown[] }> }>;
+    const sorted = data.sortedGrades as Record<
+      string,
+      { subjects: Record<string, { average: number; grades: unknown[] }> }
+    >;
     expect(sorted.ANNEE?.subjects.FRANCAIS?.average).toBe(12);
     expect(sorted.ANNEE?.subjects.FRANCAIS?.grades).toHaveLength(2);
   });
@@ -72,8 +78,19 @@ describe('toEdRaw + tri EDP', () => {
     const { data, store } = makeStore();
     store.sortGrades({ [EDP_ACCOUNT]: raw }, EDP_ACCOUNT);
 
-    store.addNewGrade({ value: '18', coef: 1, scale: 20, name: 'Simulation', type: 'DS', subjectKey: 'ANGLAIS', periodKey: 'ANNEE' });
-    const sorted = data.sortedGrades as Record<string, { subjects: Record<string, { grades: { id: string; isReal: boolean }[]; average: number }> }>;
+    store.addNewGrade({
+      value: '18',
+      coef: 1,
+      scale: 20,
+      name: 'Simulation',
+      type: 'DS',
+      subjectKey: 'ANGLAIS',
+      periodKey: 'ANNEE',
+    });
+    const sorted = data.sortedGrades as Record<
+      string,
+      { subjects: Record<string, { grades: { id: string; isReal: boolean }[]; average: number }> }
+    >;
     expect(sorted.ANNEE?.subjects.ANGLAIS?.grades).toHaveLength(2);
     expect(sorted.ANNEE?.subjects.ANGLAIS?.average).toBeCloseTo(14, 2);
 
