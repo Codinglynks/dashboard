@@ -41,25 +41,38 @@ install -d -m 755 /opt/ed-proxy
 install -m 644 "$HERE/server.mjs" /opt/ed-proxy/server.mjs
 install -m 644 "$HERE/ed-proxy.service" /etc/systemd/system/ed-proxy.service
 
+echo "==> Port local du relais (un port libre est choisi automatiquement)"
+systemctl stop ed-proxy 2>/dev/null || true   # libère son propre port avant de tester
+port_busy() { ss -ltn "( sport = :$1 )" 2>/dev/null | tail -n +2 | grep -q .; }
+PORT="$(grep -s '^PORT=' /etc/ed-proxy.env | cut -d= -f2 || true)"
+PORT="${PORT:-18080}"
+while port_busy "$PORT"; do
+  echo "    le port $PORT est déjà utilisé par un autre service, essai du suivant"
+  PORT=$((PORT + 1))
+done
+echo "    port retenu : $PORT"
+
 echo "==> Configuration /etc/ed-proxy.env (clé conservée si elle existe déjà)"
 if [[ ! -f /etc/ed-proxy.env ]]; then
   KEY="$(openssl rand -base64 36 | tr -d '\n')"
   umask 077
   cat > /etc/ed-proxy.env <<ENV
 RELAY_KEY=$KEY
-PORT=8080
+PORT=$PORT
 HOST=127.0.0.1
 TRUST_PROXY=1
 RATE_LIMIT_PER_MINUTE=120
 ENV
+else
+  sed -i "s/^PORT=.*/PORT=$PORT/" /etc/ed-proxy.env
 fi
 chmod 600 /etc/ed-proxy.env
 
-echo "==> Caddy : https://$DOMAIN -> 127.0.0.1:8080"
+echo "==> Caddy : https://$DOMAIN -> 127.0.0.1:$PORT"
 cat > /etc/caddy/Caddyfile <<CADDY
 $DOMAIN {
 	# Pas de journal d'accès (aucune directive « log ») : les requêtes contiennent des identifiants.
-	reverse_proxy 127.0.0.1:8080
+	reverse_proxy 127.0.0.1:$PORT
 }
 CADDY
 
@@ -84,7 +97,7 @@ systemctl restart caddy || { journalctl -u caddy -n 30 --no-pager; exit 1; }
 sleep 2
 
 systemctl is-active --quiet ed-proxy && echo "ed-proxy : actif" || { journalctl -u ed-proxy -n 20 --no-pager; exit 1; }
-curl -fsS http://127.0.0.1:8080/healthz && echo
+curl -fsS "http://127.0.0.1:$PORT/healthz" && echo
 
 KEY_VALUE="$(grep '^RELAY_KEY=' /etc/ed-proxy.env | cut -d= -f2-)"
 cat <<DONE

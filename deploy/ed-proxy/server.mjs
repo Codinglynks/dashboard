@@ -199,7 +199,7 @@ export function createProxy(options = {}) {
 
 // Lancement direct : `node server.mjs`
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const port = Number(process.env.PORT ?? 8080);
+  const port = Number(process.env.PORT ?? 18080);
   const host = process.env.HOST ?? '127.0.0.1';
   const server = createProxy({
     relayKey: process.env.RELAY_KEY,

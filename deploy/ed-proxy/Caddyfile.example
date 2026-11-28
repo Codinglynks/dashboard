@@ -2,5 +2,5 @@
 # Remplacez par votre nom de domaine (enregistrement DNS A/AAAA vers l'IP du VPS).
 relais.exemple.fr {
 	# Pas de journal d'accès (aucune directive « log ») : les requêtes contiennent des identifiants.
-	reverse_proxy 127.0.0.1:8080
+	reverse_proxy 127.0.0.1:18080
 }
