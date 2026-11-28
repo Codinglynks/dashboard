@@ -34,26 +34,73 @@ export type { EdAccount, EdGrade, EdHomework, EdStudent, FaToken } from '@panel/
  */
 
 /**
- * Base d'URL effective. Peut être remplacée (variable ED_API_BASE) par un relais HTTPS que vous
- * hébergez : École Directe bloque souvent les IP des Workers Cloudflare (HTTP 403).
+ * Transport vers École Directe. École Directe bloque souvent les IP des Workers Cloudflare (HTTP 403) :
+ *  - par défaut, appels directs ;
+ *  - `ED_PROXY=corsfix` + secret `CORSFIX_API_KEY` : appels via Corsfix côté serveur (plan Corsfix actif requis ;
+ *    le palier gratuit n'est ouvert qu'au SDK navigateur) ;
+ *  - `ED_API_BASE` : relais HTTPS à vous (le chemin est ajouté à la base).
  */
-let baseUrl = ED_BASE_URL;
-
-export function configureEd(override: string | undefined): void {
-  const v = override?.trim();
-  if (v && /^https:\/\//i.test(v)) baseUrl = v.replace(/\/+$/, '');
-  else baseUrl = ED_BASE_URL;
+export interface EdTransportConfig {
+  apiBase?: string;
+  proxy?: string;
+  corsfixKey?: string;
+  /** Origine du site, envoyée à Corsfix en l'absence de clé API. */
+  origin?: string;
 }
+
+const CORSFIX_URL = 'https://proxy.corsfix.com/';
+
+let relayBase: string | undefined;
+let corsfix = false;
+/** Clé API Corsfix (secret Worker) : envoyée UNIQUEMENT à proxy.corsfix.com. */
+let corsfixKey: string | undefined;
+let proxyOrigin: string | undefined;
+
+export function configureEd(cfg: EdTransportConfig = {}): void {
+  const base = cfg.apiBase?.trim();
+  relayBase = base && /^https:\/\//i.test(base) ? base.replace(/\/+$/, '') : undefined;
+  corsfix = !relayBase && cfg.proxy?.trim().toLowerCase() === 'corsfix';
+  corsfixKey = corsfix ? cfg.corsfixKey?.trim() || undefined : undefined;
+  proxyOrigin = relayBase || corsfix ? cfg.origin : undefined;
+}
+
+/** Vrai si le serveur peut joindre École Directe par un chemin non bloqué (relais ou Corsfix avec clé). */
+export function edServerReachable(cfg: EdTransportConfig): boolean {
+  const base = cfg.apiBase?.trim();
+  if (base && /^https:\/\//i.test(base)) return true;
+  return cfg.proxy?.trim().toLowerCase() === 'corsfix' && Boolean(cfg.corsfixKey?.trim());
+}
+
+/** URL effective d'un chemin École Directe (`/login.awp?v=…`). */
+function edUrl(path: string): string {
+  if (corsfix) return `${CORSFIX_URL}?url=${encodeURIComponent(`${ED_BASE_URL}${path}`)}`;
+  return `${relayBase ?? ED_BASE_URL}${path}`;
+}
+
+/** Avec une clé API Corsfix, l'Origin n'est pas nécessaire ; sinon le domaine doit être enregistré chez Corsfix. */
+function applyProxyHeaders(headers: Record<string, string>): void {
+  if (corsfixKey) headers['x-corsfix-key'] = corsfixKey;
+  else if (proxyOrigin) headers.Origin = proxyOrigin;
+}
+
 const USER_AGENT =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 
 export type EdErrorCode =
-  'bad_credentials' | 'token_expired' | 'unavailable' | 'blocked' | 'mfa_failed' | 'unexpected';
+  | 'bad_credentials'
+  | 'token_expired'
+  | 'unavailable'
+  | 'blocked'
+  | 'proxy'
+  | 'mfa_failed'
+  | 'unexpected';
 
 export class EdError extends Error {
   constructor(
     public code: EdErrorCode,
     public edCode?: number,
+    /** Précision du proxy (ex. statut Corsfix : no_active_plan, invalid_api_key, invalid_origin). */
+    public detail?: string,
   ) {
     super(`ecoledirecte:${code}${edCode !== undefined ? `:${edCode}` : ''}`);
   }
@@ -98,13 +145,14 @@ async function edPost<T>(
     Accept: 'application/json, text/plain, */*',
   };
   if (opts.token) headers['X-Token'] = opts.token;
+  applyProxyHeaders(headers);
   if (opts.gtkCookie) {
     headers['X-GTK'] = opts.gtkCookie;
     headers.Cookie = `GTK=${opts.gtkCookie}`;
   }
   let res: Response;
   try {
-    res = await fetch(`${baseUrl}${path}`, {
+    res = await fetch(edUrl(path), {
       method: 'POST',
       headers,
       body: formBody(payload),
@@ -112,6 +160,9 @@ async function edPost<T>(
   } catch {
     throw new EdError('unavailable');
   }
+  // Corsfix signale ses propres refus (domaine non enregistré, plan inactif, quota) via x-corsfix-status.
+  const proxyStatus = res.headers.get('x-corsfix-status');
+  if (proxyStatus && res.status >= 400) throw new EdError('proxy', res.status, proxyStatus);
   if (res.status === 403 || res.status === 429) throw new EdError('blocked', res.status);
   if (res.status >= 500) throw new EdError('unavailable', res.status);
   let body: EdEnvelope<T>;
@@ -133,22 +184,24 @@ function assertOk(body: EdEnvelope): void {
   throw new EdError('unexpected', body.code);
 }
 
-/** Récupère le cookie GTK exigé par l'endpoint de connexion. */
-export async function fetchGtk(): Promise<string> {
+/**
+ * Récupère le cookie GTK (best effort). Il n'est pas exigé par l'API pour se connecter et n'est pas
+ * transmissible par un proxy : en cas d'absence on continue sans (retourne undefined).
+ */
+export async function fetchGtk(): Promise<string | undefined> {
+  const headers: Record<string, string> = { 'User-Agent': USER_AGENT };
+  applyProxyHeaders(headers);
   let res: Response;
   try {
-    res = await fetch(`${baseUrl}${edPaths.gtk()}`, { headers: { 'User-Agent': USER_AGENT } });
+    res = await fetch(edUrl(edPaths.gtk()), { headers });
   } catch {
-    throw new EdError('unavailable');
+    return undefined;
   }
-  // 403/429 : École Directe refuse la requête (typiquement les IP des datacenters Cloudflare).
-  if (res.status === 403 || res.status === 429) throw new EdError('blocked', res.status);
-  if (res.status >= 500) throw new EdError('unavailable', res.status);
   for (const line of res.headers.getSetCookie()) {
     const m = /^GTK=([^;]+)/.exec(line);
     if (m?.[1]) return m[1];
   }
-  throw new EdError('unexpected', res.status);
+  return undefined;
 }
 
 /**
@@ -160,7 +213,7 @@ export async function edLogin(
   password: string,
   opts: { fa?: FaToken[]; gtkCookie?: string } = {},
 ): Promise<EdLoginResult> {
-  const gtkCookie = opts.gtkCookie ?? (await fetchGtk());
+  const gtkCookie = opts.gtkCookie ?? (await fetchGtk()) ?? '';
   const { body, token } = await edPost<{ accounts?: RawEdAccount[] }>(
     edPaths.login(),
     loginPayload(identifiant, password, opts.fa),

@@ -33,6 +33,15 @@ crons = ["*/15 * * * *", "7,37 * * * *", "30 3 * * *"]
 # Origine publique de l'application (ex. https://panel.tondomaine.fr).
 # Laisser vide : l'origine de la requête est alors utilisée (URLs de prévisualisation OK).
 APP_URL = ""
+# École Directe bloque les IP Cloudflare : les appels passent par Corsfix.
+#  - navigateur : SDK Corsfix (palier gratuit, aucune extension) ;
+#  - serveur (connexion par École Directe, cron) : nécessite le secret CORSFIX_API_KEY et un plan Corsfix actif.
+# Vider cette valeur = appels directs (extension anti-CORS requise côté navigateur).
+ED_PROXY = "corsfix"
+# Connexion par École Directe vérifiée par le NAVIGATEUR seulement (le serveur lui fait confiance) :
+# falsifiable par quiconque connaît l'id de compte École Directe d'un utilisateur. "true" = comptes user
+# uniquement (admins exclus) ; "all" = tous ; vide = désactivée. Voir README.
+ED_TRUST_BROWSER_LOGIN = "true"
 # Nombre maximum d'utilisateurs synchronisés par exécution du cron (limite de sous-requêtes du plan gratuit).
 SYNC_BATCH_SIZE = "3"
 # Durée de rétention des logs, en jours.

@@ -1,6 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ED_BASE_URL } from '@panel/shared';
-import { EdBrowserError, edAnswerQcm, edFetchAll, edGetQcm, edLogin } from '../src/ed/client';
+import {
+  EdBrowserError,
+  edAnswerQcm,
+  edFetchAll,
+  edGetQcm,
+  edLogin,
+  setEdTransport,
+} from '../src/ed/client';
 
 interface Call {
   url: string;
@@ -29,6 +36,7 @@ function mock(handler: (path: string, payload: any, init: RequestInit) => Respon
   );
 }
 afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => setEdTransport());
 
 const account = { id: 4242, typeCompte: 'E', prenom: 'Camille', nom: 'Dupont' };
 
@@ -197,5 +205,59 @@ describe('client École Directe (navigateur)', () => {
   it('signale un jeton expiré', async () => {
     mock(() => json({ code: 520 }));
     await expect(edFetchAll('vieux', 4242)).rejects.toMatchObject({ code: 'token_expired' });
+  });
+});
+
+vi.mock('corsfix', () => {
+  class CorsfixError extends Error {
+    code: string;
+    ifYouAreUser?: string;
+    constructor(code: string, ifYouAreUser?: string) {
+      super(code);
+      this.code = code;
+      this.ifYouAreUser = ifYouAreUser;
+    }
+  }
+  return { default: { fetch: vi.fn() }, CorsfixError };
+});
+
+describe('proxy Corsfix (SDK gratuit, côté navigateur)', () => {
+  it('passe par le SDK Corsfix avec l’URL École Directe réelle, sans extension', async () => {
+    const sdk = (await import('corsfix')).default as unknown as { fetch: ReturnType<typeof vi.fn> };
+    sdk.fetch.mockResolvedValue(json({ code: 200, token: 't', data: { accounts: [account] } }));
+    const direct = vi.fn();
+    vi.stubGlobal('fetch', direct);
+    setEdTransport({ corsfix: true });
+    const res = await edLogin('x', 'y');
+    expect(res.kind).toBe('ok');
+    expect(direct).not.toHaveBeenCalled();
+    expect(sdk.fetch).toHaveBeenCalledTimes(1);
+    expect(sdk.fetch.mock.calls[0]![0]).toBe('https://api.ecoledirecte.com/v3/login.awp?v=4.75.0');
+    expect((sdk.fetch.mock.calls[0]![1] as RequestInit).credentials).toBe('omit');
+  });
+
+  it('explique les refus du proxy (limite gratuite)', async () => {
+    const mod = await import('corsfix');
+    const sdk = mod.default as unknown as { fetch: ReturnType<typeof vi.fn> };
+    const CorsfixError = mod.CorsfixError as unknown as new (code: string) => Error;
+    sdk.fetch.mockRejectedValue(new CorsfixError('free_tier_transfer_limit'));
+    setEdTransport({ corsfix: true });
+    const err = (await edLogin('x', 'y').catch((e: unknown) => e)) as EdBrowserError;
+    expect(err.code).toBe('proxy');
+    expect(err.message).toContain('10 Mo');
+  });
+
+  it('utilise le relais configuré plutôt que le SDK si une base est fournie', async () => {
+    setEdTransport({ base: 'https://relais.exemple.fr/v3/', corsfix: true });
+    calls = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit = {}) => {
+        calls.push({ url, init, payload: {} });
+        return json({ code: 200, token: 't', data: { accounts: [account] } });
+      }),
+    );
+    await edLogin('x', 'y');
+    expect(calls[0]!.url).toBe('https://relais.exemple.fr/v3/login.awp?v=4.75.0');
   });
 });

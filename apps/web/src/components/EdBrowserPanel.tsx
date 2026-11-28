@@ -19,7 +19,7 @@ function explain(err: unknown): string {
   return err instanceof EdBrowserError ? ED_ERROR_MESSAGES[err.code] : errorMessage(err);
 }
 
-interface LoginDone {
+export interface LoginDone {
   account: EdAccount;
   fa?: FaToken;
 }
@@ -28,7 +28,7 @@ interface LoginDone {
  * Connexion à École Directe depuis le navigateur (QCM inclus). Le mot de passe ne quitte jamais
  * le navigateur : il est envoyé directement à École Directe et n'est pas conservé.
  */
-function BrowserLogin({
+export function BrowserLogin({
   fa,
   onDone,
 }: {

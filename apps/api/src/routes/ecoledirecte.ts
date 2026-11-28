@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import {
   edBrowserLinkSchema,
+  edBrowserLoginSchema,
   edImportSchema,
   edLoginSchema,
   edMfaSchema,
@@ -27,6 +28,7 @@ import {
 import { encryptJson, sha256Hex } from '../lib/crypto';
 import { conflict, getIp, HttpError, notFound, parseJson, unauthorized } from '../lib/http';
 import { logEvent } from '../lib/logger';
+import { appOrigin } from '../lib/origin';
 import { auth, requireAuth } from '../lib/middleware';
 import { enforceRateLimit, POLICIES, resetRateLimit } from '../lib/ratelimit';
 import { createChallenge, deleteChallenge, getChallenge } from '../services/challenges';
@@ -53,6 +55,20 @@ interface EdChallengeData {
   rawPropositions: string[];
 }
 
+/** Message lisible pour un refus du proxy Corsfix (statut `x-corsfix-status`). */
+function proxyMessage(status: string | undefined, origin: string): string {
+  switch (status) {
+    case 'no_active_plan':
+      return "Corsfix : aucun plan actif sur ce compte. Activez l'essai ou le plan gratuit dans https://app.corsfix.com/billing.";
+    case 'invalid_api_key':
+      return 'Corsfix : clé API invalide ou révoquée (secret CORSFIX_API_KEY du Worker panel-api).';
+    case 'invalid_origin':
+      return `Corsfix : domaine non autorisé. Enregistrez ${origin} dans votre tableau de bord Corsfix ou définissez CORSFIX_API_KEY.`;
+    default:
+      return `Corsfix a refusé la requête${status ? ` (${status})` : ''}. Vérifiez votre tableau de bord Corsfix.`;
+  }
+}
+
 function mapEdError(c: Ctx, err: EdError, purpose: Purpose): HttpError {
   if (purpose === 'login') logLoginFailure(c, 'ecoledirecte', err.code);
   else
@@ -62,7 +78,7 @@ function mapEdError(c: Ctx, err: EdError, purpose: Purpose): HttpError {
       event: 'ed_link_failed',
       userId: c.get('auth')?.userId ?? null,
       method: 'ecoledirecte',
-      detail: { reason: err.code, edCode: err.edCode },
+      detail: { reason: err.code, edCode: err.edCode, proxy: err.detail },
     });
   switch (err.code) {
     case 'bad_credentials':
@@ -75,6 +91,8 @@ function mapEdError(c: Ctx, err: EdError, purpose: Purpose): HttpError {
         'ecoledirecte_blocked',
         'École Directe a refusé la requête (HTTP 403/429) : il bloque souvent les IP Cloudflare. Voir le README (relais ED_API_BASE).',
       );
+    case 'proxy':
+      return new HttpError(502, 'ecoledirecte_proxy', proxyMessage(err.detail, appOrigin(c)));
     case 'unavailable':
       return new HttpError(502, 'ecoledirecte_unavailable', 'École Directe est indisponible');
     default:
@@ -349,10 +367,17 @@ edRoutes.post('/link-browser', async (c) => {
   };
   if (existing) await saveEdData(c.env, existing, data);
   else {
+    const taken = await getIdentityBySubject(c.env.DB, 'ecoledirecte', `ed:${account.id}`);
+    if (taken) {
+      throw conflict(
+        'Ce compte École Directe est déjà rattaché à un autre utilisateur',
+        'ed_already_linked',
+      );
+    }
     await insertIdentityStatement(c.env.DB, {
       userId: a.userId,
       provider: 'ecoledirecte',
-      subject: `browser:${a.userId}`,
+      subject: `ed:${account.id}`,
       label: account.displayName,
       dataEnc: await encryptJson(c.env.ENCRYPTION_KEY, data),
     }).run();
@@ -390,4 +415,63 @@ edRoutes.post('/import', async (c) => {
     input.grades,
   );
   return c.json({ ok: true, ...result });
+});
+
+/**
+ * Connexion par École Directe « de confiance navigateur » (option ED_TRUST_BROWSER_LOGIN).
+ * Le serveur n'a aucun moyen de vérifier le compte annoncé : n'importe qui connaissant l'id de compte
+ * École Directe d'un utilisateur rattaché peut s'en servir. Garde-fous : option explicite, comptes admin exclus
+ * par défaut, rate limiting, journalisation de chaque connexion.
+ */
+export const edBrowserLoginRoutes = new Hono<AppEnv>();
+edBrowserLoginRoutes.post('/browser-login', async (c) => {
+  const mode = (c.env.ED_TRUST_BROWSER_LOGIN ?? '').trim().toLowerCase();
+  if (mode !== 'true' && mode !== 'all') {
+    throw new HttpError(
+      409,
+      'browser_login_disabled',
+      'La connexion École Directe depuis le navigateur est désactivée',
+    );
+  }
+  const ip = getIp(c);
+  await enforceRateLimit(
+    c.env.DB,
+    `login:edb:ip:${ip}`,
+    POLICIES.loginIp.limit,
+    POLICIES.loginIp.windowSec,
+  );
+  const { account } = await parseJson(c, edBrowserLoginSchema);
+  await enforceRateLimit(
+    c.env.DB,
+    `login:edb:id:${account.id}`,
+    POLICIES.loginIdentifier.limit,
+    POLICIES.loginIdentifier.windowSec,
+  );
+  const identity = await getIdentityBySubject(c.env.DB, 'ecoledirecte', `ed:${account.id}`);
+  const user = identity ? await getUser(c.env.DB, identity.user_id) : null;
+  if (!identity || !user || user.active !== 1) {
+    logLoginFailure(c, 'ecoledirecte', identity ? 'inactive_account' : 'not_whitelisted', user?.id);
+    throw unauthorized(
+      'Ce compte École Directe n’est rattaché à aucun compte Panel actif.',
+      'ed_not_linked',
+    );
+  }
+  if (user.role === 'admin' && mode !== 'all') {
+    logLoginFailure(c, 'ecoledirecte', 'admin_excluded', user.id);
+    throw unauthorized(
+      'Connexion École Directe non autorisée pour les administrateurs : utilisez votre mot de passe.',
+      'ed_admin_excluded',
+    );
+  }
+  await resetRateLimit(c.env.DB, `login:edb:id:${account.id}`);
+  await finishLogin(c, user.id, 'ecoledirecte');
+  logEvent(c, {
+    level: 'warn',
+    category: 'auth',
+    event: 'login_trusted_browser',
+    userId: user.id,
+    method: 'ecoledirecte',
+    detail: { trust: 'browser' },
+  });
+  return c.json({ status: 'ok' } satisfies LoginResult);
 });

@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runScheduled } from '../src/cron';
 import { CRON_ED } from '../src/services/cron-sync';
-import { bootstrapAdmin, Client, registerUser, resetDb, userIdOf } from './helpers';
+import { bootstrapAdmin, Client, registerUser, resetDb } from './helpers';
 import { edHandler, installFetchMock, newEdState } from './mocks';
 
 let mock: ReturnType<typeof installFetchMock> | undefined;
@@ -68,7 +68,7 @@ describe('mode navigateur : rattachement', () => {
     const sub = await env.DB.prepare(
       "SELECT provider_subject FROM identities WHERE provider = 'ecoledirecte'",
     ).first<any>();
-    expect(sub.provider_subject).toBe(`browser:${await userIdOf('admin')}`);
+    expect(sub.provider_subject).toBe('ed:4242');
   });
 
   it('exige de choisir l’élève pour un compte parent, et refuse un autre compte', async () => {
@@ -206,7 +206,7 @@ describe('mode navigateur : import', () => {
 });
 
 describe('mode navigateur : garde-fous', () => {
-  it('une identité navigateur ne permet JAMAIS de se connecter (non vérifiée par le serveur)', async () => {
+  it('la connexion École Directe « serveur » refuse une identité rattachée depuis le navigateur', async () => {
     const ed = newEdState();
     mock = installFetchMock(edHandler(ed));
     const c = await bootstrapAdmin('admin');

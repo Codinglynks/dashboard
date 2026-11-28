@@ -225,43 +225,43 @@ Commandes utiles : `pnpm run check` (format + lint + typecheck + tests), `pnpm t
 
 ---
 
-## École Directe : mode navigateur (par défaut)
+## École Directe : appels depuis le navigateur via Corsfix
 
 École Directe refuse les requêtes issues des IP des datacenters, **Cloudflare Workers compris** (HTTP 403). Panel
-contourne donc le blocage en faisant les appels **depuis votre navigateur** (votre IP) :
+fait donc les appels **depuis votre navigateur** (votre IP), et n'envoie au serveur que le résultat.
 
-1. Installez une extension **anti-CORS** (ex. « CORS Unblock », « Allow CORS ») et activez-la **uniquement pour
-   `api.ecoledirecte.com`** (l'API n'envoie pas d'en-têtes CORS pour notre domaine). Le CSP de l'app autorise déjà
-   `connect-src https://api.ecoledirecte.com`.
-2. Réglages → carte **École Directe** → saisissez identifiant/mot de passe (et répondez au QCM si demandé).
-   Le mot de passe va **directement du navigateur à École Directe** : il ne transite jamais par le serveur Panel et
-   n'est jamais enregistré. Le serveur ne reçoit que le résultat (compte, devoirs, notes), validé strictement (zod).
-3. La synchro s'exécute dans le navigateur : bouton « Synchroniser » (Réglages / Tâches) et automatiquement à
-   l'ouverture de l'application si la dernière date de plus de 30 min. Le jeton École Directe est gardé dans
-   `sessionStorage` (effacé à la fermeture de l'onglet) ; à son expiration, reconnectez-vous.
+**Transport** (variable `ED_PROXY` du Worker `panel-api`, `corsfix` par défaut dans `wrangler.toml`) :
 
-Conséquences assumées :
+- `ED_PROXY=corsfix` : le navigateur utilise le **SDK Corsfix** ([npm `corsfix`](https://www.npmjs.com/package/corsfix)),
+  palier **gratuit sans inscription** (10 Mo/mois par domaine, 60 requêtes/min par IP, 1 utilisateur simultané).
+  Aucune extension nécessaire. Si la limite est atteinte, l'app l'indique (`Limite gratuite Corsfix atteinte`).
+  Le CSP de l'app autorise `connect-src https://proxy.corsfix.com https://api.ecoledirecte.com`.
+- vide : appels directs, avec une extension **anti-CORS** activée pour `api.ecoledirecte.com` uniquement.
+- `ED_API_BASE=https://relais.exemple.fr/v3` : relais HTTPS à vous (le serveur peut alors aussi joindre École Directe).
 
-- **Pas de connexion à Panel via École Directe** en mode navigateur : le serveur ne peut pas vérifier un compte annoncé
-  par le navigateur (sinon n'importe qui pourrait usurper un identifiant). L'identité est enregistrée sous le sujet
-  `browser:<id utilisateur>` et ne sert qu'à l'import ; la connexion se fait par mot de passe (+ TOTP) ou Google.
-- Le **cron École Directe ne synchronise pas** ces comptes (rien n'est stocké côté serveur pour appeler École Directe).
+Le palier gratuit de Corsfix n'est ouvert qu'au SDK navigateur : **le serveur ne s'en sert pas**. Côté serveur, Corsfix
+exige un plan payant : secret `CORSFIX_API_KEY` (clé `cfx_…`, en-tête `x-corsfix-key`, jamais dans le dépôt) ; avec
+clé + plan, la connexion « serveur » (vérifiée) et le cron École Directe redeviennent disponibles.
 
-_Option « relais serveur »_ (pour la connexion par École Directe et la synchro par cron) : hébergez un petit relais
-HTTPS sur une IP « normale » qui retransmet `/v3/*` vers `https://api.ecoledirecte.com/v3/*`, puis définissez
-`ED_API_BASE=https://relais.exemple.fr/v3` sur le Worker `panel-api` (onglet École Directe de la page de connexion
-et mode serveur alors disponibles). Exemple Caddy :
+**Utilisation** : Réglages → carte **École Directe** → identifiant/mot de passe (et QCM). Le mot de passe va
+**directement du navigateur à École Directe (via Corsfix)** : il ne transite jamais par le serveur Panel et n'est jamais
+enregistré. La synchro (devoirs, notes) tourne dans le navigateur : bouton « Synchroniser » et automatiquement à
+l'ouverture de l'app (si la dernière date de plus de 30 min). Le jeton École Directe est gardé dans `sessionStorage`
+(effacé à la fermeture de l'onglet). Le **cron ne synchronise pas** ces comptes.
 
-```
-relais.exemple.fr {
-  handle_path /v3/* {
-    rewrite * /v3{path}
-    reverse_proxy https://api.ecoledirecte.com { header_up Host api.ecoledirecte.com }
-  }
-}
-```
+### ⚠️ Connexion à Panel par École Directe : confiance accordée au navigateur
 
-Le relais voit les identifiants École Directe en transit : machine de confiance uniquement, accès protégé.
+Avec `ED_TRUST_BROWSER_LOGIN` (`true` par défaut dans `wrangler.toml`), l'onglet « École Directe » de la page de
+connexion fonctionne sans accès serveur à École Directe : **le navigateur s'authentifie auprès d'École Directe et
+annonce au serveur le compte obtenu ; le serveur le croit**, car il ne peut pas le vérifier. Conséquence : **quiconque
+connaît l'identifiant de compte École Directe (un entier facilement devinable) d'un utilisateur rattaché peut se
+connecter à sa place**, en envoyant une requête forgée à `POST /api/auth/ecoledirecte/browser-login`.
+
+Garde-fous en place : option explicite (vide = désactivée), **comptes admin exclus** (`true`) sauf `all`, rate limiting par
+IP et par compte annoncé, comptes désactivés refusés, chaque connexion journalisée (`login_trusted_browser`, niveau
+`warn`). À réserver à un usage où ce risque est acceptable ; sinon videz la variable (la connexion se fait alors par
+mot de passe + TOTP ou Google, et les comptes rattachés depuis le navigateur ne servent qu'à l'import). Une identité
+rattachée depuis le navigateur porte le sujet `ed:<id École Directe>` (unique : un compte ED = un utilisateur Panel).
 
 ## Sécurité — ce qui est en place
 

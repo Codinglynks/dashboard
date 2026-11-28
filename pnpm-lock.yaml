@@ -63,6 +63,9 @@ importers:
       '@panel/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      corsfix:
+        specifier: ^2.1.0
+        version: 2.1.0
       react:
         specifier: ^19.1.0
         version: 19.3.1
@@ -1400,6 +1403,9 @@ packages:
   cookie@1.1.1:
     resolution: {integrity: sha512-ei8Aos7ja0weRpFzJnEA9UHJ/7XQmqglbRwnf2ATjcB9Wq874VKH9kfjjirM6UhU2/E5fFYadylyhFldcqSidQ==}
     engines: {node: '>=18'}
+
+  corsfix@2.1.0:
+    resolution: {integrity: sha512-an35WKhR75NjkibpbxwZIQUmlv9V67Qqhrndm1/4zuH6nu89u2cIvakxOUN62bKlQPZo6htK2WZtgqv3n6p+jg==}
 
   cross-spawn@7.0.6:
     resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
@@ -3225,6 +3231,8 @@ snapshots:
   convert-source-map@2.0.0: {}
 
   cookie@1.1.1: {}
+
+  corsfix@2.1.0: {}
 
   cross-spawn@7.0.6:
     dependencies:
