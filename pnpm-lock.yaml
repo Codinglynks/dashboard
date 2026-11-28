@@ -60,6 +60,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@blockshub/blocksdirecte':
+        specifier: 0.0.10-alpha
+        version: 0.0.10-alpha
       '@panel/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -201,6 +204,9 @@ packages:
   '@babel/types@7.29.15':
     resolution: {integrity: sha512-/XKpKDakL//LZ66bq1XsZOswuqeI5MZqPLDu18o3XdkU1fNJ7bdPtzgnc4ZNS+bBGHV0FJG8jjb8SwcC3nNVQQ==}
     engines: {node: '>=6.9.0'}
+
+  '@blockshub/blocksdirecte@0.0.10-alpha':
+    resolution: {integrity: sha512-rTQKeEEEiO+C0JxMzIqhJLMy7m58NcUi9G6jUjR5irNMDTEmVY3f2Uhrl1p+W0S1eH9+iBQT0x03BGX+6rB3vw==}
 
   '@cloudflare/kv-asset-handler@0.5.0':
     resolution: {integrity: sha512-jxQYkj8dSIzc0cD6cMMNdOc1UVjqSqu8BZdor5s8cGjW2I8BjODt/kWPVdY+u9zj3ms75Q5qaZgnxUad83+eAg==}
@@ -2289,6 +2295,8 @@ snapshots:
     dependencies:
       '@babel/helper-string-parser': 7.29.15
       '@babel/helper-validator-identifier': 7.29.7
+
+  '@blockshub/blocksdirecte@0.0.10-alpha': {}
 
   '@cloudflare/kv-asset-handler@0.5.0': {}
 

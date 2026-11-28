@@ -1,14 +1,9 @@
+import { Client, Invalid2FAKey, InvalidCredentials, Require2FA } from '@blockshub/blocksdirecte';
 import corsfix, { CorsfixError } from 'corsfix';
-import { api } from '../api';
 import {
-  b64decode,
   buildHomework,
-  ED_BASE_URL,
   ED_MAX_DETAIL_DAYS,
-  edPaths,
-  formBody,
   homeworkDays,
-  loginPayload,
   normalizeGrades,
   toEdAccount,
   type EdAccount,
@@ -20,47 +15,116 @@ import {
   type RawGrade,
   type RawHomeworkItem,
 } from '@panel/shared';
+import { api } from '../api';
 
 /**
- * Client École Directe exécuté DANS LE NAVIGATEUR.
+ * Client École Directe exécuté DANS LE NAVIGATEUR, basé sur la librairie BlocksDirecte
+ * (https://github.com/BlocksHub/BlocksDirecte), qui parle le protocole de l'application mobile
+ * (v=8.0.0, champs `cn`/`cv`, en-tête `2fa-token`).
  *
  * École Directe bloque les IP des Workers Cloudflare ; les appels partent donc de votre navigateur
- * (votre IP) vers api.ecoledirecte.com. L'API n'envoyant pas d'en-têtes CORS pour notre origine,
- * il faut une extension « anti-CORS » activée pour api.ecoledirecte.com UNIQUEMENT.
- *
- * Le mot de passe École Directe ne transite jamais par le serveur Panel : il va directement du
- * navigateur à École Directe. Le serveur ne reçoit que le résultat (compte, devoirs, notes).
+ * (votre IP). L'API n'envoyant pas d'en-têtes CORS pour notre origine, ils passent par le SDK Corsfix
+ * (palier gratuit, ED_PROXY=corsfix) ou par une extension anti-CORS. Le mot de passe École Directe ne
+ * transite jamais par le serveur Panel : il va directement du navigateur à École Directe.
  */
 
-/**
- * Transport des appels École Directe, choisi par la configuration publique du serveur (/api/auth/config) :
- *  - `corsfix` : SDK Corsfix (palier gratuit, aucune extension) — les requêtes passent par proxy.corsfix.com ;
- *  - `edBase` : relais HTTPS à vous (le chemin est ajouté à la base) ;
- *  - sinon appels directs (une extension anti-CORS pour api.ecoledirecte.com est alors nécessaire).
- */
-let baseUrl = ED_BASE_URL;
+const ED_ORIGIN = 'https://api.ecoledirecte.com';
+
+// --- Transport ---------------------------------------------------------------------------------
+
+let relayBase: string | undefined;
 let useCorsfix = false;
 let configLoaded: Promise<void> | null = null;
 
 export function setEdTransport(t: { base?: string | null; corsfix?: boolean } = {}): void {
-  baseUrl = t.base ? t.base.replace(/\/+$/, '') : ED_BASE_URL;
+  relayBase = t.base ? t.base.replace(/\/+$/, '') : undefined;
   useCorsfix = Boolean(t.corsfix) && !t.base;
   configLoaded = Promise.resolve();
 }
 
+/** Lit une fois la configuration publique du serveur (/api/auth/config) : proxy Corsfix ou relais. */
 export function loadEdConfig(): Promise<void> {
   configLoaded ??= api
     .get<{ edBase?: string | null; edProxy?: string | null }>('/api/auth/config')
     .then((c) => {
-      baseUrl = c.edBase ? c.edBase.replace(/\/+$/, '') : ED_BASE_URL;
+      relayBase = c.edBase ? c.edBase.replace(/\/+$/, '') : undefined;
       useCorsfix = c.edProxy === 'corsfix' && !c.edBase;
     })
     .catch(() => undefined);
   return configLoaded;
 }
 
+/**
+ * La librairie appelle `fetch` en dur sur https://api.ecoledirecte.com. On intercepte UNIQUEMENT ces URLs
+ * pour les router par Corsfix (SDK) ou par le relais ; tout le reste passe par le vrai `fetch`.
+ */
+let fetchPatched = false;
+
+/** Pour les tests : force la ré-installation de l'interception au prochain appel. */
+export function resetEdFetchPatch(): void {
+  fetchPatched = false;
+  client = null;
+}
+
+function installEdFetch(): void {
+  if (fetchPatched) return;
+  fetchPatched = true;
+  const original = globalThis.fetch.bind(globalThis);
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (!url.startsWith(ED_ORIGIN) || (!useCorsfix && !relayBase)) return original(input, init);
+    const go = (): Promise<Response> =>
+      useCorsfix
+        ? corsfix.fetch(url, init)
+        : original(`${relayBase}${url.slice(`${ED_ORIGIN}/v3`.length)}`, init);
+    let res = await go();
+    // 502/503/504 : passerelle ou École Directe momentanément injoignable → un seul nouvel essai.
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      await new Promise((r) => setTimeout(r, 800));
+      res = await go();
+    }
+    if (res.status >= 500) {
+      const via = res.headers.get('x-corsfix-status');
+      throw new EdBrowserError(
+        'unavailable',
+        `${ED_ERROR_MESSAGES.unavailable} (HTTP ${res.status}${via ? `, Corsfix : ${via}` : ''})`,
+      );
+    }
+    return res;
+  }) as typeof fetch;
+}
+
+/** La librairie utilise `Buffer` (Node) pour le base64 : mini-shim navigateur si absent. */
+function installBuffer(): void {
+  const g = globalThis as unknown as { Buffer?: unknown };
+  if (g.Buffer) return;
+  g.Buffer = {
+    from(input: string, enc: 'base64' | 'utf-8') {
+      return {
+        toString(out: 'base64' | 'utf-8'): string {
+          if (enc === 'base64' && out === 'utf-8') {
+            const bin = atob(input);
+            return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+          }
+          const bytes = new TextEncoder().encode(input);
+          return btoa(String.fromCharCode(...bytes));
+        },
+      };
+    },
+  };
+}
+
+// --- Erreurs -----------------------------------------------------------------------------------
+
 export type EdBrowserErrorCode =
-  'cors' | 'proxy' | 'bad_credentials' | 'token_expired' | 'mfa_failed' | 'blocked' | 'unexpected';
+  | 'cors'
+  | 'proxy'
+  | 'unavailable'
+  | 'bad_credentials'
+  | 'token_expired'
+  | 'mfa_failed'
+  | 'blocked'
+  | 'unexpected';
 
 export class EdBrowserError extends Error {
   constructor(
@@ -74,6 +138,8 @@ export class EdBrowserError extends Error {
 export const ED_ERROR_MESSAGES: Record<EdBrowserErrorCode, string> = {
   cors: 'Impossible de joindre École Directe depuis le navigateur. Activez votre extension anti-CORS pour api.ecoledirecte.com (uniquement), ou configurez ED_PROXY=corsfix côté serveur, puis réessayez.',
   proxy: 'Le proxy Corsfix a refusé la requête.',
+  unavailable:
+    'École Directe (ou le proxy) est momentanément indisponible. Réessayez dans un instant.',
   bad_credentials: 'Identifiants École Directe invalides.',
   token_expired: 'Session École Directe expirée : reconnectez-vous.',
   mfa_failed: 'Mauvaise réponse à la question de sécurité. Recommencez la connexion.',
@@ -97,60 +163,83 @@ function corsfixMessage(err: CorsfixError): string {
   }
 }
 
-interface Envelope<T> {
-  code: number;
-  token?: string;
-  message?: string;
-  data?: T;
+/** Convertit toute erreur de la librairie / du réseau / du proxy en EdBrowserError. */
+function toBrowserError(err: unknown): EdBrowserError {
+  if (err instanceof EdBrowserError) return err;
+  if (err instanceof CorsfixError) return new EdBrowserError('proxy', corsfixMessage(err));
+  if (err instanceof InvalidCredentials) return new EdBrowserError('bad_credentials');
+  if (err instanceof Invalid2FAKey) return new EdBrowserError('mfa_failed');
+  // La librairie lève `Error("<status>: <texte> (Received '…')")` pour toute réponse HTTP non 2xx.
+  const m = /^(\d{3}): /.exec(err instanceof Error ? err.message : '');
+  if (m) {
+    const status = Number(m[1]);
+    if (status === 403 || status === 429) return new EdBrowserError('blocked');
+    if (status >= 500) {
+      return new EdBrowserError('unavailable', `${ED_ERROR_MESSAGES.unavailable} (HTTP ${status})`);
+    }
+    return new EdBrowserError('unexpected');
+  }
+  // `fetch` refusé par CORS = TypeError, indiscernable d'une panne réseau côté navigateur.
+  if (err instanceof TypeError && /fetch|network|load failed/i.test(err.message)) {
+    return new EdBrowserError('cors');
+  }
+  return new EdBrowserError('unexpected');
 }
 
-async function post<T>(
-  path: string,
-  payload: unknown,
-  token?: string,
-): Promise<{ body: Envelope<T>; token: string | undefined }> {
-  const headers: Record<string, string> = {
-    // Requête « simple » (pas de pré-vol) tant qu'aucun jeton n'est envoyé.
-    'Content-Type': 'application/x-www-form-urlencoded',
-  };
-  if (token) headers['X-Token'] = token;
-  await loadEdConfig();
-  const init: RequestInit = {
-    method: 'POST',
-    headers,
-    body: formBody(payload),
-    credentials: 'omit',
-    referrerPolicy: 'no-referrer',
-  };
-  let res: Response;
-  try {
-    res = useCorsfix
-      ? await corsfix.fetch(`${ED_BASE_URL}${path}`, init)
-      : await fetch(`${baseUrl}${path}`, init);
-  } catch (err) {
-    // Refus du proxy Corsfix (limite gratuite, domaine, quota…) : message explicite.
-    if (err instanceof CorsfixError) throw new EdBrowserError('proxy', corsfixMessage(err));
-    // Un refus CORS est indiscernable d'une panne réseau côté navigateur.
-    throw new EdBrowserError('cors');
-  }
-  if (res.status === 403 || res.status === 429) throw new EdBrowserError('blocked');
-  let body: Envelope<T>;
-  try {
-    body = (await res.json()) as Envelope<T>;
-  } catch {
-    throw new EdBrowserError('unexpected');
-  }
-  // L'API renouvelle le jeton à chaque réponse (en-tête x-token si exposé, sinon corps).
-  return { body, token: res.headers.get('x-token') || body.token || token };
+// --- Client BlocksDirecte (singleton : la librairie crée un minuteur par instance) ---------------
+
+interface BlocksClient {
+  auth: Client['auth'];
+  homework: Client['homework'];
+  marks: Client['marks'];
+  restManager: { post: (...args: unknown[]) => Promise<{ code: number; token: string }> };
+  credentials: { token?: string; accounts: unknown[]; selectedAccounts: number };
 }
 
-function assertOk(body: Envelope<unknown>): void {
-  if (body.code === 200) return;
-  if (body.code === 520 || body.code === 525 || body.code === 403) {
-    throw new EdBrowserError('token_expired');
+let client: BlocksClient | null = null;
+/** Dernière réponse brute : la librairie masque le code d'erreur (520 = jeton expiré). */
+let lastResponse: { code: number; token: string } | null = null;
+
+function getClient(): BlocksClient {
+  installBuffer();
+  installEdFetch();
+  if (!client) {
+    const c = new Client() as unknown as BlocksClient;
+    const rm = c.restManager;
+    const original = rm.post.bind(rm);
+    rm.post = async (...args) => {
+      const res = await original(...args);
+      lastResponse = { code: res.code, token: res.token };
+      return res;
+    };
+    client = c;
   }
-  throw new EdBrowserError('unexpected');
+  return client;
 }
+
+/** Donne à la librairie un compte « élève » pour l'élève choisi (parents inclus) et le jeton courant. */
+function selectStudent(c: BlocksClient, token: string, studentId: number): void {
+  c.credentials.token = token;
+  c.credentials.selectedAccounts = 0;
+  c.credentials.accounts = [
+    {
+      id: studentId,
+      typeCompte: 'E',
+      modules: [{ code: 'CAHIER_DE_TEXTES' }, { code: 'NOTES' }],
+    },
+  ];
+}
+
+function peekLastResponse(): { code: number; token: string } | null {
+  return lastResponse;
+}
+
+function assertSession(): void {
+  const code = lastResponse?.code;
+  if (code === 520 || code === 525 || code === 403) throw new EdBrowserError('token_expired');
+}
+
+// --- API publique du client navigateur -----------------------------------------------------------
 
 export type EdLoginResult =
   { kind: 'ok'; token: string; account: EdAccount } | { kind: 'mfa'; token: string };
@@ -160,55 +249,66 @@ export async function edLogin(
   password: string,
   fa: FaToken[] = [],
 ): Promise<EdLoginResult> {
-  const { body, token } = await post<{ accounts?: RawEdAccount[] }>(
-    edPaths.login(),
-    loginPayload(identifiant, password, fa),
-  );
-  if (body.code === 250) {
-    if (!token) throw new EdBrowserError('unexpected');
-    return { kind: 'mfa', token };
+  await loadEdConfig();
+  const c = getClient();
+  try {
+    const res = await c.auth.loginUsername(identifiant, password, fa[0]?.cn, fa[0]?.cv);
+    const raw = res.accounts?.[0] as unknown as RawEdAccount | undefined;
+    if (!raw || !res.token) throw new EdBrowserError('unexpected');
+    return { kind: 'ok', token: res.token, account: { ...toEdAccount(raw), identifiant } };
+  } catch (err) {
+    if (err instanceof Require2FA) {
+      if (!err.token) throw new EdBrowserError('unexpected', 'En-tête 2fa-token illisible (CORS).');
+      return { kind: 'mfa', token: err.token };
+    }
+    // Réponse « succès » sans comptes (codes d'erreur que la librairie ne distingue pas) → TypeError.
+    if (err instanceof TypeError && /accounts|undefined/.test(err.message)) {
+      throw new EdBrowserError('blocked');
+    }
+    throw toBrowserError(err);
   }
-  if (body.code === 505 || body.code === 522) throw new EdBrowserError('bad_credentials');
-  if (body.code === 74 || body.code === 535) throw new EdBrowserError('blocked');
-  if (body.code !== 200) throw new EdBrowserError('unexpected');
-  const raw = body.data?.accounts?.[0];
-  if (!raw || !token) throw new EdBrowserError('unexpected');
-  const account = toEdAccount(raw);
-  return { kind: 'ok', token, account: { ...account, identifiant } };
 }
 
 export interface EdQcm {
   question: string;
   propositions: string[];
+  /** Valeurs à renvoyer pour répondre (la librairie attend le texte de la proposition). */
   rawPropositions: string[];
   token: string;
 }
 
 export async function edGetQcm(token: string): Promise<EdQcm> {
-  const { body, token: next } = await post<{ question?: string; propositions?: string[] }>(
-    edPaths.qcmGet(),
-    {},
-    token,
-  );
-  assertOk(body);
-  const q = body.data;
-  if (!q?.question || !Array.isArray(q.propositions)) throw new EdBrowserError('unexpected');
-  return {
-    question: b64decode(q.question),
-    propositions: q.propositions.map(b64decode),
-    rawPropositions: q.propositions,
-    token: next ?? token,
-  };
+  await loadEdConfig();
+  try {
+    const q = await getClient().auth.get2FAQuestion(token);
+    if (!q?.question || !Array.isArray(q.propositions)) throw new EdBrowserError('unexpected');
+    return {
+      question: q.question,
+      propositions: q.propositions,
+      rawPropositions: q.propositions,
+      token,
+    };
+  } catch (err) {
+    throw toBrowserError(err);
+  }
 }
 
-export async function edAnswerQcm(token: string, rawChoice: string): Promise<FaToken> {
-  const { body } = await post<{ cn?: string; cv?: string }>(
-    edPaths.qcmPost(),
-    { choix: rawChoice },
-    token,
-  );
-  if (body.code !== 200 || !body.data?.cn || !body.data.cv) throw new EdBrowserError('mfa_failed');
-  return { cn: body.data.cn, cv: body.data.cv };
+export async function edAnswerQcm(token: string, choice: string): Promise<FaToken> {
+  await loadEdConfig();
+  try {
+    const r = await getClient().auth.send2FAQuestion(choice, token);
+    if (!r?.cn || !r.cv) throw new EdBrowserError('mfa_failed');
+    return { cn: r.cn, cv: r.cv };
+  } catch (err) {
+    if (err instanceof Error && err.name === 'BadAnswer2FA') throw new EdBrowserError('mfa_failed');
+    throw toBrowserError(err);
+  }
+}
+
+const encodeB64 = (s: string): string => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+
+interface DecodedDay {
+  matieres?: { aFaire?: { idDevoir?: number | string; contenu?: string } }[];
 }
 
 /** Devoirs (liste + détail des prochains jours) et notes d'un élève. */
@@ -216,33 +316,39 @@ export async function edFetchAll(
   token: string,
   studentId: number,
 ): Promise<{ homework: EdHomework[]; grades: EdGrade[]; token: string }> {
-  const list = await post<Record<string, RawHomeworkItem[]>>(
-    edPaths.homework(studentId),
-    {},
-    token,
-  );
-  assertOk(list.body);
-  let current = list.token ?? token;
-  const days = homeworkDays(list.body.data);
-  const detailsByDate: Record<string, RawDayDetail['matieres']> = {};
-  for (const [date] of days.slice(0, ED_MAX_DETAIL_DAYS)) {
-    try {
-      const detail = await post<RawDayDetail>(edPaths.homeworkDay(studentId, date), {}, current);
-      if (detail.body.code === 200) detailsByDate[date] = detail.body.data?.matieres ?? [];
-      current = detail.token ?? current;
-    } catch {
-      /* le détail est facultatif */
+  await loadEdConfig();
+  const c = getClient();
+  selectStudent(c, token, studentId);
+  lastResponse = null;
+  try {
+    const upcoming = (await c.homework.getUpcomingHomework()) as unknown as Record<
+      string,
+      RawHomeworkItem[]
+    >;
+    assertSession();
+    const days = homeworkDays(upcoming);
+    const detailsByDate: Record<string, RawDayDetail['matieres']> = {};
+    for (const [date] of days.slice(0, ED_MAX_DETAIL_DAYS)) {
+      try {
+        // La librairie décode déjà le contenu : on le ré-encode pour réutiliser buildHomework (partagé).
+        const detail = (await c.homework.getHomeworksForDate(date)) as unknown as DecodedDay;
+        detailsByDate[date] = (detail?.matieres ?? []).map((m) => ({
+          aFaire: m.aFaire
+            ? { idDevoir: m.aFaire.idDevoir, contenu: encodeB64(m.aFaire.contenu ?? '') }
+            : undefined,
+        }));
+      } catch {
+        /* le détail est facultatif */
+      }
     }
+    const marks = (await c.marks.getMark()) as unknown as { notes?: RawGrade[] };
+    assertSession();
+    return {
+      homework: buildHomework(days, detailsByDate),
+      grades: normalizeGrades(marks?.notes),
+      token: peekLastResponse()?.token || token,
+    };
+  } catch (err) {
+    throw toBrowserError(err);
   }
-  const notes = await post<{ notes?: RawGrade[] }>(
-    edPaths.grades(studentId),
-    { anneeScolaire: '' },
-    current,
-  );
-  assertOk(notes.body);
-  return {
-    homework: buildHomework(days, detailsByDate),
-    grades: normalizeGrades(notes.body.data?.notes),
-    token: notes.token ?? current,
-  };
 }

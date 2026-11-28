@@ -230,6 +230,14 @@ Commandes utiles : `pnpm run check` (format + lint + typecheck + tests), `pnpm t
 École Directe refuse les requêtes issues des IP des datacenters, **Cloudflare Workers compris** (HTTP 403). Panel
 fait donc les appels **depuis votre navigateur** (votre IP), et n'envoie au serveur que le résultat.
 
+**Librairie** : le client navigateur s'appuie sur [BlocksDirecte](https://github.com/BlocksHub/BlocksDirecte)
+(`@blockshub/blocksdirecte`, épinglée en **0.0.10-alpha** : la 0.0.9-alpha — tag `latest` — a un bug de récursion infinie
+dans les modules devoirs/notes). Elle parle le protocole de l'application mobile (`v=8.0.0`, champs `cn`/`cv`, en-tête
+`2fa-token`) ; `apps/web/src/ed/client.ts` l'adapte (shim `Buffer`, interception de `fetch` limitée aux URLs
+`api.ecoledirecte.com` pour les router par Corsfix, réessai sur 502/503/504, détection du jeton expiré).
+Elle est en alpha : à surveiller. Le serveur garde son propre client (`apps/api/src/integrations/ecoledirecte.ts`,
+protocole web) pour les modes relais / clé Corsfix.
+
 **Transport** (variable `ED_PROXY` du Worker `panel-api`, `corsfix` par défaut dans `wrangler.toml`) :
 
 - `ED_PROXY=corsfix` : le navigateur utilise le **SDK Corsfix** ([npm `corsfix`](https://www.npmjs.com/package/corsfix)),
@@ -285,8 +293,8 @@ rattachée depuis le navigateur porte le sujet `ed:<id École Directe>` (unique 
 ## Limites connues
 
 - **École Directe** : API privée non officielle, susceptible de changer sans préavis. Le protocole (chemins, parsing)
-  est dans `packages/shared/src/ed-protocol.ts` (constante `ED_API_VERSION`), partagé entre le client navigateur
-  (`apps/web/src/ed/`) et l'intégration serveur (`apps/api/src/integrations/ecoledirecte.ts`). Le comportement réel n'a pas pu être testé sans identifiants : il est validé uniquement contre
+  est dans `packages/shared/src/ed-protocol.ts` (constante `ED_API_VERSION`) pour l'intégration serveur ; le client
+  navigateur utilise la librairie BlocksDirecte (`apps/web/src/ed/client.ts`). Le comportement réel n'a pas pu être testé sans identifiants : il est validé uniquement contre
   des mocks (le protocole a été vérifié à la main depuis une IP hors Cloudflare avec de faux identifiants).
 - **Sans mot de passe stocké**, la synchro École Directe ne fonctionne que tant que le jeton École Directe est valide ;
   à son expiration l'app l'indique (« Reconnecter ») et le cron arrête d'essayer. Un QCM est redemandé à chaque connexion
