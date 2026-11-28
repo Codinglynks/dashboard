@@ -1,8 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { Task, TodayView } from '@panel/shared';
-import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { silentSync } from '../ed/sync';
 import {
   durationMinutes,
   fmtDayLong,
@@ -45,18 +43,6 @@ function TaskRow({ task, tz, onToggle }: { task: Task; tz: string; onToggle: (t:
 export function Today() {
   const view = useLoad(() => api.get<TodayView>('/api/dashboard/today'));
   const v = view.data;
-  const [edNeedsLogin, setEdNeedsLogin] = useState(false);
-
-  // Synchro École Directe depuis le navigateur (comptes rattachés en mode navigateur), au plus toutes les 30 min.
-  useEffect(() => {
-    void silentSync()
-      .then((r) => {
-        if (r.status === 'ok') void view.reload();
-        if (r.status === 'needs_login') setEdNeedsLogin(true);
-      })
-      .catch(() => undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const toggle = async (t: Task) => {
     await api.patch(`/api/tasks/${t.id}`, { status: t.status === 'done' ? 'todo' : 'done' });
@@ -92,11 +78,6 @@ export function Today() {
       {v.integrations.googleNeedsReauth && (
         <Alert tone="warn" action={<Link to="/settings">Reconnecter</Link>}>
           La connexion Google a expiré.
-        </Alert>
-      )}
-      {edNeedsLogin && (
-        <Alert tone="info" action={<Link to="/settings">Se connecter</Link>}>
-          Reconnectez-vous à École Directe dans ce navigateur pour synchroniser devoirs et notes.
         </Alert>
       )}
       {v.integrations.ecoledirecteNeedsReauth && (

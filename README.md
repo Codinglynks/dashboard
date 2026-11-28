@@ -31,6 +31,7 @@ apps/api/        Worker Hono (projet Cloudflare n°1, racine = apps/api)
   src/db/            accès D1            migrations/   migrations SQL versionnées
 apps/web/        Frontend (projet Cloudflare n°2, racine = apps/web) + worker/index.ts (relais /api/*)
 packages/shared/ schémas zod et types partagés (consommé en TypeScript source, sans étape de build)
+deploy/ed-proxy/ relais École Directe à héberger sur un VPS Ubuntu (hors Cloudflare) : server.mjs, install.sh, systemd, Caddy
 ```
 
 ## Prérequis
@@ -145,16 +146,18 @@ Taille du bundle API : ≈ 335 Kio (73 Kio gzip), très en dessous des 3 Mo du p
 
 **Worker `panel-api`**
 
-| Nom                    | Type       | Description                                                                                                                       |
-| ---------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `DB`                   | Binding D1 | Base `panel-db` (`wrangler.toml`)                                                                                                 |
-| `ENCRYPTION_KEY`       | **Secret** | Clé AES-256 en base64 (32 octets) : `openssl rand -base64 32`. **À sauvegarder : la perdre rend les jetons chiffrés illisibles.** |
-| `GOOGLE_CLIENT_ID`     | **Secret** | ID client OAuth Google                                                                                                            |
-| `GOOGLE_CLIENT_SECRET` | **Secret** | Code secret OAuth Google                                                                                                          |
-| `APP_URL`              | Variable   | Optionnel. Origine publique (`https://panel.tondomaine.fr`). Vide = origine de la requête                                         |
-| `ALLOWED_ORIGINS`      | Variable   | Optionnel. Origines supplémentaires acceptées pour le contrôle `Origin` (CSRF)                                                    |
-| `SYNC_BATCH_SIZE`      | Variable   | Utilisateurs synchronisés par exécution de cron (défaut `3`, limite de sous-requêtes du plan gratuit)                             |
-| `LOG_RETENTION_DAYS`   | Variable   | Rétention des logs (défaut `90`)                                                                                                  |
+| Nom                    | Type       | Description                                                                                                                             |
+| ---------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `DB`                   | Binding D1 | Base `panel-db` (`wrangler.toml`)                                                                                                       |
+| `ENCRYPTION_KEY`       | **Secret** | Clé AES-256 en base64 (32 octets) : `openssl rand -base64 32`. **À sauvegarder : la perdre rend les jetons chiffrés illisibles.**       |
+| `GOOGLE_CLIENT_ID`     | **Secret** | ID client OAuth Google                                                                                                                  |
+| `GOOGLE_CLIENT_SECRET` | **Secret** | Code secret OAuth Google                                                                                                                |
+| `APP_URL`              | Variable   | Optionnel. Origine publique (`https://panel.tondomaine.fr`). Vide = origine de la requête                                               |
+| `ALLOWED_ORIGINS`      | Variable   | Optionnel. Origines supplémentaires acceptées pour le contrôle `Origin` (CSRF)                                                          |
+| `SYNC_BATCH_SIZE`      | Variable   | Utilisateurs synchronisés par exécution de cron (défaut `3`, limite de sous-requêtes du plan gratuit)                                   |
+| `LOG_RETENTION_DAYS`   | Variable   | Rétention des logs (défaut `90`)                                                                                                        |
+| `ED_API_BASE`          | Variable   | URL du **relais École Directe** sur votre VPS, ex. `https://relais.exemple.fr/v3` (§ « École Directe »). Vide = École Directe désactivé |
+| `ED_RELAY_KEY`         | **Secret** | Clé partagée avec le relais (valeur de `RELAY_KEY` sur le VPS)                                                                          |
 
 ```bash
 cd apps/api
@@ -225,51 +228,90 @@ Commandes utiles : `pnpm run check` (format + lint + typecheck + tests), `pnpm t
 
 ---
 
-## École Directe : appels depuis le navigateur via Corsfix
+## École Directe : relais sur votre VPS
 
-École Directe refuse les requêtes issues des IP des datacenters, **Cloudflare Workers compris** (HTTP 403). Panel
-fait donc les appels **depuis votre navigateur** (votre IP), et n'envoie au serveur que le résultat.
+École Directe **refuse les requêtes issues des IP de Cloudflare Workers** (HTTP 403). Panel appelle donc École Directe
+**à travers un petit relais que vous hébergez sur un VPS** (IP « normale ») : `deploy/ed-proxy` (Node.js sans
+dépendance, ≈ 150 lignes, testé).
 
-**Librairie** : le client navigateur s'appuie sur [BlocksDirecte](https://github.com/BlocksHub/BlocksDirecte)
-(`@blockshub/blocksdirecte`, épinglée en **0.0.10-alpha** : la 0.0.9-alpha — tag `latest` — a un bug de récursion infinie
-dans les modules devoirs/notes). Elle parle le protocole de l'application mobile (`v=8.0.0`, champs `cn`/`cv`, en-tête
-`2fa-token`) ; `apps/web/src/ed/client.ts` l'adapte (shim `Buffer`, interception de `fetch` limitée aux URLs
-`api.ecoledirecte.com` pour les router par Corsfix, réessai sur 502/503/504, détection du jeton expiré).
-Elle est en alpha : à surveiller. Le serveur garde son propre client (`apps/api/src/integrations/ecoledirecte.ts`,
-protocole web) pour les modes relais / clé Corsfix.
+```
+Worker panel-api ──HTTPS + x-relay-key──► VPS (Caddy ► ed-proxy) ──► https://api.ecoledirecte.com/v3/…
+```
 
-**Transport** (variable `ED_PROXY` du Worker `panel-api`, `corsfix` par défaut dans `wrangler.toml`) :
+Le relais n'est **pas un proxy ouvert** : destination fixe (`api.ecoledirecte.com`), chemins limités à `/v3/`, clé
+secrète obligatoire (comparée en temps constant), seuls quelques en-têtes transmis (`content-type`, `x-token`,
+`x-gtk`, `2fa-token`, `cookie`), taille des corps et débit limités, et **aucun corps, en-tête, identifiant ni jeton
+n'est journalisé**. Il voit pourtant les identifiants École Directe en transit : n'utilisez qu'un VPS de confiance.
 
-- `ED_PROXY=corsfix` : le navigateur utilise le **SDK Corsfix** ([npm `corsfix`](https://www.npmjs.com/package/corsfix)),
-  palier **gratuit sans inscription** (10 Mo/mois par domaine, 60 requêtes/min par IP, 1 utilisateur simultané).
-  Aucune extension nécessaire. Si la limite est atteinte, l'app l'indique (`Limite gratuite Corsfix atteinte`).
-  Le CSP de l'app autorise `connect-src https://proxy.corsfix.com https://api.ecoledirecte.com`.
-- vide : appels directs, avec une extension **anti-CORS** activée pour `api.ecoledirecte.com` uniquement.
-- `ED_API_BASE=https://relais.exemple.fr/v3` : relais HTTPS à vous (le serveur peut alors aussi joindre École Directe).
+### Installer le relais sur un VPS Ubuntu Server (22.04 / 24.04)
 
-Le palier gratuit de Corsfix n'est ouvert qu'au SDK navigateur : **le serveur ne s'en sert pas**. Côté serveur, Corsfix
-exige un plan payant : secret `CORSFIX_API_KEY` (clé `cfx_…`, en-tête `x-corsfix-key`, jamais dans le dépôt) ; avec
-clé + plan, la connexion « serveur » (vérifiée) et le cron École Directe redeviennent disponibles.
+Prérequis : un VPS Ubuntu avec accès SSH root/sudo, un **nom de domaine** (ou sous-domaine, ex. `relais.exemple.fr`)
+dont vous gérez le DNS, et les ports **80 et 443** ouverts chez l'hébergeur.
 
-**Utilisation** : Réglages → carte **École Directe** → identifiant/mot de passe (et QCM). Le mot de passe va
-**directement du navigateur à École Directe (via Corsfix)** : il ne transite jamais par le serveur Panel et n'est jamais
-enregistré. La synchro (devoirs, notes) tourne dans le navigateur : bouton « Synchroniser » et automatiquement à
-l'ouverture de l'app (si la dernière date de plus de 30 min). Le jeton École Directe est gardé dans `sessionStorage`
-(effacé à la fermeture de l'onglet). Le **cron ne synchronise pas** ces comptes.
+1. **DNS** : créez un enregistrement `A` (et `AAAA` si IPv6) `relais.exemple.fr` → IP du VPS. Attendez la
+   propagation (`dig +short relais.exemple.fr` doit renvoyer l'IP du VPS). Pas de proxy Cloudflare (nuage orange) sur
+   cet enregistrement : DNS seul.
+2. **Récupérer le code sur le VPS** :
+   ```bash
+   ssh root@IP_DU_VPS
+   apt-get update && apt-get install -y git
+   git clone https://github.com/Codinglynks/dashboard.git
+   cd dashboard/deploy/ed-proxy
+   ```
+3. **Installer** (Node.js 22, Caddy avec HTTPS automatique Let's Encrypt, service systemd durci, pare-feu `ufw`
+   SSH+80+443, clé générée aléatoirement) :
+   ```bash
+   sudo ./install.sh relais.exemple.fr
+   ```
+   Le script est idempotent (relançable pour mettre à jour ; la clé existante est conservée) et affiche à la fin les
+   deux valeurs à reporter dans Cloudflare.
+4. **Reporter dans Cloudflare** (Workers & Pages → `panel-api` → Settings → Variables and Secrets) :
+   - variable `ED_API_BASE` = `https://relais.exemple.fr/v3`
+   - **secret** `ED_RELAY_KEY` = la clé affichée (`sudo grep RELAY_KEY /etc/ed-proxy.env` pour la relire)
 
-### ⚠️ Connexion à Panel par École Directe : confiance accordée au navigateur
+   Pour que la valeur de `ED_API_BASE` survive aux déploiements Workers Builds, mettez-la aussi dans
+   `apps/api/wrangler.toml` (`[vars]`, ligne `ED_API_BASE = ""`) puis commitez : un `wrangler deploy` remplace les
+   variables non déclarées dans le fichier. Les **secrets**, eux, sont conservés.
 
-Avec `ED_TRUST_BROWSER_LOGIN` (`true` par défaut dans `wrangler.toml`), l'onglet « École Directe » de la page de
-connexion fonctionne sans accès serveur à École Directe : **le navigateur s'authentifie auprès d'École Directe et
-annonce au serveur le compte obtenu ; le serveur le croit**, car il ne peut pas le vérifier. Conséquence : **quiconque
-connaît l'identifiant de compte École Directe (un entier facilement devinable) d'un utilisateur rattaché peut se
-connecter à sa place**, en envoyant une requête forgée à `POST /api/auth/ecoledirecte/browser-login`.
+5. **Tester** :
+   ```bash
+   curl -s https://relais.exemple.fr/healthz                      # {"ok":true}
+   curl -s -o /dev/null -w '%{http_code}\n' -X POST https://relais.exemple.fr/v3/login.awp   # 401 (clé absente)
+   curl -s -X POST "https://relais.exemple.fr/v3/login.awp?v=4.75.0" \
+     -H "x-relay-key: $(sudo grep ^RELAY_KEY= /etc/ed-proxy.env | cut -d= -f2-)" \
+     -d 'data={"identifiant":"inconnu.test","motdepasse":"x","isReLogin":false,"uuid":"","fa":[]}'
+   # → {"code":505, … "Identifiant et/ou mot de passe invalide !" …}  = le relais joint bien École Directe
+   ```
+6. Dans Panel : **Réglages → École Directe** (rattachement, QCM, synchro) ; l'onglet « École Directe » de la page de
+   connexion apparaît. Le login par École Directe est **vérifié par le serveur** (le relais fait l'appel réel).
 
-Garde-fous en place : option explicite (vide = désactivée), **comptes admin exclus** (`true`) sauf `all`, rate limiting par
-IP et par compte annoncé, comptes désactivés refusés, chaque connexion journalisée (`login_trusted_browser`, niveau
-`warn`). À réserver à un usage où ce risque est acceptable ; sinon videz la variable (la connexion se fait alors par
-mot de passe + TOTP ou Google, et les comptes rattachés depuis le navigateur ne servent qu'à l'import). Une identité
-rattachée depuis le navigateur porte le sujet `ed:<id École Directe>` (unique : un compte ED = un utilisateur Panel).
+### Installation manuelle (équivalent du script)
+
+```bash
+# Node.js 22
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo bash - && sudo apt-get install -y nodejs
+# Caddy : https://caddyserver.com/docs/install#debian-ubuntu-raspbian
+sudo install -d /opt/ed-proxy && sudo cp server.mjs /opt/ed-proxy/
+sudo cp ed-proxy.service /etc/systemd/system/
+sudo sh -c 'umask 077; printf "RELAY_KEY=%s\nPORT=8080\nHOST=127.0.0.1\nTRUST_PROXY=1\n" "$(openssl rand -base64 36)" > /etc/ed-proxy.env'
+sudo cp Caddyfile.example /etc/caddy/Caddyfile && sudoedit /etc/caddy/Caddyfile      # votre domaine
+sudo systemctl daemon-reload && sudo systemctl enable --now ed-proxy && sudo systemctl reload caddy
+sudo ufw allow OpenSSH && sudo ufw allow 80,443/tcp && sudo ufw enable
+```
+
+### Exploitation
+
+| Besoin                     | Commande                                                                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| État / logs (sans secrets) | `systemctl status ed-proxy` · `journalctl -u ed-proxy -f`                                                                       |
+| Mettre à jour              | `cd dashboard && git pull && cd deploy/ed-proxy && sudo ./install.sh relais.exemple.fr`                                         |
+| Changer la clé             | `sudoedit /etc/ed-proxy.env` → `sudo systemctl restart ed-proxy`, puis mettre à jour le secret `ED_RELAY_KEY`                   |
+| Variables du relais        | `PORT`, `HOST`, `RELAY_KEY` (≥ 24 car.), `TRUST_PROXY` (1 derrière Caddy), `RATE_LIMIT_PER_MINUTE` (défaut 120), `UPSTREAM_URL` |
+| Tests du relais            | `pnpm --filter @panel/ed-proxy run test` (aussi exécutés par `pnpm test` et la CI)                                              |
+
+Diagnostic côté Panel : le message « Le relais École Directe a refusé la clé » (`ecoledirecte_relay`) signifie que
+`ED_RELAY_KEY` ≠ `RELAY_KEY` ; « École Directe a refusé la requête (HTTP 403/429) » signifie qu'École Directe bloque
+aussi l'IP de votre VPS (essayez un autre hébergeur/une IP résidentielle).
 
 ## Sécurité — ce qui est en place
 
@@ -293,9 +335,10 @@ rattachée depuis le navigateur porte le sujet `ed:<id École Directe>` (unique 
 ## Limites connues
 
 - **École Directe** : API privée non officielle, susceptible de changer sans préavis. Le protocole (chemins, parsing)
-  est dans `packages/shared/src/ed-protocol.ts` (constante `ED_API_VERSION`) pour l'intégration serveur ; le client
-  navigateur utilise la librairie BlocksDirecte (`apps/web/src/ed/client.ts`). Le comportement réel n'a pas pu être testé sans identifiants : il est validé uniquement contre
-  des mocks (le protocole a été vérifié à la main depuis une IP hors Cloudflare avec de faux identifiants).
+  est dans `packages/shared/src/ed-protocol.ts` (constante `ED_API_VERSION`), le client dans
+  `apps/api/src/integrations/ecoledirecte.ts`. Le comportement réel n'a pas pu être testé avec de vrais identifiants : il
+  est validé contre des mocks (le protocole a été vérifié à la main depuis une IP hors Cloudflare avec de faux
+  identifiants). Il faut un VPS dont l'IP n'est pas bloquée par École Directe.
 - **Sans mot de passe stocké**, la synchro École Directe ne fonctionne que tant que le jeton École Directe est valide ;
   à son expiration l'app l'indique (« Reconnecter ») et le cron arrête d'essayer. Un QCM est redemandé à chaque connexion
   (hors reconnexion depuis Réglages, qui réutilise le jeton « appareil de confiance »).

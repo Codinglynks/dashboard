@@ -1,0 +1,26 @@
+[Unit]
+Description=ed-proxy — relais HTTPS vers l'API École Directe
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/ed-proxy.env
+ExecStart=/usr/bin/node /opt/ed-proxy/server.mjs
+Restart=on-failure
+RestartSec=3
+# Utilisateur éphémère, système en lecture seule, aucun privilège.
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+CapabilityBoundingSet=
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

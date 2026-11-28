@@ -1,7 +1,6 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { Bindings } from './env';
-import { appOrigin } from './lib/origin';
 import { configureEd } from './integrations/ecoledirecte';
 import { googleEnabled } from './lib/google-config';
 import { HttpError } from './lib/http';
@@ -14,7 +13,7 @@ import { taskRoutes } from './routes/tasks';
 import { adminRoutes } from './routes/admin';
 import { dashboardRoutes } from './routes/dashboard';
 import { gmailRoutes } from './routes/gmail';
-import { edAuthRoutes, edBrowserLoginRoutes, edRoutes } from './routes/ecoledirecte';
+import { edAuthRoutes, edRoutes } from './routes/ecoledirecte';
 import { googleAuthRoutes, googleRoutes } from './routes/google';
 import { runScheduled } from './cron';
 import type { AppEnv } from './types';
@@ -39,12 +38,7 @@ app.use('/api/*', async (c, next) => {
   return next();
 });
 app.use('/api/*', async (c, next) => {
-  configureEd({
-    apiBase: c.env.ED_API_BASE,
-    proxy: c.env.ED_PROXY,
-    corsfixKey: c.env.CORSFIX_API_KEY,
-    origin: appOrigin(c),
-  });
+  configureEd({ apiBase: c.env.ED_API_BASE, relayKey: c.env.ED_RELAY_KEY });
   return next();
 });
 app.use('/api/*', baseMiddleware);
@@ -62,7 +56,6 @@ app.route('/api/auth', authRoutes);
 app.route('/api/auth/google', googleAuthRoutes);
 app.route('/api/google', googleRoutes);
 app.route('/api/auth/ecoledirecte', edAuthRoutes);
-app.route('/api/auth/ecoledirecte', edBrowserLoginRoutes);
 app.route('/api/ecoledirecte', edRoutes);
 app.route('/api/account', accountRoutes);
 app.route('/api/tasks', taskRoutes);

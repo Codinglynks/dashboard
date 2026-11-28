@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Installation d'ed-proxy sur Ubuntu Server 22.04 / 24.04 (à lancer en root).
+#   sudo ./install.sh relais.exemple.fr
+# Installe Node.js 22 et Caddy, copie le relais dans /opt/ed-proxy, génère la clé, active le service systemd
+# et configure HTTPS. Idempotent : relançable pour mettre à jour (la clé existante est conservée).
+set -euo pipefail
+
+DOMAIN="${1:-}"
+if [[ -z "$DOMAIN" ]]; then
+  echo "Usage : sudo ./install.sh <nom-de-domaine>   (ex. relais.exemple.fr)" >&2
+  exit 1
+fi
+if [[ $EUID -ne 0 ]]; then
+  echo "Ce script doit être lancé en root (sudo)." >&2
+  exit 1
+fi
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export DEBIAN_FRONTEND=noninteractive
+
+echo "==> Paquets de base"
+apt-get update -y
+apt-get install -y curl ca-certificates gnupg debian-keyring debian-archive-keyring apt-transport-https openssl ufw
+
+echo "==> Node.js 22 (NodeSource)"
+if ! command -v node >/dev/null || [[ "$(node -v | cut -d. -f1 | tr -d v)" -lt 20 ]]; then
+  curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+  apt-get install -y nodejs
+fi
+node -v
+
+echo "==> Caddy (dépôt officiel)"
+if ! command -v caddy >/dev/null; then
+  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | tee /etc/apt/sources.list.d/caddy-stable.list >/dev/null
+  apt-get update -y
+  apt-get install -y caddy
+fi
+
+echo "==> Relais dans /opt/ed-proxy"
+install -d -m 755 /opt/ed-proxy
+install -m 644 "$HERE/server.mjs" /opt/ed-proxy/server.mjs
+install -m 644 "$HERE/ed-proxy.service" /etc/systemd/system/ed-proxy.service
+
+echo "==> Configuration /etc/ed-proxy.env (clé conservée si elle existe déjà)"
+if [[ ! -f /etc/ed-proxy.env ]]; then
+  KEY="$(openssl rand -base64 36 | tr -d '\n')"
+  umask 077
+  cat > /etc/ed-proxy.env <<ENV
+RELAY_KEY=$KEY
+PORT=8080
+HOST=127.0.0.1
+TRUST_PROXY=1
+RATE_LIMIT_PER_MINUTE=120
+ENV
+fi
+chmod 600 /etc/ed-proxy.env
+
+echo "==> Caddy : https://$DOMAIN -> 127.0.0.1:8080"
+cat > /etc/caddy/Caddyfile <<CADDY
+$DOMAIN {
+	encode off
+	reverse_proxy 127.0.0.1:8080
+}
+CADDY
+
+echo "==> Pare-feu (SSH, HTTP pour Let's Encrypt, HTTPS)"
+ufw allow OpenSSH >/dev/null
+ufw allow 80/tcp >/dev/null
+ufw allow 443/tcp >/dev/null
+ufw --force enable >/dev/null
+
+echo "==> Démarrage"
+systemctl daemon-reload
+systemctl enable --now ed-proxy
+systemctl restart ed-proxy
+systemctl reload caddy || systemctl restart caddy
+sleep 2
+
+systemctl is-active --quiet ed-proxy && echo "ed-proxy : actif" || { journalctl -u ed-proxy -n 20 --no-pager; exit 1; }
+curl -fsS http://127.0.0.1:8080/healthz && echo
+
+KEY_VALUE="$(grep '^RELAY_KEY=' /etc/ed-proxy.env | cut -d= -f2-)"
+cat <<DONE
+
+============================================================
+ Relais installé.
+
+ À reporter dans Cloudflare, Worker « panel-api » :
+   variable ED_API_BASE   = https://$DOMAIN/v3
+   secret   ED_RELAY_KEY  = $KEY_VALUE
+
+ Test (depuis n'importe où) :
+   curl -s https://$DOMAIN/healthz
+   curl -s -o /dev/null -w '%{http_code}\n' https://$DOMAIN/v3/login.awp        # 401 sans clé
+============================================================
+DONE

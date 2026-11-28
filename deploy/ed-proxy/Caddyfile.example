@@ -1,0 +1,7 @@
+# /etc/caddy/Caddyfile — HTTPS automatique (Let's Encrypt) pour le relais.
+# Remplacez par votre nom de domaine (enregistrement DNS A/AAAA vers l'IP du VPS).
+relais.exemple.fr {
+	encode off
+	# Pas de journal d'accès : les requêtes contiennent des identifiants.
+	reverse_proxy 127.0.0.1:8080
+}

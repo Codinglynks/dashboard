@@ -60,15 +60,9 @@ importers:
 
   apps/web:
     dependencies:
-      '@blockshub/blocksdirecte':
-        specifier: 0.0.10-alpha
-        version: 0.0.10-alpha
       '@panel/shared':
         specifier: workspace:*
         version: link:../../packages/shared
-      corsfix:
-        specifier: ^2.1.0
-        version: 2.1.0
       react:
         specifier: ^19.1.0
         version: 19.3.1
@@ -106,6 +100,8 @@ importers:
       wrangler:
         specifier: ^4.40.0
         version: 4.169.0(@cloudflare/workers-types@5.20261127.1)(vitest@4.1.12(vite@7.3.8))
+
+  deploy/ed-proxy: {}
 
   packages/shared:
     dependencies:
@@ -204,9 +200,6 @@ packages:
   '@babel/types@7.29.15':
     resolution: {integrity: sha512-/XKpKDakL//LZ66bq1XsZOswuqeI5MZqPLDu18o3XdkU1fNJ7bdPtzgnc4ZNS+bBGHV0FJG8jjb8SwcC3nNVQQ==}
     engines: {node: '>=6.9.0'}
-
-  '@blockshub/blocksdirecte@0.0.10-alpha':
-    resolution: {integrity: sha512-rTQKeEEEiO+C0JxMzIqhJLMy7m58NcUi9G6jUjR5irNMDTEmVY3f2Uhrl1p+W0S1eH9+iBQT0x03BGX+6rB3vw==}
 
   '@cloudflare/kv-asset-handler@0.5.0':
     resolution: {integrity: sha512-jxQYkj8dSIzc0cD6cMMNdOc1UVjqSqu8BZdor5s8cGjW2I8BjODt/kWPVdY+u9zj3ms75Q5qaZgnxUad83+eAg==}
@@ -1410,9 +1403,6 @@ packages:
     resolution: {integrity: sha512-ei8Aos7ja0weRpFzJnEA9UHJ/7XQmqglbRwnf2ATjcB9Wq874VKH9kfjjirM6UhU2/E5fFYadylyhFldcqSidQ==}
     engines: {node: '>=18'}
 
-  corsfix@2.1.0:
-    resolution: {integrity: sha512-an35WKhR75NjkibpbxwZIQUmlv9V67Qqhrndm1/4zuH6nu89u2cIvakxOUN62bKlQPZo6htK2WZtgqv3n6p+jg==}
-
   cross-spawn@7.0.6:
     resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
     engines: {node: '>= 8'}
@@ -2295,8 +2285,6 @@ snapshots:
     dependencies:
       '@babel/helper-string-parser': 7.29.15
       '@babel/helper-validator-identifier': 7.29.7
-
-  '@blockshub/blocksdirecte@0.0.10-alpha': {}
 
   '@cloudflare/kv-asset-handler@0.5.0': {}
 
@@ -3239,8 +3227,6 @@ snapshots:
   convert-source-map@2.0.0: {}
 
   cookie@1.1.1: {}
-
-  corsfix@2.1.0: {}
 
   cross-spawn@7.0.6:
     dependencies:

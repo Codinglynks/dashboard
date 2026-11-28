@@ -1,0 +1,15 @@
+{
+  "name": "@panel/ed-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Relais HTTPS vers l'API École Directe, à héberger sur un VPS (hors Cloudflare)",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "typecheck": "node --check server.mjs",
+    "test": "node --test test/proxy.test.mjs"
+  }
+}
