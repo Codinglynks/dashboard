@@ -9,7 +9,6 @@ import DisplayThemeController from "../../generic/UserInputs/DisplayThemeControl
 import NumberInput from "../../generic/UserInputs/NumberInput";
 import Button from "../../generic/UserInputs/Button";
 import KeyboardKey from "../../generic/KeyboardKey";
-import StoreCallToAction from "../../generic/StoreCallToAction";
 import { currentPeriodEvent } from "../../generic/events/setPeriodEvent";
 
 import { AppContext } from "../../../App";
@@ -23,7 +22,10 @@ import RefreshIcon from "../../graphics/RefreshIcon";
 import { loadConfetti } from "../../../utils/vendorLibs";
 import ToggleEnd from "../../graphics/ToggleEnd";
 
-export default function Settings({ usersSettings, accountsList, getCurrentSchoolYear, resetUserData }) {
+// Panel : sections du panel (`panelSections` : temps libre, connexions, sécurité) insérées avant les raccourcis ;
+// « Rester connecté », rapports anonymes, persistance sur les serveurs d'École Directe, synchronisation des
+// réglages entre profils, tutoriels d'installation et liens d'EDP retirés.
+export default function Settings({ usersSettings, accountsList, getCurrentSchoolYear, resetUserData, panelSections = null, footerLinks = null }) {
     const { isStandaloneApp, promptInstallPWA, useUserSettings, globalSettings, isTabletLayout } = useContext(AppContext);
 
     const partyModeCheckbox = useRef(null);
@@ -104,10 +106,6 @@ export default function Settings({ usersSettings, accountsList, getCurrentSchool
         <div id="settings">
             <div id="settings-box">
                 <h1>Paramètres</h1>
-                <div className="setting" id="keep-logged-in">
-                    <CheckBox id="keep-logged-in-cb" checked={globalSettings.keepLoggedIn.value} onChange={(event) => globalSettings.keepLoggedIn.set(event.target.checked)} label={<span>Rester connecté</span>} />
-                    <InfoButton className="setting-tooltip">Avertissement : cette fonctionnalité peut présenter des risques, notamment si vous êtes infecté par un logiciel malveillant (peut nécessiter une reconnexion)</InfoButton>
-                </div>
 
                 <div className="setting" id="display-theme">
                     <span>Thème d'affichage</span> <DisplayThemeController id="display-theme-sc" selected={settings.get("displayTheme")} onChange={(value) => { settings.set("displayTheme", value) }} fieldsetName="display-theme" />
@@ -260,17 +258,10 @@ export default function Settings({ usersSettings, accountsList, getCurrentSchool
                         <CheckBox id="streamer-mode-cb" label={<span>Activer le mode streamer (bêta)</span>} checked={settings.get("isStreamerModeEnabled")} onChange={(event) => { settings.set("isStreamerModeEnabled", event.target.checked) }} /><InfoButton className="setting-tooltip">Anonymise les informations sensibles. Les données scolaires seront tout de même affichées. (Bêta : certaines informations qui devraient être masquées ne le seront peut-être pas.)</InfoButton>
                     </div>
 
-                    <div className="setting" id="allow-anonymous-reports">
-                        <CheckBox id="allow-anonymous-reports-cb" label={<span>Autoriser l'envoi de rapports d'erreurs anonymisés</span>} checked={settings.get("allowAnonymousReports")} onChange={(event) => settings.set("allowAnonymousReports", event.target.checked)} />
-                    </div>
-
-                    <div className="setting disabled" id="info-persistence">
-                        <CheckBox id="info-persistence-cb" label={<span>Activer la persistance des informations sur tous vos appareils</span>} /> <InfoButton className="setting-tooltip">Nous utilisons les serveurs d'EcoleDirecte pour stocker vos informations de configuration. Ainsi, vos informations EDP vous suiveront sur tous vos appareils dès lors que vous serez connectés à ce même compte</InfoButton>
-                    </div>
                     <div className="setting" id="clear-local-storage">
                         <div className="setting-label">
                             <span>Nettoyer le localStorage et le sessionStorage</span>
-                            <InfoButton className="setting-tooltip">Efface toutes les données relatives à Ecole Directe Plus stockées sur votre appareil (action destructrice). Si vous rencontrez un problème, cela pourrait le résoudre. Il est recommandé de rafraichir la page (vous serez déconnecté)</InfoButton>
+                            <InfoButton className="setting-tooltip">Efface les préférences d'affichage de Panel stockées sur votre appareil. Si vous rencontrez un problème d'affichage, cela pourrait le résoudre. Votre session et vos données ne sont pas touchées.</InfoButton>
                         </div>
                         <div>
                             <Button onClick={() => { try { localStorage.clear(); sessionStorage.clear() } catch { /* Panel : stockage indisponible */ } }}>Nettoyer</Button>
@@ -288,9 +279,6 @@ export default function Settings({ usersSettings, accountsList, getCurrentSchool
                         </div>
                     </div>
 
-                    {accountsList.length > 1 ? <div className="setting" id="sync-settings">
-                        <CheckBox id="synchronise-settings" label={<span>Synchroniser les paramètres sur tous les profils</span>} checked={globalSettings.shareSettings.value} onChange={() => { globalSettings.shareSettings.set(!globalSettings.shareSettings.value) }} /> <InfoButton className="setting-tooltip">Les paramètres seront synchronisés avec ceux du profil actif</InfoButton>
-                    </div> : null}
 
 
                     <div className="setting disabled" id="dynamic-loading">
@@ -298,6 +286,8 @@ export default function Settings({ usersSettings, accountsList, getCurrentSchool
                             <CheckBox id="dynamic-loading-cb" label={<span>Activer le chargement dynamique</span>} /> <InfoButton className="setting-tooltip">Charge le contenu uniquement lorsque vous en avez besoin (recommandé pour les petits forfaits)</InfoButton>
                         </div>
                     </div>
+
+                    {panelSections}
 
                     <h2 className="heading">Raccourcis claviers</h2>
 
@@ -378,16 +368,8 @@ export default function Settings({ usersSettings, accountsList, getCurrentSchool
                         </div>
                     </div>
                 </div>
-                <p id="important-note">Ces paramètres sont exclusifs {usersSettings.syncNomDeDossierTier ? (globalSettings.shareSettings.value ? "à l'appareil et au compte" : "à l'appareil, au compte et au profil") : (globalSettings.shareSettings.value ? "au compte" : "au compte et au profil")} que vous utilisez en ce moment</p>
-                {/* Install as application (iOS/Android/Windows) */}
-                {!isStandaloneApp && promptInstallPWA !== null && <div className="setting" id="install-as-application-tutorials">
-                    <StoreCallToAction companyLogoSRC="/images/apple-logo.svg" companyLogoAlt="Logo d'Apple" targetURL="https://www.clubic.com/tutoriels/article-889913-1-comment-ajouter-raccourci-web-page-accueil-iphone.html " />
-                    <StoreCallToAction companyLogoSRC="/images/google-logo.svg" companyLogoAlt="Logo de Google" targetURL="https://www.nextpit.fr/comment-creer-applications-web-raccourcis-android" />
-                    <StoreCallToAction companyLogoSRC="/images/microsoft-logo.svg" companyLogoAlt="Logo de Microsoft" targetURL="https://www.01net.com/astuces/windows-10-comment-transformer-vos-sites-web-preferes-en-applications-natives-1968951.html" />
-                </div>}
-                <div id="diverse-links">
-                    <Link to="#patch-notes">Patch Notes</Link> • <Link to="#policy">Mentions légales</Link> • <Link to="/feedback">Faire un retour</Link> • <a href="https://github.com/Magic-Fishes/Ecole-Directe-Plus" target="_blank">Github</a> • <a href="https://discord.gg/AKAqXfTgvE" target="_blank">Discord</a>
-                </div>
+                <p id="important-note">Ces paramètres d'affichage sont propres à cet appareil</p>
+                {footerLinks && <div id="diverse-links">{footerLinks}</div>}
             </div>
         </div>
     )
