@@ -175,7 +175,7 @@ export function edHandler(state: EdMockState): MockHandler {
     if (path === '/v3/login.awp') {
       if (call.headers.get('X-GTK') !== 'gtk-value') return json({ code: 403 });
       const p = payload();
-      const sentPassword = decodeURIComponent(p.motdepasse);
+      const sentPassword = p.motdepasse as string;
       state.received.push(sentPassword);
       if (p.identifiant !== state.identifiant || sentPassword !== state.password) {
         return json({ code: 505, message: 'Identifiant et/ou mot de passe invalide !' });

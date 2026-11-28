@@ -68,8 +68,9 @@ export const edPaths = {
 export function loginPayload(identifiant: string, password: string, fa: FaToken[] = []) {
   return {
     identifiant,
-    // Le mot de passe est transmis encodé (URL-encoding) comme le fait le client officiel.
-    motdepasse: encodeURIComponent(password),
+    // Mot de passe BRUT : l'encodage URL est fait UNE seule fois, sur le corps du formulaire (formBody).
+    // L'encoder aussi ici le déformerait (`&`, `%`, `+`, accents…) et École Directe répondrait « invalide ».
+    motdepasse: password,
     isReLogin: false,
     uuid: '',
     fa,
