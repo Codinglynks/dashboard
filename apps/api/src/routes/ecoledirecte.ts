@@ -15,6 +15,7 @@ import {
   edLogin,
   getEdProtocol,
   type EdAccount,
+  type EdMfaAuth,
   type FaToken,
 } from '../integrations/ecoledirecte';
 import { encryptJson, sha256Hex } from '../lib/crypto';
@@ -40,8 +41,7 @@ type Ctx = Context<AppEnv>;
 
 interface EdChallengeData {
   identifiant: string;
-  token: string;
-  gtkCookie: string;
+  auth: EdMfaAuth;
   rawPropositions: string[];
 }
 
@@ -187,15 +187,18 @@ async function startLogin(c: Ctx, purpose: Purpose): Promise<Response> {
       await resetRateLimit(c.env.DB, `login:ed:id:${idHash}`);
       return await complete(c, purpose, userId, result.account, result.token, fa);
     }
-    const qcm = await edGetQcm(result.token, result.gtkCookie);
+    const qcm = await edGetQcm({
+      token: result.token,
+      twoFa: result.twoFa,
+      gtkCookie: result.gtkCookie,
+    });
     const challengeId = await createChallenge(c.env, {
       kind: 'ecoledirecte',
       purpose,
       userId,
       data: {
         identifiant,
-        token: qcm.token,
-        gtkCookie: result.gtkCookie,
+        auth: qcm.auth,
         rawPropositions: qcm.rawPropositions,
       } satisfies EdChallengeData,
     });
@@ -228,7 +231,7 @@ async function answerMfa(c: Ctx, purpose: Purpose): Promise<Response> {
   // Une seule tentative par QCM : une mauvaise réponse peut verrouiller le compte École Directe.
   await deleteChallenge(c.env, challenge.id);
   try {
-    const fa = await edAnswerQcm(challenge.data.token, challenge.data.gtkCookie, raw);
+    const fa = await edAnswerQcm(challenge.data.auth, raw);
     // Nouvelle étape GTK avant la reconnexion avec cn/cv (comme hacf-fr/ecoledirecte_api).
     const result = await edLogin(challenge.data.identifiant, password, { fa: [fa] });
     if (result.kind !== 'ok') throw new EdError('mfa_failed');

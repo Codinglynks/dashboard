@@ -19,6 +19,7 @@ const WEB_UA =
 const MOBILE_UA =
   'BlocksDirecte/1.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148  EDMOBILE v8.0.0';
 
+const tok = (name, value) => (value ? { [name]: value } : {});
 const form = (payload) => `data=${encodeURIComponent(JSON.stringify(payload))}`;
 
 function ask(question, hidden = false) {
@@ -72,7 +73,23 @@ const VARIANTS = {
         headers,
         body: form({ identifiant, motdepasse: password, isReLogin: false }),
       });
-      return { res, note: `cookies GTK reçus : ${count}${gtk ? '' : ' (GTK ABSENT)'}` };
+      return {
+        res,
+        note: `cookies GTK reçus : ${count}${gtk ? '' : ' (GTK ABSENT)'}`,
+        qcmVariants: (h, json) => [
+          ['x-token seul', { ...headers, ...tok('x-token', h.get('x-token') ?? json.token) }],
+          [
+            'x-token + 2fa-token',
+            {
+              ...headers,
+              ...tok('x-token', h.get('x-token') ?? json.token),
+              ...tok('2fa-token', h.get('2fa-token')),
+            },
+          ],
+          ['2fa-token seul', { ...headers, ...tok('2fa-token', h.get('2fa-token')) }],
+        ],
+        qcmUrl: `${BASE}/connexion/doubleauth.awp?verbe=get&v=4.104.3`,
+      };
     },
   },
   mobile: {
@@ -83,7 +100,15 @@ const VARIANTS = {
         headers: { 'content-type': 'x-www-form-urlencoded', 'user-agent': MOBILE_UA },
         body: form({ identifiant, motdepasse: password, isReLogin: false, uuid: '' }),
       });
-      return { res, note: '' };
+      const mobileHeaders = { 'content-type': 'x-www-form-urlencoded', 'user-agent': MOBILE_UA };
+      return {
+        res,
+        note: '',
+        qcmVariants: (h) => [
+          ['2fa-token', { ...mobileHeaders, ...tok('2fa-token', h.get('2fa-token')) }],
+        ],
+        qcmUrl: `${BASE}/connexion/doubleauth.awp?verbe=get&v=8.0.0`,
+      };
     },
   },
   legacy: {
@@ -143,7 +168,7 @@ let accepted = 0;
 for (const name of names) {
   const v = VARIANTS[name];
   try {
-    const { res, note } = await v.run(identifiant, password);
+    const { res, note, qcmVariants, qcmUrl } = await v.run(identifiant, password);
     const text = await res.text();
     let json = {};
     try {
@@ -166,6 +191,22 @@ for (const name of names) {
       );
     }
     if (code === 200 || code === 250) accepted += 1;
+    if (code === 250 && qcmVariants) {
+      // Demande de la question (lecture seule, sans répondre) avec chaque combinaison d'en-têtes.
+      for (const [label, h] of qcmVariants(res.headers, json)) {
+        try {
+          const q = await fetch(qcmUrl, { method: 'POST', headers: h, body: form({}) });
+          const qj = await q.json().catch(() => ({}));
+          console.log(
+            `  QCM avec ${label} : HTTP ${q.status} · code ${qj.code ?? 'aucun'}${qj.code === 200 ? ' ✅ question reçue' : ''}`,
+          );
+        } catch (err) {
+          console.log(
+            `  QCM avec ${label} : erreur réseau (${err instanceof Error ? err.message : err})`,
+          );
+        }
+      }
+    }
     if (res.status >= 400 && code === undefined)
       console.log(`  réponse non JSON (${text.length} octets)`);
   } catch (err) {
