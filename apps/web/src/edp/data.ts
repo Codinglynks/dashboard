@@ -161,7 +161,27 @@ export interface EdpAccount {
   picture: string;
   schoolName: string;
   class: [string, string];
-  modules: { code: string; enable: boolean }[];
+  modules: { code: string; enable: boolean; params?: Record<string, string> }[];
+}
+
+/**
+ * Modules lus par les composants d'EDP : le cadre Documents de la page Compte n'apparaît que si le module
+ * de documents est actif (toutes les catégories ; le backend renvoie celles qui existent).
+ */
+function edpModules(accountType: string): EdpAccount['modules'] {
+  return [
+    {
+      code: accountType === 'E' ? 'DOCUMENTS_ELEVE' : 'DOCUMENTS',
+      enable: true,
+      params: {
+        DocumentsFactureActif: '1',
+        DocumentsAdministratifActif: '1',
+        DocumentsNotesActif: '1',
+        DocumentsVSActif: '1',
+        DocumentsEntrepriseActif: '1',
+      },
+    },
+  ];
 }
 
 export function toEdpAccounts(
@@ -192,8 +212,9 @@ export function toEdpAccounts(
   }
   return students.map((s) => {
     const [firstName, lastName] = split(s.name);
+    const accountType = students.length > 1 ? 'P' : 'E';
     return {
-      accountType: students.length > 1 ? 'P' : 'E',
+      accountType,
       id: s.id,
       firstName,
       lastName,
@@ -201,7 +222,7 @@ export function toEdpAccounts(
       picture: '',
       schoolName: '',
       class: [s.className ?? '', s.className ?? ''],
-      modules: [],
+      modules: edpModules(accountType),
     };
   });
 }
