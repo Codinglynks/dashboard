@@ -1,5 +1,41 @@
-// Extrait de src/utils/utils.js d'Ecole Directe Plus (MIT, Copyright (c) 2024 Magic-Fish).
-// Seules les fonctions utilisées par les composants repris sont conservées (pas de chiffrement ni de webhook).
+// Panel : suppression de crypto-js, uuid et js-sha256 (servaient au stockage local des identifiants
+// École Directe et aux webhooks d'EDP, retirés).
+
+export function areOccurenciesEqual(obj1, obj2) {
+    if (typeof obj1 !== "object" || typeof obj2 !== "object") {
+        return obj1 === obj2;
+    }
+    if (obj1?.length !== obj2?.length) {
+        return false;
+    }
+    for (const i in obj1) {
+        if (obj2.hasOwnProperty(i)) {
+            if (!areOccurenciesEqual(obj1[i], obj2[i])) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+export function createUserLists(accountNumber) {
+    const list = [];
+    for (let i = 0; i < accountNumber; i++) {
+        list.push(undefined);
+    }
+    return list;
+}
+
+export function getISODate(date) {
+    if (typeof date === "string") {
+        date = new Date(date)
+    }
+    return date.getUTCFullYear() +
+        "-" +
+        (date.getUTCMonth() + 1 + "").padStart(2, "0") +
+        "-" +
+        date.getUTCDate().toString().padStart(2, "0")
+}
 
 export function capitalizeFirstLetter(string) {
     return string.charAt(0).toUpperCase() + string.slice(1);

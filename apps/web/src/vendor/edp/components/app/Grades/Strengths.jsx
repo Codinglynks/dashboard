@@ -1,7 +1,3 @@
-/*
- * Source : Ecole Directe Plus, src/components/app/Grades/Strengths.jsx (github.com/Magic-Fish-Labs/Ecole-Directe-Plus).
- * Auteur : Magic-Fish, 2024. Licence MIT : voir LICENSE.md dans ce dossier.
- */
 import { useState, useEffect, useRef, useContext } from "react";
 import ContentLoader from "react-content-loader";
 import { Link, useLocation } from "react-router-dom";

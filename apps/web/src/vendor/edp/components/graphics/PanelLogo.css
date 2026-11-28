@@ -1,0 +1,32 @@
+/* Panel : styles du logo original (couleurs du thème repris d'EDP). */
+.panel-logo .panel-logo-background {
+    fill: rgb(var(--background-color-0));
+    stroke: rgb(var(--background-color-3));
+    stroke-width: 2;
+}
+
+.panel-logo .panel-logo-bar {
+    fill: rgb(var(--text-color-main));
+}
+
+.panel-logo .panel-logo-dot {
+    fill: rgb(var(--background-color-header));
+}
+
+.panel-logo-full-width {
+    display: inline-flex;
+    align-items: center;
+    gap: .4em;
+    font-size: var(--font-size-48);
+    font-weight: var(--font-weight-extra-bold);
+    color: rgb(var(--text-color-main));
+}
+
+.panel-logo-full-width .panel-logo {
+    height: 1.25em;
+    width: 1.25em;
+}
+
+.panel-logo-full-width .panel-logo-name {
+    letter-spacing: -.02em;
+}

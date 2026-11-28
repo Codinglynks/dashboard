@@ -1,0 +1,62 @@
+# NOTICE — code repris d'Ecole Directe Plus
+
+Ce dossier contient du code d'**Ecole Directe Plus** (EDP), application web libre publiée sous licence MIT :
+
+- Projet : <https://github.com/Magic-Fish-Labs/Ecole-Directe-Plus>
+- Licence : MIT, Copyright (c) 2024 Magic-Fish — texte complet dans [`LICENSE.md`](./LICENSE.md)
+- Commit repris : `a7ac7907ab7ac48593a646de119440ed536e9a65` (10 septembre 2026, version 0.5.0)
+
+L'application qui l'utilise s'appelle **Panel**. Elle n'est ni Ecole Directe Plus, ni affiliée à ses auteurs,
+ni à Aplim (éditeur d'École Directe). L'interface (mise en page, header, animations, thèmes, version mobile)
+reprend celle d'EDP ; le nom, le logo et les textes qui présentaient l'application comme « Ecole Directe
+Plus » ont été remplacés.
+
+## Contenu repris
+
+| Dossier / fichier | Origine dans EDP |
+|---|---|
+| `App.css` | `src/App.css` (thèmes clair/sombre, variables, styles globaux) |
+| `components/app/*` | `src/components/app/*` : Header, Dashboard, Grades, Homeworks, Timetable, Messaging, Settings, Account |
+| `components/Login/*` | `src/components/Login/*` (Login, LoginForm, A2FLogin, LoginBottomSheet) |
+| `components/generic/*` | `src/components/generic/*` (Window, Tabs, Button, PopUp, BottomSheet, Tooltip…) |
+| `components/graphics/*` | `src/components/graphics/*` (icônes) |
+| `components/Errors/Error404.*` | `src/components/Errors/Error404.*` |
+| `utils/*` | `src/utils/*` (sauf `iframeRequest`) |
+| `sorters.js`, `gradesStore.js` | fonctions de tri extraites de `src/App.jsx` (`sortGrades`, `sortNextHomeworks`, `sortDayHomeworks`, `sortMessages`, `sortMessageFolders`, `sortMessageContent`, `sortSchoolLife`, `enrichTimetableWithHomework`, `addNewGrade`, `deleteFakeGrade`…) |
+
+Polices : Inter (paquet npm `@fontsource-variable/inter`, OFL) et Luciole (CC BY 4.0, <https://luciole-vision.com>,
+fichiers `woff2`/`woff` dans `apps/web/public/fonts/Luciole`).
+
+## Non repris
+
+LandingPage, Feedback, Lab, Museum, Canardman et la mascotte (toutes ses illustrations), UnsubscribeEmails,
+EdpUnblock, PatchNotes, WelcomePopUp, Policy, StoreCallToAction, liens Discord/GitHub/version, `src-tauri`,
+`server`, `emails`, `public/` (sauf la police Luciole), `src/data` (données de démonstration), la police Panton
+Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache distant, `unblock.ecole-directe.plus`).
+
+## Modifications apportées par Panel
+
+- **Données** : plus aucun appel à `api.ecoledirecte.com` depuis le navigateur. `App.jsx` ne contient plus que
+  le contexte `AppContext` ; son état et ses fonctions de chargement sont fournis par
+  `apps/web/src/edp/EdpProvider.tsx`, qui passe par `apps/web/src/edp/data.ts` et les endpoints du backend
+  `/api/ecoledirecte/*` (le jeton École Directe reste côté serveur).
+- **Identifiants** : suppression de tout stockage local du jeton, des comptes et des identifiants École Directe
+  (`localStorage`, « rester connecté », chiffrement `crypto-js`), ainsi que des dépendances `crypto-js`, `uuid`
+  et `js-sha256` (`utils/utils.js`). Les préférences d'affichage restent en `localStorage` (try/catch).
+- **Connexion** : `Login.jsx` est une mise en page qui reçoit le formulaire de Panel (compte Panel + TOTP,
+  École Directe + QCM, Google) ; `LoginForm.jsx` est devenu un formulaire de présentation ; `A2FLogin.jsx`
+  reçoit la question et les propositions de notre backend et renvoie l'index de la réponse ;
+  `LoginBottomSheet.jsx` sert à la reconnexion École Directe quand le jeton a expiré côté serveur.
+- **Header** : entrées de navigation supplémentaires (Tâches, Agenda, Gmail, Admin), modules École Directe
+  masqués quand il n'est pas rattaché, numéro de version, easter egg sonore, retour, patch notes et mentions
+  légales retirés ; `AccountSelector.jsx` : liens du panel, avatar à initiales.
+- **Identité** : logo et nom remplacés par ceux de Panel (`PanelLogo.jsx`, `PanelLogoFullWidth.jsx`, dessins
+  originaux) ; mascotte remplacée par une illustration neutre originale (`EmptyStateIllustration.jsx`) ;
+  titres de pages « … • Panel » ; textes mentionnant Ecole Directe Plus ou sa mascotte réécrits.
+- **Aucune requête externe** : Chart.js et les confettis viennent des paquets npm (`utils/vendorLibs.js`) au
+  lieu de `cdn.jsdelivr.net` ; police Inter servie localement au lieu de Google Fonts ; `utils/html.js` retire
+  avec DOMPurify les ressources externes (images, médias, styles) du contenu des messages.
+- **Divers** : accès au `localStorage` protégés par try/catch (`Timetable.jsx`, `Settings.jsx`).
+
+Les autres fichiers sont repris sans modification de fond. Les modifications sont signalées par un
+commentaire « Panel : » dans le code.
