@@ -37,6 +37,10 @@ APP_URL = ""
 # (voir deploy/ed-proxy et le README). Renseigner l'URL du relais, ex. "https://relais.exemple.fr/v3".
 # Le secret associé (ED_RELAY_KEY) se définit dans Cloudflare, jamais ici. Vide = École Directe désactivé.
 ED_API_BASE = "https://silverlantern610.ddns.net/v3"
+# Protocole École Directe : "web" (défaut, comme hacf-fr/ecoledirecte_api) ou "mobile" (comme BlocksHub/BlocksDirecte).
+# En cas de « identifiants invalides » alors qu'ils sont corrects, lancer deploy/ed-proxy/tools/ed-login-test.mjs
+# sur le VPS (README) pour savoir lequel accepte votre compte.
+ED_PROTOCOL = "web"
 # Nombre maximum d'utilisateurs synchronisés par exécution du cron (limite de sous-requêtes du plan gratuit).
 SYNC_BATCH_SIZE = "3"
 # Durée de rétention des logs, en jours.

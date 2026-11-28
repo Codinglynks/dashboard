@@ -81,6 +81,7 @@ export function logLoginFailure(
   method: string,
   reason: string,
   userId?: string | null,
+  extra?: Record<string, unknown>,
 ): void {
   logEvent(c, {
     level: 'warn',
@@ -88,7 +89,7 @@ export function logLoginFailure(
     event: 'login_failed',
     method,
     userId: userId ?? null,
-    detail: { reason },
+    detail: { reason, ...extra },
   });
 }
 

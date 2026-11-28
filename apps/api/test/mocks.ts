@@ -137,6 +137,10 @@ export interface EdMockState {
   homework: Record<string, { matiere: string; idDevoir: number; effectue: boolean }[]>;
   /** Mots de passe reçus par le faux serveur (pour vérifier qu'ils ne fuient pas). */
   received: string[];
+  /** Protocole simulé : web (hacf-fr) ou mobile (BlocksDirecte). */
+  protocol: 'web' | 'mobile';
+  /** Requêtes de connexion reçues (en-têtes et charge utile), pour vérifier le protocole. */
+  logins: { version: string | null; headers: Headers; payload: any }[];
 }
 
 export function newEdState(over: Partial<EdMockState> = {}): EdMockState {
@@ -153,6 +157,8 @@ export function newEdState(over: Partial<EdMockState> = {}): EdMockState {
       '2099-12-02': [{ matiere: 'FRANCAIS', idDevoir: 222, effectue: false }],
     },
     received: [],
+    protocol: 'web',
+    logins: [],
     ...over,
   };
 }
@@ -170,19 +176,43 @@ export function edHandler(state: EdMockState): MockHandler {
       return JSON.parse(raw);
     };
     if (path === '/v3/login.awp' && call.url.searchParams.get('gtk') === '1') {
-      return new Response('{}', { headers: { 'Set-Cookie': 'GTK=gtk-value; Path=/' } });
+      const h = new Headers();
+      h.append('Set-Cookie', 'GTK=gtk-value; Path=/; Secure; SameSite=Strict');
+      h.append('Set-Cookie', 'a1b2c3=companion-value; Path=/; HttpOnly');
+      return new Response('{}', { headers: h });
     }
     if (path === '/v3/login.awp') {
-      if (call.headers.get('X-GTK') !== 'gtk-value') return json({ code: 403 });
+      const mobile = state.protocol === 'mobile';
+      const version = call.url.searchParams.get('v');
+      if (version !== (mobile ? '8.0.0' : '4.104.3'))
+        return json({ code: 517, message: 'version invalide' });
+      if (!mobile) {
+        const cookie = call.headers.get('Cookie') ?? '';
+        if (
+          call.headers.get('X-GTK') !== 'gtk-value' ||
+          !cookie.includes('GTK=gtk-value') ||
+          !cookie.includes('a1b2c3=companion-value')
+        ) {
+          return json({ code: 403 });
+        }
+      }
       const p = payload();
+      state.logins.push({ version, headers: call.headers, payload: p });
       const sentPassword = p.motdepasse as string;
       state.received.push(sentPassword);
       if (p.identifiant !== state.identifiant || sentPassword !== state.password) {
         return json({ code: 505, message: 'Identifiant et/ou mot de passe invalide !' });
       }
-      const mfaOk =
-        Array.isArray(p.fa) && p.fa.some((f: any) => f.cn === 'cn-ok' && f.cv === 'cv-ok');
-      if (state.requireMfa && !mfaOk) return json({ code: 250, token: 'token-mfa' });
+      const mfaOk = mobile
+        ? p.cn === 'cn-ok' && p.cv === 'cv-ok'
+        : Array.isArray(p.fa) && p.fa.some((f: any) => f.cn === 'cn-ok' && f.cv === 'cv-ok');
+      if (state.requireMfa && !mfaOk) {
+        return json(
+          { code: 250, token: mobile ? '' : 'token-mfa' },
+          200,
+          mobile ? { '2fa-token': 'token-mfa' } : {},
+        );
+      }
       const account: any = {
         id: state.accountId,
         identifiant: state.identifiant,
@@ -194,12 +224,12 @@ export function edHandler(state: EdMockState): MockHandler {
       return json({ code: 200, token: 'token-1', data: { accounts: [account] } }, 200, edHeaders);
     }
     if (path === '/v3/connexion/doubleauth.awp') {
-      if (
-        call.headers.get('X-Token') !== 'token-mfa' &&
-        call.headers.get('X-Token') !== 'token-renewed'
-      ) {
-        return json({ code: 520 });
-      }
+      const tokenOk =
+        state.protocol === 'mobile'
+          ? call.headers.get('2fa-token') === 'token-mfa'
+          : call.headers.get('X-Token') === 'token-mfa' ||
+            call.headers.get('X-Token') === 'token-renewed';
+      if (!tokenOk) return json({ code: 520 });
       if (call.url.searchParams.get('verbe') === 'get') {
         return json({
           code: 200,

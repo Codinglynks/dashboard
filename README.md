@@ -317,6 +317,26 @@ Si le journal du service indique `EADDRINUSE` : un autre programme utilise déj�
 Le script choisit automatiquement un port libre ; à la main, changez `PORT` dans `/etc/ed-proxy.env` **et** le port du
 `reverse_proxy` dans `/etc/caddy/Caddyfile`, puis `sudo systemctl restart ed-proxy caddy`.
 
+### « Identifiants invalides » alors qu'ils sont corrects : diagnostic sur le VPS
+
+École Directe a deux « dialectes » : le protocole **web** (celui du site, utilisé par
+[hacf-fr/ecoledirecte_api](https://github.com/hacf-fr/ecoledirecte_api), `ED_PROTOCOL="web"`, défaut) et le protocole
+**mobile** (celui de l'application, utilisé par [BlocksHub/BlocksDirecte](https://github.com/BlocksHub/BlocksDirecte),
+`ED_PROTOCOL="mobile"`). Panel implémente les deux en TypeScript (`apps/api/src/integrations/ecoledirecte.ts`).
+Pour savoir lequel accepte **votre** compte, testez directement depuis le VPS (une tentative par protocole, rien n'est
+affiché de secret ni enregistré) :
+
+```bash
+cd ~/dashboard && git pull && cd deploy/ed-proxy
+node tools/ed-login-test.mjs            # demande l'identifiant et le mot de passe (saisie masquée)
+```
+
+Lecture du résultat : `✅ connexion acceptée` ou `✅ … double authentification (QCM) demandée` = ce protocole accepte
+votre compte ; `❌ identifiants refusés (505)` pour tous = identifiant (≠ e-mail) ou mot de passe à vérifier sur
+ecoledirecte.com. Si seul « mobile » réussit, mettez `ED_PROTOCOL = "mobile"` dans `apps/api/wrangler.toml` et commitez.
+**Mettez aussi le relais à jour** après un `git pull` (il transmet désormais `origin`, `referer`, `user-agent`,
+`accept-language`) : `sudo ./install.sh silverlantern610.ddns.net` (la clé est conservée).
+
 Diagnostic côté Panel : le message « Le relais École Directe a refusé la clé » (`ecoledirecte_relay`) signifie que
 `ED_RELAY_KEY` ≠ `RELAY_KEY` ; « École Directe a refusé la requête (HTTP 403/429) » signifie qu'École Directe bloque
 aussi l'IP de votre VPS (essayez un autre hébergeur/une IP résidentielle).

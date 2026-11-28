@@ -13,6 +13,7 @@ import {
   edAnswerQcm,
   edGetQcm,
   edLogin,
+  getEdProtocol,
   type EdAccount,
   type FaToken,
 } from '../integrations/ecoledirecte';
@@ -45,7 +46,11 @@ interface EdChallengeData {
 }
 
 function mapEdError(c: Ctx, err: EdError, purpose: Purpose): HttpError {
-  if (purpose === 'login') logLoginFailure(c, 'ecoledirecte', err.code);
+  if (purpose === 'login')
+    logLoginFailure(c, 'ecoledirecte', err.code, undefined, {
+      edCode: err.edCode,
+      protocol: getEdProtocol(),
+    });
   else
     logEvent(c, {
       level: 'warn',
@@ -53,7 +58,7 @@ function mapEdError(c: Ctx, err: EdError, purpose: Purpose): HttpError {
       event: 'ed_link_failed',
       userId: c.get('auth')?.userId ?? null,
       method: 'ecoledirecte',
-      detail: { reason: err.code, edCode: err.edCode },
+      detail: { reason: err.code, edCode: err.edCode, protocol: getEdProtocol() },
     });
   switch (err.code) {
     case 'bad_credentials':
@@ -224,10 +229,8 @@ async function answerMfa(c: Ctx, purpose: Purpose): Promise<Response> {
   await deleteChallenge(c.env, challenge.id);
   try {
     const fa = await edAnswerQcm(challenge.data.token, challenge.data.gtkCookie, raw);
-    const result = await edLogin(challenge.data.identifiant, password, {
-      fa: [fa],
-      gtkCookie: challenge.data.gtkCookie,
-    });
+    // Nouvelle étape GTK avant la reconnexion avec cn/cv (comme hacf-fr/ecoledirecte_api).
+    const result = await edLogin(challenge.data.identifiant, password, { fa: [fa] });
     if (result.kind !== 'ok') throw new EdError('mfa_failed');
     return await complete(c, purpose, challenge.userId, result.account, result.token, fa);
   } catch (err) {

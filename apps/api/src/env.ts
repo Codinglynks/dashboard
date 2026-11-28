@@ -9,6 +9,8 @@ export type Bindings = {
   ALLOWED_ORIGINS?: string;
   /** Base d'URL du relais École Directe (`https://relais.exemple.fr/v3`, voir deploy/ed-proxy). */
   ED_API_BASE?: string;
+  /** Protocole École Directe : `web` (défaut) ou `mobile` (BlocksDirecte). */
+  ED_PROTOCOL?: string;
   /** Secret optionnel : clé partagée avec le relais (en-tête x-relay-key). */
   ED_RELAY_KEY?: string;
   SYNC_BATCH_SIZE?: string;
