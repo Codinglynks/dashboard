@@ -1277,7 +1277,7 @@ route(
     return {
       tasks: tasks
         .filter((t) => !status || t.status === status)
-        .map(({ sourceRef, ...t }) => (void sourceRef, t)),
+        .map((t) => ({ sourceRef: null, ...t })),
     };
   }),
 );
