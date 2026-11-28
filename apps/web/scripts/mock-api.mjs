@@ -1357,6 +1357,7 @@ route(
       (t) => t.status !== 'done' && !t.scheduledStart && t.estimatedMinutes,
     );
     return {
+      unplanned: open.slice(slots.length).map((t) => ({ taskId: t.id, reason: 'no_slot' })),
       suggestions: open.slice(0, slots.length).map((t, i) => ({
         taskId: t.id,
         title: t.title,

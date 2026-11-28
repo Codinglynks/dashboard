@@ -8,6 +8,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom"
 
 import PatchNotesIcon from "../../graphics/PatchNotesIcon"
 import DownloadIcon from "../../graphics/DownloadIcon"
+import ClockIcon from "../../graphics/ClockIcon"
 import CopyButton from "../../generic/CopyButton"
 import { clearHTML } from "../../../utils/html"
 
@@ -24,7 +25,7 @@ export default function DetailedTask({ task, userHomeworks, day, ...props }) {
     const isMouseInCheckBoxRef = useRef(false);
     const detailedTaskRef = useRef(null);
     const taskCheckboxRef = useRef(null);
-    const { actualDisplayTheme, fetchHomeworksDone, useUserSettings } = useContext(AppContext)
+    const { actualDisplayTheme, fetchHomeworksDone, useUserSettings, planHomework, canPlanHomework } = useContext(AppContext)
     const settings = useUserSettings();
     const homeworks = userHomeworks.get()
 
@@ -119,6 +120,8 @@ export default function DetailedTask({ task, userHomeworks, day, ...props }) {
             <div className="task-footer">
                 <Link to={`#${day};${task.id};s`} onClick={(e) => e.stopPropagation()} replace={true} className={`task-footer-button ${supposedNoSessionContent.includes(task.sessionContent) ? "disabled" : ""}`}><PatchNotesIcon className="session-content-icon" />Contenu de séance</Link>
                 <Link to={`#${day};${task.id};f`} onClick={(e) => e.stopPropagation()} replace={true} className={`task-footer-button ${task.files.length === 0 ? "disabled" : ""}`}><DownloadIcon className="download-icon" />Fichiers</Link>
+                {/* Panel : planification du devoir dans un créneau libre (Google Calendar). */}
+                {canPlanHomework && <button type="button" onClick={(e) => { e.stopPropagation(); planHomework({ id: task.id, subject: task.subject, day, isDone: task.isDone, isInterrogation: task.isInterrogation }) }} className={`task-footer-button plan-homework-button ${task.isDone ? "disabled" : ""}`} disabled={task.isDone}><ClockIcon className="plan-icon" />Planifier</button>}
             </div>
         </div>
         : <div className={`detailed-task`} {...props} >

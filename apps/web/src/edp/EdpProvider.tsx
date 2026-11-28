@@ -263,6 +263,20 @@ export interface EdpContextValue {
   currentEDPVersion: string;
   /** Erreur de chargement la plus récente (affichée par les pages du panel). */
   lastError: unknown;
+  /** Panel : planification d'un devoir École Directe (bouton « Planifier » du cahier de texte). */
+  planHomework: (homework: PlannableHomework) => void;
+  canPlanHomework: boolean;
+  /** Enregistre le gestionnaire de planification (page Cahier de texte) ; null pour le retirer. */
+  setPlanHomeworkHandler: (handler: ((homework: PlannableHomework) => void) | null) => void;
+}
+
+/** Devoir École Directe à planifier, tel que transmis par le composant DetailedTask d'EDP. */
+export interface PlannableHomework {
+  id: number | string;
+  subject: string;
+  day: string;
+  isDone: boolean;
+  isInterrogation?: boolean;
 }
 
 const EdpStoreContext = createContext<EdpContextValue | null>(null);
@@ -305,6 +319,11 @@ export function EdpProvider({
   const [lastError, setLastError] = useState<unknown>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(edReady);
   const accountRef = useRef(activeAccount);
+  const [planHandler, setPlanHandler] = useState<((h: PlannableHomework) => void) | null>(null);
+  const setPlanHomeworkHandler = useCallback(
+    (handler: ((h: PlannableHomework) => void) | null) => setPlanHandler(() => handler),
+    [],
+  );
   accountRef.current = activeAccount;
 
   useEffect(() => setIsLoggedIn(edReady), [edReady]);
@@ -812,6 +831,9 @@ export function EdpProvider({
       actualDisplayTheme: actualTheme(displayTheme),
       currentEDPVersion: '',
       lastError,
+      planHomework: (h: PlannableHomework) => planHandler?.(h),
+      canPlanHomework: planHandler !== null,
+      setPlanHomeworkHandler,
     }),
     // `version` : nouvelle valeur à chaque modification des données ou réglages.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -854,6 +876,7 @@ export function EdpProvider({
       globalSettings,
       displayTheme,
       lastError,
+      planHandler,
     ],
   );
 
