@@ -48,15 +48,30 @@ let relayBase: string | undefined;
 /** Clé du relais : envoyée UNIQUEMENT au relais configuré, jamais à École Directe. */
 let relayKey: string | undefined;
 
+/**
+ * Normalise ED_API_BASE : accepte `relais.exemple.fr/v3` (schéma omis → https://), refuse `http://`
+ * (les identifiants ne doivent jamais transiter en clair), retire les `/` finaux.
+ */
+export function normalizeEdBase(value: string | undefined): string | undefined {
+  const v = value?.trim();
+  if (!v) return undefined;
+  if (/^http:\/\//i.test(v)) return undefined;
+  const withScheme = /^https:\/\//i.test(v) ? v : `https://${v}`;
+  try {
+    return new URL(withScheme).toString().replace(/\/+$/, '');
+  } catch {
+    return undefined;
+  }
+}
+
 export function configureEd(cfg: EdTransportConfig = {}): void {
-  const base = cfg.apiBase?.trim();
-  relayBase = base && /^https:\/\//i.test(base) ? base.replace(/\/+$/, '') : undefined;
+  relayBase = normalizeEdBase(cfg.apiBase);
   relayKey = relayBase ? cfg.relayKey?.trim() || undefined : undefined;
 }
 
 /** Vrai si le serveur dispose d'un chemin vers École Directe qui n'est pas bloqué (relais configuré). */
 export function edServerReachable(cfg: EdTransportConfig): boolean {
-  return Boolean(cfg.apiBase?.trim() && /^https:\/\//i.test(cfg.apiBase.trim()));
+  return normalizeEdBase(cfg.apiBase) !== undefined;
 }
 
 /** URL effective d'un chemin École Directe (`/login.awp?v=…`). */
