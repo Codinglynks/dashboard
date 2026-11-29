@@ -919,6 +919,18 @@ label.panel-slot {
   color: rgb(var(--text-color-main));
 }
 
+/* Titre long (titre de tâche, plus long qu'une matière) : la case « Effectué » ne se comprime pas et le titre
+   passe à la ligne en restant aligné à droite, comme une matière sur une ligne. Devoirs et tâches à l'identique. */
+.detailed-task .task-header .check-box {
+  flex-shrink: 0;
+}
+
+.detailed-task .task-header h4 {
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
 /* Bouton « Nouvelle tâche » : dans l'en-tête du cahier (à droite, comme l'InfoButton du Calendrier),
    et en tête du contenu quand EDP masque cet en-tête (≤ 869px). */
 .notebook-window .window-header .panel-notebook-actions-header {
