@@ -8,7 +8,7 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
 | #   | Étape                                                                                                   | État    |
 | --- | ------------------------------------------------------------------------------------------------------- | ------- |
 | 1   | Analyse (inventaire page par page, EDP réutilisé)                                                       | fait    |
-| 2   | Défilement : barres masquées, `overscroll-behavior`, `dvh`, scroll imbriqué                             | à faire |
+| 2   | Défilement : barres masquées, `overscroll-behavior`, `dvh`, scroll imbriqué                             | fait    |
 | 3   | Navigation : barre du bas (Accueil, Cahier, Agenda, Mail, Plus) + sheet « Plus », safe-area, fenêtres   | à faire |
 | 4   | Tactile : zones 44px, `:hover` sous `hover: hover`, `:active`, tap highlight, `touch-action`, sélection | à faire |
 | 5   | Champs et clavier : 16px, `inputmode`/`enterkeyhint`/`autocomplete`, VisualViewport                     | à faire |
@@ -37,6 +37,15 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
   Paramètres), barres `::-webkit-scrollbar` de 20px imposées par `App.css`, ~60 `:hover` non protégés, peu
   d'`inputmode`/`enterkeyhint`, pas de `visualViewport`, aucun geste.
 
+- **2. Défilement** : `panel/mobile.css` (importé dans `main.tsx`). Sous `pointer: coarse` : `scrollbar-width: none` et
+  `::-webkit-scrollbar { display: none }` (!important, EDP et ScrollShadedDiv ont des sélecteurs plus précis),
+  `overscroll-behavior: none` sur html/body et `contain` sur main.content, popups, sheets, fenêtres et carrousel,
+  `100dvh` sur html/body/#root/#app, `scroll-behavior: auto`. Carrousel du cahier : `70vh` → `70dvh`. Sous 768px,
+  les fenêtres du panel (Admin) n'ont plus de défilement interne (la page défile). Vérifié à 390px : le défilement
+  de `main.content` fonctionne, Admin 274/274 · 163/163 · 1478/1478 (contenu/hauteur), aucun débordement ; à
+  1440px, `scrollbar-width` reste `auto` (rien ne change). Défilement interne conservé : jours du carrousel du
+  Cahier (mise en page native d'EDP).
+
 ## Prochaine action
 
-Étape 2 : créer `panel/mobile.css` (défilement).
+Étape 3 : barre du bas sous 768px (Accueil, Cahier, Agenda, Mail, Plus) et sheet « Plus ».

@@ -1,0 +1,80 @@
+/*
+ * Panel : version mobile et tactile. Surcharges sans modifier vendor/edp ; importé dans main.tsx après floating.css.
+ * Suivi : docs/mobile-progress.md.
+ *
+ * Détection (le desktop ne change pas) :
+ *   (pointer: coarse)      ce qui concerne le doigt : barres de défilement, zones tactiles, sélection…
+ *   (hover: hover)         enveloppe des :hover (étape 4)
+ *   (max-width: 767.98px)  mise en page mobile (seuil déjà utilisé par tokens.css et floating.css)
+ * Les règles de ce fichier sont toutes sous l'une de ces conditions. Préfixe `:root` : bat la spécificité d'EDP.
+ */
+
+/* - - - Défilement (étape 2) - - - */
+
+@media (pointer: coarse) {
+  /* Barres masquées partout ; le défilement continue (overflow inchangé). !important : EDP, ScrollShadedDiv et
+     le repli Firefox de App.css posent leurs propres barres avec des sélecteurs plus précis. */
+  :root,
+  :root * {
+    scrollbar-width: none !important;
+  }
+
+  :root *::-webkit-scrollbar,
+  :root *::-webkit-scrollbar-thumb,
+  :root *::-webkit-scrollbar-track {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+
+  /* Pas de rebond de la page entière, pas de chaînage du défilement vers la page. */
+  :root,
+  :root body {
+    overscroll-behavior: none;
+  }
+
+  /* `contain` : pas de chaînage vers la page, et le geste de tirer pour rafraîchir (étape 6) est géré par
+     l'app, pas par le navigateur. */
+  :root main.content,
+  :root #pop-up-background,
+  :root #bottom-sheet-box,
+  :root .tasks-container,
+  :root .notebook-container,
+  :root .window .window-content {
+    overscroll-behavior: contain;
+  }
+
+  /* Hauteur dynamique : la barre d'adresse mobile ne masque plus le bas de l'application. */
+  :root,
+  :root body,
+  :root #root,
+  :root #app {
+    height: 100dvh;
+  }
+
+  /* EDP anime le défilement (`scroll-behavior: smooth`) : sur tactile cela casse le momentum natif. */
+  :root main.content,
+  :root .tasks-container {
+    scroll-behavior: auto;
+  }
+}
+
+@media (pointer: coarse) and (max-width: 869px) {
+  /* Carrousel des jours du Cahier de textes (EDP : `vh` → `dvh`). */
+  :root .notebook-container {
+    height: min(70rem, 70dvh);
+  }
+}
+
+@media (max-width: 767.98px) {
+  /* Fenêtres du panel (Administration…) : EDP les borne à la hauteur de l'écran avec un défilement interne
+     (une fenêtre de 129px pour 274px de contenu). Sur mobile, c'est la page qui défile, une seule fois. */
+  :root .window:has(> .panel-window-body) {
+    flex: none;
+    max-height: none;
+  }
+
+  :root .window > .panel-window-body {
+    overflow: visible;
+  }
+}
