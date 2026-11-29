@@ -21,6 +21,7 @@ import { AdminIcon, AgendaIcon, MailIcon, TasksIcon } from './icons';
 import { FullPageLoading, useAuthConfig } from './auth/LoginPage';
 import type { AuthConfig } from './auth/LoginPage';
 import './panel.css';
+import './header.css';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Header = VHeader as ComponentType<any>;

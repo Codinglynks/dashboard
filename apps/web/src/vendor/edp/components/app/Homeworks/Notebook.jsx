@@ -98,13 +98,15 @@ export default function Notebook({ hideDateController = false }) {
         const container = notebookContainerRef.current;
 
         const elements = container.querySelectorAll(".notebook-day");
+        // Panel : largeurs de référence du CSS (en px de design, 1rem = 10px) ramenées à l'échelle de l'interface.
+        const remScale = parseFloat(getComputedStyle(document.documentElement).fontSize) / 10 || 1;
 
         // get the old selected element (because the behavior changes according to its position with the new selected element)
         let oldSelectedElementBounds;
         for (let element of elements) {
             const elementBounds = getZoomedBoudingClientRect(element.getBoundingClientRect());
 
-            if (elementBounds.width > (document.fullscreenElement?.classList.contains("notebook-window") ? 400 : 300)) {
+            if (elementBounds.width > (document.fullscreenElement?.classList.contains("notebook-window") ? 400 : 300) * remScale) {
                 oldSelectedElementBounds = elementBounds;
                 break;
             }
@@ -115,7 +117,7 @@ export default function Notebook({ hideDateController = false }) {
 
         const bounds = getZoomedBoudingClientRect(element.getBoundingClientRect());
         const containerBounds = getZoomedBoudingClientRect(notebookContainerRef.current.getBoundingClientRect());
-        const TASK_MAX_WIDTH = Math.min(document.fullscreenElement?.classList.contains("notebook-window") ? 800 : 600, containerBounds.width);
+        const TASK_MAX_WIDTH = Math.min((document.fullscreenElement?.classList.contains("notebook-window") ? 800 : 600) * remScale, containerBounds.width);
         notebookContainerRef.current.scrollTo(bounds.x - containerBounds.x + TASK_MAX_WIDTH / 2 * (oldSelectedElementBounds.x >= bounds.x) + notebookContainerRef.current.scrollLeft - containerBounds.width / 2, 0)
     }
 

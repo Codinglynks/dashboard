@@ -1,0 +1,126 @@
+/*
+ * Panel : barre de navigation (header d'EDP) sur les tokens de l'échelle (tokens.css).
+ *
+ * Elle suit la même base rem que le contenu : libellés à la taille du texte courant (jamais plus petits),
+ * icônes lisibles, zone cliquable d'au moins --hit-target. Remplace l'ancien bloc « crowded » qui rétrécissait
+ * icônes et libellés quand le header compte plus de 5 entrées.
+ */
+
+.header-container {
+  z-index: var(--z-header);
+}
+
+.header-menu {
+  --nav-icon: 5rem;
+  --nav-label-gap: var(--space-1);
+}
+
+.header-menu .header-button-list {
+  gap: var(--space-1);
+}
+
+.header-menu .header-button {
+  gap: var(--nav-label-gap);
+  min-height: var(--hit-target);
+  min-width: var(--hit-target);
+  padding: var(--space-1) var(--space-1);
+  border-radius: var(--radius-xs);
+}
+
+.header-menu .header-button:focus-visible {
+  outline: 2px solid rgb(var(--text-color-main));
+  outline-offset: calc(-1 * var(--space-1));
+}
+
+.header-menu .header-button .icon-container,
+.header-menu .header-button svg {
+  width: var(--nav-icon);
+  height: var(--nav-icon);
+  flex: 0 0 var(--nav-icon);
+}
+
+/* Libellés : taille du texte courant, sur une ligne. */
+.header-menu .header-button .header-button-title {
+  max-width: 100%;
+  padding-inline: var(--space-0-5);
+  font-size: var(--text-body);
+  line-height: var(--leading-normal);
+  min-height: calc(var(--leading-normal) * 1em);
+}
+
+/* Badges (notifications, « NEW ») : accrochés au coin de l'icône, à l'échelle. */
+.header-menu .header-button .notifications {
+  top: calc(-1 * var(--space-1));
+  left: auto;
+  right: calc(-1 * var(--space-2));
+  min-width: 2.2rem;
+  width: auto;
+  height: 2.2rem;
+  padding-inline: var(--space-1-5);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-13);
+  line-height: 1;
+  z-index: var(--z-raised);
+}
+
+.header-menu .header-button .notifications.new {
+  right: calc(-1 * var(--space-6));
+  width: auto;
+}
+
+/* Barre moins large que les libellés (beaucoup d'entrées) : deux lignes, toujours à la taille courante. */
+@media only screen and (min-width: 870px) and (max-width: 1279.98px) {
+  .header-menu.crowded .header-button .header-button-title {
+    white-space: normal;
+    text-overflow: ellipsis;
+    line-height: var(--leading-tight);
+    min-height: calc(2 * var(--leading-tight) * 1em);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .header-menu.crowded .account-selection #account-selector {
+    width: min(40rem, 26vw);
+  }
+}
+
+/* Tablette et mobile (barre du bas, libellés masqués par EDP) : cibles d'au moins 44px. */
+@media only screen and (max-width: 869px) {
+  .header-menu .header-button-list {
+    gap: 0;
+  }
+
+  .header-menu .header-button-container {
+    min-width: 0;
+  }
+
+  /* Libellés masqués (comme avant) : 8 entrées sur 375px ; chaque lien garde son aria-label. */
+  .header-menu .header-button .header-button-title {
+    display: none;
+  }
+
+  .header-menu .header-button {
+    min-width: max(4.4rem, 44px);
+    min-height: max(4.4rem, 44px);
+    border-radius: var(--radius-md);
+  }
+
+  .header-container.standalone .header-menu {
+    padding-bottom: max(var(--space-2), env(safe-area-inset-bottom));
+  }
+}
+
+@media only screen and (max-width: 450px) {
+  .header-menu {
+    --nav-icon: 3.6rem;
+  }
+
+  .header-menu .header-button .icon-container svg {
+    height: var(--nav-icon);
+  }
+
+  .header-menu .header-button .notifications {
+    left: auto;
+  }
+}

@@ -19,7 +19,6 @@ import { api } from '../../api';
 import {
   Button,
   DropDownMenu,
-  PopUp,
   Tabs,
   TextInput,
   Tooltip,
@@ -33,7 +32,7 @@ import {
 } from '../../edp/components';
 import { fmtDateTime } from '../../format';
 import { useIntegrations } from '../AppShell';
-import { PanelEmpty, PanelError, PanelLoading, useAction, useLoad } from '../ui';
+import { PanelEmpty, PanelError, PanelLoading, PanelModal, useAction, useLoad } from '../ui';
 
 const PROVIDER: Record<string, string> = {
   password: 'Mot de passe',
@@ -56,7 +55,7 @@ function LinkPopUp({
 }) {
   const [copied, setCopied] = useState(false);
   return (
-    <PopUp className="panel-link-pop-up" onClose={onClose}>
+    <PanelModal className="panel-link-pop-up" onClose={onClose}>
       <h2>{title}</h2>
       <p className="panel-muted">
         Lien à usage unique, valable jusqu’au {fmtDateTime(link.expiresAt)}. Il ne sera plus affiché
@@ -71,7 +70,7 @@ function LinkPopUp({
         </Button>
         <Button onClick={onClose}>Fermer</Button>
       </div>
-    </PopUp>
+    </PanelModal>
   );
 }
 

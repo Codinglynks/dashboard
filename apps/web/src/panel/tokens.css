@@ -1,0 +1,107 @@
+/*
+ * Panel : échelle de l'interface et tokens de design.
+ *
+ * Importé dans src/main.tsx juste après vendor/edp/App.css, dont il surcharge `:root`.
+ *
+ * Échelle (une seule source)
+ * ---------------------------
+ * Le CSS d'EDP est écrit pour 1rem = 10px. Ses px sont convertis en rem au build (postcss-pxtorem,
+ * rootValue 10, voir vite.config.ts), donc toute l'interface suit le `font-size` de :root.
+ * EDP amont réduisait l'interface par `document.documentElement.style.zoom` selon la hauteur de fenêtre
+ * (App.jsx, handleWindowResize) ; ici, la même adaptation passe par la base rem, sans zoom.
+ *
+ *   facteur f(h) = clamp(0.75, 0.2 + h / 1300px, 1)       h = hauteur du viewport en px CSS
+ *     h =  700 → 0.75 (plancher dès 715)   h =  780 → 0.80   h =  900 → 0.892
+ *     h = 1040 → 1    h = 1080 → 1         h = 1440 → 1
+ *
+ * --ui-scale vaut f × la taille de police du navigateur (1em sur :root) : 0.2em + h/1300 em s'écrit
+ * 0.2em + 1.230769vh (16/1300 × 100, pour la police par défaut de 16px). C'est une longueur et non un nombre,
+ * faute de division `vh / px` dans tous les navigateurs ; en JS : facteur = parseFloat(fontSize de html) / 10.
+ * --ui-density multiplie l'ensemble (futur réglage « Densité » : compact / normal / large).
+ * Mobile (largeur < 768px) : facteur 1, la hauteur ne réduit pas l'interface.
+ */
+:root {
+  --ui-density: 1;
+  --ui-scale: clamp(0.75em, 0.2em + 1.230769vh, 1em);
+  /* Repli explicite (échelle 1) si clamp() n'est pas reconnu : la déclaration suivante serait ignorée. */
+  font-size: 62.5%;
+  /* 0.625 × 1em = 62.5 % de la police du navigateur (1rem = 10px à l'échelle 1) */
+  font-size: calc(0.625 * var(--ui-density) * var(--ui-scale));
+
+  /* - Texte - */
+  /* Plancher de lisibilité : aucun texte sous 11px, quel que soit le facteur. */
+  --font-size-min: 11px;
+  --font-size-12: max(1.2rem, var(--font-size-min));
+  --font-size-13: max(1.3rem, var(--font-size-min));
+  --font-size-14: max(1.4rem, var(--font-size-min));
+  --font-size-15: max(1.5rem, var(--font-size-min));
+  /* --font-size-16 à --font-size-48 : échelle d'EDP (App.css), en rem. */
+
+  --text-caption: var(--font-size-12);
+  --text-small: var(--font-size-14);
+  --text-body: var(--font-size-16); /* texte courant */
+  --text-content: var(--font-size-20); /* contenu des fenêtres */
+  --text-title: var(--font-size-24); /* titres de popups */
+
+  --leading-tight: 1.15;
+  --leading-normal: 1.35;
+  --leading-relaxed: 1.5;
+
+  /* - Espacements (grille de 4px du design d'EDP) - */
+  --space-0-5: 0.2rem;
+  --space-1: 0.4rem;
+  --space-1-5: 0.6rem;
+  --space-2: 0.8rem;
+  --space-2-5: 1rem;
+  --space-3: 1.2rem;
+  --space-3-5: 1.4rem;
+  --space-4: 1.6rem;
+  --space-5: 2rem;
+  --space-6: 2.4rem;
+  --space-8: 3.2rem;
+  --space-10: 4rem;
+  --space-12: 4.8rem;
+
+  /* - Rayons - */
+  --radius-xs: 0.6rem;
+  --radius-sm: 0.8rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.5rem; /* fenêtres */
+  --radius-xl: 2rem; /* popups */
+  --radius-pill: 999px;
+
+  /* - Icônes - */
+  --icon-xs: 1.6rem;
+  --icon-sm: 2.2rem;
+  --icon-md: 3.2rem;
+  --icon-lg: 4.2rem;
+  --icon-xl: 8.4rem;
+
+  /* - Contrôles - */
+  --control-height-sm: 3.2rem;
+  --control-height-md: 4rem;
+  --control-height-lg: 4.8rem;
+  /* Zone cliquable minimale : 40px au moins sur grand écran, 44px sur mobile. */
+  --hit-target: max(4.8rem, 40px);
+
+  /* - Superposition (z-index) - */
+  --z-below: -1;
+  --z-base: 0;
+  --z-raised: 1;
+  --z-sticky: 10;
+  --z-header: 20;
+  --z-dropdown: 100;
+  --z-overlay: 200; /* bottom sheets */
+  --z-modal: 300; /* popups */
+  --z-popover: 400; /* menus ouverts depuis une popup */
+  --z-tooltip: 500;
+  --z-toast: 600;
+  --z-loading: 1000;
+}
+
+@media only screen and (max-width: 767.98px) {
+  :root {
+    --ui-scale: 1em;
+    --hit-target: max(4.8rem, 44px);
+  }
+}
