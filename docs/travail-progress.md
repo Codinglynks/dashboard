@@ -58,7 +58,7 @@ En cas de reprise : relire ce fichier et `git log`, puis reprendre à « Prochai
 | 1 | Analyse, option, ce fichier | fait |
 | 2 | Shared + API (champs liés, tâche dérivée, synchro sans tâches) | fait |
 | 3 | Migration de nettoyage des devoirs importés | fait (non appliquée en production) |
-| 4 | Adapter web (conversion, fusion, routage) + tests | à faire |
+| 4 | Adapter web (conversion, fusion, routage) + tests | fait |
 | 5 | Provider, actions, points d'extension vendor | à faire |
 | 6 | Cahier de textes (bouton Nouvelle tâche, badge, CSS) | à faire |
 | 7 | Navigation (Tâches retirée, redirections, raccourcis) | à faire |
@@ -78,6 +78,13 @@ En cas de reprise : relire ce fichier et `git log`, puis reprendre à « Prochai
   migration sur des données préparées. **Pas appliquée à la base distante** : compter d'abord avec la requête en
   commentaire de la migration, puis `wrangler d1 migrations apply` (appliquer `0003` et `0004` ensemble).
 
+- **4. Adapter web** : `edp/tasks-adapter.ts` (fonctions pures) : `taskToEdpHomework`, `taskNotebookDate`,
+  `mergeTasksIntoHomeworks`, `stripPanelItems`, `remapUpcomingAssignments` (une tâche liée décale l'index des
+  contrôles lus par `Interrogation`), `routeDone`. Le contenu est échappé deux fois, parce qu'EDP le déséchappe une
+  fois avant de l'assainir. `fnv1a` est exporté de `vendor/edp/utils/utils.js` (fonction ajoutée par Panel) pour ne
+  pas le dupliquer. `edp/tasks.ts` (API tasks), `edData.derivedTask`. 14 tests dans `test/edp-tasks-adapter.test.ts`.
+
 ## Prochaine action
 
-Sous-étape 4 : `apps/web/src/edp/tasks-adapter.ts` (conversion, fusion, routage) et ses tests.
+Sous-étape 5 : intégration dans `EdpProvider` (vue fusionnée, « effectué » routé, actions), `PanelTaskHost`, points
+d'extension vendor 1 et 2.

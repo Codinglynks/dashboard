@@ -92,7 +92,8 @@ export function getOS() {
     return os;
 }
 
-function fnv1a(str) {
+// Panel : exportée pour les identifiants numériques stables des tâches du panel (src/edp/tasks-adapter.ts).
+export function fnv1a(str) {
     let hash = 0x811c9dc5;
     for (const char of String(str ?? "")) {
         hash ^= char.codePointAt(0);
