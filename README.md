@@ -195,10 +195,19 @@ distincts des variables de _build_.)
    Workers → `panel-api` → **Logs** ; cherchez la ligne `[BOOTSTRAP] Code d'accès du premier administrateur : XXXX-XXXX-XXXX`.
    Seul son hash est stocké en base ; il n'est jamais écrit dans la table `logs`.
 3. Saisissez le code, un nom d'utilisateur et un mot de passe (12 caractères minimum) → vous êtes admin et connecté.
-4. **Activez la double authentification TOTP** (Réglages → Sécurité) — fortement recommandé.
-5. Invitez les autres (Admin → Comptes → _Générer un lien d'invitation_). Ils créent leur compte puis rattachent
-   Google et/ou École Directe dans Réglages → « Méthodes de connexion ». Une connexion Google ou École Directe
-   n'est acceptée que si l'identité est déjà rattachée à un compte **actif** (pas d'inscription automatique).
+4. Un **assistant de première connexion** s'ouvre : bienvenue, liaison École Directe, connexion Google (Calendar et
+   Gmail), thème, densité et page d'accueil, double authentification TOTP (fortement recommandée), visite guidée de
+   l'interface, récapitulatif. Chaque étape peut être passée ; l'étape atteinte est enregistrée côté serveur (on
+   reprend là où on s'était arrêté) et les liaisons déjà faites sont détectées. Réglages → « Présentation et
+   préférences » permet de le relancer (ou la visite seule).
+5. Invitez les autres (Admin → Comptes → _Générer un lien d'invitation_). Ils créent leur compte et arrivent sur
+   l'assistant, qui leur fait rattacher Google et/ou École Directe (aussi possible plus tard dans Réglages →
+   « Méthodes de connexion »). Une connexion Google ou École Directe n'est acceptée que si l'identité est déjà
+   rattachée à un compte **actif** (pas d'inscription automatique). Admin → Comptes indique l'état de l'assistant de
+   chaque compte et propose « Réinitialiser la présentation » pour le relancer.
+
+Les comptes **créés avant** l'assistant (migration `0005`) ne le voient pas de force : leur état est « jamais proposé ».
+Ils le lancent depuis les Réglages, ou un administrateur le leur relance.
 
 _Dépannage_ (TOTP perdu, admin verrouillé) : un autre admin peut réinitialiser le mot de passe (ce qui efface le TOTP).
 En dernier recours : `pnpm exec wrangler d1 execute DB --remote --command "DELETE FROM users"` repasse l'instance en
@@ -277,9 +286,17 @@ Identifiants de démonstration : compte `demo` (tout mot de passe), `totp` (code
 `qcm` (bonne réponse : « Mars »). Variables : `MOCK_LOGGED_IN=0` (démarrer déconnecté), `MOCK_GOOGLE=0`, `MOCK_ED=0`,
 `MOCK_ED_SERVER=0` (fonctionnalités désactivées), `MOCK_BOOTSTRAP=1` (première installation).
 
+L'état de l'assistant est propre à chaque profil : `demo` (existant, tout est lié, assistant jamais proposé), `nouveau`
+(compte neuf, rien n'est lié, assistant en cours), l'invité créé par `/invite/invitation-demo` (assistant en cours), et
+`sam` (jamais proposé, cible de la réinitialisation par un administrateur). `MOCK_USER=u-new` connecte d'office un profil.
+
 Avec l'API factice et Vite lancés, `node apps/web/scripts/e2e-flows.mjs` (paquet `playwright` requis, hors CI) rejoue les
-parcours principaux : les trois connexions (TOTP et QCM compris), invitation, mail → tâche, devoir → planification →
+parcours principaux : les trois connexions (TOTP et QCM compris), invitation, assistant de première connexion (parcours
+complet, tout passé, reprise après rechargement, relance, visite guidée), mail → tâche, devoir → planification →
 agenda, administration ; il signale aussi toute requête vers un autre domaine.
+`node apps/web/scripts/onboarding-shots.mjs [dossier]` prend les captures de l'assistant et de la visite (1920, 1440,
+1280, 768, 375 et 960×540 en DPR 2, thèmes clair et sombre) et signale tout débordement horizontal. Il relance
+l'assistant du compte `demo` : redémarrer l'API factice avant `e2e-flows.mjs`.
 
 ---
 

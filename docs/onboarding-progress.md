@@ -106,9 +106,53 @@ faite. Les étapes sans objet sont retirées (ED sans serveur, Google non config
   « Quitter la présentation » → `dismissed`) ; tout passer par un compte invité (reprise après rechargement,
   étapes passées côté serveur, quatre liens vers les Paramètres) ; Échap ferme la visite, aucun raccourci pendant
   la visite, compte existant jamais forcé et tour seul sans écriture ; réinitialisation par un administrateur (la
-  personne voit l'assistant). 20 étapes sur 20, aucune requête externe ni erreur de page. Défaut trouvé et
+  personne voit l'assistant). 22 étapes sur 22, aucune requête externe ni erreur de page. Défaut trouvé et
   corrigé : la liste « Page d'accueil » passait sous la barre de boutons collée en bas du cadre. `mock-api.mjs` :
   connexion `sam` ajoutée.
+
+- **7. Vérification visuelle et bilan** : `scripts/onboarding-shots.mjs` : 12 séries (6 largeurs × clair et sombre),
+  compte neuf (7 étapes + 5 bulles) et compte existant (étapes détectées), 228 captures, aucun débordement horizontal
+  ni bouton hors fenêtre. Défauts trouvés et corrigés : liste « Page d'accueil » sous la barre de boutons collée ;
+  lignes de connexion Google empilées (`.setting` d'EDP n'est une rangée flex que dans `#settings`) ; halo de la
+  visite en retard sur la cible (relu à chaque image, sans transition). README mis à jour.
+
+## Bilan
+
+- **Appliqué** : le parcours validé, tel que décrit plus haut (sept étapes, mini-tour de cinq bulles, relance depuis
+  les Paramètres et par un administrateur, état côté API, reprise, détection automatique).
+- **Fichiers modifiés par couche**
+  - shared : `src/onboarding.ts` (nouveau), `src/auth.ts` (`SessionUser`, `AccountUser`), `src/admin.ts`
+    (`AdminUser.onboardingStatus`), `src/index.ts` ; test `onboarding.test.ts`.
+  - api : `migrations/0005_onboarding.sql`, `src/db/onboarding.ts`, `src/routes/onboarding.ts`, `src/lib/sessions.ts`,
+    `src/types.ts`, `src/db/users.ts`, `src/services/bootstrap.ts`, `src/routes/{auth,account,admin}.ts`, `src/index.ts` ;
+    tests `onboarding.test.ts`, `migrations.test.ts`.
+  - web : `src/panel/onboarding/*` (nouveau : porte, assistant, cadre, étapes, récapitulatif, visite, CSS),
+    `src/edp/density.ts`, `src/edp/EdpProvider.tsx` (densité), `src/edp/components.ts` (4 ré-exports),
+    `src/panel/homePage.ts`, `AppShell.tsx` (porte, visite, page d'accueil), `App.tsx`, `session.tsx`,
+    `settings/PresentationSection.tsx` (nouveau) et `PanelSettings.tsx` (`TotpPanel` exporté), `pages/AdminPage.tsx`,
+    `pages/HomeworksPage.tsx` et `pages/TimetablePage.tsx` (`data-tour`), `shortcuts.ts` (garde), `auth/AccountForms.tsx`
+    (redirection de l'invitation) ; scripts `mock-api.mjs`, `e2e-flows.mjs`, `onboarding-shots.mjs` ; tests
+    `onboarding-preferences`, `onboarding-recap`, `onboarding-tour`.
+  - docs : ce fichier, `README.md`, `.gitignore` (`onboarding-captures/`).
+- **Réutilisé d'EDP** : mise en page `#login` / `.login-box` (Login.css), `Button`, `SegmentedControl`,
+  `DropDownMenu`, `DisplayThemeController`, `KeyboardKey`, `InfoButton`, `PanelLogo`, `EdLinkForm` avec la popup
+  `A2FLogin`, `TotpPanel`, cartes `.task` / `.detailed-task`, pastilles `.panel-status`, `@floating-ui/react`.
+  Non réutilisé tel quel : le composant `Login` (il rend un `<Outlet />`), `PanelModal` (pas de rôle de dialogue ni de
+  focus géré), `ToggleSwitch` (pas accessible au clavier). **`vendor/edp` n'est pas modifié.**
+- **Comptes existants** : la migration ne touche aucune ligne ; elles valent `idle` (« jamais proposé ») et
+  l'assistant ne s'ouvre pas de force. Ils le lancent depuis Paramètres → « Présentation et préférences », ou un
+  administrateur le leur relance.
+- **Choix faits sans te demander** : `dismissed` distinct de `completed` ; densité 0.9 / 1 / 1.12 ; étapes sans objet
+  retirées ; Gmail « envoi » reste dans les Paramètres ; bouton admin absent de son propre compte ; pas de test de
+  composants (aucune dépendance de test ajoutée) ; « Passer » seulement sur École Directe, Google, Sécurité et la
+  visite (Bienvenue, Préférences et Terminé n'ont rien d'obligatoire), « Quitter la présentation » partout ; une
+  seule fenêtre de visite par page (le halo suit la cible à chaque image) ; vouvoiement, comme le reste de l'application.
+- **Limites connues** : le retour de Google ne passe pas par un `returnTo` (la porte réaffiche l'étape atteinte) ; sur
+  tablette et mobile la bulle peut recouvrir une partie de la zone décrite (elle se place au-dessus ou au-dessous de
+  la cible selon la place) ; la visite navigue (Cahier de texte, Agenda) puis revient au chemin d'origine ; le test
+  e2e doit être lancé sur une API factice fraîche.
+- **Vérifications** : `pnpm lint`, `pnpm typecheck`, `pnpm -r test` (shared 28, web 70, api 181), `prettier --check .`,
+  `e2e-flows.mjs` (22 étapes sur 22), `onboarding-shots.mjs` (aucun débordement).
 
 ## Migration à appliquer (non appliquée en production)
 
@@ -126,5 +170,4 @@ uniquement `idle`. Déployer l'API après la migration (l'ancien code ignore les
 
 ## Prochaine action
 
-Sous-étape 7 : captures Playwright (`scripts/onboarding-shots.mjs`) à 1920, 1440, 1280, 768, 375 et 960×540 en DPR 2,
-thèmes clair et sombre ; passe d'accessibilité ; README ; bilan.
+Aucune : chantier terminé. Reste à appliquer la migration `0005` en production (voir ci-dessous).
