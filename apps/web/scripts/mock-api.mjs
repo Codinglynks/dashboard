@@ -238,6 +238,14 @@ function competencyNotes(periods) {
       date: '2026-11-10',
       skills: [skill(6, 'Chercher', '3'), skill(7, 'Modéliser', '0')],
     },
+    {
+      id: 5102,
+      code: 'SVT',
+      devoir: 'Contrôle — cellule, avec compétences',
+      date: '2026-11-18',
+      value: '14',
+      skills: [skill(8, 'Schématiser', '4'), skill(9, 'Raisonner', '2')],
+    },
   ];
   return evals.map((e) => {
     const s = SUBJECTS.find((x) => x.code === e.code);
@@ -256,7 +264,7 @@ function competencyNotes(periods) {
       uncCorrige: '',
       coef: '1',
       noteSur: '20',
-      valeur: '',
+      valeur: e.value ?? '',
       nonSignificatif: false,
       date: e.date,
       dateSaisie: e.date,

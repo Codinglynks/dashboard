@@ -230,6 +230,10 @@ export default function Grade({ grade, subject, className = "", ...props }) {
                     </span>
                 )
             )}
+            {/* Panel : une note qui porte des compétences affiche aussi ses pastilles (voir SkillDots.jsx) */}
+            {grade.value !== "Comp" && grade.skill?.length > 0 && (
+                <SkillDots skills={grade.skill} theme={actualDisplayTheme} />
+            )}
             {(grade.isReal ?? true) === false && (
                 <CloseButton
                     className="delete-grade-button"
