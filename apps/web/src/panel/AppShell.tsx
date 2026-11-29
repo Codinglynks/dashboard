@@ -11,11 +11,13 @@ import { api } from '../api';
 import { useSession } from '../session';
 import { EdpProvider, useEdp } from '../edp/EdpProvider';
 import { edData, toEdpAccounts } from '../edp/data';
+import { taskRenderers } from '../edp/taskFooter';
 import VHeader from '../vendor/edp/components/app/Header/Header';
 import VLoginBottomSheet from '../vendor/edp/components/Login/LoginBottomSheet';
 import { AccountIcon, SettingsIcon } from '../edp/components';
 import { useCreateNotification } from '../vendor/edp/components/generic/PopUps/Notification';
 import { EdLinkForm } from './EdLinkForm';
+import { PanelTaskHost } from './tasks/PanelTaskHost';
 import { useEdpShortcuts } from './shortcuts';
 import { AdminIcon, AgendaIcon, MailIcon, TasksIcon } from './icons';
 import { FullPageLoading, useAuthConfig } from './auth/LoginPage';
@@ -294,8 +296,13 @@ export function AppShell() {
         }}
         edReady={integrations.edReady}
         onReauthRequired={onReauthRequired}
+        edLinked={Boolean(ed?.linked)}
+        studentId={ed?.linked ? (ed.selectedStudentId ?? null) : null}
+        canPlan={Boolean(google?.enabled && google.features.calendar && !google.needsReauth)}
+        taskRenderers={taskRenderers}
       >
         <ShellContent />
+        <PanelTaskHost />
       </EdpProvider>
     </IntegrationsContext.Provider>
   );

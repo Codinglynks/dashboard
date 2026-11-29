@@ -51,6 +51,8 @@ export interface PanelTaskItem extends EdpHomeworkItem {
   type: 'task';
   panelTask: Task;
   panelBadge: string | null;
+  /** Classe du badge (couleur par priorité, `panel.css`). */
+  panelBadgeClass: string;
 }
 
 /** Contrôle à venir (`upcomingAssignments` d'EDP) : `index` = position dans la journée. */
@@ -146,6 +148,7 @@ export function taskToEdpHomework(task: Task): PanelTaskItem {
     sessionContentFiles: [],
     panelTask: task,
     panelBadge: PRIORITY_BADGE[task.priority] ?? null,
+    panelBadgeClass: `panel-badge panel-badge-${task.priority}`,
   };
 }
 

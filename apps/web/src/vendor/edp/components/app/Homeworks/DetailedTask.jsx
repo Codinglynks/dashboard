@@ -25,7 +25,7 @@ export default function DetailedTask({ task, userHomeworks, day, ...props }) {
     const isMouseInCheckBoxRef = useRef(false);
     const detailedTaskRef = useRef(null);
     const taskCheckboxRef = useRef(null);
-    const { actualDisplayTheme, fetchHomeworksDone, useUserSettings, planHomework, canPlanHomework } = useContext(AppContext)
+    const { actualDisplayTheme, fetchHomeworksDone, useUserSettings, planHomework, canPlanHomework, renderPanelTaskFooter, renderHomeworkFooterExtra } = useContext(AppContext)
     const settings = useUserSettings();
     const homeworks = userHomeworks.get()
 
@@ -115,13 +115,20 @@ export default function DetailedTask({ task, userHomeworks, day, ...props }) {
             <div className="task-subtitle">
                 {task.addDate && <span className="add-date">Donné le {(new Date(task.addDate)).toLocaleDateString("fr-FR")} par {settings.get("isStreamerModeEnabled") ? task.teacher.split(" ")[0] + " " + "-".repeat(task.teacher.length) : task.teacher}</span>}
                 {task.isInterrogation && <span className="interrogation-alert">évaluation</span>}
+                {/* Panel : badge de priorité d'une tâche du panel (src/edp/tasks-adapter.ts). */}
+                {task.panelBadge && <span className={`interrogation-alert ${task.panelBadgeClass ?? ""}`}>{task.panelBadge}</span>}
             </div>
             <EncodedHTMLDiv className="task-content" nonEncodedChildren={<CopyButton content={clearHTML(task.content, undefined, false).innerText} />} backgroundColor={actualDisplayTheme === "dark" ? "#40405b" : "#e4e4ff"} >{task.content}</EncodedHTMLDiv>
             <div className="task-footer">
+                {/* Panel : pied de carte d'une tâche du panel (Modifier, Supprimer, Planifier), src/edp/taskFooter.tsx. */}
+                {task.panelTask && renderPanelTaskFooter ? renderPanelTaskFooter(task, day) : <>
                 <Link to={`#${day};${task.id};s`} onClick={(e) => e.stopPropagation()} replace={true} className={`task-footer-button ${supposedNoSessionContent.includes(task.sessionContent) ? "disabled" : ""}`}><PatchNotesIcon className="session-content-icon" />Contenu de séance</Link>
                 <Link to={`#${day};${task.id};f`} onClick={(e) => e.stopPropagation()} replace={true} className={`task-footer-button ${task.files.length === 0 ? "disabled" : ""}`}><DownloadIcon className="download-icon" />Fichiers</Link>
                 {/* Panel : planification du devoir dans un créneau libre (Google Calendar). */}
                 {canPlanHomework && <button type="button" onClick={(e) => { e.stopPropagation(); planHomework({ id: task.id, subject: task.subject, day, isDone: task.isDone, isInterrogation: task.isInterrogation }) }} className={`task-footer-button plan-homework-button ${task.isDone ? "disabled" : ""}`} disabled={task.isDone}><ClockIcon className="plan-icon" />Planifier</button>}
+                {/* Panel : tâche liée à ce devoir (« Réviser », « Tâche liée »), src/edp/taskFooter.tsx. */}
+                {renderHomeworkFooterExtra?.(task, day)}
+                </>}
             </div>
         </div>
         : <div className={`detailed-task`} {...props} >
