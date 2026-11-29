@@ -1,0 +1,71 @@
+# Tâches dans le Cahier de textes d'EDP : suivi
+
+Objectif : les tâches du panel apparaissent dans le Cahier de textes natif d'EDP (devoirs à venir, calendrier, notebook
+par jour), mélangées aux devoirs, comme si EDP avait toujours eu cette fonctionnalité. La page Tâches disparaît.
+
+En cas de reprise : relire ce fichier et `git log`, puis reprendre à « Prochaine action ».
+
+## Option retenue : A+ (injection par l'adapter + 4 points d'extension vendor)
+
+- Les tâches sont converties au format « devoir EDP » (`edp/tasks-adapter.ts`) et fusionnées dans
+  `sortedHomeworks` par `EdpProvider` (lecture). L'écriture retire les tâches avant de stocker les données ED.
+- « Fait » : `fetchHomeworksDone` sépare les ids négatifs (tâches, envoyés à `/api/tasks`) et positifs (devoirs ED).
+- Vendor : 4 points d'extension minimes, commentés « Panel : » et listés dans `vendor/edp/NOTICE.md` (badge,
+  pied de carte, en-tête du Cahier ; aucune modification de vendor pour le cas sans École Directe).
+
+### Pourquoi pas les autres options
+
+- **A stricte** (vendor intact) : pas de place pour un badge, Modifier/Supprimer, « Nouvelle tâche », « Tâche liée ».
+- **B** (copie du Cahier dans `edp/`) : fork d'environ 1 000 lignes à maintenir à la main, logique dupliquée.
+- **C** (vendor modifié en profondeur) : vendor appellerait `/api/tasks`, contraire à la règle « `edp/` seule couche
+  de données », et chaque mise à jour d'EDP produirait des conflits.
+
+## Analyse (étape 1)
+
+- **Données** : `Homeworks`, `Notebook`, `Calendar`, `Task`, `DetailedTask`, `Interrogation` lisent
+  `useUserData('sortedHomeworks')`, de forme `{ 'AAAA-MM-JJ': Item[] }`. Liste à venir (`sortNextHomeworks`) :
+  `id, type, subjectCode, subject, addDate, isInterrogation, isDone`. Jour (`sortDayHomeworks`) : en plus `teacher`,
+  `content` (HTML en base64), `files`, `sessionContent`, `sessionContentFiles`. `upcomingAssignments` (contrôles)
+  désigne les items par leur **index** dans la journée.
+- **Actions** : « fait » mute l'item, appelle `userHomeworks.set(...)` puis `fetchHomeworksDone`, qui envoie vers
+  `PUT /api/ecoledirecte/homework/done`. « Planifier » passe par `planHomework` (contexte). Les liens `#jour;id;s` et
+  `#jour;id;f` sont gérés par `Homeworks.jsx`.
+- **Contraintes** :
+  - `DetailedTask` ne rend la vue complète que si `content` est non vide.
+  - `DetailedTask` compare `parseInt(hash)` à `task.id`, d'où des ids numériques (négatifs et stables pour les tâches).
+  - `Notebook` ne charge un jour que si son premier item n'a pas de contenu, d'où les tâches placées après les devoirs.
+- **Synchro** : `persistEdImport` copiait chaque devoir en tâche `source = 'ecoledirecte'`
+  (`sourceRef = {élève}:{idDevoir}`), ce qui créait des doublons potentiels avec les devoirs natifs.
+
+## Décisions
+
+- La carte affiche le **titre** de la tâche en h4 (choix de l'utilisatrice). La ligne de détail donne
+  « Donné le … par Perso ».
+- Une tâche **sans échéance** apparaît aujourd'hui tant qu'elle est ouverte, puis le jour où elle a été faite.
+- Badge de priorité (cotes d'`.interrogation-alert`) : « urgent » et « prioritaire » seulement.
+- La synchro n'importe plus les devoirs en tâches. Une **tâche dérivée** (source `ecoledirecte`) n'est créée qu'à la
+  demande, par « Planifier » sur un devoir. Elle reste cachée dans le Cahier, où c'est le devoir qui fait office de
+  carte.
+- **Toutes** les tâches ED déjà importées sont supprimées par la migration `0004` (choix de l'utilisatrice). Les
+  événements Google Calendar déjà créés restent dans l'agenda Google.
+- Une tâche liée à un devoir (`linkedRef`, `linkedDate`, `linkedSubject`) apparaît le jour du devoir, juste après lui.
+- Les suggestions de créneaux passent dans l'Agenda.
+
+## Sous-étapes
+
+| # | Sous-étape | État |
+|---|---|---|
+| 1 | Analyse, option, ce fichier | fait |
+| 2 | Shared + API (champs liés, tâche dérivée, synchro sans tâches) | à faire |
+| 3 | Migration de nettoyage des devoirs importés | à faire |
+| 4 | Adapter web (conversion, fusion, routage) + tests | à faire |
+| 5 | Provider, actions, points d'extension vendor | à faire |
+| 6 | Cahier de textes (bouton Nouvelle tâche, badge, CSS) | à faire |
+| 7 | Navigation (Tâches retirée, redirections, raccourcis) | à faire |
+| 8 | API factice et parcours e2e | à faire |
+| 9 | Vérification visuelle et bilan | à faire |
+
+## Prochaine action
+
+Sous-étape 2 : `packages/shared/src/tasks.ts`, migration `0003_task_links.sql`, `db/tasks.ts`, endpoint de tâche
+dérivée, `persistEdImport` sans tâches, tests API.
