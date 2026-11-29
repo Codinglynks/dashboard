@@ -14,7 +14,9 @@ import { edData, toEdpAccounts } from '../edp/data';
 import VHeader from '../vendor/edp/components/app/Header/Header';
 import VLoginBottomSheet from '../vendor/edp/components/Login/LoginBottomSheet';
 import { AccountIcon, SettingsIcon } from '../edp/components';
+import { useCreateNotification } from '../vendor/edp/components/generic/PopUps/Notification';
 import { EdLinkForm } from './EdLinkForm';
+import { useEdpShortcuts } from './shortcuts';
 import { AdminIcon, AgendaIcon, MailIcon, TasksIcon } from './icons';
 import { FullPageLoading, useAuthConfig } from './auth/LoginPage';
 import type { AuthConfig } from './auth/LoginPage';
@@ -121,6 +123,18 @@ function ShellContent() {
     ],
     [account],
   );
+
+  // Raccourcis clavier d'EDP (Ctrl + Alt + …), sur les pages réellement disponibles.
+  const shortcutPages = useMemo(
+    () => [
+      'dashboard',
+      ...(edEnabled ? ['grades', 'homeworks', 'timetable', 'messaging'] : []),
+      ...extraNavigationButtons.map((b) => b.name),
+    ],
+    [edEnabled, extraNavigationButtons],
+  );
+  const notify = (useCreateNotification as () => ((content: ReactNode) => void) | undefined)();
+  useEdpShortcuts(shortcutPages, notify);
 
   const doLogout = async () => {
     await logout();

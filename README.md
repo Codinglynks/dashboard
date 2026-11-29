@@ -276,6 +276,10 @@ Identifiants de démonstration : compte `demo` (tout mot de passe), `totp` (code
 `qcm` (bonne réponse : « Mars »). Variables : `MOCK_LOGGED_IN=0` (démarrer déconnecté), `MOCK_GOOGLE=0`, `MOCK_ED=0`,
 `MOCK_ED_SERVER=0` (fonctionnalités désactivées), `MOCK_BOOTSTRAP=1` (première installation).
 
+Avec l'API factice et Vite lancés, `node apps/web/scripts/e2e-flows.mjs` (paquet `playwright` requis, hors CI) rejoue les
+parcours principaux : les trois connexions (TOTP et QCM compris), invitation, mail → tâche, devoir → planification →
+agenda, administration ; il signale aussi toute requête vers un autre domaine.
+
 ---
 
 ## École Directe : relais sur votre VPS
