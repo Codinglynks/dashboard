@@ -5,11 +5,16 @@
  *   node apps/web/scripts/mock-api.mjs            # écoute sur http://localhost:8787
  *   MOCK_PORT=9000 MOCK_LOGGED_IN=0 node …        # port, session initiale (1 = connecté en admin)
  *   MOCK_GOOGLE=0 MOCK_ED=0 MOCK_ED_SERVER=0      # désactive Google, École Directe, le relais ÉD
+ *   MOCK_USER=u-new                                # utilisateur connecté d'office (voir ci-dessous)
  *
  * Vite (`pnpm --filter @panel/web dev`) relaie /api vers ce serveur (même origine pour le navigateur).
  * Toutes les données sont inventées. Identifiants de démonstration :
  *   - compte Panel : `demo` / n'importe quel mot de passe ; `totp` / … demande le code 123456 ;
  *   - École Directe : `eleve` / … ; `qcm` / … pose le QCM (bonne réponse : « Mars »).
+ * Trois profils pour l'assistant de première connexion (état propre à chaque utilisateur) :
+ *   - existant : `u-admin` (`demo`) : tout est lié, l'assistant n'est jamais proposé (`idle`) ;
+ *   - neuf : `u-new` (identifiant `nouveau`) : rien n'est lié, assistant en cours (`pending`) ;
+ *   - invité : `u-invite`, créé par `/invite/invitation-demo` : rien n'est lié, assistant en cours.
  */
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
@@ -61,6 +66,13 @@ const users = [
     createdAt: '2026-09-12T18:30:00Z',
   },
   {
+    id: 'u-new',
+    displayName: 'Nina Nouvelle',
+    role: 'user',
+    active: true,
+    createdAt: new Date().toISOString(),
+  },
+  {
     id: 'u-old',
     displayName: 'Ancien compte',
     role: 'user',
@@ -93,18 +105,87 @@ const identities = {
       : []),
   ],
   'u-sam': [{ id: 'i-sam', provider: 'password', label: 'sam', createdAt: '2026-09-12T18:30:00Z' }],
+  'u-new': [
+    { id: 'i-new', provider: 'password', label: 'nouveau', createdAt: new Date().toISOString() },
+  ],
   'u-old': [],
 };
 const sessions = new Map();
-if (flag('MOCK_LOGGED_IN')) sessions.set('mock-session', 'u-admin');
+if (flag('MOCK_LOGGED_IN')) sessions.set('mock-session', process.env.MOCK_USER ?? 'u-admin');
 const challenges = new Map();
-let totpEnabled = false;
+
+// --- État propre à chaque utilisateur (liaisons, TOTP, assistant de première connexion) ----------------
+const IDLE_ONBOARDING = {
+  status: 'idle',
+  step: null,
+  skipped: [],
+  startedAt: null,
+  completedAt: null,
+};
+const freshOnboarding = () => ({
+  status: 'pending',
+  step: null,
+  skipped: [],
+  startedAt: new Date().toISOString(),
+  completedAt: null,
+});
+/** Même logique que `reduceOnboarding` (packages/shared/src/onboarding.ts) : le mock ne lit pas le TypeScript. */
+function reduceOnboarding(state, action) {
+  const now = new Date().toISOString();
+  const order = ['welcome', 'ed', 'google', 'preferences', 'security', 'tour', 'done'];
+  const sorted = (steps) => order.filter((x) => steps.includes(x));
+  if (action.type === 'restart') return freshOnboarding();
+  if (state.status !== 'pending') return state;
+  switch (action.type) {
+    case 'goto':
+      return { ...state, step: action.step };
+    case 'advance':
+      return {
+        ...state,
+        step: action.to,
+        skipped: sorted(state.skipped.filter((x) => x !== action.from)),
+      };
+    case 'skip':
+      return { ...state, step: action.to, skipped: sorted([...state.skipped, action.from]) };
+    case 'complete':
+      return { ...state, status: 'completed', step: 'done', completedAt: now };
+    case 'dismiss':
+      return { ...state, status: 'dismissed', completedAt: now };
+    default:
+      return state;
+  }
+}
+const newUserState = (over = {}) => ({
+  ed: { linked: false, selectedStudentId: 1201, needsReauth: false },
+  google: { linked: false, calendar: false, gmail: false, gmail_send: false },
+  totp: false,
+  onboarding: { ...IDLE_ONBOARDING },
+  homePage: 'dashboard',
+  ...over,
+});
+const userStates = {
+  'u-admin': newUserState({
+    ed: { linked: ED, selectedStudentId: 1201, needsReauth: false },
+    google: { linked: GOOGLE, calendar: GOOGLE, gmail: GOOGLE, gmail_send: GOOGLE },
+  }),
+  'u-sam': newUserState(),
+  'u-new': newUserState({ onboarding: freshOnboarding() }),
+  'u-old': newUserState(),
+};
+let current = userStates['u-admin'];
 
 const students = [
   { id: 1201, name: 'Camille Martin', className: '1ère G3' },
   { id: 1202, name: 'Léo Martin', className: '4ème B' },
 ];
-const edState = { linked: ED, selectedStudentId: 1201, needsReauth: false };
+/** École Directe de l'utilisateur de la requête en cours (les données ED restent communes aux profils). */
+const edState = new Proxy(
+  {},
+  {
+    get: (_, key) => current.ed[key],
+    set: (_, key, value) => ((current.ed[key] = value), true),
+  },
+);
 
 let settings = {
   timezone: TZ,
@@ -832,7 +913,13 @@ route('GET', '/api/auth/session', ({ user }) =>
     ? {
         authenticated: true,
         csrfToken: 'mock-csrf',
-        user: { id: user.id, displayName: user.displayName, role: user.role },
+        user: {
+          id: user.id,
+          displayName: user.displayName,
+          role: user.role,
+          onboarding: userStates[user.id]?.onboarding ?? IDLE_ONBOARDING,
+          homePage: userStates[user.id]?.homePage ?? 'dashboard',
+        },
       }
     : { authenticated: false, csrfToken: 'mock-csrf' },
 );
@@ -844,7 +931,8 @@ route('POST', '/api/auth/login', ({ body, res }) => {
   if (!body.username || !body.password) return err(res, 400, 'validation', 'Champs requis');
   if (body.username === 'faux')
     return err(res, 401, 'invalid_credentials', 'Identifiants invalides');
-  if (body.username === 'totp' || totpEnabled) {
+  if (body.username === 'nouveau') return send(res, 200, { status: 'ok' }, login(res, 'u-new'));
+  if (body.username === 'totp' || userStates['u-admin'].totp) {
     const id = randomUUID();
     challenges.set(id, 'totp');
     return { status: 'totp_required', challengeId: id };
@@ -909,9 +997,23 @@ route('GET', /^\/api\/auth\/invitation\/(.+)$/, ({ match, res }) =>
         expiresAt: new Date(Date.now() + DAY).toISOString(),
       },
 );
-route('POST', '/api/auth/register', ({ res }) =>
-  send(res, 200, { status: 'ok' }, login(res, 'u-admin')),
-);
+route('POST', '/api/auth/register', ({ body, res }) => {
+  if (!users.some((u) => u.id === 'u-invite')) {
+    users.push({
+      id: 'u-invite',
+      displayName: body.displayName || 'Inès Invitée',
+      role: 'user',
+      active: true,
+      createdAt: new Date().toISOString(),
+    });
+    identities['u-invite'] = [
+      { id: 'i-inv', provider: 'password', label: body.username ?? 'invite', createdAt: nowIso() },
+    ];
+  }
+  // Un compte créé par invitation démarre l'assistant (un nouvel invité repart de zéro).
+  userStates['u-invite'] = newUserState({ onboarding: freshOnboarding() });
+  return send(res, 200, { status: 'ok' }, login(res, 'u-invite'));
+});
 route('POST', '/api/auth/reset-password', () => ({ ok: true }));
 
 // Compte
@@ -923,9 +1025,37 @@ route(
   needUser(({ user }) => ({
     user: { id: user.id, displayName: user.displayName, role: user.role },
     identities: identities[user.id] ?? [],
-    totpEnabled,
+    totpEnabled: current.totp,
     hasPassword: true,
   })),
+);
+route(
+  'PATCH',
+  '/api/account/preferences',
+  needUser(({ body, res }) => {
+    const pages = ['dashboard', 'homeworks', 'agenda', 'grades', 'messaging', 'gmail'];
+    if (!pages.includes(body.homePage))
+      return err(res, 400, 'validation_error', 'Page d’accueil inconnue');
+    current.homePage = body.homePage;
+    return { ok: true, homePage: body.homePage };
+  }),
+);
+
+// Assistant de première connexion
+route(
+  'GET',
+  '/api/onboarding',
+  needUser(() => current.onboarding),
+);
+route(
+  'PATCH',
+  '/api/onboarding',
+  needUser(({ body, res }) => {
+    const types = ['goto', 'advance', 'skip', 'complete', 'dismiss', 'restart'];
+    if (!types.includes(body.type)) return err(res, 400, 'validation_error', 'Action inconnue');
+    current.onboarding = reduceOnboarding(current.onboarding, body);
+    return current.onboarding;
+  }),
 );
 route(
   'PATCH',
@@ -953,14 +1083,14 @@ route(
   '/api/account/totp/enable',
   needUser(({ body, res }) =>
     body.code === '123456'
-      ? ((totpEnabled = true), { ok: true })
+      ? ((current.totp = true), { ok: true })
       : err(res, 400, 'invalid_code', 'Code invalide'),
   ),
 );
 route(
   'POST',
   '/api/account/totp/disable',
-  needUser(() => ((totpEnabled = false), { ok: true })),
+  needUser(() => ((current.totp = false), { ok: true })),
 );
 route(
   'POST',
@@ -983,16 +1113,27 @@ route(
   '/api/google/status',
   needUser(() => ({
     enabled: GOOGLE,
-    linked: GOOGLE,
-    email: GOOGLE ? 'alex.martin@example.com' : null,
-    features: { calendar: GOOGLE, gmail: GOOGLE, gmail_send: GOOGLE },
+    linked: GOOGLE && current.google.linked,
+    email: GOOGLE && current.google.linked ? 'alex.martin@example.com' : null,
+    features: {
+      calendar: GOOGLE && current.google.calendar,
+      gmail: GOOGLE && current.google.gmail,
+      gmail_send: GOOGLE && current.google.gmail_send,
+    },
     needsReauth: false,
   })),
 );
 route(
   'POST',
   '/api/google/connect',
-  needUser(() => ({ url: '/app/0/settings?google=connected' })),
+  needUser(({ body }) => {
+    // Le retour de Google est simulé : la fonctionnalité est accordée tout de suite.
+    if (['calendar', 'gmail', 'gmail_send'].includes(body.feature)) {
+      current.google.linked = true;
+      current.google[body.feature] = true;
+    }
+    return { url: '/app/0/settings?google=connected' };
+  }),
 );
 route(
   'POST',
@@ -1612,7 +1753,25 @@ const adminOnly = (handler) =>
 route(
   'GET',
   '/api/admin/users',
-  adminOnly(() => ({ users: users.map((u) => ({ ...u, identities: identities[u.id] ?? [] })) })),
+  adminOnly(() => ({
+    users: users.map((u) => ({
+      ...u,
+      identities: identities[u.id] ?? [],
+      onboardingStatus: userStates[u.id]?.onboarding.status ?? 'idle',
+    })),
+  })),
+);
+route(
+  'POST',
+  /^\/api\/admin\/users\/([^/]+)\/onboarding\/reset$/,
+  adminOnly(({ match, res }) => {
+    const u = users.find((x) => x.id === match[1]);
+    if (!u) return err(res, 404, 'not_found', 'Utilisateur introuvable');
+    if (!u.active) return err(res, 409, 'user_inactive', 'Ce compte est désactivé');
+    userStates[u.id] ??= newUserState();
+    userStates[u.id].onboarding = freshOnboarding();
+    return { ok: true };
+  }),
 );
 route(
   'POST',
@@ -1745,13 +1904,15 @@ createServer(async (req, res) => {
         : r.pattern.exec(url.pathname);
     if (!match) continue;
     try {
+      const user = sessionUser(req);
+      current = userStates[user?.id] ?? userStates['u-admin'];
       const out = await r.handler({
         req,
         res,
         body,
         match,
         query: url.searchParams,
-        user: sessionUser(req),
+        user,
       });
       if (!res.headersSent && out !== undefined) send(res, 200, out);
     } catch (e) {

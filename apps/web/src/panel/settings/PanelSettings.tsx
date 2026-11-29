@@ -548,7 +548,7 @@ function PasswordForm({ account, onDone }: { account: AccountInfo; onDone: () =>
   );
 }
 
-function TotpPanel({ account, onDone }: { account: AccountInfo; onDone: () => void }) {
+export function TotpPanel({ account, onDone }: { account: AccountInfo; onDone: () => void }) {
   const [setup, setSetup] = useState<{ secret: string; otpauthUri: string } | null>(null);
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');

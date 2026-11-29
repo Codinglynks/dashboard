@@ -21,6 +21,7 @@ import { PanelTaskHost } from './tasks/PanelTaskHost';
 import { useEdpShortcuts } from './shortcuts';
 import { AdminIcon, AgendaIcon, MailIcon } from './icons';
 import { effectiveHomePage } from './homePage';
+import { OnboardingGate } from './onboarding/OnboardingGate';
 import { FullPageLoading, useAuthConfig } from './auth/LoginPage';
 import type { AuthConfig } from './auth/LoginPage';
 import './panel.css';
@@ -307,8 +308,10 @@ export function AppShell() {
         canPlan={Boolean(google?.enabled && google.features.calendar && !google.needsReauth)}
         taskRenderers={taskRenderers}
       >
-        <ShellContent />
-        <PanelTaskHost />
+        <OnboardingGate>
+          <ShellContent />
+          <PanelTaskHost />
+        </OnboardingGate>
       </EdpProvider>
     </IntegrationsContext.Provider>
   );
