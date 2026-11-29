@@ -6,9 +6,9 @@
 import { useMemo, useState } from 'react';
 import type { Slot, Task } from '@panel/shared';
 import { api } from '../../api';
-import { Button, NumberInput, PopUp } from '../../edp/components';
+import { Button, NumberInput } from '../../edp/components';
 import { durationMinutes, fmtDayShort, fmtDuration, fmtTime } from '../../format';
-import { PanelEmpty, PanelError, PanelLoading, useAction, useLoad } from '../ui';
+import { PanelEmpty, PanelError, PanelLoading, PanelModal, useAction, useLoad } from '../ui';
 
 const DAY = 86400_000;
 
@@ -59,7 +59,7 @@ export function PlanPopUp({ task, tz, onClose, onScheduled }: Props) {
   };
 
   return (
-    <PopUp className="panel-plan-pop-up" onClose={onClose}>
+    <PanelModal className="panel-plan-pop-up" onClose={onClose}>
       <h2>Planifier</h2>
       <p className="panel-plan-task">{task.title}</p>
       <label className="panel-plan-duration">
@@ -120,6 +120,6 @@ export function PlanPopUp({ task, tz, onClose, onScheduled }: Props) {
           {action.busy ? 'Planification…' : 'Ajouter à l’agenda'}
         </Button>
       </div>
-    </PopUp>
+    </PanelModal>
   );
 }

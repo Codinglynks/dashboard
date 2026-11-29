@@ -1,0 +1,153 @@
+/*
+ * Panel : popups et éléments flottants d'EDP (PopUp, InfoPopUp, BottomSheet, DropDownMenu, Tooltip,
+ * notifications) et du panel, sur les tokens de l'échelle (tokens.css). Surcharges sans modifier vendor/edp.
+ *
+ * Importé dans src/main.tsx (les popups existent aussi sur la page de connexion).
+ * Les variables et la taille de texte sont sur :root et body : les portals (Tooltip, PanelModal) en héritent.
+ */
+
+/* - - - PopUp d'EDP (et PanelModal, qui l'enveloppe) - - - */
+
+:root #pop-up {
+  z-index: var(--z-modal);
+}
+
+:root #pop-up-background {
+  /* Largeur bornée à l'écran, hauteur bornée avec défilement interne. */
+  max-width: min(calc(100vw - 2 * var(--space-6)), 42.5rem);
+  max-height: calc(100dvh - 2 * var(--space-6));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Croix de fermeture : collée en haut pendant le défilement, zone cliquable confortable. */
+:root #pop-up-background.info .default-closing-cross {
+  --close-size: max(3.2rem, 32px);
+  /* Bloc collant sans emprise : reste visible au défilement, superposé au contenu comme l'original. */
+  position: sticky;
+  top: var(--space-1);
+  right: auto;
+  display: flex;
+  width: var(--close-size);
+  height: var(--close-size);
+  margin: var(--space-1) var(--space-1) calc(-1 * var(--close-size) - var(--space-1)) auto;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-16);
+}
+
+:root #pop-up-background.info .default-closing-cross:focus-visible {
+  outline: 2px solid currentcolor;
+}
+
+/* Fenêtres du panel (PanelModal) : marge intérieure et largeur adaptées aux formulaires. */
+:root #pop-up.panel-modal #pop-up-background {
+  max-width: min(calc(100vw - 2 * var(--space-6)), 60rem);
+  padding: var(--space-6);
+}
+
+:root #pop-up.panel-modal .panel-form,
+:root #pop-up.panel-modal .panel-plan-slots {
+  min-width: 0;
+}
+
+:root #pop-up.panel-modal .panel-plan-slots {
+  max-height: none;
+  overflow: visible;
+}
+
+:root #pop-up.panel-modal h2 {
+  padding-right: max(3.2rem, 32px);
+  line-height: var(--leading-normal);
+}
+
+/* InfoPopUp : la zone de contenu suit la hauteur disponible. */
+:root #info-pop-up-content {
+  max-height: min(37.5rem, calc(100dvh - 24rem));
+}
+
+/* - - - BottomSheet d'EDP - - - */
+
+:root #bottom-sheet {
+  z-index: var(--z-overlay);
+}
+
+:root #bottom-sheet-box {
+  max-width: min(80rem, 100%);
+  max-height: 100dvh;
+}
+
+:root #bottom-sheet-container #close-button {
+  min-width: max(3.2rem, 32px);
+  min-height: max(3.2rem, 32px);
+}
+
+/* - - - Défilement derrière une modale : bloqué, sans saut de mise en page - - - */
+
+:root body:has(#pop-up, #bottom-sheet) main.content {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+/* - - - Menus, info-bulles, notifications - - - */
+
+:root .drop-down-menu fieldset.options-container {
+  max-height: min(35rem, 50dvh);
+}
+
+:root .tooltip-content {
+  z-index: var(--z-tooltip);
+  max-width: min(25rem, calc(100vw - 2 * var(--space-2-5)));
+}
+
+:root #notifications-container {
+  z-index: var(--z-toast);
+  width: min(35rem, calc(100vw - 2 * var(--space-5)));
+  margin: var(--space-5);
+}
+
+/* - - - Mobile : popups en bottom sheet - - - */
+
+@media only screen and (max-width: 767.98px) {
+  :root #pop-up-background,
+  :root #pop-up.panel-modal #pop-up-background {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - max(var(--space-6), env(safe-area-inset-top)));
+    transform: none;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    padding-bottom: max(var(--space-6), env(safe-area-inset-bottom));
+    animation: panel-sheet-in 0.3s var(--timing-function-spring-effect);
+  }
+
+  :root #pop-up-background.closing,
+  :root #pop-up.panel-modal #pop-up-background.closing {
+    animation: panel-sheet-out 0.3s ease-in forwards;
+  }
+
+  :root #pop-up.panel-modal #pop-up-background {
+    padding-inline: var(--space-4);
+  }
+}
+
+@keyframes panel-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes panel-sheet-out {
+  from {
+    transform: none;
+    opacity: 1;
+  }
+  to {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}

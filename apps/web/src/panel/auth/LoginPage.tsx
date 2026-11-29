@@ -13,11 +13,11 @@ import { useSession } from '../../session';
 import {
   GoogleLogo,
   LoadingAnimation,
-  PopUp,
   SegmentedControl,
   TextInput,
   Button,
 } from '../../edp/components';
+import { PanelModal } from '../ui';
 import VLogin from '../../vendor/edp/components/Login/Login';
 import VLoginForm from '../../vendor/edp/components/Login/LoginForm';
 import { EdLinkForm } from '../EdLinkForm';
@@ -75,7 +75,7 @@ function TotpPopUp({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   return (
-    <PopUp className="A2F-login totp-login" onClose={onClose}>
+    <PanelModal className="A2F-login totp-login" onClose={onClose}>
       <h2>Authentification à deux facteurs</h2>
       <p className="explanation">
         Saisissez le code à 6 chiffres affiché par votre application d&apos;authentification.
@@ -114,7 +114,7 @@ function TotpPopUp({
           </Button>
         </div>
       </form>
-    </PopUp>
+    </PanelModal>
   );
 }
 
