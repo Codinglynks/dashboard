@@ -133,7 +133,7 @@ const loginWith = async (page, user) => {
     await page.click('button:has-text("→ Tâche")');
     await page.waitForSelector('text=Tâche créée.', { timeout: 5000 });
     await page.goto(BASE + '/app/0/tasks');
-    await page.waitForSelector('.panel-task-title:has-text("Match de samedi")', { timeout: 8000 });
+    await page.waitForSelector('.panel-task h4:has-text("Match de samedi")', { timeout: 8000 });
   });
 
   await step('devoir → planification → événement Calendar', async () => {
@@ -141,7 +141,7 @@ const loginWith = async (page, user) => {
     await page.waitForSelector('.plan-homework-button', { timeout: 10000 });
     await page.locator('.plan-homework-button').first().click();
     await page.waitForSelector('.panel-plan-pop-up', { timeout: 8000 });
-    await page.locator('.panel-plan-pop-up .panel-chip.is-selectable').first().click();
+    await page.locator('.panel-plan-pop-up .panel-slot').first().click();
 
     await page.click('.panel-plan-pop-up button:has-text("Ajouter à l’agenda")');
     await page.waitForSelector('.panel-plan-pop-up', { state: 'detached', timeout: 8000 });
