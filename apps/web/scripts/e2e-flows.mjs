@@ -13,7 +13,7 @@
  * par un administrateur) ; émulation mobile tactile 390×844 DPR 3 (barre du bas, feuille « Plus », tirer pour
  * rafraîchir, glisser pour marquer fait puis annuler, réglage des gestes) ; signale toute requête externe.
  */
-/* global document -- le code passé à `page.evaluate` / `waitForFunction` s'exécute dans le navigateur */
+/* global document, innerWidth, getComputedStyle -- le code passé à `page.evaluate` / `waitForFunction` s'exécute dans le navigateur */
 import { createRequire } from 'node:module';
 
 // require (et non import) : Playwright peut être installé hors du dépôt (NODE_PATH), ignoré par les imports ESM.
@@ -508,7 +508,8 @@ const loginWith = async (page, user) => {
         });
         await mp.waitForTimeout(16);
       }
-      if (release) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      if (release)
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
     const checked = () => mp.locator('.upcoming-assignments input[type=checkbox]:checked').count();
 
@@ -518,7 +519,8 @@ const loginWith = async (page, user) => {
       await mp.locator('.mobile-tabbar').waitFor({ timeout: 8000 });
       if (await mp.locator('.header-container').isVisible()) throw new Error('header EDP visible');
       const labels = await mp.locator('.mobile-tab-label').allTextContents();
-      if (labels.join() !== 'Accueil,Cahier,Agenda,Mail,Plus') throw new Error(`onglets : ${labels}`);
+      if (labels.join() !== 'Accueil,Cahier,Agenda,Mail,Plus')
+        throw new Error(`onglets : ${labels}`);
     });
     await step('mobile : navigation par la barre du bas', async () => {
       await mp.tap('#tab-homeworks a');
@@ -559,7 +561,8 @@ const loginWith = async (page, user) => {
       const box = await mp.locator('#pop-up-background').boundingBox();
       await drag(200, box.y + 40, 200, box.y + 100); // trop court : reste ouverte
       await mp.waitForTimeout(500);
-      if (!(await mp.locator('#pop-up-background').count())) throw new Error('fermée par un geste court');
+      if (!(await mp.locator('#pop-up-background').count()))
+        throw new Error('fermée par un geste court');
       const box2 = await mp.locator('#pop-up-background').boundingBox();
       await drag(200, box2.y + 40, 200, box2.y + 260);
       await mp.waitForSelector('#pop-up-background', { state: 'detached', timeout: 3000 });

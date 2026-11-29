@@ -32,8 +32,10 @@ export function mobileTabs(ctx: MobileNavContext): TabSpec[] {
     { id: 'homeworks', title: 'Cahier de texte', label: 'Cahier', page: 'homeworks' },
     { id: 'agenda', title: 'Agenda', label: 'Agenda', page: 'agenda' },
   ];
-  if (ctx.edLinked) tabs.push({ id: 'mail', title: 'Messagerie', label: 'Mail', page: 'messaging' });
-  else if (ctx.googleEnabled) tabs.push({ id: 'mail', title: 'Gmail', label: 'Mail', page: 'gmail' });
+  if (ctx.edLinked)
+    tabs.push({ id: 'mail', title: 'Messagerie', label: 'Mail', page: 'messaging' });
+  else if (ctx.googleEnabled)
+    tabs.push({ id: 'mail', title: 'Gmail', label: 'Mail', page: 'gmail' });
   tabs.push({ id: 'more', title: 'Plus', label: 'Plus' });
   return tabs;
 }
@@ -43,7 +45,8 @@ export function moreEntries(ctx: MobileNavContext): MoreEntry[] {
   const entries: MoreEntry[] = [];
   if (ctx.edLinked) entries.push({ page: 'grades', title: 'Notes', icon: 'grades' });
   // Avec École Directe, l'onglet Mail est la Messagerie : Gmail passe dans « Plus ».
-  if (ctx.edLinked && ctx.googleEnabled) entries.push({ page: 'gmail', title: 'Gmail', icon: 'gmail' });
+  if (ctx.edLinked && ctx.googleEnabled)
+    entries.push({ page: 'gmail', title: 'Gmail', icon: 'gmail' });
   if (ctx.isAdmin) entries.push({ page: 'admin', title: 'Administration', icon: 'admin' });
   entries.push({ page: 'settings', title: 'Paramètres', icon: 'settings' });
   entries.push({ page: 'account', title: 'Compte', icon: 'account' });

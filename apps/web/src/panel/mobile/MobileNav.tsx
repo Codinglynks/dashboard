@@ -81,13 +81,7 @@ function entryIcon(icon: MoreEntry['icon']): ReactNode {
   }
 }
 
-export function MobileNav({
-  ctx,
-  onLogout,
-}: {
-  ctx: MobileNavContext;
-  onLogout: () => void;
-}) {
+export function MobileNav({ ctx, onLogout }: { ctx: MobileNavContext; onLogout: () => void }) {
   const mobile = useIsMobileLayout();
   const { pathname } = useLocation();
   const edp = useEdp();
