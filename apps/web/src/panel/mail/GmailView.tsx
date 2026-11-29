@@ -24,6 +24,7 @@ import {
   WindowsLayout,
 } from '../../edp/components';
 import { fmtDateTime } from '../../format';
+import { useRefreshHandler } from '../mobile/refresh';
 import {
   PanelEmpty,
   PanelError,
@@ -163,6 +164,12 @@ function ComposePopUp({ initial, onClose }: { initial: Draft; onClose: () => voi
             <span>Destinataire</span>
             <TextInput
               textType="email"
+              inputMode="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="next"
               placeholder="adresse@exemple.fr"
               value={draft.to}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('to')(e.target.value)}
@@ -174,6 +181,7 @@ function ComposePopUp({ initial, onClose }: { initial: Draft; onClose: () => voi
             <TextInput
               textType="text"
               placeholder="Objet"
+              enterKeyHint="next"
               value={draft.subject}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('subject')(e.target.value)}
               isRequired={true}
@@ -224,6 +232,10 @@ export function GmailView({
   const [search, setSearch] = useState('');
   const [compose, setCompose] = useState<Draft | null>(null);
   const sync = useAction();
+  useRefreshHandler(async () => {
+    await api.post('/api/gmail/sync');
+    await list.reload();
+  });
   const selected = location.hash.length > 1 ? decodeURIComponent(location.hash.slice(1)) : null;
 
   // Le mail ouvert est marqué comme lu dans la liste.
@@ -293,7 +305,11 @@ export function GmailView({
                         setSearch(e.target.value)
                       }
                       value={search}
-                      textType="text"
+                      textType="search"
+                      enterKeyHint="search"
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
                       placeholder="Rechercher"
                       className="inbox-search-input"
                     />

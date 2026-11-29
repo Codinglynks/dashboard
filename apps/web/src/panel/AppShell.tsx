@@ -21,6 +21,10 @@ import { PanelTaskHost } from './tasks/PanelTaskHost';
 import { useEdpShortcuts } from './shortcuts';
 import { AdminIcon, AgendaIcon, MailIcon } from './icons';
 import { effectiveHomePage } from './homePage';
+import { MobileNav } from './mobile/MobileNav';
+import { useKeyboardInset } from './mobile/keyboard';
+import { GestureLayer } from './mobile/GestureLayer';
+import { RefreshProvider } from './mobile/refresh';
 import { OnboardingGate } from './onboarding/OnboardingGate';
 import { TourProvider } from './onboarding/Tour';
 import { FullPageLoading, useAuthConfig } from './auth/LoginPage';
@@ -72,6 +76,7 @@ function ShellContent() {
   const { logout } = useSession();
   const navigate = useNavigate();
   const { user, ed, google, config } = integrations;
+  useKeyboardInset();
   const account = edp.activeAccount;
   const edEnabled = Boolean(ed?.linked);
   const googleEnabled = Boolean(google?.enabled);
@@ -178,6 +183,11 @@ function ShellContent() {
         extraNavigationButtons={extraNavigationButtons}
         accountMenuLinks={accountMenuLinks}
       />
+      <MobileNav
+        ctx={{ edLinked: edEnabled, googleEnabled, isAdmin: user.role === 'admin' }}
+        onLogout={() => void doLogout()}
+      />
+      <GestureLayer />
       {edEnabled && !edp.isLoggedIn && ed?.needsReauth && (
         <LoginBottomSheet
           explanation={
@@ -311,7 +321,9 @@ export function AppShell() {
       >
         <TourProvider>
           <OnboardingGate>
-            <ShellContent />
+            <RefreshProvider>
+              <ShellContent />
+            </RefreshProvider>
             <PanelTaskHost />
           </OnboardingGate>
         </TourProvider>

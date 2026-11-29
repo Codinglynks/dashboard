@@ -11,6 +11,7 @@ import { GmailView } from '../mail/GmailView';
 import { MailIcon } from '../icons';
 import { EdNotLinked } from './EdNotLinked';
 import { PanelNotice } from '../ui';
+import { RefreshRegistrar } from '../mobile/refresh';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Messaging = VMessaging as ComponentType<any>;
@@ -61,30 +62,33 @@ export function MessagingPage({ source }: { source: 'ecoledirecte' | 'gmail' }) 
   );
 
   return (
-    <Messaging
-      isLoggedIn={edp.isLoggedIn}
-      activeAccount={edp.activeAccount}
-      fetchMessages={edp.fetchMessages}
-      fetchMessageContent={edp.fetchMessageContent}
-      fetchMessageMarkAsUnread={edp.fetchMessageMarkAsUnread}
-      renameFolder={edp.renameFolder}
-      deleteFolder={edp.deleteFolder}
-      createFolder={edp.createFolder}
-      archiveMessage={edp.archiveMessage}
-      unarchiveMessage={edp.unarchiveMessage}
-      moveMessage={edp.moveMessage}
-      deleteMessage={edp.deleteMessage}
-      edEnabled={edLinked}
-      source={source}
-      gmailView={gmailView}
-      gmailFolderLink={
-        gmailAvailable ? (
-          <Link to="../gmail" className="folder-button">
-            <MailIcon className="folder-icon-tooltip" />
-            Gmail
-          </Link>
-        ) : null
-      }
-    />
+    <>
+      {source === 'ecoledirecte' && <RefreshRegistrar fn={() => edp.refreshApp()} />}
+      <Messaging
+        isLoggedIn={edp.isLoggedIn}
+        activeAccount={edp.activeAccount}
+        fetchMessages={edp.fetchMessages}
+        fetchMessageContent={edp.fetchMessageContent}
+        fetchMessageMarkAsUnread={edp.fetchMessageMarkAsUnread}
+        renameFolder={edp.renameFolder}
+        deleteFolder={edp.deleteFolder}
+        createFolder={edp.createFolder}
+        archiveMessage={edp.archiveMessage}
+        unarchiveMessage={edp.unarchiveMessage}
+        moveMessage={edp.moveMessage}
+        deleteMessage={edp.deleteMessage}
+        edEnabled={edLinked}
+        source={source}
+        gmailView={gmailView}
+        gmailFolderLink={
+          gmailAvailable ? (
+            <Link to="../gmail" className="folder-button">
+              <MailIcon className="folder-icon-tooltip" />
+              Gmail
+            </Link>
+          ) : null
+        }
+      />
+    </>
   );
 }

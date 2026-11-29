@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 // @ts-expect-error postcss-pxtorem n'est pas typé.
 import pxtorem from 'postcss-pxtorem';
 import { defineConfig } from 'vitest/config';
+import hoverMedia from './postcss-hover-media';
 
 // En développement, le proxy /api reproduit la Service Binding de production :
 // le navigateur ne parle qu'à une seule origine (pas de CORS).
@@ -19,6 +20,8 @@ export default defineConfig({
   css: {
     postcss: {
       plugins: [
+        // `:hover` seulement sur appareils à survol (écrans tactiles : pas d'effet collé), sans modifier vendor/edp.
+        hoverMedia(),
         pxtorem({
           rootValue: 10,
           unitPrecision: 5,

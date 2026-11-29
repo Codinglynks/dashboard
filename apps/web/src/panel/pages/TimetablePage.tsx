@@ -15,6 +15,7 @@ import VTimetable from '../../vendor/edp/components/app/Timetable/Timetable';
 import { fmtDateTime, fmtTime } from '../../format';
 import { useIntegrations } from '../AppShell';
 import { useAction } from '../ui';
+import { useRefreshHandler } from '../mobile/refresh';
 import { SuggestionsPopUp } from '../tasks/SuggestionsPopUp';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -98,6 +99,10 @@ export function TimetablePage() {
       setWeekError(err instanceof Error ? err.message : 'Agenda indisponible');
     }
   }, []);
+
+  useRefreshHandler(async () => {
+    if (weekStart) await loadWeek(weekStart);
+  });
 
   const onPeriodChange = useCallback(
     (start: Date) => {
