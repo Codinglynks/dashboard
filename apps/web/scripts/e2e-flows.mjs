@@ -13,7 +13,7 @@
  * par un administrateur) ; émulation mobile tactile 390×844 DPR 3 (barre du bas, feuille « Plus », tirer pour
  * rafraîchir, glisser pour marquer fait puis annuler, réglage des gestes) ; signale toute requête externe.
  */
-/* global document, innerWidth, getComputedStyle -- le code passé à `page.evaluate` / `waitForFunction` s'exécute dans le navigateur */
+/* global document, innerWidth, innerHeight, getComputedStyle -- le code passé à `page.evaluate` / `waitForFunction` s'exécute dans le navigateur */
 import { createRequire } from 'node:module';
 
 // require (et non import) : Playwright peut être installé hors du dépôt (NODE_PATH), ignoré par les imports ESM.
@@ -612,6 +612,29 @@ const loginWith = async (page, user) => {
       if ((await checked()) !== before + 1) throw new Error('la case ne répond plus');
     });
     await mctx.close();
+
+    await step('tablette tactile 768×1024 : la barre d’EDP garde ses icônes visibles', async () => {
+      const tctx = await browser.newContext({
+        viewport: { width: 768, height: 1024 },
+        hasTouch: true,
+        isMobile: true,
+        colorScheme: 'dark',
+      });
+      const tp = await tctx.newPage();
+      await loginWith(tp, 'demo');
+      await tp.waitForURL(/\/app\/0\/dashboard/, { timeout: 8000 });
+      await tp.locator('.header-button svg').first().waitFor();
+      const r = await tp.evaluate(() => {
+        const b = document.querySelector('.header-button svg').getBoundingClientRect();
+        return {
+          bottom: b.bottom,
+          h: innerHeight,
+          tab: !!document.querySelector('.mobile-tabbar'),
+        };
+      });
+      if (r.bottom > r.h || r.tab) throw new Error(JSON.stringify(r));
+      await tctx.close();
+    });
   }
 
   await ctx.close();
