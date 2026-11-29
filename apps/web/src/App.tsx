@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { AdminOnly, AppShell } from './panel/AppShell';
+import { AdminOnly, AppShell, HomeRedirect } from './panel/AppShell';
 import { InvitePage, SetupPage } from './panel/auth/AccountForms';
 import { LoginPage } from './panel/auth/LoginPage';
 import { DashboardPage } from './panel/pages/DashboardPage';
@@ -25,7 +25,7 @@ export function App() {
       <Route path="/" element={<Navigate to="/app" replace />} />
       <Route path="/app" element={<AppShell />} />
       <Route path="/app/:userId" element={<AppShell />}>
-        <Route index element={<Navigate to="dashboard" replace />} />
+        <Route index element={<HomeRedirect />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="grades" element={<GradesPage />} />
         <Route path="homeworks" element={<HomeworksPage />} />

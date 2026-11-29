@@ -8,6 +8,8 @@ interface SessionState {
   user: SessionUser | null;
   refresh: () => Promise<void>;
   logout: () => Promise<void>;
+  /** Met à jour l'utilisateur de la session sans la recharger (état de l'assistant, page d'accueil). */
+  updateUser: (patch: Partial<SessionUser>) => void;
 }
 
 const Ctx = createContext<SessionState | null>(null);
@@ -28,6 +30,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const updateUser = useCallback((patch: Partial<SessionUser>) => {
+    setUser((current) => (current ? { ...current, ...patch } : current));
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await api.post('/api/auth/logout');
@@ -42,8 +48,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const value = useMemo(
-    () => ({ loading, user, refresh, logout }),
-    [loading, user, refresh, logout],
+    () => ({ loading, user, refresh, logout, updateUser }),
+    [loading, user, refresh, logout, updateUser],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

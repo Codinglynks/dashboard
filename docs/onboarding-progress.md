@@ -63,6 +63,16 @@ faite. Les étapes sans objet sont retirées (ED sans serveur, Google non config
   devient `AccountUser` (sans les champs de session). 17 tests (`onboarding.test.ts`, `migrations.test.ts`),
   api 181 / 181.
 
+- **3. Web (plomberie)** : `session.tsx` gagne `updateUser(patch)`. Densité : `edp/density.ts` (compact 0.9, normal 1,
+  large 1.12), clé `displayDensity` dans `SETTING_DEFAULTS` / `SETTING_META`, `applyDocumentSettings` pose
+  `--ui-density` (retirée en normal). Page d'accueil : `panel/homePage.ts` (libellés, `effectiveHomePage`),
+  `HomeRedirect` à l'index de `/app/:userId`, redirection d'`AppShell` (`/app`, `/app/N`) vers la page choisie, avec
+  repli sur le tableau de bord. `useOnboardingActions` (mise à jour optimiste avec `reduceOnboarding`, retour arrière
+  sur erreur). Section « Présentation et préférences » des Paramètres (`PresentationSection`, ancre `#presentation`) :
+  densité, page d'accueil, « Revoir la présentation » (le bouton du tour viendra avec le tour). Administration : pastille
+  d'état et bouton « Réinitialiser la présentation » (confirmation, comptes actifs autres que le sien). L'invitation
+  redirige vers `/app`. 5 tests (`onboarding-preferences.test.ts`), web 56 / 56.
+
 ## Migration à appliquer (non appliquée en production)
 
 `apps/api/migrations/0005_onboarding.sql` : ajoute six colonnes à `users`, aucune donnée n'est modifiée ni supprimée,
@@ -79,5 +89,5 @@ uniquement `idle`. Déployer l'API après la migration (l'ancien code ignore les
 
 ## Prochaine action
 
-Sous-étape 3 : web : session (`user.onboarding`, `homePage`), densité (`displayDensity`), page d'accueil,
-section « Présentation » des Paramètres, bouton et pastille dans Administration.
+Sous-étape 4 : l'assistant (porte dans `AppShell`, cadre `.login-box`, étapes 1 à 5 et 7, reprise, détection
+automatique, accessibilité du focus et `aria-live`), puis export de `TotpPanel`.
