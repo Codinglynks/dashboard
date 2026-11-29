@@ -206,3 +206,16 @@ a .delete-grade-button:hover path {
     fill: red;
     opacity: 1;
 }
+/* Panel : pastilles de compétences (SkillDots.jsx). Même forme que les notes colorées (rayon 0.5em). */
+.skill-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+}
+
+.skill-dot {
+    display: inline-block;
+    width: 1.6em;
+    height: 1.6em;
+    border-radius: 0.5em;
+}

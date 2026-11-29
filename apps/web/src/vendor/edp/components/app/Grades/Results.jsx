@@ -13,6 +13,7 @@ import {
 import InfoButton from "../../generic/Informative/InfoButton";
 import Tabs from "../../generic/UserInputs/Tabs";
 import Grade from "./Grade";
+import SkillDots from "./SkillDots"; // Panel :
 import GradeScaleToggle from "./GradeScaleToggle";
 import DropDownMenu from "../../generic/UserInputs/DropDownMenu";
 import Charts from "./Charts";
@@ -101,8 +102,14 @@ export default function Results({ activeAccount, sortedGrades, selectedPeriod, s
                                             <td>En attente</td>
                                         </tr>
                                         <tr>
-                                            <th>Comp</th>
-                                            <td>Compétences</td>
+                                            {/* Panel : légende des pastilles de compétences (écart volontaire, voir SkillDots.jsx) */}
+                                            <th>
+                                                <SkillDots
+                                                    theme={actualDisplayTheme}
+                                                    skills={["Non atteint", "Partiellement atteint", "Atteint", "Dépassé"].map((value) => ({ id: value, name: value, value }))}
+                                                />
+                                            </th>
+                                            <td>Compétences : une pastille par compétence, couleur du niveau</td>
                                         </tr>
                                     </tbody>
                                 </table>
