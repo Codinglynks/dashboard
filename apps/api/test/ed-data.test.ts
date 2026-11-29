@@ -155,9 +155,13 @@ describe('lecture des données', () => {
 });
 
 describe('actions', () => {
-  it('devoir fait : met à jour École Directe et la tâche importée', async () => {
+  it('devoir fait : met à jour École Directe et la tâche dérivée', async () => {
     const admin = await linked();
-    expect((await admin.post('/api/ecoledirecte/sync')).status).toBe(200);
+    const derived = await admin.post('/api/ecoledirecte/homework/111/task', {
+      date: '2099-12-01',
+      subject: 'MATHEMATIQUES',
+    });
+    expect(derived.status).toBe(200);
     const res = await admin.put('/api/ecoledirecte/homework/done', { done: [111], notDone: [] });
     expect(res.status).toBe(200);
     const put = edCalls().find((c) => c.url.searchParams.get('verbe') === 'put');

@@ -1,33 +1,50 @@
 /**
- * Création / modification d'une tâche du panel dans une fenêtre PopUp d'EDP : titre, description, durée
- * estimée, priorité et échéance.
+ * Création / modification d'une tâche du panel dans une fenêtre PopUp d'EDP (variante large) : titre,
+ * description, durée estimée, priorité et échéance. Une tâche peut être liée à un devoir École Directe
+ * (« Réviser pour ce contrôle ») : elle s'affiche alors dans le Cahier de textes juste après ce devoir.
  */
 import { useState } from 'react';
 import type { Priority, Task } from '@panel/shared';
-import { api } from '../../api';
 import { Button, DropDownMenu, TextInput } from '../../edp/components';
-import { dateInputFromDue, dueFromDateInput, PRIORITY_LABEL } from '../../format';
+import type { LinkedHomework } from '../../edp/EdpProvider';
+import { taskData } from '../../edp/tasks';
+import { dateInputFromDue, dueFromDateInput, fmtDayLong, PRIORITY_LABEL } from '../../format';
 import { PanelDateInput, PanelModal, PanelTextArea, useAction } from '../ui';
 
 const PRIORITIES: Priority[] = ['low', 'normal', 'high', 'urgent'];
 
 interface Props {
   task?: Task | null;
+  /** Création d'une tâche liée à ce devoir. */
+  linkedTo?: LinkedHomework;
+  /** Échéance proposée à la création (jour sélectionné dans le cahier de texte). */
+  defaultDate?: string;
   tz: string;
   onClose: () => void;
   onSaved: (task: Task) => void;
+  /** Suppression (tâche existante, hors tâche dérivée d'un devoir). */
+  onDelete?: (task: Task) => void;
 }
 
-export function TaskEditor({ task, tz, onClose, onSaved }: Props) {
-  const [title, setTitle] = useState(task?.title ?? '');
+export function TaskEditor({ task, linkedTo, defaultDate, tz, onClose, onSaved, onDelete }: Props) {
+  const [title, setTitle] = useState(
+    task?.title ?? (linkedTo?.isInterrogation ? `Réviser : ${linkedTo.subject}` : ''),
+  );
   const [description, setDescription] = useState(task?.description ?? '');
   const [minutes, setMinutes] = useState(
     task?.estimatedMinutes ? String(task.estimatedMinutes) : '',
   );
   const [priority, setPriority] = useState<Priority>(task?.priority ?? 'normal');
-  const [due, setDue] = useState(dateInputFromDue(task?.dueAt ?? null, tz));
+  const [due, setDue] = useState(
+    task ? dateInputFromDue(task.dueAt, tz) : (linkedTo?.date ?? defaultDate ?? ''),
+  );
   const action = useAction();
   const imported = task && task.source === 'ecoledirecte';
+  const linked = linkedTo
+    ? { subject: linkedTo.subject, date: linkedTo.date }
+    : task?.linkedRef && task.linkedSubject && task.linkedDate
+      ? { subject: task.linkedSubject, date: task.linkedDate }
+      : null;
 
   const save = async () => {
     const estimated = minutes.trim() ? Number.parseInt(minutes, 10) : null;
@@ -42,10 +59,17 @@ export function TaskEditor({ task, tz, onClose, onSaved }: Props) {
         };
     const res = await action.run(() =>
       task
-        ? api.patch<{ task: Task }>(`/api/tasks/${task.id}`, body)
-        : api.post<{ task: Task }>('/api/tasks', body),
+        ? taskData.update(task.id, body)
+        : taskData.create({
+            ...(body as { title: string }),
+            ...(linkedTo && {
+              linkedRef: linkedTo.ref,
+              linkedDate: linkedTo.date,
+              linkedSubject: linkedTo.subject,
+            }),
+          }),
     );
-    if (res) onSaved(res.task);
+    if (res) onSaved(res);
   };
 
   return (
@@ -111,6 +135,12 @@ export function TaskEditor({ task, tz, onClose, onSaved }: Props) {
             </label>
           )}
         </div>
+        {linked && (
+          <p className="panel-muted">
+            Liée au devoir de {linked.subject} du {fmtDayLong(linked.date)} : elle s’affiche avec
+            lui dans le cahier de texte.
+          </p>
+        )}
         {imported && (
           <p className="panel-muted">
             Devoir importé d’École Directe : le titre, le contenu et l’échéance suivent le cahier de
@@ -119,6 +149,11 @@ export function TaskEditor({ task, tz, onClose, onSaved }: Props) {
         )}
         {action.error && <p className="panel-form-error">{action.error}</p>}
         <div className="panel-pop-up-buttons">
+          {task && !imported && onDelete && (
+            <Button className="panel-danger-button" onClick={() => onDelete(task)}>
+              Supprimer
+            </Button>
+          )}
           <Button onClick={onClose}>Annuler</Button>
           <Button
             buttonType="submit"

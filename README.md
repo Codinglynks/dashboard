@@ -1,6 +1,6 @@
 # Panel — tableau de bord perso (tâches, Google Calendar, Gmail, École Directe)
 
-Panel regroupe au même endroit : vos **tâches** (manuelles, importées d'École Directe ou créées depuis un mail),
+Panel regroupe au même endroit : vos **tâches** (manuelles ou créées depuis un mail, affichées dans le cahier de texte),
 votre **agenda Google**, vos **mails Gmail** et vos **devoirs / notes École Directe**, avec le calcul de vos
 **créneaux libres** et la proposition de planification des tâches. Multi-utilisateur, sur invitation uniquement.
 
@@ -237,15 +237,15 @@ licence MIT) : mise en page en fenêtres, header et navigation, animations, thè
 mobile. L'application reste **Panel** (nom, logo et textes propres). Le plan détaillé est dans
 [`docs/edp-refonte.md`](docs/edp-refonte.md).
 
-| Route                                         | Contenu                                                                                |
-| --------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `/login`, `/invite/:token`, `/setup`          | Connexion (compte Panel + TOTP, École Directe + QCM, Google), invitation, installation |
-| `/app/:userId/dashboard`                      | Accueil d'EDP + agenda du jour, créneaux libres, tâches prioritaires, mails non lus    |
-| `/app/:userId/grades`                         | Notes d'EDP (périodes réelles, simulation, graphiques, points forts, série)            |
-| `/app/:userId/homeworks`, `/tasks`            | Cahier de texte d'EDP fusionné avec les tâches et leur planification                   |
-| `/app/:userId/agenda`                         | Agenda : emploi du temps d'EDP (couche Cours) + Google Calendar, créneaux, tâches      |
-| `/app/:userId/messaging`, `/gmail`            | Messagerie École Directe d'EDP + dossier Gmail                                         |
-| `/app/:userId/settings`, `/account`, `/admin` | Réglages, compte (méthodes de connexion, licence), administration                      |
+| Route                                          | Contenu                                                                                |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `/login`, `/invite/:token`, `/setup`           | Connexion (compte Panel + TOTP, École Directe + QCM, Google), invitation, installation |
+| `/app/:userId/dashboard`                       | Accueil d'EDP + agenda du jour, créneaux libres, tâches prioritaires, mails non lus    |
+| `/app/:userId/grades`                          | Notes d'EDP (périodes réelles, simulation, graphiques, points forts, série)            |
+| `/app/:userId/homeworks` (`/tasks` y redirige) | Cahier de texte d'EDP : devoirs et tâches mélangés, création, planification            |
+| `/app/:userId/agenda`                          | Agenda : emploi du temps d'EDP (couche Cours) + Google Calendar, créneaux, tâches      |
+| `/app/:userId/messaging`, `/gmail`             | Messagerie École Directe d'EDP + dossier Gmail                                         |
+| `/app/:userId/settings`, `/account`, `/admin`  | Réglages, compte (méthodes de connexion, licence), administration                      |
 
 `:userId` est l'index de l'élève (comptes parents : sélecteur de compte d'EDP, enregistré par `PUT /api/ecoledirecte/student`).
 L'ancien `/app/:userId/timetable` (« Emploi du temps » d'EDP, retiré du header) redirige vers `/app/:userId/agenda`.

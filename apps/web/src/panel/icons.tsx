@@ -22,38 +22,6 @@ function Svg({ alt, children, ...props }: IconProps) {
   );
 }
 
-export function TasksIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <rect
-        x="14"
-        y="12"
-        width="72"
-        height="78"
-        rx="12"
-        className="stroke-text-main"
-        strokeWidth="6"
-      />
-      <path
-        d="M27 35 L33 41 L44 29"
-        className="stroke-text-main"
-        strokeWidth="6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path d="M53 35 H73" className="stroke-text-main" strokeWidth="6" strokeLinecap="round" />
-      <path
-        d="M27 62 L33 68 L44 56"
-        className="stroke-text-main"
-        strokeWidth="6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path d="M53 62 H73" className="stroke-text-main" strokeWidth="6" strokeLinecap="round" />
-    </Svg>
-  );
-}
-
 export function AgendaIcon(props: IconProps) {
   return (
     <Svg {...props}>

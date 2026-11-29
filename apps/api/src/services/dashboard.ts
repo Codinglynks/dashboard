@@ -77,10 +77,6 @@ export async function buildToday(env: Bindings, userId: string): Promise<TodayVi
         (t.due_at !== null && Date.parse(t.due_at) < horizon),
     )
     .slice(0, 8);
-  const homework = open
-    .filter((t) => t.source === 'ecoledirecte')
-    .sort((a, b) => (a.due_at ?? '9').localeCompare(b.due_at ?? '9'))
-    .slice(0, 8);
 
   return {
     date,
@@ -95,7 +91,6 @@ export async function buildToday(env: Bindings, userId: string): Promise<TodayVi
     events,
     freeSlots,
     tasks: priority.map(toTask),
-    homework: homework.map(toTask),
     mails,
     grades: ed.linked ? await listGrades(env.DB, userId, 5) : [],
   };

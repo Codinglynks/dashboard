@@ -76,6 +76,8 @@ export default function Task({ day, task, userHomeworks, ...props }) {
                     </h4>
                     {task.addDate && <span className="add-date">Donné le {(new Date(task.addDate)).toLocaleDateString("fr-FR")}</span>}
                     {task.isInterrogation && <span className="interrogation-alert">évaluation</span>}
+                    {/* Panel : badge de priorité d'une tâche du panel (src/edp/tasks-adapter.ts). */}
+                    {task.panelBadge && <span className={`interrogation-alert ${task.panelBadgeClass ?? ""}`}>{task.panelBadge}</span>}
                 </div>
             </div>
             : <ContentLoader

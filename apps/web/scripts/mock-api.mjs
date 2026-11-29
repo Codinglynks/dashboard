@@ -549,24 +549,41 @@ let tasks = [
     createdAt: nowIso(),
     updatedAt: nowIso(),
   },
-  ...homework.map((h) => ({
-    id: `ed-${h.id}`,
-    title: `${hwSubject(h.code).name} — devoir pour le ${hwDate(h).split('-').reverse().slice(0, 2).join('/')}`,
-    description: h.text.replace(/<[^>]+>/g, ''),
-    estimatedMinutes: null,
-    priority: h.day <= 1 ? 'high' : 'normal',
-    dueAt: at(schoolDay(h.day), 23, 59).toISOString(),
-    status: h.done ? 'done' : 'todo',
-    source: 'ecoledirecte',
+  // Tâche liée à un contrôle École Directe : affichée dans le cahier de texte juste après ce devoir.
+  {
+    id: 't5',
+    title: 'Réviser le contrôle de physique',
+    description: 'Refaire les exercices 12 à 15 et relire la fiche de cours.',
+    estimatedMinutes: 60,
+    priority: 'high',
+    dueAt: at(schoolDay(1), 20).toISOString(),
+    status: 'todo',
+    source: 'manual',
     sourceUrl: null,
     scheduledStart: null,
     scheduledEnd: null,
     calendarEventId: null,
     createdAt: nowIso(),
     updatedAt: nowIso(),
-    sourceRef: `1201:${h.id}`,
-  })),
+    linkedRef: '1201:9103',
+    linkedDate: hwDate(homework.find((h) => h.id === 9103)),
+    linkedSubject: 'PHYSIQUE-CHIMIE',
+  },
 ];
+
+/** Forme complète d'une tâche (champs ajoutés avec les tâches liées et la date de réalisation). */
+const TASK_DEFAULTS = {
+  sourceRef: null,
+  completedAt: null,
+  linkedRef: null,
+  linkedDate: null,
+  linkedSubject: null,
+};
+tasks = tasks.map((t) => ({
+  ...TASK_DEFAULTS,
+  ...t,
+  completedAt: t.status === 'done' ? nowIso() : null,
+}));
 
 function calendarEvents(from, to) {
   const out = [];
@@ -1021,6 +1038,7 @@ route(
 route(
   'POST',
   '/api/ecoledirecte/sync',
+  // Les devoirs ne sont plus copiés en tâches : seules les notes sont enregistrées.
   needUser(() => ({ ok: true, homework: homework.length, grades: 17 })),
 );
 const edGuard = (handler) =>
@@ -1087,6 +1105,41 @@ route(
   'GET',
   /^\/api\/ecoledirecte\/homework\/(\d{4}-\d{2}-\d{2})$/,
   edGuard(({ match }) => homeworkDay(match[1])),
+);
+// Tâche dérivée d'un devoir (créée à la demande pour le planifier), même tâche à chaque appel.
+route(
+  'POST',
+  /^\/api\/ecoledirecte\/homework\/(\d+)\/task$/,
+  needUser(({ match, body, res }) => {
+    if (!edState.linked) return err(res, 404, 'ed_not_linked', 'École Directe non rattaché');
+    const sourceRef = `${edState.selectedStudentId}:${match[1]}`;
+    const title = `${body.subject} — devoir pour le ${body.date.split('-').reverse().slice(0, 2).join('/')}`;
+    const dueAt = at(new Date(`${body.date}T00:00:00`), 23, 59).toISOString();
+    let t = tasks.find((x) => x.source === 'ecoledirecte' && x.sourceRef === sourceRef);
+    if (t) Object.assign(t, { title, dueAt, updatedAt: nowIso() });
+    else {
+      t = {
+        ...TASK_DEFAULTS,
+        id: randomUUID(),
+        title,
+        description: null,
+        estimatedMinutes: null,
+        priority: 'normal',
+        dueAt,
+        status: 'todo',
+        source: 'ecoledirecte',
+        sourceRef,
+        sourceUrl: null,
+        scheduledStart: null,
+        scheduledEnd: null,
+        calendarEventId: null,
+        createdAt: nowIso(),
+        updatedAt: nowIso(),
+      };
+      tasks.unshift(t);
+    }
+    return { task: t };
+  }),
 );
 route(
   'PUT',
@@ -1277,7 +1330,7 @@ route(
     return {
       tasks: tasks
         .filter((t) => !status || t.status === status)
-        .map((t) => ({ sourceRef: null, ...t })),
+        .map((t) => ({ ...TASK_DEFAULTS, ...t })),
     };
   }),
 );
@@ -1299,8 +1352,11 @@ route(
       calendarEventId: null,
       createdAt: nowIso(),
       updatedAt: nowIso(),
+      ...TASK_DEFAULTS,
       ...body,
     };
+    if (t.status === 'done') t.completedAt = nowIso();
+    if (!t.linkedRef) Object.assign(t, { linkedRef: null, linkedDate: null, linkedSubject: null });
     tasks.unshift(t);
     return { task: t };
   }),
@@ -1319,7 +1375,10 @@ route(
   needUser(({ match, body, res }) => {
     const t = tasks.find((x) => x.id === match[1]);
     if (!t) return err(res, 404, 'not_found', 'Introuvable');
+    if (body.status && body.status !== t.status)
+      t.completedAt = body.status === 'done' ? nowIso() : null;
     Object.assign(t, body, { updatedAt: nowIso() });
+    if (!t.linkedRef) Object.assign(t, { linkedDate: null, linkedSubject: null });
     return { task: t };
   }),
 );
@@ -1442,7 +1501,6 @@ route(
             ['urgent', 'high', 'normal', 'low'].indexOf(a.priority) -
             ['urgent', 'high', 'normal', 'low'].indexOf(b.priority),
         ),
-      homework: open.filter((t) => t.source === 'ecoledirecte'),
       mails: GOOGLE
         ? {
             ok: true,
@@ -1515,6 +1573,7 @@ route(
   gmailGuard(({ match, body }) => {
     const m = mails.find((x) => x.id === match[1]);
     const t = {
+      ...TASK_DEFAULTS,
       id: randomUUID(),
       title: body.title ?? m?.subject ?? 'Mail',
       description: m?.text ?? null,

@@ -26,7 +26,9 @@ import {
   pickEdSchoolLife,
   pickEdTimeline,
   pickKeys,
+  derivedTaskSchema,
   edLoginSchema,
+  homeworkRef,
   edMfaSchema,
   edStudentSchema,
   edTimetableQuerySchema,
@@ -78,6 +80,8 @@ import {
   unauthorized,
 } from '../lib/http';
 import { getSettings } from '../db/settings';
+import { toTask, upsertDerivedTask } from '../db/tasks';
+import { zonedToUtcMs } from '../lib/time';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
 import { enforceRateLimit, POLICIES, resetRateLimit } from '../lib/ratelimit';
@@ -555,7 +559,31 @@ edRoutes.get('/homework/:date', async (c) => {
   );
 });
 
-/** Marque des devoirs comme faits / à faire, sur École Directe et dans les tâches importées. */
+/**
+ * Tâche dérivée d'un devoir (créée à la demande, pour le planifier dans Google Calendar) : renvoie la
+ * même tâche à chaque appel. Aucun appel à École Directe : seul l'élève choisi est lu.
+ */
+edRoutes.post('/homework/:id/task', async (c) => {
+  const id = Number.parseInt(c.req.param('id'), 10);
+  if (!Number.isSafeInteger(id) || id <= 0) throw badRequest('Devoir invalide', 'invalid_homework');
+  const body = await parseJson(c, derivedTaskSchema);
+  const a = auth(c);
+  const identity = await getIdentity(c.env.DB, a.userId, 'ecoledirecte');
+  if (!identity) throw notFound('École Directe non rattaché', 'ed_not_linked');
+  const data = await readEdData(c.env, identity);
+  if (!data.selectedStudentId) throw new HttpError(409, 'student_required', 'Choisissez un élève');
+  const settings = await getSettings(c.env.DB, a.userId);
+  const dueMs = zonedToUtcMs(body.date, '23:59', settings.timezone);
+  const row = await upsertDerivedTask(c.env.DB, a.userId, {
+    sourceRef: homeworkRef(data.selectedStudentId, id),
+    title: `${body.subject} — devoir pour le ${body.date.split('-').reverse().slice(0, 2).join('/')}`,
+    dueAt: new Date(dueMs).toISOString(),
+    done: false,
+  });
+  return c.json({ task: toTask(row) });
+});
+
+/** Marque des devoirs comme faits / à faire, sur École Directe et dans les tâches dérivées. */
 edRoutes.put('/homework/done', async (c) => {
   const { done, notDone } = await parseJson(c, edHomeworkDoneSchema);
   const studentId = await withEd(c, async (s) => {

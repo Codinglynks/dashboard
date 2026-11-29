@@ -6,7 +6,7 @@
  * Ce module est le seul à connaître ces endpoints ; il renvoie aux composants d'EDP les objets au format
  * de l'API École Directe qu'ils attendent (même logique que adapter.ts pour les notes).
  */
-import type { EdGradeInfo, EdStatus } from '@panel/shared';
+import type { DerivedTaskInput, EdGradeInfo, EdStatus, Task } from '@panel/shared';
 import { api, ApiError } from '../api';
 import { enrichTimetableWithHomework } from '../vendor/edp/sorters';
 
@@ -70,6 +70,9 @@ export const edData = {
     ),
   setHomeworkDone: (done: number[], notDone: number[]) =>
     api.put<{ ok: true }>(`${ED}/homework/done`, { done, notDone }),
+  /** Tâche dérivée d'un devoir (créée au besoin), pour le planifier dans Google Calendar. */
+  derivedTask: async (homeworkId: number, body: DerivedTaskInput) =>
+    (await api.post<{ task: Task }>(`${ED}/homework/${homeworkId}/task`, body)).task,
 
   courses: async (start: Date, end: Date) =>
     (
