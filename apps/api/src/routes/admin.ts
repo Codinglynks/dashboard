@@ -1,8 +1,11 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import {
+  IDLE_ONBOARDING,
   inviteSchema,
+  ONBOARDING_STATUSES,
   logQuerySchema,
+  reduceOnboarding,
   roleChangeSchema,
   type AdminInvitation,
   type AdminUser,
@@ -13,6 +16,7 @@ import {
   type Role,
   type SyncStatusDto,
 } from '@panel/shared';
+import { saveOnboarding } from '../db/onboarding';
 import { getUser, listIdentities } from '../db/users';
 import { conflict, getIp, nowIso, notFound, parseJson, validate } from '../lib/http';
 import { requireAdmin, auth } from '../lib/middleware';
@@ -63,8 +67,15 @@ async function activeAdminCount(db: D1Database, excludingUserId?: string): Promi
 
 adminRoutes.get('/users', async (c) => {
   const users = await c.env.DB.prepare(
-    'SELECT id, display_name, role, active, created_at FROM users ORDER BY created_at',
-  ).all<{ id: string; display_name: string; role: Role; active: number; created_at: string }>();
+    'SELECT id, display_name, role, active, created_at, onboarding_status FROM users ORDER BY created_at',
+  ).all<{
+    id: string;
+    display_name: string;
+    role: Role;
+    active: number;
+    created_at: string;
+    onboarding_status: string;
+  }>();
   // Colonnes d'identité NON sensibles uniquement (jamais data_enc).
   const identities = await c.env.DB.prepare(
     'SELECT id, user_id, provider, label, created_at FROM identities ORDER BY created_at',
@@ -81,6 +92,7 @@ adminRoutes.get('/users', async (c) => {
     role: u.role,
     active: u.active === 1,
     createdAt: u.created_at,
+    onboardingStatus: ONBOARDING_STATUSES.find((s) => s === u.onboarding_status) ?? 'idle',
     identities: identities.results
       .filter((i) => i.user_id === u.id)
       .map((i) => ({ id: i.id, provider: i.provider, label: i.label, createdAt: i.created_at })),
@@ -153,6 +165,23 @@ adminRoutes.post('/users/:id/reset-password', async (c) => {
     url: `${appOrigin(c)}/invite/${inv.token}`,
     expiresAt: new Date(inv.expiresAtTs * 1000).toISOString(),
   } satisfies LinkResponse);
+});
+
+/**
+ * Relance l'assistant de première connexion d'un compte : il s'affichera à sa prochaine visite (la session relit
+ * `users` à chaque requête, elle n'est pas fermée). La page d'accueil choisie est conservée.
+ */
+adminRoutes.post('/users/:id/onboarding/reset', async (c) => {
+  const user = await targetUser(c);
+  if (user.active !== 1) throw conflict('Ce compte est désactivé', 'user_inactive');
+  const now = nowIso();
+  await saveOnboarding(
+    c.env.DB,
+    user.id,
+    reduceOnboarding(IDLE_ONBOARDING, { type: 'restart' }, now),
+  );
+  await audit(c, 'onboarding_reset', user.id);
+  return c.json({ ok: true });
 });
 
 adminRoutes.delete('/users/:id/identities/:identityId', async (c) => {

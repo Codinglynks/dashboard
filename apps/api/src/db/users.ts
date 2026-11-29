@@ -60,6 +60,7 @@ export async function listIdentities(db: D1Database, userId: string): Promise<Id
   return res.results;
 }
 
+/** Un compte tout juste créé (invitation, premier administrateur) démarre l'assistant de première connexion. */
 export function insertUserStatement(
   db: D1Database,
   u: { id: string; displayName: string; role: Role },
@@ -67,9 +68,10 @@ export function insertUserStatement(
   const now = nowIso();
   return db
     .prepare(
-      'INSERT INTO users (id, display_name, role, active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)',
+      `INSERT INTO users (id, display_name, role, active, created_at, updated_at, onboarding_status, onboarding_started_at)
+       VALUES (?, ?, ?, 1, ?, ?, 'pending', ?)`,
     )
-    .bind(u.id, u.displayName, u.role, now, now);
+    .bind(u.id, u.displayName, u.role, now, now, now);
 }
 
 export function insertIdentityStatement(

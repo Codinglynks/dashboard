@@ -157,7 +157,8 @@ export function InvitePage() {
           } else {
             await api.post('/api/auth/register', { token, ...form });
             await refresh();
-            navigate('/app/0/settings', { replace: true });
+            // L'assistant de première connexion s'ouvre de lui-même (compte neuf en cours) : on passe par /app.
+            navigate('/app', { replace: true });
           }
         })}
       >

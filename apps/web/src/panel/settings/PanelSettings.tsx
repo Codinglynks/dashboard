@@ -12,6 +12,7 @@ import { fmtDateTime, WEEKDAYS } from '../../format';
 import { useIntegrations } from '../AppShell';
 import { EdLinkForm } from '../EdLinkForm';
 import { PanelError, PanelLoading, useAction, useLoad } from '../ui';
+import { PresentationSection } from './PresentationSection';
 
 const ZONES = [
   'Europe/Paris',
@@ -547,7 +548,7 @@ function PasswordForm({ account, onDone }: { account: AccountInfo; onDone: () =>
   );
 }
 
-function TotpPanel({ account, onDone }: { account: AccountInfo; onDone: () => void }) {
+export function TotpPanel({ account, onDone }: { account: AccountInfo; onDone: () => void }) {
   const [setup, setSetup] = useState<{ secret: string; otpauthUri: string } | null>(null);
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
@@ -681,6 +682,9 @@ export function PanelSettingsSections() {
   const account = useLoad(() => api.get<AccountInfo>('/api/account'));
   return (
     <div className="panel-settings">
+      <Heading id="presentation">Présentation et préférences</Heading>
+      <PresentationSection />
+
       <Heading id="connexions">Connexions</Heading>
       <SubHeading>Google (Calendar et Gmail)</SubHeading>
       <GoogleConnections />
