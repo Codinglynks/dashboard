@@ -60,7 +60,13 @@ authRoutes.get('/session', (c) => {
     ? {
         authenticated: true,
         csrfToken,
-        user: { id: a.userId, displayName: a.displayName, role: a.role },
+        user: {
+          id: a.userId,
+          displayName: a.displayName,
+          role: a.role,
+          onboarding: a.onboarding,
+          homePage: a.homePage,
+        },
       }
     : { authenticated: false, csrfToken };
   return c.json(body);

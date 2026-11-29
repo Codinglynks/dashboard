@@ -48,6 +48,8 @@ export function useEdpShortcuts(pages: string[], onNotify?: (message: string) =>
 
     const handler = (event: KeyboardEvent) => {
       if (!event.ctrlKey || !event.altKey) return;
+      // Visite guidée en cours : les raccourcis ne naviguent pas sous les bulles.
+      if (document.body.dataset.panelTour) return;
       const key = event.key;
       const lower = key.toLowerCase();
       let handled = true;

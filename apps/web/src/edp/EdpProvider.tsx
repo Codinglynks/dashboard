@@ -44,12 +44,15 @@ import type {
   PanelTaskItem,
 } from './tasks-adapter';
 
+import { DENSITIES, densityFactor } from './density';
+
 // --- Réglages -------------------------------------------------------------------------------------
 
 /** Réglages d'EDP repris (valeurs par défaut de `defaultSettings` d'EDP, sans ceux liés au login direct). */
 export const SETTING_DEFAULTS = {
   displayTheme: 'auto',
   displayMode: 'quality',
+  displayDensity: 'normal',
   isSepiaEnabled: false,
   isHighContrastEnabled: false,
   isGrayscaleEnabled: false,
@@ -72,6 +75,7 @@ export const SETTING_DEFAULTS = {
 const SETTING_META: Record<string, { values?: unknown[]; min?: number; max?: number }> = {
   displayTheme: { values: ['light', 'auto', 'dark'] },
   displayMode: { values: ['quality', 'balanced', 'performance'] },
+  displayDensity: { values: [...DENSITIES] },
   selectedChart: { values: [0, 1, 2] },
   gradeScale: { min: 1, max: 100 },
 };
@@ -141,6 +145,9 @@ export function applyDocumentSettings(settings: Record<string, unknown>, animate
   if (settings.isGrayscaleEnabled) filters += 'grayscale(1) ';
   root.style.filter = filters;
   root.style.setProperty('--font-family', settings.lucioleFont ? 'Luciole, sans-serif' : '');
+  // Densité : multiplie `--ui-density` (tokens.css). Normal retire la propriété, la valeur du CSS (1) s'applique.
+  const density = densityFactor(settings.displayDensity);
+  root.style.setProperty('--ui-density', density === 1 ? '' : String(density));
   if (animate && settings.displayMode === 'quality') {
     root.classList.add('switching-theme');
     window.setTimeout(() => root.classList.remove('switching-theme'), 500);
@@ -519,6 +526,7 @@ export function EdpProvider({
       [
         'displayTheme',
         'displayMode',
+        'displayDensity',
         'isSepiaEnabled',
         'isHighContrastEnabled',
         'isGrayscaleEnabled',

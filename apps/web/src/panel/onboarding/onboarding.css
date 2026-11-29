@@ -1,0 +1,256 @@
+/*
+ * Assistant de première connexion : compléments à la mise en page de la page de connexion d'EDP (`#login`,
+ * `.login-box`, importés avec Login.css). Composants EDP d'abord (`--edp-*`) ; `--space-*` seulement pour la
+ * mise en page propre à l'assistant.
+ */
+
+/* Le cadre de connexion d'EDP est plafonné à 480px : l'assistant a des formulaires et des listes plus larges. */
+.panel-onboarding .login-box {
+  max-width: min(64rem, 100vw);
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--edp-pad-section);
+}
+
+.panel-onboarding .login-box h1 {
+  font-size: var(--font-size-32);
+  margin: 4.4rem 0 var(--edp-gap-s);
+  outline: none;
+}
+
+.panel-onboarding .login-box h1:focus-visible {
+  outline: 0.2rem solid rgb(var(--border-color-contrast));
+  outline-offset: 0.4rem;
+  border-radius: var(--edp-radius-card);
+}
+
+/* --- Progression --- */
+
+.panel-onboarding-progress {
+  display: flex;
+  gap: var(--edp-gap-xs);
+  list-style: none;
+  margin: 0 0 var(--edp-gap-xs);
+  padding: 0;
+}
+
+.panel-onboarding-progress li {
+  flex: 1;
+  height: 0.6rem;
+  border-radius: 0.3rem;
+  background-color: rgb(var(--background-color-3));
+}
+
+.panel-onboarding-progress li.done {
+  background-color: rgb(var(--border-color-success));
+}
+
+.panel-onboarding-progress li.partial,
+.panel-onboarding-progress li.skipped {
+  background-color: rgb(var(--border-color-1));
+}
+
+.panel-onboarding-progress li.current {
+  background-color: rgb(var(--text-color-main));
+}
+
+.panel-onboarding-count {
+  margin: 0;
+  font-size: var(--font-size-14);
+  color: rgb(var(--text-color-alt));
+}
+
+/* --- Contenu de l'étape --- */
+
+.panel-onboarding-body {
+  flex: 1;
+  text-align: left;
+  padding: var(--edp-pad-section) 0;
+  font-size: var(--font-size-16);
+}
+
+.panel-onboarding-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--edp-gap-s);
+}
+
+.panel-onboarding-step p {
+  margin: 0;
+}
+
+.panel-onboarding-points {
+  margin: 0;
+  padding-left: var(--edp-pad-section);
+  display: flex;
+  flex-direction: column;
+  gap: var(--edp-gap-xs);
+}
+
+.panel-onboarding-callout {
+  padding: var(--edp-gap-s) var(--edp-pad-card);
+  border-radius: var(--edp-radius-card);
+  border: 0.1rem solid rgb(var(--border-color-1));
+  font-size: var(--font-size-15);
+}
+
+.panel-onboarding-callout.ok {
+  background-color: rgba(var(--background-color-success), 0.3);
+  border-color: rgb(var(--border-color-success));
+}
+
+.panel-onboarding-callout.warn {
+  background-color: rgba(var(--background-color-soft-error), 0.35);
+  border-color: rgb(var(--border-color-soft-error));
+}
+
+.panel-onboarding .setting {
+  margin-bottom: 0;
+  justify-content: space-between;
+  gap: var(--edp-gap-s);
+}
+
+/* `.setting` d'EDP n'est une rangée flex que dans `#settings` : on la reprend pour les lignes de connexion. */
+.panel-onboarding .panel-connection {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  row-gap: var(--edp-gap-s);
+}
+
+.panel-onboarding .panel-connection-text {
+  flex: 1 1 20rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--edp-gap-xs);
+}
+
+.panel-onboarding .panel-ed-link-form .login-input,
+.panel-onboarding .panel-ed-link-form #submit-login {
+  margin-bottom: var(--edp-gap-s);
+}
+
+.panel-onboarding .panel-form,
+.panel-onboarding .panel-settings-form {
+  text-align: left;
+}
+
+/* Listes déroulantes d'EDP : au-dessus de la barre de navigation collée en bas du cadre. */
+.panel-onboarding .drop-down-menu {
+  position: relative;
+  z-index: 2;
+}
+
+/* `.button` d'EDP a `margin: 0 auto` : dans les rangées flex, il absorberait l'espace. */
+.panel-onboarding-nav .button,
+.panel-onboarding .setting .button {
+  margin: 0;
+}
+
+/* Formulaire École Directe (LoginForm d'EDP) : centré dans le cadre élargi. */
+.panel-onboarding .panel-ed-link-form form {
+  width: 100%;
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+/* Aperçu de la densité : une carte de tâche d'EDP, non interactive. */
+.panel-onboarding-preview {
+  pointer-events: none;
+}
+
+/* --- Récapitulatif --- */
+
+.panel-onboarding-recap {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--edp-gap-s);
+}
+
+.panel-onboarding-recap li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--edp-gap-s);
+  padding: var(--edp-gap-s) var(--edp-pad-card);
+  border: var(--edp-border-card);
+  border-radius: var(--edp-radius-card);
+}
+
+.panel-onboarding-recap-label {
+  flex: 1 1 14rem;
+  font-weight: var(--font-weight-bold);
+}
+
+/* --- Navigation de l'étape : collée en bas du cadre quand il défile (petits écrans) --- */
+
+.panel-onboarding-nav {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--edp-gap-s);
+  padding: var(--edp-gap-s) 0;
+  background-color: rgb(var(--background-color-1));
+  border-top: 0.1rem solid rgb(var(--background-color-3));
+}
+
+.panel-onboarding-nav-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--edp-gap-s);
+  margin-left: auto;
+}
+
+.panel-onboarding-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--edp-pad-section);
+  padding: var(--edp-gap-s) 0 var(--edp-pad-card);
+}
+
+.panel-onboarding-link {
+  background: none;
+  border: none;
+  padding: var(--edp-gap-xs);
+  min-height: var(--hit-target);
+  font: inherit;
+  font-size: var(--font-size-14);
+  color: rgb(var(--text-color-alt));
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.panel-onboarding-link:hover {
+  color: rgb(var(--text-color-main));
+}
+
+.panel-onboarding-link:focus-visible {
+  outline: 0.2rem solid rgb(var(--border-color-contrast));
+  border-radius: var(--edp-radius-card);
+}
+
+@media (max-width: 767.98px) {
+  .panel-onboarding-nav,
+  .panel-onboarding-nav-main {
+    flex-direction: column-reverse;
+    margin-left: 0;
+  }
+
+  .panel-onboarding-nav .button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-onboarding * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

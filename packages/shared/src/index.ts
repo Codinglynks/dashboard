@@ -6,6 +6,7 @@ export * from './ed-raw';
 export * from './tasks';
 export * from './gmail';
 export * from './admin';
+export * from './onboarding';
 export * from './time';
 
 export interface ApiErrorBody {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { providerSchema, roleSchema, type Provider, type Role } from './auth';
+import type { OnboardingStatus } from './onboarding';
 
 export const inviteSchema = z.object({
   role: roleSchema.default('user'),
@@ -35,6 +36,8 @@ export interface AdminUser {
   active: boolean;
   createdAt: string;
   identities: AdminIdentity[];
+  /** État de l'assistant de première connexion (`idle` = jamais proposé). */
+  onboardingStatus: OnboardingStatus;
 }
 
 export interface AdminInvitation {

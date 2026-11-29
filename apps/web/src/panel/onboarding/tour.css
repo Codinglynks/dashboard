@@ -1,0 +1,115 @@
+/* Visite guidée : halo autour de la cible et bulle non modale (composants EDP : `--edp-*`). */
+
+.panel-tour-dim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-tooltip);
+  background-color: rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.panel-tour-spotlight {
+  position: fixed;
+  z-index: var(--z-tooltip);
+  border-radius: var(--edp-radius-control);
+  /* L'ombre immense assombrit tout sauf la cible : le « trou » du projecteur. */
+  box-shadow:
+    0 0 0 0.3rem rgb(var(--text-color-main)),
+    0 0 0 100vmax rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.panel-tour-bubble {
+  z-index: calc(var(--z-tooltip) + 1);
+  width: max-content;
+  max-width: min(38rem, calc(100vw - 2 * var(--space-4)));
+  box-sizing: border-box;
+  padding: var(--edp-pad-section);
+  border-radius: var(--edp-radius-card);
+  background-color: rgb(var(--background-color-1));
+  color: rgb(var(--text-color-main));
+  border: var(--edp-border-control);
+  box-shadow: var(--box-shadow-window);
+  font-size: var(--font-size-16);
+  text-align: left;
+  outline: none;
+}
+
+.panel-tour-bubble:focus-visible {
+  border-color: rgb(var(--border-color-contrast));
+}
+
+.panel-tour-bubble.centered {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.panel-tour-bubble h2 {
+  margin: 0 0 var(--edp-gap-s);
+  font-size: var(--font-size-20);
+  font-weight: var(--font-weight-extra-bold);
+}
+
+.panel-tour-body p {
+  margin: 0 0 var(--edp-gap-xs);
+}
+
+.panel-tour-shortcuts {
+  list-style: none;
+  margin: var(--edp-gap-xs) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--edp-gap-xs);
+}
+
+.panel-tour-keys {
+  display: inline-flex;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.panel-tour-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--edp-gap-s);
+  margin-top: var(--edp-pad-card);
+}
+
+.panel-tour-count {
+  font-size: var(--font-size-14);
+  color: rgb(var(--text-color-alt));
+}
+
+.panel-tour-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--edp-gap-s);
+  margin-left: auto;
+}
+
+.panel-tour-buttons .button {
+  margin: 0;
+}
+
+@media (max-width: 767.98px) {
+  .panel-tour-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .panel-tour-buttons {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    margin-left: 0;
+  }
+
+  .panel-tour-count {
+    text-align: center;
+  }
+}

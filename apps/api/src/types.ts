@@ -1,10 +1,12 @@
-import type { Role } from '@panel/shared';
+import type { HomePage, OnboardingState, Role } from '@panel/shared';
 import type { Bindings } from './env';
 
 export interface AuthContext {
   userId: string;
   displayName: string;
   role: Role;
+  onboarding: OnboardingState;
+  homePage: HomePage;
   sessionId: string;
   csrfToken: string;
 }
