@@ -11,7 +11,7 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
 | 2   | Défilement : barres masquées, `overscroll-behavior`, `dvh`, scroll imbriqué                             | fait    |
 | 3   | Navigation : barre du bas (Accueil, Cahier, Agenda, Mail, Plus) + sheet « Plus », safe-area, fenêtres   | fait    |
 | 4   | Tactile : zones 44px, `:hover` sous `hover: hover`, `:active`, tap highlight, `touch-action`, sélection | fait    |
-| 5   | Champs et clavier : 16px, `inputmode`/`enterkeyhint`/`autocomplete`, VisualViewport                     | à faire |
+| 5   | Champs et clavier : 16px, `inputmode`/`enterkeyhint`/`autocomplete`, VisualViewport                     | fait    |
 | 6   | Gestes : tirer pour rafraîchir, glisser une carte, glisser pour fermer une sheet (+ réglage)            | à faire |
 | 7   | Vérification : lint, typecheck, tests, e2e mobile, captures 375/390/412/768 + 1440/1920                 | à faire |
 
@@ -69,6 +69,18 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
   (32px de large), boutons du calendrier de l'Agenda (34-39px), libellés de formulaire (non interactifs).
   Tests de la logique de navigation : `test/mobile-navigation.test.ts`.
 
+- **5. Champs et clavier** : tous les champs mesurés à 18px (EDP) ; plancher de 16px en `:where()` (spécificité
+  nulle) sous `pointer: coarse`. `inputMode` / `enterKeyHint` / `autoComplete` / `autoCapitalize` / `spellCheck` sur
+  les champs du panel : identifiant et mot de passe (connexion, comptes, Paramètres), TOTP (`one-time-code`,
+  `pattern`), destinataire (`type=email`), objet, recherche Gmail (`type=search`), durée (`numeric`), nom affiché,
+  note d'invitation, filtre d'audit. `TextInput` d'EDP ne connaît pas `type=number` (il le convertit en `text`) :
+  la durée passe par `inputMode="numeric"`. Non traités : champs de `vendor/edp` (connexion EDP, recherche de la
+  Messagerie). Clavier : `panel/mobile/keyboard.ts` (`keyboardInset` pur + `useKeyboardInset`, VisualViewport,
+  publie `--kb-inset` sur `<html>` et fait défiler le champ actif en vue) ; les bottom sheets remontent de
+  `--kb-inset`, leur hauteur suit, la rangée de boutons reste collée en bas. Correctif au passage : la variante
+  `wide` (éditeur de tâche, Planifier) gardait `max-width: 60rem` sur mobile et n'était pas pleine largeur.
+  Non vérifié en conditions réelles : Playwright n'ouvre pas de clavier virtuel ; seule la fonction pure est testée.
+
 ## Prochaine action
 
-Étape 5 : champs et clavier (16px, `inputmode`/`enterkeyhint`/`autocomplete`, VisualViewport).
+Étape 6 : gestes (tirer pour rafraîchir, glisser une carte, glisser pour fermer une sheet, réglage).

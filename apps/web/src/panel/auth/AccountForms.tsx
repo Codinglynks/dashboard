@@ -26,6 +26,16 @@ interface FieldProps {
   hint?: string;
 }
 
+/** Clavier mobile adapté : identifiant sans majuscule ni correction, touche « Suivant » / « OK » selon le champ. */
+function fieldKeyboard(type: string, autoComplete?: string) {
+  const isLogin = autoComplete === 'username' || type === 'email' || type === 'password';
+  return {
+    enterKeyHint: type === 'password' ? ('go' as const) : ('next' as const),
+    ...(isLogin ? { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } : {}),
+    ...(type === 'email' ? { inputMode: 'email' as const } : {}),
+  };
+}
+
 /** Champ texte d'EDP avec un libellé accessible (placeholder = libellé, comme le login d'EDP). */
 function Field({ label, value, onChange, type = 'text', autoComplete, icon, hint }: FieldProps) {
   return (
@@ -36,6 +46,7 @@ function Field({ label, value, onChange, type = 'text', autoComplete, icon, hint
         textType={type}
         placeholder={label}
         autoComplete={autoComplete}
+        {...fieldKeyboard(type, autoComplete)}
         value={value}
         icon={icon}
         onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}

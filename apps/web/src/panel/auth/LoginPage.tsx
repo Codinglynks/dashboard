@@ -97,6 +97,8 @@ function TotpPopUp({
           textType="text"
           inputMode="numeric"
           autoComplete="one-time-code"
+          enterKeyHint="go"
+          pattern="[0-9]*"
           placeholder="Code à 6 chiffres"
           value={code}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCode(e.target.value)}

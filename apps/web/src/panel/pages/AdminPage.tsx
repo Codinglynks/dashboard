@@ -134,6 +134,7 @@ function UsersTab() {
                 <TextInput
                   textType="text"
                   value={note}
+                  enterKeyHint="done"
                   maxLength={120}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNote(e.target.value)}
                 />
@@ -390,6 +391,10 @@ function LogsTab() {
           <TextInput
             textType="text"
             placeholder="Événement (ex. login_failed)"
+            enterKeyHint="search"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             value={filters.event}
             maxLength={64}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
