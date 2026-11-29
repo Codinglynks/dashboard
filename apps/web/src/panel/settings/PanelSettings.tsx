@@ -3,15 +3,17 @@
  * profil et sessions, règles de temps libre, connexions (Google / Gmail, École Directe), sécurité
  * (mot de passe, double authentification TOTP).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { AccountInfo, GoogleFeature, SettingsInput } from '@panel/shared';
 import { api } from '../../api';
 import { Button, CheckBox, DropDownMenu, TextInput } from '../../edp/components';
 import { fmtDateTime, WEEKDAYS } from '../../format';
+import { useSession } from '../../session';
 import { useIntegrations } from '../AppShell';
 import { EdLinkForm } from '../EdLinkForm';
 import { PanelError, PanelLoading, useAction, useLoad } from '../ui';
+import { AVATAR_ACCEPT, avatarUrl, fileToAvatarDataUrl } from './avatar';
 import { PresentationSection } from './PresentationSection';
 
 const ZONES = [
@@ -65,6 +67,89 @@ function Message({ error, ok }: { error?: string | null; ok?: string | null }) {
 
 // --- Profil et sessions -------------------------------------------------------------------------
 
+/** Photo de profil stockée par l'API ; sans photo, les initiales du nom s'affichent. */
+function ProfilePhotoForm({ account, onChange }: { account: AccountInfo; onChange: () => void }) {
+  const session = useSession();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const photo = useAction();
+  const [ok, setOk] = useState<string | null>(null);
+  const version = account.avatarVersion;
+  const initials = account.user.displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase();
+
+  const refreshAfterChange = async () => {
+    // La session porte la version de la photo : l'en-tête et la page Compte se mettent à jour avec elle.
+    await session.refresh();
+    onChange();
+  };
+
+  return (
+    <div className="setting panel-setting-form panel-profile-photo" id="panel-profile-photo">
+      {version ? (
+        <img
+          className="panel-profile-photo-preview"
+          src={avatarUrl(version)}
+          alt="Votre photo de profil"
+        />
+      ) : (
+        <span
+          className="panel-profile-photo-preview panel-profile-photo-initials"
+          aria-hidden="true"
+        >
+          {initials}
+        </span>
+      )}
+      <div className="panel-profile-photo-actions">
+        <input
+          ref={fileInput}
+          type="file"
+          accept={AVATAR_ACCEPT}
+          hidden
+          aria-label="Choisir une photo de profil"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            // Vide le champ : choisir à nouveau le même fichier déclenche bien un changement.
+            e.target.value = '';
+            if (!file) return;
+            setOk(null);
+            void photo.run(async () => {
+              const dataUrl = await fileToAvatarDataUrl(file);
+              await api.put('/api/account/avatar', { dataUrl });
+              await refreshAfterChange();
+              setOk('Photo de profil enregistrée.');
+            });
+          }}
+        />
+        <Button state={photo.busy ? 'submitting' : ''} onClick={() => fileInput.current?.click()}>
+          {version ? 'Changer la photo' : 'Ajouter une photo'}
+        </Button>
+        {version && (
+          <Button
+            state={photo.busy ? 'submitting' : ''}
+            onClick={() => {
+              if (!window.confirm('Supprimer votre photo de profil ?')) return;
+              setOk(null);
+              void photo.run(async () => {
+                await api.del('/api/account/avatar');
+                await refreshAfterChange();
+                setOk('Photo de profil supprimée.');
+              });
+            }}
+          >
+            Supprimer
+          </Button>
+        )}
+        <Message error={photo.error} ok={ok} />
+      </div>
+    </div>
+  );
+}
+
 function ProfileSection({ account, onChange }: { account: AccountInfo; onChange: () => void }) {
   const [name, setName] = useState(account.user.displayName);
   const [ok, setOk] = useState<string | null>(null);
@@ -73,6 +158,7 @@ function ProfileSection({ account, onChange }: { account: AccountInfo; onChange:
   return (
     <>
       <SubHeading>Profil et sessions</SubHeading>
+      <ProfilePhotoForm account={account} onChange={onChange} />
       <form
         className="setting panel-setting-form"
         id="panel-display-name"

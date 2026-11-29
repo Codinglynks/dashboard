@@ -629,6 +629,38 @@ label.panel-slot {
   flex: 1 1 22rem;
 }
 
+/* Photo de profil (Paramètres › Profil) : aperçu rond, initiales si pas de photo. */
+.panel-profile-photo {
+  align-items: center;
+  gap: var(--edp-gap-m, 1rem);
+}
+
+.panel-profile-photo-preview {
+  flex-shrink: 0;
+  /* Même taille que l'avatar de l'en-tête (≈ 64 px sur un écran de bureau). */
+  width: 7rem;
+  height: 7rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.panel-profile-photo-initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgb(var(--background-color-header));
+  color: rgb(255, 255, 255);
+  font-size: var(--font-size-24);
+  font-weight: 600;
+}
+
+.panel-profile-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--edp-gap-s, 0.5rem);
+}
+
 .panel-form .button,
 .panel-time-rules > .button {
   margin: 0;
