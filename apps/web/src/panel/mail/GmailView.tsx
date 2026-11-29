@@ -12,7 +12,6 @@ import type { MailDetail, MailListResponse, Task } from '@panel/shared';
 import { api, errorMessage } from '../../api';
 import {
   Button,
-  PopUp,
   ScrollShadedDiv,
   TextInput,
   Tooltip,
@@ -25,7 +24,7 @@ import {
   WindowsLayout,
 } from '../../edp/components';
 import { fmtDateTime } from '../../format';
-import { PanelEmpty, PanelError, PanelLoading, useAction, useLoad } from '../ui';
+import { PanelEmpty, PanelError, PanelLoading, PanelModal, useAction, useLoad } from '../ui';
 
 function MailReader({
   id,
@@ -135,7 +134,7 @@ function ComposePopUp({ initial, onClose }: { initial: Draft; onClose: () => voi
   const set = (k: keyof Draft) => (v: string) => setDraft((d) => ({ ...d, [k]: v }));
 
   return (
-    <PopUp className="panel-compose-pop-up" onClose={onClose}>
+    <PanelModal className="panel-compose-pop-up" onClose={onClose}>
       <h2>Nouveau mail</h2>
       {sent ? (
         <p className="panel-muted" role="status">
@@ -197,7 +196,7 @@ function ComposePopUp({ initial, onClose }: { initial: Draft; onClose: () => voi
           </div>
         </form>
       )}
-    </PopUp>
+    </PanelModal>
   );
 }
 

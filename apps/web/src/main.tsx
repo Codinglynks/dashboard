@@ -8,6 +8,8 @@ import '@fontsource-variable/inter';
 import './vendor/edp/App.css';
 // Panel : échelle de l'interface (base rem adaptée à la hauteur de fenêtre) et tokens de design.
 import './panel/tokens.css';
+// Panel : popups et éléments flottants (tailles, défilement, empilement) sur les tokens.
+import './panel/floating.css';
 import VNotifications from './vendor/edp/components/generic/PopUps/Notification';
 import { App } from './App';
 import { applyDocumentSettings, readStoredSettings } from './edp/EdpProvider';
