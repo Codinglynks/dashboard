@@ -317,7 +317,7 @@ export interface LinkedHomework {
 }
 
 export type PanelTaskAction =
-  | { kind: 'create'; linkedTo?: LinkedHomework }
+  | { kind: 'create'; linkedTo?: LinkedHomework; date?: string }
   | { kind: 'edit'; task: Task }
   | { kind: 'delete'; task: Task }
   | { kind: 'plan'; task: Task };

@@ -60,7 +60,7 @@ En cas de reprise : relire ce fichier et `git log`, puis reprendre à « Prochai
 | 3 | Migration de nettoyage des devoirs importés | fait (non appliquée en production) |
 | 4 | Adapter web (conversion, fusion, routage) + tests | fait |
 | 5 | Provider, actions, points d'extension vendor | fait |
-| 6 | Cahier de textes (bouton Nouvelle tâche, badge, CSS) | à faire |
+| 6 | Cahier de textes (bouton Nouvelle tâche, badge, CSS) | fait |
 | 7 | Navigation (Tâches retirée, redirections, raccourcis) | à faire |
 | 8 | API factice et parcours e2e | à faire |
 | 9 | Vérification visuelle et bilan | à faire |
@@ -94,7 +94,15 @@ En cas de reprise : relire ce fichier et `git log`, puis reprendre à « Prochai
   « Réviser » ou « Tâche liée » sur un devoir). `TaskEditor` gère la tâche liée et la suppression. Patchs vendor 1 et
   2 consignés dans NOTICE. `HomeworksPage` réduit à la page native.
 
+- **6. Cahier de textes** : patch 3 de `Homeworks.jsx` : la page EDP retrouve sa mise en page d'origine (contrôles et
+  calendrier, puis le cahier) ; le bouton « Nouvelle tâche » (`Button` d'EDP, compact) est placé à droite de
+  l'en-tête, comme l'InfoButton du Calendrier, et en tête du contenu sous 869px. L'échéance proposée est le jour
+  sélectionné. Sans École Directe : `isLoggedIn` faux, donc aucun appel ED, et le cahier n'affiche que les tâches
+  (vérifié avec `MOCK_ED=0`). CSS (`panel.css`, fin de fichier) : badge « prioritaire » orange (urgent = rouge
+  d'`.interrogation-alert`), pied de carte qui passe à la ligne, icônes. Vérifié à 1440 : 4 boutons sur un devoir
+  (Contenu de séance, Fichiers, Planifier, Réviser), 3 sur une tâche (Modifier, Supprimer, Planifier).
+
 ## Prochaine action
 
-Sous-étape 6 : patch `Homeworks.jsx` (colonne du panel retirée, bouton « Nouvelle tâche » dans l'en-tête du Cahier),
-cas sans École Directe, CSS du badge et du pied de carte.
+Sous-étape 7 : navigation (entrée Tâches retirée, Cahier de texte toujours présent, redirections, raccourcis,
+Accueil), `SuggestionsWindow` vers l'Agenda, suppression de `TaskWindows.tsx`, docs.

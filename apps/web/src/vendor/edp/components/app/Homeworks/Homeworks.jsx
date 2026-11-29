@@ -31,10 +31,10 @@ const supposedNoSessionContent = [
     "",
 ]
 
-// Panel : les tâches du panel (manuelles, depuis un mail) sont affichées dans des fenêtres fournies par Panel
-// (`panelWindows`), à côté du cahier de texte. Vue « tasks » : fenêtres du panel en premier ; sans École
-// Directe rattaché (`edEnabled`), les fenêtres École Directe sont remplacées par `edPlaceholder`.
-export default function Homeworks({ isLoggedIn, activeAccount, fetchHomeworks, edEnabled = true, view = "homeworks", panelWindows = null, edPlaceholder = null }) {
+// Panel : les tâches du panel sont fusionnées dans `sortedHomeworks` (src/edp/EdpProvider.tsx) et s'affichent
+// comme des devoirs. `notebookHeaderActions` (bouton « Nouvelle tâche ») est rendu dans l'en-tête du cahier de
+// texte, et en tête de son contenu quand EDP masque cet en-tête (tablette, mobile).
+export default function Homeworks({ isLoggedIn, activeAccount, fetchHomeworks, notebookHeaderActions = null }) {
     // States
 
     const { useUserData } = useContext(AppContext);
@@ -48,12 +48,12 @@ export default function Homeworks({ isLoggedIn, activeAccount, fetchHomeworks, e
 
     // behavior
     useEffect(() => {
-        document.title = view === "tasks" ? "Tâches • Panel" : "Cahier de texte • Panel";
+        document.title = "Cahier de texte • Panel";
     }, []);
 
     useEffect(() => {
         const controller = new AbortController();
-        if (isLoggedIn && edEnabled) {
+        if (isLoggedIn) {
             if (homeworks === undefined) {
                 fetchHomeworks(controller);
             }
@@ -81,8 +81,7 @@ export default function Homeworks({ isLoggedIn, activeAccount, fetchHomeworks, e
         <div id="homeworks">
             <WindowsContainer name="homeworks">
                 <WindowsLayout direction="row" ultimateContainer={true}>
-                    {view === "tasks" && <WindowsLayout direction="column" growthFactor={2.2}>{panelWindows}</WindowsLayout>}
-                    {edEnabled ? <><WindowsLayout direction="column">
+                    <WindowsLayout direction="column">
                         <Window>
                             <WindowHeader>
                                 <h2>Prochains devoirs surveillés</h2>
@@ -109,15 +108,16 @@ export default function Homeworks({ isLoggedIn, activeAccount, fetchHomeworks, e
                             </WindowContent>
                         </Window>
                     </WindowsLayout>
-                    {view !== "tasks" && <Window growthFactor={2.2} allowFullscreen={true} className="notebook-window">
+                    <Window growthFactor={2.2} allowFullscreen={true} className="notebook-window">
                         <WindowHeader>
                             <h2>Cahier de texte</h2>
+                            {notebookHeaderActions && <div className="panel-notebook-actions panel-notebook-actions-header">{notebookHeaderActions}</div>}
                         </WindowHeader>
                         <WindowContent id="notebook">
+                            {notebookHeaderActions && <div className="panel-notebook-actions panel-notebook-actions-inline">{notebookHeaderActions}</div>}
                             <Notebook />
                         </WindowContent>
-                    </Window>}</> : edPlaceholder}
-                    {view !== "tasks" && <WindowsLayout direction="column" growthFactor={1.3}>{panelWindows}</WindowsLayout>}
+                    </Window>
                 </WindowsLayout>
             </WindowsContainer>
         </div>
