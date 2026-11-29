@@ -35,7 +35,7 @@ Plus (mêmes espacements, typographie, composants), sans changement fonctionnel 
 | 3b. Accueil | `DashboardPage` | fait |
 | 4. Mail, Paramètres, Compte | `GmailView`, `PanelSettings`, `EdLinkForm`, `AccountPage` | fait |
 | 5. Connexion / auth | `LoginPage`, `AccountForms` (auth.css sur `--edp-*`) | fait (à vérifier visuellement) |
-| 6. Popups | `PanelModal` (largeur 425px / 600px, mobile) | à faire |
+| 6. Popups | `PanelModal` (42,5rem par défaut, `wide` 60rem, bottom sheet < 768px) | fait |
 
 ## Journal
 
@@ -62,4 +62,20 @@ Plus (mêmes espacements, typographie, composants), sans changement fonctionnel 
 
 ## Ce qui ne colle pas encore à EDP
 
-(à compléter en fin de chantier)
+- **Titre des popups** : `h2` en `--font-size-24` / 800, choix du panel ; les popups d'EDP n'ont pas de titre
+  équivalent (InfoPopUp utilise un `h2` plus petit). À aligner si besoin.
+- **Textarea, date, heure, durée** : EDP n'a pas de composant pour ces champs ; `.panel-input` reprend la bordure, le
+  rayon et la police de `TextInput` mais pas son conteneur (hauteur 3em), donc la hauteur peut différer de quelques px.
+- **Pastilles** : le rayon de 7px (`0.7rem`) est en dur, `.interrogation-alert` d'EDP n'a pas de token.
+- **Fond des cartes** : `.panel-task` est en `--background-color-2` comme la fenêtre qui le contient (fidèle à `.task`
+  d'EDP) ; le contraste ne vient que de la bordure de 3px.
+- **Tableaux d'administration** (journaux, audit, synchronisations) : EDP n'a pas de tableau ; espacements en
+  `--space-*` (mise en page propre au panel).
+- **Filtre « Toutes catégories »** : valeur `all` côté composant, `''` dans la requête (voir Administration).
+- **Cahier de textes** : les cartes du panel ne sont pas plus serrées que celles d'EDP (même gap de 5px, `line-height:
+  normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à corriger partout, pas seulement dans le panel.
+- **`e2e-flows.mjs`** : l'étape Ctrl+Alt+4 échouait une fois sur deux avant ce chantier (le raccourci n'est actif
+  qu'après le chargement) ; elle réessaie maintenant.
+- Non vérifié visuellement : la page de connexion et les popups « nouveau mail » et TOTP (changements limités à des
+  tokens). Vérifications faites sur 1920, 1440, 1280, 768, 375 et 960×540 à DPR 2, thèmes clair et sombre : aucun
+  débordement horizontal, aucun onglet ni bouton tronqué.
