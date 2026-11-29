@@ -27,6 +27,7 @@ export function HomeworksPage() {
       notebookHeaderActions={
         <Button
           className="panel-new-task-button"
+          data-tour="new-task"
           onClick={(e: React.MouseEvent) => {
             e.stopPropagation();
             edp.openTaskAction({ kind: 'create', date });

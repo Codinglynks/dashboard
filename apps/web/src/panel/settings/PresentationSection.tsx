@@ -13,6 +13,7 @@ import { useSession } from '../../session';
 import { useIntegrations } from '../AppShell';
 import { HOME_PAGE_LABEL, effectiveHomePage, homePageContext } from '../homePage';
 import { useOnboardingActions } from '../onboarding/useOnboardingActions';
+import { useTour } from '../onboarding/TourContext';
 import { useAction } from '../ui';
 
 export function PresentationSection() {
@@ -20,6 +21,7 @@ export function PresentationSection() {
   const { updateUser } = useSession();
   const settings = useEdp().useUserSettings();
   const sendOnboarding = useOnboardingActions();
+  const tour = useTour();
   const uid = useId();
   const home = useAction();
   const restart = useAction();
@@ -87,6 +89,19 @@ export function PresentationSection() {
           Revoir la présentation
         </Button>
         {restart.error && <p className="panel-form-error">{restart.error}</p>}
+      </div>
+
+      <div className="setting panel-connection" id="replay-tour">
+        <div className="panel-connection-text">
+          <span>Revoir la visite guidée</span>
+          <span className="panel-muted">
+            Les bulles sur le Cahier de texte, l’Agenda et les raccourcis clavier, sans toucher à
+            vos réglages.
+          </span>
+        </div>
+        <Button disabled={!tour.start} onClick={() => tour.start?.()}>
+          Revoir le tour
+        </Button>
       </div>
     </>
   );

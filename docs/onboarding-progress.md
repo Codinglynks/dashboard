@@ -88,6 +88,17 @@ faite. Les étapes sans objet sont retirées (ED sans serveur, Google non config
   `/api/account/preferences`, reset admin ; `MOCK_USER=u-new` connecte d'office un profil. Parcours vérifié à
   1440×900 sombre et 375×812 clair (DPR 2). `recap.test.ts` : 4 tests, web 60 / 60.
 
+- **5. Mini-tour** : `tour-steps.ts` (logique pure : 5 étapes, ancres, page à afficher, touches), `Tour.tsx`
+  (`TourProvider` autour de la porte, surcouche : halo `box-shadow` suivant la cible à chaque image, bulle
+  `role="dialog"` non modale posée avec `@floating-ui/react`, focus sur la bulle, `aria-live`, Échap quitte, ← et →
+  changent de bulle, bulle centrée quand la cible est absente), `tour.css`. Étapes : entrée « Cahier de texte »
+  (`nav … #homeworks a`, jamais `#homeworks` seul), `[data-tour="new-task"]` (copie visible), première tâche ou
+  `#notebook`, `[data-tour="suggest-slots"]`, raccourcis (`KeyboardKey`). `data-tour` posé dans `HomeworksPage` et
+  `TimetablePage` (fichiers du panel). `panel/shortcuts.ts` ignore les combinaisons tant que `body[data-panel-tour]`
+  est posé. Lancée par l'assistant (retour à l'étape suivante, « passée » si interrompue) ou par « Revoir le tour »
+  des Paramètres (aucune écriture en base, retour au chemin d'origine). Vérifié en navigateur : les cinq bulles,
+  la navigation entre pages, Échap, le retour à l'assistant. 10 tests (`onboarding-tour.test.ts`), web 70 / 70.
+
 ## Migration à appliquer (non appliquée en production)
 
 `apps/api/migrations/0005_onboarding.sql` : ajoute six colonnes à `users`, aucune donnée n'est modifiée ni supprimée,
@@ -104,5 +115,5 @@ uniquement `idle`. Déployer l'API après la migration (l'ancien code ignore les
 
 ## Prochaine action
 
-Sous-étape 5 : mini-tour (`Tour.tsx`, fournisseur de `TourContext`, `data-tour` dans les fichiers du panel, garde de
-`panel/shortcuts.ts`, bouton « Revoir le tour » des Paramètres).
+Sous-étape 6 : e2e (`scripts/e2e-flows.mjs` : parcours complet, tout passé, reprise après rechargement, relance depuis
+les Paramètres et par un administrateur, tour, compte existant) ; l'API factice est déjà multi-profils.
