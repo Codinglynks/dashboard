@@ -25,6 +25,10 @@ beforeEach(async () => {
 
 const tokenFromUrl = (url: string) => url.split('/invite/')[1]!;
 
+// PNG 1 × 1 valide, pour vérifier que la photo d'un compte supprimé disparaît aussi.
+const PNG_DATA_URL =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
 describe('contrôle d’accès', () => {
   it('refuse les non-admins et les anonymes', async () => {
     await bootstrapAdmin('admin');
@@ -130,6 +134,49 @@ describe('gestion des comptes', () => {
         })
       ).status,
     ).toBe(200);
+  });
+
+  it('supprime définitivement un compte (données, photo, connexion) et garde la trace en audit', async () => {
+    const admin = await bootstrapAdmin('admin');
+    const bob = await registerUser('bob', '198.51.100.123');
+    const bobId = (await admin.get('/api/admin/users')).body.users.find(
+      (u: any) => u.displayName === 'bob',
+    ).id;
+    await bob.put('/api/account/avatar', { dataUrl: PNG_DATA_URL });
+
+    expect((await admin.del(`/api/admin/users/${bobId}`)).status).toBe(200);
+
+    const users = (await admin.get('/api/admin/users')).body.users;
+    expect(users.find((u: any) => u.id === bobId)).toBeUndefined();
+    expect((await bob.get('/api/account')).status).toBe(401);
+    expect(
+      (
+        await new Client('198.51.100.124').post('/api/auth/login', {
+          username: 'bob',
+          password: PASSWORD,
+        })
+      ).status,
+    ).toBe(401);
+    const audit = (await admin.get('/api/admin/audit')).body.entries;
+    expect(audit.some((e: any) => e.action === 'user_deleted' && e.targetUserId === bobId)).toBe(
+      true,
+    );
+    const left = await env.DB.prepare(
+      'SELECT (SELECT COUNT(*) FROM user_avatars WHERE user_id = ?) AS avatars, (SELECT COUNT(*) FROM sessions WHERE user_id = ?) AS sessions',
+    )
+      .bind(bobId, bobId)
+      .first<{ avatars: number; sessions: number }>();
+    expect(left).toEqual({ avatars: 0, sessions: 0 });
+    expect((await admin.del(`/api/admin/users/${bobId}`)).status).toBe(404);
+  });
+
+  it('refuse de supprimer son propre compte', async () => {
+    const admin = await bootstrapAdmin('admin');
+    const me = (await admin.get('/api/auth/session')).body.user.id;
+    const self = await admin.del(`/api/admin/users/${me}`);
+    expect(self.status).toBe(409);
+    expect(self.body.error.code).toBe('self_action');
+    expect((await admin.get('/api/admin/users')).body.users).toHaveLength(1);
   });
 
   it('protège contre l’auto-désactivation et la perte du dernier admin', async () => {

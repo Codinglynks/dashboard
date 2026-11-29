@@ -125,6 +125,31 @@ adminRoutes.post('/users/:id/deactivate', async (c) => {
   return c.json({ ok: true });
 });
 
+/**
+ * Suppression définitive du compte. Irréversible : les lignes liées (identités, sessions, tâches, notes,
+ * données École Directe et Gmail, paramètres, invitations ciblées) partent par ON DELETE CASCADE.
+ * La photo (`user_avatars`) n'a pas de cascade : elle est effacée explicitement, dans le même batch.
+ * Le journal d'audit conserve la trace de l'action (identifiant seul, sans le nom).
+ */
+adminRoutes.delete('/users/:id', async (c) => {
+  const user = await targetUser(c);
+  if (user.id === auth(c).userId)
+    throw conflict('Vous ne pouvez pas supprimer votre propre compte', 'self_action');
+  if (
+    user.role === 'admin' &&
+    user.active === 1 &&
+    (await activeAdminCount(c.env.DB, user.id)) === 0
+  ) {
+    throw conflict('Impossible de supprimer le dernier administrateur actif', 'last_admin');
+  }
+  await c.env.DB.batch([
+    c.env.DB.prepare('DELETE FROM user_avatars WHERE user_id = ?').bind(user.id),
+    c.env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id),
+  ]);
+  await audit(c, 'user_deleted', user.id);
+  return c.json({ ok: true });
+});
+
 adminRoutes.post('/users/:id/reactivate', async (c) => {
   const user = await targetUser(c);
   await c.env.DB.prepare('UPDATE users SET active = 1, updated_at = ? WHERE id = ?')
