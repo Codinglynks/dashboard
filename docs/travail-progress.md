@@ -61,7 +61,7 @@ En cas de reprise : relire ce fichier et `git log`, puis reprendre à « Prochai
 | 4   | Adapter web (conversion, fusion, routage) + tests              | fait                               |
 | 5   | Provider, actions, points d'extension vendor                   | fait                               |
 | 6   | Cahier de textes (bouton Nouvelle tâche, badge, CSS)           | fait                               |
-| 7   | Navigation (Tâches retirée, redirections, raccourcis)          | à faire                            |
+| 7   | Navigation (Tâches retirée, redirections, raccourcis)          | fait                               |
 | 8   | API factice et parcours e2e                                    | à faire                            |
 | 9   | Vérification visuelle et bilan                                 | à faire                            |
 
