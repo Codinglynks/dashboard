@@ -78,3 +78,160 @@
     overflow: visible;
   }
 }
+
+/* - - - Navigation : barre d'onglets du bas (étape 3) - - - */
+
+@media (max-width: 767.98px) {
+  :root {
+    --tabbar-h: 6.8rem;
+  }
+
+  /* La barre d'EDP (huit icônes sans libellé) est remplacée par `MobileNav` ; elle reste montée. */
+  :root .header-container {
+    display: none;
+  }
+
+  /* Le contenu ne passe pas sous la barre fixe. */
+  :root main.content {
+    padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  }
+
+  .mobile-tabbar {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: var(--z-header);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    background-color: rgb(var(--background-color-header));
+    box-shadow: var(--box-shadow-window);
+  }
+
+  .mobile-tabbar-list {
+    display: flex;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .mobile-tabbar-list > li {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .mobile-tab {
+    width: 100%;
+    min-height: var(--tabbar-h);
+    gap: var(--space-0-5);
+    padding: var(--space-1-5) var(--space-0-5);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .mobile-tab.selected {
+    background-color: rgba(var(--text-color-main), 0.1);
+  }
+
+  .mobile-tab .icon-container {
+    position: relative;
+    display: block;
+    width: 3.6rem;
+    height: 3.6rem;
+  }
+
+  .mobile-tab .icon-container svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .mobile-tab-label {
+    font-size: var(--font-size-12);
+    line-height: var(--leading-tight);
+    font-weight: 600;
+  }
+
+  .mobile-tab .notifications {
+    position: absolute;
+    top: calc(-1 * var(--space-1));
+    right: calc(-1 * var(--space-2));
+    min-width: 2rem;
+    height: 2rem;
+    padding-inline: var(--space-1);
+    border-radius: var(--radius-pill);
+    background-color: rgb(var(--background-color-error, 220 38 38));
+    color: #fff;
+    font-size: var(--font-size-12);
+    line-height: 2rem;
+    text-align: center;
+  }
+
+  .mobile-tab:focus-visible {
+    outline: 2px solid rgb(var(--text-color-main));
+    outline-offset: calc(-1 * var(--space-1));
+  }
+
+  /* Feuille « Plus » */
+  .panel-more-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--edp-gap-s);
+    margin: var(--edp-gap-s) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .panel-more-link {
+    display: flex;
+    align-items: center;
+    gap: var(--edp-gap-s);
+    width: 100%;
+    min-height: var(--hit-target);
+    padding: var(--edp-gap-s) var(--edp-pad-card);
+    border: var(--edp-border-control);
+    border-radius: var(--edp-radius-control);
+    background: none;
+    color: rgb(var(--text-color-main));
+    font: inherit;
+    font-size: var(--font-size-16);
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .panel-more-icon {
+    display: inline-flex;
+    width: 3.2rem;
+    height: 3.2rem;
+    flex: none;
+  }
+
+  .panel-more-icon svg {
+    width: 100%;
+    height: 100%;
+  }
+}
+
+/* - - - Zones de sécurité et fenêtres (étape 3) - - - */
+
+@media (pointer: coarse) {
+  /* `viewport-fit=cover` (index.html) : le contenu ne passe pas sous l'encoche ni la barre d'état. */
+  :root #app {
+    padding-top: env(safe-area-inset-top);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    box-sizing: border-box;
+  }
+}
+
+@media (max-width: 767.98px) {
+  /* Titres de fenêtre compacts : plus de place pour le contenu (EDP : 20px, 45px de haut). */
+  :root .window .window-header {
+    min-height: 4rem;
+  }
+
+  :root .window .window-header h2 {
+    font-size: var(--font-size-18);
+  }
+}
