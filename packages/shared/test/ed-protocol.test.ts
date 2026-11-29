@@ -55,4 +55,24 @@ describe('normalisation des réponses', () => {
       ]),
     ).toHaveLength(1);
   });
+  it('garde une évaluation de compétence (valeur vide) avec ses niveaux', () => {
+    const [grade] = normalizeGrades([
+      {
+        id: 7,
+        valeur: '',
+        libelleMatiere: 'FRANCAIS',
+        elementsProgramme: [
+          { idElemProg: 1, libelleCompetence: 'Argumenter', valeur: '3' },
+          { idElemProg: 2, libelleCompetence: 'Écrire', valeur: '5' },
+          { idCompetence: 3, libelleCompetence: 'Lire', valeur: '' },
+        ],
+      },
+    ]);
+    expect(grade?.value).toBe('');
+    expect(grade?.skills).toEqual([
+      { id: '1', name: 'Argumenter', level: 3 },
+      { id: '2', name: 'Écrire', level: null },
+      { id: '3', name: 'Lire', level: null },
+    ]);
+  });
 });

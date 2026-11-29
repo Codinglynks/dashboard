@@ -2,6 +2,22 @@
 
 Objectif : chaque page et popup de `apps/web/src/panel/` doit être indiscernable d'une page native d'Ecole Directe
 Plus (mêmes espacements, typographie, composants), sans changement fonctionnel et sans modifier `vendor/edp`.
+Exception documentée : les écarts volontaires ci-dessous (dont une modification de `vendor/edp` signalée par `// Panel :`).
+
+## Écarts volontaires
+
+- **2026-11-29 — compétences affichées en pastille colorée dans la grille Résultats, au lieu du libellé « Comp »
+  d'EDP.** Une évaluation de compétence affiche une pastille par compétence, de la couleur de son niveau (échelle
+  de la vue Compétences d'EDP, « Non évaluée » en gris), comme une note colorée. Pas de texte « Comp » à l'écran : un
+  `aria-label` et un `title` donnent la compétence et son niveau. Les moyennes ne changent pas.
+  - Fichiers : `apps/web/src/vendor/edp/components/app/Grades/SkillDots.jsx` (nouveau), `Grade.jsx` (branche « Comp »),
+    `Grade.css` (styles), `Results.jsx` (légende) ; `apps/web/src/edp/adapter.ts` (niveaux transmis, valeur vide) ;
+    backend : `packages/shared/src/ed-protocol.ts` (`normalizeGrades` garde les évaluations de compétence),
+    `apps/api/migrations/0007_grade_skills.sql` (colonne `skills`), `apps/api/src/services/ed.ts`.
+  - Données : une évaluation de compétence n'est enregistrée qu'à la prochaine synchronisation ; les évaluations
+    déjà importées n'ont pas de niveaux tant qu'elles ne sont pas resynchronisées.
+  - À réévaluer à chaque mise à jour d'EDP : si EDP change le libellé « Comp » ou la forme de `elementsProgramme`,
+    ce point doit être revu (voir `NOTICE.md` de `vendor/edp`).
 
 ## Règles
 

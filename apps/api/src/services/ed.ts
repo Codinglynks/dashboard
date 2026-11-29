@@ -1,4 +1,4 @@
-import type { EdGradeInfo, EdStatus } from '@panel/shared';
+import type { EdGradeInfo, EdSkill, EdStatus } from '@panel/shared';
 import type { Bindings } from '../env';
 import { getSyncState, setSyncState } from '../db/sync';
 import { getIdentity, updateIdentityData, type IdentityRow } from '../db/users';
@@ -103,11 +103,11 @@ export async function persistEdImport(
   for (const g of grades.slice(0, MAX_GRADES)) {
     statements.push(
       env.DB.prepare(
-        `INSERT INTO ed_grades (user_id, ref, student_id, subject, title, date, value, out_of, coef, class_avg, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO ed_grades (user_id, ref, student_id, subject, title, date, value, out_of, coef, class_avg, skills, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (user_id, ref) DO UPDATE SET subject = excluded.subject, title = excluded.title,
            date = excluded.date, value = excluded.value, out_of = excluded.out_of, coef = excluded.coef,
-           class_avg = excluded.class_avg, updated_at = excluded.updated_at`,
+           class_avg = excluded.class_avg, skills = excluded.skills, updated_at = excluded.updated_at`,
       ).bind(
         userId,
         `${studentId}:${g.id}`,
@@ -119,6 +119,7 @@ export async function persistEdImport(
         g.outOf,
         g.coef,
         g.classAverage,
+        g.skills.length > 0 ? JSON.stringify(g.skills) : null,
         updatedAt,
       ),
     );
@@ -240,6 +241,18 @@ interface GradeRow {
   out_of: string | null;
   coef: string | null;
   class_avg: string | null;
+  skills: string | null;
+}
+
+/** Compétences stockées en JSON ; une valeur illisible est ignorée plutôt que de casser la liste. */
+function parseSkills(raw: string | null): EdSkill[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as EdSkill[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 export async function listGrades(
@@ -260,5 +273,6 @@ export async function listGrades(
     outOf: r.out_of,
     coef: r.coef,
     classAvg: r.class_avg,
+    skills: parseSkills(r.skills),
   }));
 }

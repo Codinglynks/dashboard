@@ -208,6 +208,75 @@ const SUBJECTS = [
   { code: 'EPS', name: 'ED.PHYSIQUE & SPORT.', prof: 'M. Chevalier', color: '#6cc4e8' },
 ];
 
+function competencyNotes(periods) {
+  const skill = (id, libelleCompetence, valeur) => ({
+    idElemProg: id,
+    idCompetence: id,
+    libelleCompetence,
+    descriptif: '',
+    valeur,
+    cdt: '',
+  });
+  const evals = [
+    {
+      id: 5100,
+      code: 'FRANC',
+      devoir: 'Compétences — expression orale',
+      date: '2026-11-27',
+      skills: [
+        skill(1, 'Communiquer à l’oral', '4'),
+        skill(2, 'Argumenter', '3'),
+        skill(3, 'Lire un texte', '2'),
+        skill(4, 'Rédiger une synthèse', '1'),
+        skill(5, 'Participer au débat', ''),
+      ],
+    },
+    {
+      id: 5101,
+      code: 'MATHS',
+      devoir: 'Compétences — raisonnement',
+      date: '2026-11-10',
+      skills: [skill(6, 'Chercher', '3'), skill(7, 'Modéliser', '0')],
+    },
+    {
+      id: 5102,
+      code: 'SVT',
+      devoir: 'Contrôle — cellule, avec compétences',
+      date: '2026-11-18',
+      value: '14',
+      skills: [skill(8, 'Schématiser', '4'), skill(9, 'Raisonner', '2')],
+    },
+  ];
+  return evals.map((e) => {
+    const s = SUBJECTS.find((x) => x.code === e.code);
+    const period = periods.find((p) => e.date >= p.start && e.date <= p.end) ?? periods[0];
+    return {
+      id: e.id,
+      devoir: e.devoir,
+      codePeriode: period.code,
+      codeMatiere: e.code,
+      codeSousMatiere: '',
+      libelleMatiere: s.name,
+      typeDevoir: 'COMPETENCES',
+      enLettre: false,
+      commentaire: '',
+      uncSujet: '',
+      uncCorrige: '',
+      coef: '1',
+      noteSur: '20',
+      valeur: e.value ?? '',
+      nonSignificatif: false,
+      date: e.date,
+      dateSaisie: e.date,
+      valeurisee: false,
+      moyenneClasse: '',
+      minClasse: '',
+      maxClasse: '',
+      elementsProgramme: e.skills,
+    };
+  });
+}
+
 function grades() {
   const periods = [
     { code: 'A001', name: '1er Trimestre', start: '2026-09-01', end: '2026-11-30' },
@@ -277,6 +346,8 @@ function grades() {
       elementsProgramme: [],
     };
   });
+  // Évaluations de compétences, au format École Directe : valeur vide, niveaux 1 à 4 (0 ou vide = non évaluée).
+  notes.push(...competencyNotes(periods));
   return {
     periodes: periods.map((p) => ({
       idPeriode: p.code,
@@ -1208,6 +1279,11 @@ route(
       outOf: n.noteSur,
       coef: n.coef,
       classAvg: n.moyenneClasse,
+      skills: n.elementsProgramme.map((s) => ({
+        id: String(s.idElemProg),
+        name: s.libelleCompetence,
+        level: /^[1-4]$/.test(s.valeur) ? Number(s.valeur) : null,
+      })),
     })),
   })),
 );

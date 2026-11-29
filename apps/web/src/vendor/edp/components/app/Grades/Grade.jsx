@@ -5,10 +5,11 @@ import CloseButton from "../../graphics/CloseButton";
 import { Tooltip, TooltipTrigger, TooltipContent } from "../../generic/PopUps/Tooltip";
 import Arrow from "../../graphics/Arrow";
 import { AppContext } from "../../../App";
+import SkillDots from "./SkillDots"; // Panel :
 import "./Grade.css";
 
 export default function Grade({ grade, subject, className = "", ...props }) {
-    const { useUserSettings, useUserData, deleteFakeGrade } = useContext(AppContext);
+    const { useUserSettings, useUserData, deleteFakeGrade, actualDisplayTheme } = useContext(AppContext);
     const userData = useUserData();
     const sortedGrades = userData.get("sortedGrades");
     const [selectedPeriod, setSelectedPeriod] = useState(userData.get("activePeriod"));
@@ -134,7 +135,10 @@ export default function Grade({ grade, subject, className = "", ...props }) {
             ...props,
         },
         <span className="grade-container">
-            {["Abs", "Disp", "NE", "EA", "Comp"].includes(grade.value) ? (
+            {/* Panel : « Comp » est affiché en pastilles de niveau (écart volontaire, voir SkillDots.jsx) */}
+            {grade.value === "Comp" ? (
+                <SkillDots skills={grade.skill} theme={actualDisplayTheme} />
+            ) : ["Abs", "Disp", "NE", "EA"].includes(grade.value) ? (
                 grade.value
             ) : (
                 grade.subject && !isNaN(grade.value) ? (
@@ -225,6 +229,10 @@ export default function Grade({ grade, subject, className = "", ...props }) {
                         {coefficientEnabled && gradeCoef !== 1 && <sup>({gradeCoef})</sup>}
                     </span>
                 )
+            )}
+            {/* Panel : une note qui porte des compétences affiche aussi ses pastilles (voir SkillDots.jsx) */}
+            {grade.value !== "Comp" && grade.skill?.length > 0 && (
+                <SkillDots skills={grade.skill} theme={actualDisplayTheme} />
             )}
             {(grade.isReal ?? true) === false && (
                 <CloseButton
