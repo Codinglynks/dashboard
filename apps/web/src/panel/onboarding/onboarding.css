@@ -131,6 +131,12 @@
   text-align: left;
 }
 
+/* Listes déroulantes d'EDP : au-dessus de la barre de navigation collée en bas du cadre. */
+.panel-onboarding .drop-down-menu {
+  position: relative;
+  z-index: 2;
+}
+
 /* `.button` d'EDP a `margin: 0 auto` : dans les rangées flex, il absorberait l'espace. */
 .panel-onboarding-nav .button,
 .panel-onboarding .setting .button {
@@ -180,6 +186,7 @@
 .panel-onboarding-nav {
   position: sticky;
   bottom: 0;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;

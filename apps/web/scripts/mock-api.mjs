@@ -932,6 +932,7 @@ route('POST', '/api/auth/login', ({ body, res }) => {
   if (body.username === 'faux')
     return err(res, 401, 'invalid_credentials', 'Identifiants invalides');
   if (body.username === 'nouveau') return send(res, 200, { status: 'ok' }, login(res, 'u-new'));
+  if (body.username === 'sam') return send(res, 200, { status: 'ok' }, login(res, 'u-sam'));
   if (body.username === 'totp' || userStates['u-admin'].totp) {
     const id = randomUUID();
     challenges.set(id, 'totp');
