@@ -62,7 +62,7 @@ En cas de reprise : relire ce fichier et `git log`, puis reprendre à « Prochai
 | 5   | Provider, actions, points d'extension vendor                   | fait                               |
 | 6   | Cahier de textes (bouton Nouvelle tâche, badge, CSS)           | fait                               |
 | 7   | Navigation (Tâches retirée, redirections, raccourcis)          | fait                               |
-| 8   | API factice et parcours e2e                                    | à faire                            |
+| 8   | API factice et parcours e2e                                    | fait                               |
 | 9   | Vérification visuelle et bilan                                 | à faire                            |
 
 ## Journal
@@ -110,7 +110,13 @@ En cas de reprise : relire ce fichier et `git log`, puis reprendre à « Prochai
   « Proposer des créneaux » parmi les contrôles de couches de l'Agenda, sans modifier vendor). Le message de
   synchronisation des Paramètres est adapté. README, `edp-refonte.md` et `edp-native-progress.md` sont à jour.
 
+- **8. API factice et e2e** : `mock-api.mjs` : tâches `ed-*` retirées (la synchro n'en crée plus), tâche
+  « Réviser le contrôle de physique » liée au contrôle 9103, champs `completedAt` et `linked*`,
+  `POST /api/ecoledirecte/homework/:id/task`, `homework` retiré de `/api/dashboard/today`. `e2e-flows.mjs` couvre la
+  redirection de l'ancienne page Tâches, mail → tâche visible dans le cahier, création, « effectuée » (aller-retour,
+  vérifié en base), modification, suppression, tâche liée (ordre après le devoir, bouton « Réviser »), devoir →
+  planification (une seule tâche dérivée, jamais affichée). 18 étapes sur 18 passent.
+
 ## Prochaine action
 
-Sous-étape 8 : `scripts/mock-api.mjs` (tâches liées, `completedAt`, endpoint de tâche dérivée, plus de tâches `ed-*`)
-et `scripts/e2e-flows.mjs` (création, effectué, édition, suppression, tâche liée, redirection).
+Sous-étape 9 : captures à 1920, 1440, 1280, 768, 375 et 960×540 en DPR 2, thèmes clair et sombre, puis bilan.
