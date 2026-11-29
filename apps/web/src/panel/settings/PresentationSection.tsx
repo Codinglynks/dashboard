@@ -6,7 +6,7 @@ import { useId, useState } from 'react';
 import { availableHomePages } from '@panel/shared';
 import type { HomePage } from '@panel/shared';
 import { api } from '../../api';
-import { Button, DropDownMenu, SegmentedControl } from '../../edp/components';
+import { Button, CheckBox, DropDownMenu, SegmentedControl } from '../../edp/components';
 import { DENSITIES, DENSITY_LABEL, toDensity } from '../../edp/density';
 import { useEdp } from '../../edp/EdpProvider';
 import { useSession } from '../../session';
@@ -46,6 +46,22 @@ export function PresentationSection() {
           fieldsetName="display-density"
         />
       </div>
+
+      {window.matchMedia?.('(any-pointer: coarse)').matches && (
+        <div className="setting" id="touch-gestures">
+          <CheckBox
+            id="touch-gestures-input"
+            label="Glisser une carte vers la droite pour la marquer faite"
+            checked={settings.get('touchGestures') !== false}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              settings.set('touchGestures', e.target.checked)
+            }
+          />
+          <span className="panel-muted">
+            La case à cocher reste disponible. Réglage propre à cet appareil.
+          </span>
+        </div>
+      )}
 
       <div className="setting" id="home-page">
         <div className="setting-label">

@@ -16,6 +16,7 @@ import HomeworksIcon from '../../vendor/edp/components/graphics/HomeworksIconOff
 import LogoutIcon from '../../vendor/edp/components/graphics/LogoutIcon';
 import { AdminIcon, AgendaIcon, MailIcon, MoreIcon } from '../icons';
 import { PanelModal } from '../ui';
+import { useRefreshAction } from './refresh';
 import { activeTab, mobileTabs, moreEntries } from './navigation';
 import type { MobileNavContext, MoreEntry, TabId } from './navigation';
 
@@ -41,6 +42,27 @@ const HomeI = HomeworksIcon as Any;
 const GradesI = GradesIcon as Any;
 const MessagingI = MessagingIcon as Any;
 const LogoutI = LogoutIcon as Any;
+
+/** Flèche circulaire, même trait que les autres icônes de navigation. */
+function RefreshI() {
+  return (
+    <svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
+      <path
+        d="M80 50 A30 30 0 1 1 68 26"
+        className="stroke-text-main"
+        strokeWidth="6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M72 10 V30 H52"
+        className="stroke-text-main"
+        strokeWidth="6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 function entryIcon(icon: MoreEntry['icon']): ReactNode {
   switch (icon) {
@@ -70,6 +92,7 @@ export function MobileNav({
   const { pathname } = useLocation();
   const edp = useEdp();
   const [moreOpen, setMoreOpen] = useState(false);
+  const refresh = useRefreshAction();
   const tabs = mobileTabs(ctx);
   const entries = moreEntries(ctx);
   const current = activeTab(pathname, tabs);
@@ -151,6 +174,23 @@ export function MobileNav({
         <PanelModal className="panel-more-sheet" onClose={() => setMoreOpen(false)}>
           <h2>Plus</h2>
           <ul className="panel-more-list">
+            {refresh && (
+              <li>
+                <button
+                  type="button"
+                  className="panel-more-link"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    void Promise.resolve(refresh());
+                  }}
+                >
+                  <span className="panel-more-icon">
+                    <RefreshI />
+                  </span>
+                  <span>Actualiser la page</span>
+                </button>
+              </li>
+            )}
             {entries.map((entry) => (
               <li key={entry.page}>
                 <Link to={`/app/${account}/${entry.page}`} className="panel-more-link">

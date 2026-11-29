@@ -8,6 +8,7 @@ import type { ComponentType } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Button, PlusIcon } from '../../edp/components';
 import { useEdp } from '../../edp/EdpProvider';
+import { useRefreshHandler } from '../mobile/refresh';
 import VHomeworks from '../../vendor/edp/components/app/Homeworks/Homeworks';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -16,6 +17,7 @@ const Homeworks = VHomeworks as ComponentType<any>;
 export function HomeworksPage() {
   const edp = useEdp();
   const location = useLocation();
+  useRefreshHandler(() => edp.refreshApp());
   // Jour sélectionné dans le cahier (`#AAAA-MM-JJ;…`) : échéance proposée pour la nouvelle tâche.
   const selected = location.hash.slice(1).split(';')[0] ?? '';
   const date = /^\d{4}-\d{2}-\d{2}$/.test(selected) ? selected : undefined;

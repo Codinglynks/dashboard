@@ -12,7 +12,7 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
 | 3   | Navigation : barre du bas (Accueil, Cahier, Agenda, Mail, Plus) + sheet « Plus », safe-area, fenêtres   | fait    |
 | 4   | Tactile : zones 44px, `:hover` sous `hover: hover`, `:active`, tap highlight, `touch-action`, sélection | fait    |
 | 5   | Champs et clavier : 16px, `inputmode`/`enterkeyhint`/`autocomplete`, VisualViewport                     | fait    |
-| 6   | Gestes : tirer pour rafraîchir, glisser une carte, glisser pour fermer une sheet (+ réglage)            | à faire |
+| 6   | Gestes : tirer pour rafraîchir, glisser une carte, glisser pour fermer une sheet (+ réglage)            | fait    |
 | 7   | Vérification : lint, typecheck, tests, e2e mobile, captures 375/390/412/768 + 1440/1920                 | à faire |
 
 ## Décisions (validées)
@@ -81,6 +81,29 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
   `wide` (éditeur de tâche, Planifier) gardait `max-width: 60rem` sur mobile et n'était pas pleine largeur.
   Non vérifié en conditions réelles : Playwright n'ouvre pas de clavier virtuel ; seule la fonction pure est testée.
 
+- **6. Gestes** : `panel/mobile/gestures.ts` (règles pures + `DragTracker`), `GestureLayer.tsx` (écouteurs
+  document, aucune modification de vendor/edp), `refresh.tsx` (registre de l'action « actualiser » par page).
+  *Conflit avec le défilement* : axe verrouillé après 10px, le vertical l'emporte (horizontal seulement si
+  |dx| > 1,5 × |dy|), axe figé ensuite, un geste ne démarre que si rien ne peut défiler plus haut, `preventDefault`
+  seulement une fois le geste engagé, second doigt / `touchcancel` = annulation.
+  - **Tirer pour rafraîchir** (Cahier : `refreshApp`, Agenda : rechargement de la semaine, Messagerie : `refreshApp`,
+    Gmail : synchro + liste) ; seuil ~61px, pastille ronde au style EDP (`.panel-ptr`). Équivalent sans geste :
+    « Actualiser la page » dans la feuille « Plus », plus les boutons « Actualiser » existants (Agenda, Gmail).
+  - **Glisser une carte** (`.upcoming-assignments`, `.task`, `.detailed-task` non faites) vers la droite : la case
+    est cliquée programmatiquement (la logique d'EDP et des tâches ne change pas), notification « Annuler » (6 s).
+    Seuil 40 % de la largeur (≥ 96px) ou geste vif ≥ 48px. Désactivable : Paramètres → Présentation (appareils
+    tactiles ; `touchGestures`, par appareil). `touch-action: pan-y` sur les cartes seulement quand actif.
+  - **Fermer une sheet** en la glissant vers le bas (≥ 120px ou geste vif), depuis le haut de la feuille ; la
+    fermeture reprend l'animation d'EDP à partir du doigt (`--sheet-drag`) ; poignée visuelle ; la croix reste.
+  - `prefers-reduced-motion` : pas de transition ajoutée ; la carte et la sheet suivent le doigt (manipulation
+    directe), les boutons équivalents restent.
+  - **Compromis assumé** : dans le carrousel du Cahier (mobile), un glissement horizontal qui commence sur une
+    carte est pour la carte ; on change de jour en glissant depuis l'en-tête du jour / les marges, avec les
+    flèches ou le calendrier, ou en désactivant le geste dans les Paramètres. (Je pensais à tort que « droite
+    seulement » évitait tout conflit : un glissement vers la droite est aussi « jour précédent ».)
+  - Tests : `test/mobile-gestures.test.ts` (seuils, axe, annulation, vitesse, conflit avec le défilement).
+    e2e : `scripts/e2e-flows.mjs` (bloc mobile : évènements tactiles CDP).
+
 ## Prochaine action
 
-Étape 6 : gestes (tirer pour rafraîchir, glisser une carte, glisser pour fermer une sheet, réglage).
+Étape 7 : vérification (captures 375/390/412/768 et 1440/1920 avant/après, clair/sombre) et rendu final.

@@ -24,6 +24,7 @@ import {
   WindowsLayout,
 } from '../../edp/components';
 import { fmtDateTime } from '../../format';
+import { useRefreshHandler } from '../mobile/refresh';
 import {
   PanelEmpty,
   PanelError,
@@ -231,6 +232,10 @@ export function GmailView({
   const [search, setSearch] = useState('');
   const [compose, setCompose] = useState<Draft | null>(null);
   const sync = useAction();
+  useRefreshHandler(async () => {
+    await api.post('/api/gmail/sync');
+    await list.reload();
+  });
   const selected = location.hash.length > 1 ? decodeURIComponent(location.hash.slice(1)) : null;
 
   // Le mail ouvert est marqué comme lu dans la liste.
