@@ -386,3 +386,175 @@ export async function edFetchGrades(
   assertOk(body);
   return { grades: normalizeGrades(body.data?.notes), token: next ?? token };
 }
+
+// --- Données pour l'interface (un appel École Directe par fonction, jamais d'URL libre) -----------------
+
+/** Appel authentifié renvoyant `data` (filtré par l'appelant) et le jeton renouvelé. */
+async function edAuthed<T>(
+  path: string,
+  token: string,
+  payload: unknown = {},
+  okCodes: number[] = [200],
+): Promise<{ data: T | undefined; token: string }> {
+  const { body, token: next } = await edPost<T>(path, payload, { token });
+  if (!okCodes.includes(body.code)) assertOk(body);
+  return { data: body.data, token: next ?? token };
+}
+
+/** Propriétaire de la messagerie : l'élève (compte élève) ou la famille (compte parent). */
+export function edMessagesOwner(accountType: string, accountId: number, studentId: number): string {
+  return accountType === 'E' ? `eleves/${studentId}` : `familles/${accountId}`;
+}
+
+export function edGetTimeline(token: string, studentId: number) {
+  return edAuthed<unknown>(edPaths.timeline(studentId), token, { anneeScolaire: '' });
+}
+
+export function edGetGradesRaw(token: string, studentId: number, schoolYear = '') {
+  return edAuthed<unknown>(edPaths.grades(studentId), token, { anneeScolaire: schoolYear });
+}
+
+export function edGetHomeworkList(token: string, studentId: number) {
+  return edAuthed<unknown>(edPaths.homework(studentId), token);
+}
+
+export function edGetHomeworkDay(token: string, studentId: number, date: string) {
+  return edAuthed<unknown>(edPaths.homeworkDay(studentId, date), token);
+}
+
+export function edSetHomeworkDone(
+  token: string,
+  studentId: number,
+  done: number[],
+  notDone: number[],
+) {
+  return edAuthed<unknown>(edPaths.homeworkPut(studentId), token, {
+    idDevoirsEffectues: done,
+    idDevoirsNonEffectues: notDone,
+  });
+}
+
+export function edGetCourses(token: string, studentId: number, from: string, to: string) {
+  return edAuthed<unknown>(edPaths.timetable(studentId), token, {
+    dateDebut: from,
+    dateFin: to,
+    avecTrous: false,
+  });
+}
+
+export function edGetMessages(
+  token: string,
+  owner: string,
+  type: string,
+  classeur: number,
+  schoolYear: string,
+) {
+  return edAuthed<unknown>(edPaths.messages(owner, type, classeur), token, {
+    anneeMessages: schoolYear,
+  });
+}
+
+export function edGetMessage(
+  token: string,
+  owner: string,
+  id: number,
+  mode: string,
+  schoolYear: string,
+) {
+  return edAuthed<unknown>(edPaths.message(owner, id, mode), token, { anneeMessages: schoolYear });
+}
+
+/** Actions de messagerie acceptées par `messages.awp?verbe=put` (liste fermée). */
+export type EdMessageAction =
+  | { action: 'marquerCommeNonLu'; ids: number[] }
+  | { action: 'archiver'; ids: number[] }
+  | { action: 'desarchiver'; ids: number[] }
+  | { action: 'deplacer'; ids: number[]; idClasseur: number }
+  | { action: 'supprimer'; ids: number[] };
+
+export function edMessagesAction(
+  token: string,
+  owner: string,
+  schoolYear: string,
+  action: EdMessageAction,
+) {
+  // Formats observés sur l'API (repris d'Ecole Directe Plus) : déplacement avec des identifiants
+  // « id:-1 », suppression depuis le dossier virtuel -5.
+  const payload =
+    action.action === 'deplacer'
+      ? {
+          action: 'deplacer',
+          idClasseur: action.idClasseur,
+          ids: action.ids.map((id) => `${id}:-1`),
+        }
+      : action.action === 'supprimer'
+        ? { action: 'supprimer', ids: action.ids, anneeMessages: schoolYear, idDossier: -5 }
+        : { action: action.action, ids: action.ids, anneeMessages: schoolYear };
+  return edAuthed<unknown>(edPaths.messagesPut(owner), token, payload);
+}
+
+export function edCreateFolder(token: string, name: string) {
+  return edAuthed<unknown>(edPaths.folderCreate(), token, { libelle: name });
+}
+
+export function edRenameFolder(token: string, id: number, name: string) {
+  return edAuthed<unknown>(edPaths.folderRename(id), token, {
+    id,
+    type: 'classeur',
+    icon: 'fa-folder',
+    order: 1,
+    libelle: name,
+  });
+}
+
+export function edDeleteFolder(token: string, id: number) {
+  return edAuthed<unknown>(edPaths.folderDelete(id), token);
+}
+
+export function edGetSchoolLife(token: string, studentId: number) {
+  // 210 : aucun retard, absence ni sanction.
+  return edAuthed<unknown>(edPaths.schoolLife(studentId), token, { anneeScolaire: '' }, [200, 210]);
+}
+
+export function edGetDocuments(token: string, accountType: string, schoolYear: string) {
+  return edAuthed<unknown>(
+    edPaths.documents(accountType === 'E' ? 'eleves' : 'famille', schoolYear),
+    token,
+  );
+}
+
+/**
+ * Téléchargement d'un fichier (pièce jointe, document du cahier de texte, document administratif).
+ * Retourne la réponse d'École Directe telle quelle pour qu'elle soit relayée en streaming.
+ */
+export async function edDownload(
+  token: string,
+  fileId: string,
+  type: string,
+  idDevoir?: number,
+): Promise<Response> {
+  const headers = protocolHeaders();
+  headers['X-Token'] = token;
+  applyRelayHeaders(headers);
+  let res: Response;
+  try {
+    res = await fetch(edUrl(edPaths.download(fileId, type, idDevoir)), {
+      method: 'POST',
+      headers,
+      body: formBody({ forceDownload: 0 }),
+    });
+  } catch {
+    throw new EdError('unavailable');
+  }
+  if (res.status === 401 && relayBase) throw new EdError('relay', 401);
+  if (res.status === 403 || res.status === 429) throw new EdError('blocked', res.status);
+  if (res.status >= 500) throw new EdError('unavailable', res.status);
+  if (!res.ok || !res.body) throw new EdError('unexpected', res.status);
+  // Une réponse JSON signale une erreur (jeton expiré…) au lieu du fichier.
+  if ((res.headers.get('content-type') ?? '').includes('application/json')) {
+    const body = (await res.json().catch(() => ({ code: 0 }))) as EdEnvelope;
+    assertOk(body);
+    throw new EdError('unexpected', body.code);
+  }
+  return res;
+}

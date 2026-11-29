@@ -1,7 +1,3 @@
-/*
- * Source : Ecole Directe Plus, src/components/graphics/ExpandIcon.jsx (github.com/Magic-Fish-Labs/Ecole-Directe-Plus).
- * Auteur : Magic-Fish, 2024. Licence MIT : voir LICENSE.md dans ce dossier.
- */
 import "./graphics.css"
 
 export default function ExpandIcon({ className = "", id = "", alt, ...props }) {

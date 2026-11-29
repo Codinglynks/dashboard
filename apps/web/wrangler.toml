@@ -25,4 +25,3 @@ service = "panel-api"
 [[previews.services]]
 binding = "API"
 service = "panel-api"
-environment = "production"

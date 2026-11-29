@@ -45,7 +45,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['deploy/**/*.mjs'],
+    files: ['deploy/**/*.mjs', 'apps/web/scripts/**/*.mjs'],
     languageOptions: { globals: { ...globals.node } },
     rules: { 'no-console': 'off' },
   },

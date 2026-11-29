@@ -1,0 +1,75 @@
+/**
+ * Composants d'Ecole Directe Plus (vendor/edp, JSX, MIT) ré-exportés pour le code TypeScript du panel.
+ * Le code d'EDP n'est pas typé : ses props sont déclarées `any` ici pour pouvoir le reprendre tel quel.
+ */
+import type { ComponentType } from 'react';
+import VButton from '../vendor/edp/components/generic/UserInputs/Button';
+import VCheckBox from '../vendor/edp/components/generic/UserInputs/CheckBox';
+import VDropDownMenu from '../vendor/edp/components/generic/UserInputs/DropDownMenu';
+import VNumberInput from '../vendor/edp/components/generic/UserInputs/NumberInput';
+import VRadioButton from '../vendor/edp/components/generic/UserInputs/RadioButton';
+import VSegmentedControl from '../vendor/edp/components/generic/UserInputs/SegmentedControl';
+import VTabs from '../vendor/edp/components/generic/UserInputs/Tabs';
+import VTextInput from '../vendor/edp/components/generic/UserInputs/TextInput';
+import VToggleSwitch from '../vendor/edp/components/generic/UserInputs/ToggleSwitch';
+import VBottomSheet from '../vendor/edp/components/generic/PopUps/BottomSheet';
+import VInfoPopUp from '../vendor/edp/components/generic/PopUps/InfoPopUp';
+import VPopUp from '../vendor/edp/components/generic/PopUps/PopUp';
+import {
+  Tooltip as VTooltip,
+  TooltipContent as VTooltipContent,
+  TooltipTrigger as VTooltipTrigger,
+} from '../vendor/edp/components/generic/PopUps/Tooltip';
+import VInfoButton from '../vendor/edp/components/generic/Informative/InfoButton';
+import VWarningMessage from '../vendor/edp/components/generic/Informative/WarningMessage';
+import VScrollShadedDiv from '../vendor/edp/components/generic/CustomDivs/ScrollShadedDiv';
+import VEncodedHTMLDiv from '../vendor/edp/components/generic/CustomDivs/EncodedHTMLDiv';
+import {
+  Window as VWindow,
+  WindowContent as VWindowContent,
+  WindowHeader as VWindowHeader,
+  WindowsContainer as VWindowsContainer,
+  WindowsLayout as VWindowsLayout,
+} from '../vendor/edp/components/generic/Window';
+import VLoadingAnimation from '../vendor/edp/components/graphics/LoadingAnimation';
+import VEmptyStateIllustration from '../vendor/edp/components/graphics/EmptyStateIllustration';
+import VGoogleLogo from '../vendor/edp/components/graphics/GoogleLogo';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Any = ComponentType<any>;
+
+export const Button = VButton as Any;
+export const CheckBox = VCheckBox as Any;
+export const DropDownMenu = VDropDownMenu as Any;
+export const NumberInput = VNumberInput as Any;
+export const RadioButton = VRadioButton as Any;
+export const SegmentedControl = VSegmentedControl as Any;
+export const Tabs = VTabs as Any;
+export const TextInput = VTextInput as Any;
+export const ToggleSwitch = VToggleSwitch as Any;
+export const BottomSheet = VBottomSheet as Any;
+export const InfoPopUp = VInfoPopUp as Any;
+export const PopUp = VPopUp as Any;
+export const Tooltip = VTooltip as Any;
+export const TooltipContent = VTooltipContent as Any;
+export const TooltipTrigger = VTooltipTrigger as Any;
+export const InfoButton = VInfoButton as Any;
+export const WarningMessage = VWarningMessage as Any;
+export const ScrollShadedDiv = VScrollShadedDiv as Any;
+export const EncodedHTMLDiv = VEncodedHTMLDiv as Any;
+export const Window = VWindow as Any;
+export const WindowContent = VWindowContent as Any;
+export const WindowHeader = VWindowHeader as Any;
+export const WindowsContainer = VWindowsContainer as Any;
+export const WindowsLayout = VWindowsLayout as Any;
+export const LoadingAnimation = VLoadingAnimation as Any;
+export const EmptyStateIllustration = VEmptyStateIllustration as Any;
+export const GoogleLogo = VGoogleLogo as Any;
+
+// Icônes d'EDP utilisées par les pages du panel.
+import VAccountIcon from '../vendor/edp/components/graphics/AccountIcon';
+import VKeyIcon from '../vendor/edp/components/graphics/KeyIcon';
+import VSettingsIcon from '../vendor/edp/components/graphics/SettingsIcon';
+export const AccountIcon = VAccountIcon as Any;
+export const KeyIcon = VKeyIcon as Any;
+export const SettingsIcon = VSettingsIcon as Any;

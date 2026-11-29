@@ -1,0 +1,284 @@
+/**
+ * Pages Invitation (création de compte / nouveau mot de passe) et Première installation, dans la mise en
+ * page de la page de connexion d'EDP (logo, boîte centrale, champs TextInput et bouton d'EDP).
+ */
+import { useEffect, useState } from 'react';
+import type { ComponentType, FormEvent, ReactNode } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import type { InvitationInfo } from '@panel/shared';
+import { api, errorMessage } from '../../api';
+import { useSession } from '../../session';
+import { AccountIcon, Button, KeyIcon, TextInput } from '../../edp/components';
+import VLogin from '../../vendor/edp/components/Login/Login';
+import { FullPageLoading } from './LoginPage';
+import './auth.css';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const Login = VLogin as ComponentType<any>;
+
+interface FieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: 'text' | 'password';
+  autoComplete?: string;
+  icon?: ReactNode;
+  hint?: string;
+}
+
+/** Champ texte d'EDP avec un libellé accessible (placeholder = libellé, comme le login d'EDP). */
+function Field({ label, value, onChange, type = 'text', autoComplete, icon, hint }: FieldProps) {
+  return (
+    <label className="panel-auth-field">
+      <span className="panel-visually-hidden">{label}</span>
+      <TextInput
+        className="login-input"
+        textType={type}
+        placeholder={label}
+        autoComplete={autoComplete}
+        value={value}
+        icon={icon}
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
+        isRequired={true}
+        warningMessage={`Veuillez renseigner : ${label.toLowerCase()}`}
+      />
+      {hint && <span className="panel-auth-hint">{hint}</span>}
+    </label>
+  );
+}
+
+function useSubmit() {
+  const [state, setState] = useState('');
+  const [error, setError] = useState('');
+  const submit = (run: () => Promise<void>) => async (e: FormEvent) => {
+    e.preventDefault();
+    if (state === 'Connexion...') return;
+    setState('Connexion...');
+    setError('');
+    try {
+      await run();
+      setState('Connecté');
+    } catch (err) {
+      setState('Échec de la connexion');
+      setError(errorMessage(err));
+    }
+  };
+  return { state, error, submit };
+}
+
+const BUTTON_STATES: Record<string, string> = {
+  'Connexion...': 'submitting',
+  Connecté: 'submitted',
+  'Échec de la connexion': 'invalid',
+};
+
+function Submit({ state, label }: { state: string; label: string }) {
+  return (
+    <Button
+      id="submit-login"
+      buttonType="submit"
+      state={BUTTON_STATES[state] ?? ''}
+      value={
+        state === 'Connexion...'
+          ? 'Enregistrement...'
+          : state === 'Échec de la connexion'
+            ? 'Échec'
+            : label
+      }
+    />
+  );
+}
+
+export function InvitePage() {
+  const { token = '' } = useParams();
+  const { refresh } = useSession();
+  const navigate = useNavigate();
+  const [info, setInfo] = useState<InvitationInfo | null | undefined>(undefined);
+  const [form, setForm] = useState({ displayName: '', username: '', password: '' });
+  const [finished, setFinished] = useState(false);
+  const { state, error, submit } = useSubmit();
+
+  useEffect(() => {
+    api
+      .get<InvitationInfo>(`/api/auth/invitation/${encodeURIComponent(token)}`)
+      .then(setInfo)
+      .catch(() => setInfo(null));
+  }, [token]);
+
+  if (info === undefined) return <FullPageLoading />;
+  if (info === null) {
+    return (
+      <Login title="Lien invalide" info="Les liens d'invitation sont à usage unique et expirent.">
+        <p className="panel-auth-alert" role="alert">
+          Ce lien est invalide, expiré ou déjà utilisé.
+        </p>
+        <Link className="button panel-auth-link-button" to="/login">
+          Retour à la connexion
+        </Link>
+      </Login>
+    );
+  }
+  const reset = info.kind === 'reset';
+  if (finished) {
+    return (
+      <Login title="Mot de passe modifié" info="Vous pouvez maintenant vous connecter.">
+        <p className="panel-auth-success" role="status">
+          Mot de passe modifié. Vous pouvez vous connecter.
+        </p>
+        <Link className="button panel-auth-link-button" to="/login">
+          Se connecter
+        </Link>
+      </Login>
+    );
+  }
+  const set = (k: keyof typeof form) => (v: string) => setForm({ ...form, [k]: v });
+
+  return (
+    <Login
+      title={reset ? 'Nouveau mot de passe' : 'Créer votre compte'}
+      info={
+        reset
+          ? 'Choisissez un nouveau mot de passe (12 caractères minimum).'
+          : 'Vous pourrez ensuite rattacher Google et École Directe dans les paramètres.'
+      }
+      footer="Accès sur invitation uniquement."
+    >
+      <form
+        id="login-form"
+        className="panel-auth-form"
+        onSubmit={submit(async () => {
+          if (reset) {
+            await api.post('/api/auth/reset-password', {
+              token,
+              password: form.password,
+              ...(info.needsUsername ? { username: form.username } : {}),
+            });
+            setFinished(true);
+          } else {
+            await api.post('/api/auth/register', { token, ...form });
+            await refresh();
+            navigate('/app/0/settings', { replace: true });
+          }
+        })}
+      >
+        {!reset && (
+          <Field
+            label="Nom affiché"
+            value={form.displayName}
+            onChange={set('displayName')}
+            icon={<AccountIcon />}
+          />
+        )}
+        {(!reset || info.needsUsername) && (
+          <Field
+            label="Nom d'utilisateur"
+            value={form.username}
+            onChange={set('username')}
+            autoComplete="username"
+            icon={<AccountIcon />}
+          />
+        )}
+        <Field
+          label="Mot de passe"
+          type="password"
+          value={form.password}
+          onChange={set('password')}
+          autoComplete="new-password"
+          icon={<KeyIcon />}
+          hint="12 caractères minimum."
+        />
+        <p className="error-message" role={error ? 'alert' : undefined}>
+          {error}
+        </p>
+        <Submit state={state} label={reset ? 'Enregistrer' : 'Créer mon compte'} />
+      </form>
+    </Login>
+  );
+}
+
+export function SetupPage() {
+  const { user, refresh } = useSession();
+  const navigate = useNavigate();
+  const [needs, setNeeds] = useState<boolean | null>(null);
+  const [form, setForm] = useState({ code: '', displayName: '', username: '', password: '' });
+  const { state, error, submit } = useSubmit();
+
+  useEffect(() => {
+    api
+      .get<{ needsBootstrap: boolean }>('/api/auth/bootstrap')
+      .then((r) => setNeeds(r.needsBootstrap))
+      .catch(() => setNeeds(false));
+  }, []);
+
+  if (user) return <Navigate to="/app" replace />;
+  if (needs === null) return <FullPageLoading />;
+  if (!needs) {
+    return (
+      <Login title="Déjà installé" info="Le premier compte administrateur existe déjà.">
+        <p className="panel-auth-success" role="status">
+          L&apos;instance est déjà initialisée.
+        </p>
+        <Link className="button panel-auth-link-button" to="/login">
+          Aller à la connexion
+        </Link>
+      </Login>
+    );
+  }
+  const set = (k: keyof typeof form) => (v: string) => setForm({ ...form, [k]: v });
+
+  return (
+    <Login
+      title="Première installation"
+      info="Le code d'accès a été généré aléatoirement et écrit dans les logs du Worker API (wrangler tail, ligne « [BOOTSTRAP] »)."
+      footer="Ce compte sera administrateur."
+    >
+      <p className="panel-auth-info">
+        Le code d&apos;accès est écrit dans les <strong>logs du Worker API</strong> (
+        <code>wrangler tail</code> ou Cloudflare → Workers → panel-api → Logs, ligne « [BOOTSTRAP]
+        »).
+      </p>
+      <form
+        id="login-form"
+        className="panel-auth-form"
+        onSubmit={submit(async () => {
+          await api.post('/api/auth/bootstrap', form);
+          await refresh();
+          navigate('/app', { replace: true });
+        })}
+      >
+        <Field
+          label="Code d'accès (logs)"
+          value={form.code}
+          onChange={set('code')}
+          icon={<KeyIcon />}
+        />
+        <Field
+          label="Nom affiché"
+          value={form.displayName}
+          onChange={set('displayName')}
+          icon={<AccountIcon />}
+        />
+        <Field
+          label="Nom d'utilisateur"
+          value={form.username}
+          onChange={set('username')}
+          autoComplete="username"
+          icon={<AccountIcon />}
+        />
+        <Field
+          label="Mot de passe"
+          type="password"
+          value={form.password}
+          onChange={set('password')}
+          autoComplete="new-password"
+          icon={<KeyIcon />}
+          hint="12 caractères minimum."
+        />
+        <p className="error-message" role={error ? 'alert' : undefined}>
+          {error}
+        </p>
+        <Submit state={state} label="Créer le compte administrateur" />
+      </form>
+    </Login>
+  );
+}

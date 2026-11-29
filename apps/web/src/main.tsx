@@ -1,29 +1,29 @@
 import { StrictMode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
+// Police Inter servie depuis notre origine (paquet npm), comme le thème d'Ecole Directe Plus l'attend.
+import '@fontsource-variable/inter';
+// Interface d'Ecole Directe Plus (MIT, voir vendor/edp/LICENSE.md et NOTICE.md) : styles globaux et thèmes.
+import './vendor/edp/App.css';
+import VNotifications from './vendor/edp/components/generic/PopUps/Notification';
 import { App } from './App';
+import { applyDocumentSettings, readStoredSettings } from './edp/EdpProvider';
 import { SessionProvider } from './session';
-// Thème Ecole Directe Plus (MIT, voir vendor/edp/LICENSE.md) puis styles de l'application.
-import './vendor/edp/tokens.css';
-import './vendor/edp/graphics.css';
-import './vendor/edp/Header.css';
-import './styles.css';
 
-/** Le thème suit le système ; la classe `dark` ou `light` est posée sur <html> (sélecteurs EDP). */
-function applyTheme(): void {
-  const dark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true;
-  document.documentElement.classList.toggle('dark', dark);
-  document.documentElement.classList.toggle('light', !dark);
-}
-applyTheme();
-window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
+const Notifications = VNotifications as ComponentType<{ children: ReactNode }>;
+
+// Thème et mode d'affichage appliqués dès le premier rendu (y compris sur la page de connexion).
+applyDocumentSettings(readStoredSettings());
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter>
-      <SessionProvider>
-        <App />
-      </SessionProvider>
-    </BrowserRouter>
+    <Notifications>
+      <BrowserRouter>
+        <SessionProvider>
+          <App />
+        </SessionProvider>
+      </BrowserRouter>
+    </Notifications>
   </StrictMode>,
 );

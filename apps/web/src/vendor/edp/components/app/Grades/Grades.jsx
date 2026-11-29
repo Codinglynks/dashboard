@@ -1,8 +1,3 @@
-/*
- * Source : Ecole Directe Plus, src/components/app/Grades/Grades.jsx (github.com/Magic-Fish-Labs/Ecole-Directe-Plus).
- * Auteur : Magic-Fish, 2024. Licence MIT : voir LICENSE.md dans ce dossier.
- * Modifié : titre de page (« Notes • Panel »).
- */
 import { useState, useRef, useEffect } from "react";
 
 import StreakScore from "./StreakScore";

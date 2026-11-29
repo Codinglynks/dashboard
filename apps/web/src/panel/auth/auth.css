@@ -1,0 +1,127 @@
+/* Panel : compléments de la page de connexion d'EDP (sélecteur de méthode, bouton Google, messages). */
+
+.panel-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.panel-full-page-loading {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgb(var(--background-color-0));
+}
+
+.panel-full-page-loading svg {
+  width: 64px;
+  height: 64px;
+}
+
+.login-box .panel-login-method {
+  margin: -1.5rem auto 2.4rem;
+  max-width: 360px;
+}
+
+.login-box .panel-login-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 20px;
+  color: rgb(var(--text-color-alt));
+  font-size: var(--font-size-14);
+}
+
+.login-box .panel-login-divider::before,
+.login-box .panel-login-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background-color: rgba(var(--text-color-alt), 0.35);
+}
+
+.login-box a.button.panel-google-button,
+.login-box a.button.panel-auth-link-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 20px;
+  text-decoration: none;
+}
+
+.login-box .panel-google-button .panel-google-logo {
+  width: 22px;
+  height: 22px;
+}
+
+.login-box .panel-auth-alert,
+.login-box .panel-auth-success,
+.login-box .panel-auth-info {
+  margin: -1.5rem 0 2rem;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: var(--font-size-15);
+  line-height: 1.4;
+  text-align: left;
+}
+
+.login-box .panel-auth-alert {
+  color: rgb(var(--text-color-main));
+  background-color: rgba(var(--background-color-soft-error), 0.35);
+  border: 1px solid rgb(var(--border-color-soft-error));
+}
+
+.login-box .panel-auth-success {
+  color: rgb(var(--text-color-main));
+  background-color: rgba(var(--background-color-success), 0.3);
+  border: 1px solid rgb(var(--border-color-success));
+}
+
+.login-box .panel-auth-info {
+  color: rgb(var(--text-color-alt));
+  background-color: rgb(var(--background-color-1));
+}
+
+.login-box .panel-auth-info code {
+  font-size: 0.95em;
+}
+
+.panel-auth-form .panel-auth-field {
+  display: block;
+  margin-bottom: 20px;
+}
+
+.panel-auth-form .panel-auth-field .login-input {
+  margin-bottom: 0;
+}
+
+.panel-auth-form .panel-auth-hint,
+#login-form .login-hint {
+  display: block;
+  margin-top: 6px;
+  color: rgb(var(--text-color-alt));
+  font-size: var(--font-size-13);
+  text-align: left;
+}
+
+#login-form .login-hint {
+  margin: 0;
+  text-align: center;
+  width: 100%;
+}
+
+.panel-auth-form #submit-login,
+.panel-auth-form .login-input {
+  margin-bottom: 20px;
+}
+
+.A2F-login.totp-login #totp-login-form .login-input {
+  margin: 20px 0;
+}

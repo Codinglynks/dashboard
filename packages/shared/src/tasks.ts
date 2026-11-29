@@ -35,6 +35,8 @@ export interface Task {
   dueAt: string | null;
   status: TaskStatus;
   source: TaskSource;
+  /** Référence de la source (ex. `{élève}:{idDevoir}` pour un devoir École Directe, id du mail Gmail). */
+  sourceRef: string | null;
   sourceUrl: string | null;
   scheduledStart: string | null;
   scheduledEnd: string | null;

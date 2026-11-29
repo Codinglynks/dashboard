@@ -30,6 +30,10 @@ apps/api/        Worker Hono (projet Cloudflare n°1, racine = apps/api)
   src/lib/           crypto, sessions, CSRF, rate limiting, logs, TOTP
   src/db/            accès D1            migrations/   migrations SQL versionnées
 apps/web/        Frontend (projet Cloudflare n°2, racine = apps/web) + worker/index.ts (relais /api/*)
+  src/vendor/edp/    interface d'Ecole Directe Plus (MIT, voir LICENSE.md et NOTICE.md)
+  src/edp/           couche de données (data.ts), adaptateurs et contexte qui font tourner l'interface d'EDP
+  src/panel/         pages et composants propres au panel (connexion, tâches, agenda, Gmail, réglages, admin)
+  scripts/           API factice pour le développement (mock-api.mjs)
 packages/shared/ schémas zod et types partagés (consommé en TypeScript source, sans étape de build)
 deploy/ed-proxy/ relais École Directe à héberger sur un VPS Ubuntu (hors Cloudflare) : server.mjs, install.sh, systemd, Caddy
 ```
@@ -226,6 +230,56 @@ puis `pnpm --filter @panel/web run dev:worker` (build + `wrangler dev --port 878
 Commandes utiles : `pnpm run check` (format + lint + typecheck + tests), `pnpm test`, `pnpm run lint`,
 `pnpm --filter @panel/api run test`.
 
+## 8. Frontend : l'interface d'Ecole Directe Plus
+
+Le frontend reprend l'interface d'**[Ecole Directe Plus](https://github.com/Magic-Fish-Labs/Ecole-Directe-Plus)** (EDP,
+licence MIT) : mise en page en fenêtres, header et navigation, animations, thèmes clair et sombre, polices et version
+mobile. L'application reste **Panel** (nom, logo et textes propres). Le plan détaillé est dans
+[`docs/edp-refonte.md`](docs/edp-refonte.md).
+
+| Route                                         | Contenu                                                                                |
+| --------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `/login`, `/invite/:token`, `/setup`          | Connexion (compte Panel + TOTP, École Directe + QCM, Google), invitation, installation |
+| `/app/:userId/dashboard`                      | Accueil d'EDP + agenda du jour, créneaux libres, tâches prioritaires, mails non lus    |
+| `/app/:userId/grades`                         | Notes d'EDP (périodes réelles, simulation, graphiques, points forts, série)            |
+| `/app/:userId/homeworks`, `/tasks`            | Cahier de texte d'EDP fusionné avec les tâches et leur planification                   |
+| `/app/:userId/timetable`, `/agenda`           | Emploi du temps d'EDP + couches Google Calendar, créneaux libres, tâches planifiées    |
+| `/app/:userId/messaging`, `/gmail`            | Messagerie École Directe d'EDP + dossier Gmail                                         |
+| `/app/:userId/settings`, `/account`, `/admin` | Réglages, compte (méthodes de connexion, licence), administration                      |
+
+`:userId` est l'index de l'élève (comptes parents : sélecteur de compte d'EDP, enregistré par `PUT /api/ecoledirecte/student`).
+
+**Aucun appel direct à École Directe.** Le navigateur n'appelle que `/api/*` (même origine). `src/edp/data.ts` est le seul
+module qui parle à `/api/ecoledirecte/*` ; il rend aux composants d'EDP les objets au format École Directe qu'ils
+attendent. Le backend expose un endpoint explicite par fonctionnalité (notes, cahier de texte, emploi du temps,
+messagerie, classeurs, vie scolaire, documents, téléchargements en streaming), garde le jeton côté serveur et répond
+`409 reauth_required` quand il expire (le frontend ouvre alors la feuille de reconnexion d'EDP). Aucun identifiant
+École Directe n'est stocké dans le navigateur ; seules les préférences d'affichage le sont (`localStorage`).
+
+**Aucune requête vers un autre domaine** : polices, Chart.js et confettis sont servis par notre origine ; le HTML des
+messages est assaini par DOMPurify, qui retire aussi les ressources externes ; Gmail est affiché en texte brut. Le test
+`apps/web/test/no-external-domains.test.ts` vérifie qu'aucune URL absolue externe n'est présente dans `apps/web/src`.
+
+### Développer sans Cloudflare, Google ni École Directe
+
+`apps/web/scripts/mock-api.mjs` est une API factice (données inventées) :
+
+```bash
+node apps/web/scripts/mock-api.mjs                                # http://localhost:8787
+```
+
+```bash
+pnpm --filter @panel/web run dev                                  # http://localhost:5173, /api relayé vers :8787
+```
+
+Identifiants de démonstration : compte `demo` (tout mot de passe), `totp` (code `123456`) ; École Directe `eleve`, ou
+`qcm` (bonne réponse : « Mars »). Variables : `MOCK_LOGGED_IN=0` (démarrer déconnecté), `MOCK_GOOGLE=0`, `MOCK_ED=0`,
+`MOCK_ED_SERVER=0` (fonctionnalités désactivées), `MOCK_BOOTSTRAP=1` (première installation).
+
+Avec l'API factice et Vite lancés, `node apps/web/scripts/e2e-flows.mjs` (paquet `playwright` requis, hors CI) rejoue les
+parcours principaux : les trois connexions (TOTP et QCM compris), invitation, mail → tâche, devoir → planification →
+agenda, administration ; il signale aussi toute requête vers un autre domaine.
+
 ---
 
 ## École Directe : relais sur votre VPS
@@ -362,16 +416,14 @@ aussi l'IP de votre VPS (essayez un autre hébergeur/une IP résidentielle).
 
 ## Crédits
 
-L'interface reprend le design d'**[Ecole Directe Plus](https://github.com/Magic-Fish-Labs/Ecole-Directe-Plus)**
-(Copyright (c) 2024 Magic-Fish), publié sous **licence MIT** :
+L'interface est basée sur **[Ecole Directe Plus](https://github.com/Magic-Fish-Labs/Ecole-Directe-Plus)** (Copyright (c)
+2024 Magic-Fish), publiée sous **licence MIT**. Le code repris est dans `apps/web/src/vendor/edp/`, avec le texte de la
+licence (`LICENSE.md`) et la liste des modifications apportées par Panel (`NOTICE.md` : commit repris, parties non reprises,
+changements). La page Compte de l'application le mentionne aussi. Panel n'est ni Ecole Directe Plus ni affilié à ses
+auteurs ; ni l'un ni l'autre n'est affilié à École Directe ou à Aplim.
 
-- `apps/web/src/vendor/edp/tokens.css` : couleurs et typographie (`src/App.css` d'EDP) ;
-- `apps/web/src/vendor/edp/Header.css`, `Grades.css`, `graphics.css` et `icons/` : barre de navigation, tableau des notes
-  et icônes SVG ;
-- le texte de la licence est dans `apps/web/src/vendor/edp/LICENSE.md`, et chaque fichier repris porte un commentaire d'origine.
-
-Le gestionnaire de fenêtres d'EDP n'est pas repris : la mise en page est reconstruite avec leurs classes et leurs tokens.
-Ecole Directe Plus n'est affilié ni à École Directe ni à Aplim.
+Polices : Inter (SIL Open Font License, paquet `@fontsource-variable/inter`) et Luciole (© Laurent Bourcellier & Jonathan
+Perez, CC BY 4.0).
 
 ## Limites connues
 
