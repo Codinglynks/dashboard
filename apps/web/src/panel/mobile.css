@@ -235,3 +235,101 @@
     font-size: var(--font-size-18);
   }
 }
+
+/* - - - Tactile (étape 4) - - - */
+
+/* Les `:hover` d'EDP et du panel sont enveloppés dans `@media (hover: hover)` au build (postcss-hover-media.ts,
+   apps/web) : aucun effet collé au toucher. Ici : retour visuel `:active`, zones de 44px, sélection, délai. */
+
+@media (pointer: coarse) {
+  :root {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Supprime le délai de 300ms et le zoom au double-toucher sur les contrôles. */
+  :root :is(a, button, label, summary, [role='button'], [role='tab'], input, select, textarea) {
+    touch-action: manipulation;
+  }
+
+  /* Retour visuel au toucher. `:where` : spécificité nulle, les `:active` propres à EDP gardent la priorité. */
+  :where(
+      .button,
+      .header-button,
+      .mobile-tab,
+      .panel-more-link,
+      .task,
+      .task-footer-button,
+      .check-box,
+      .tab,
+      .option,
+      .timetable-icon-button,
+      .timetable-action-button,
+      .change-date-arrow,
+      .panel-identity-chip,
+      .strength-wrapper
+    ):active {
+    opacity: 0.65;
+  }
+
+  /* Pas de sélection de texte ni de menu d'appui long sur l'interface ; le contenu (devoirs, mails,
+     descriptions) reste sélectionnable. */
+  :root :is(button, [role='button'], [role='tab'], .button, .header-button, .mobile-tab, .tab, .option,
+      .check-box, .task-footer-button, .timetable-icon-button, .timetable-action-button, .window-header,
+      .panel-more-link, .mobile-tabbar, .panel-identity-chip, .change-date-arrow) {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  :where(.button, .header-button, .mobile-tab, .panel-more-link, .task, .check-box, .tab, .option) {
+    transition: opacity 0.08s linear;
+  }
+}
+
+/* Zones cliquables d'au moins 44px (étape 4). Le desktop ne change pas : tout est sous `pointer: coarse`.
+   - éléments « pleins » (boutons, onglets, options, liens de menu) : hauteur minimale ;
+   - petites cibles dont la taille visuelle ne doit pas bouger (cases, info-bulles, flèches) : la zone cliquable
+     déborde par un pseudo-élément transparent. */
+@media (pointer: coarse) {
+  :root :is(
+      .button,
+      .tab,
+      .option,
+      .task-footer-button,
+      .timetable-icon-button,
+      .timetable-action-button,
+      .panel-identity-chip,
+      .copy-button,
+      .strength-wrapper,
+      .display-type-reverse-button,
+      .links a,
+      .logout button,
+      .panel-folder-trigger,
+      .timetable-layer-toggles button,
+      .panel-suggest-slots-button,
+      .session-content-footer-button,
+      .mobile-head-name,
+      .grade,
+      .cancelled-toggle
+    ) {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+
+  :root :is(.timetable-icon-button, .copy-button, .display-type-reverse-button, .panel-folder-trigger, .option) {
+    min-width: 44px;
+  }
+
+  :root :is(.check-box, .change-date-arrow, .arrow, .info-button, .badge-container) {
+    position: relative;
+  }
+
+  :root :is(.check-box, .change-date-arrow, .arrow, .info-button, .badge-container)::before {
+    content: '';
+    position: absolute;
+    inset: -7px;
+    /* Capte le toucher sans rien dessiner ; ne passe pas par-dessus les voisins (z-index 0). */
+  }
+}
