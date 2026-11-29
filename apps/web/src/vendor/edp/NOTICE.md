@@ -62,5 +62,13 @@ Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache dis
   `js-sha256` (`utils/utils.js`) ; images distantes du cadre holographique et du fond des paramètres remplacées
   par des dégradés CSS ; liens promotionnels d'EDP (Discord, GitHub) retirés des textes.
 
+- **Échelle de l'interface** : EDP réduisait toute l'interface par `document.documentElement.style.zoom` selon la
+  taille de la fenêtre (`handleWindowResize` de `App.jsx`). Panel ne reprend pas ce zoom : les px des fichiers CSS de
+  ce dossier sont convertis en rem au build (`postcss-pxtorem`, `rootValue` 10, bordures de 1px et media queries
+  conservées, voir `apps/web/vite.config.ts`) et l'échelle passe par le `font-size` de `:root`
+  (`apps/web/src/panel/tokens.css`). Les fichiers CSS ne sont pas modifiés. Dans le JS, seules les positions de
+  la grille de `Timetable.jsx` (appliquées en rem) et les largeurs de référence de `Notebook.jsx` (multipliées par
+  l'échelle) ont été adaptées.
+
 Les autres fichiers sont repris sans modification de fond. Les modifications sont signalées par un
 commentaire « Panel : » dans le code.
