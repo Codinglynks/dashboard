@@ -47,9 +47,14 @@
   /* Hauteur dynamique : la barre d'adresse mobile ne masque plus le bas de l'application. */
   :root,
   :root body,
-  :root #root,
-  :root #app {
+  :root #root {
     height: 100dvh;
+  }
+
+  /* `#app` garde `height: 100%` : le header d'EDP écrit `height: inherit` sur toute sa chaîne, et hériter d'une
+     longueur (100dvh) au lieu d'un pourcentage étirait la barre de navigation. */
+  :root #app {
+    max-height: 100dvh;
   }
 
   /* EDP anime le défilement (`scroll-behavior: smooth`) : sur tactile cela casse le momentum natif. */
