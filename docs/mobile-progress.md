@@ -5,15 +5,15 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
 
 ## Plan validé
 
-| #   | Étape                                                                                                   | État    |
-| --- | ------------------------------------------------------------------------------------------------------- | ------- |
-| 1   | Analyse (inventaire page par page, EDP réutilisé)                                                       | fait    |
-| 2   | Défilement : barres masquées, `overscroll-behavior`, `dvh`, scroll imbriqué                             | fait    |
-| 3   | Navigation : barre du bas (Accueil, Cahier, Agenda, Mail, Plus) + sheet « Plus », safe-area, fenêtres   | fait    |
-| 4   | Tactile : zones 44px, `:hover` sous `hover: hover`, `:active`, tap highlight, `touch-action`, sélection | fait    |
-| 5   | Champs et clavier : 16px, `inputmode`/`enterkeyhint`/`autocomplete`, VisualViewport                     | fait    |
-| 6   | Gestes : tirer pour rafraîchir, glisser une carte, glisser pour fermer une sheet (+ réglage)            | fait    |
-| 7   | Vérification : lint, typecheck, tests, e2e mobile, captures 375/390/412/768 + 1440/1920                 | à faire |
+| #   | Étape                                                                                                   | État |
+| --- | ------------------------------------------------------------------------------------------------------- | ---- |
+| 1   | Analyse (inventaire page par page, EDP réutilisé)                                                       | fait |
+| 2   | Défilement : barres masquées, `overscroll-behavior`, `dvh`, scroll imbriqué                             | fait |
+| 3   | Navigation : barre du bas (Accueil, Cahier, Agenda, Mail, Plus) + sheet « Plus », safe-area, fenêtres   | fait |
+| 4   | Tactile : zones 44px, `:hover` sous `hover: hover`, `:active`, tap highlight, `touch-action`, sélection | fait |
+| 5   | Champs et clavier : 16px, `inputmode`/`enterkeyhint`/`autocomplete`, VisualViewport                     | fait |
+| 6   | Gestes : tirer pour rafraîchir, glisser une carte, glisser pour fermer une sheet (+ réglage)            | fait |
+| 7   | Vérification : lint, typecheck, tests, e2e mobile, captures 375/390/412/768 + 1440/1920                 | fait |
 
 ## Décisions (validées)
 
@@ -104,6 +104,18 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
   - Tests : `test/mobile-gestures.test.ts` (seuils, axe, annulation, vitesse, conflit avec le défilement).
     e2e : `scripts/e2e-flows.mjs` (bloc mobile : évènements tactiles CDP).
 
+- **7. Vérification** : `pnpm lint`, `pnpm format:check`, typecheck, `pnpm -r test` (shared 28, web 94, api 181)
+  passent ; `scripts/e2e-flows.mjs` : 30 parcours OK (22 existants + bloc mobile tactile 390×844 DPR 3 + tablette).
+  - _Desktop avant/après_ (1440 et 1920, clair et sombre, 9 pages, commit 26a301b contre HEAD) : pas de différence
+    de style ni de mise en page. Le bruit entre deux prises identiques (position du carrousel, dates relatives du
+    mock) est du même ordre ; comparaison complémentaire des rectangles et de `scrollbar-width` / `overflow` /
+    `user-select` / `touch-action` de ~500 éléments par page : identique hors ce bruit.
+  - _Bug trouvé par les captures et corrigé_ : `#app { height: 100dvh }` cassait `height: inherit` du header
+    d'EDP (barre à 768–869px tactile étirée, icônes hors écran). `#app` reste à `height: 100%` + `max-height: 100dvh`.
+    Garde-fou ajouté à l'e2e.
+  - Captures : 375 / 390 / 412 / 768 / 1440, clair et sombre, 9 pages ; popups à 390 et 768.
+
 ## Prochaine action
 
-Étape 7 : vérification (captures 375/390/412/768 et 1440/1920 avant/après, clair/sombre) et rendu final.
+Rien : chantier terminé. Pistes (non traitées) : steppers `NumberInput`, boutons du calendrier de l'Agenda < 44px,
+champs de `vendor/edp` (recherche Messagerie), vérification sur appareil réel (clavier virtuel, iOS Safari).
