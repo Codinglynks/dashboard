@@ -111,7 +111,8 @@ const loginWith = async (page, user) => {
     await page.fill('input[placeholder="Nom d\'utilisateur"]', 'jordan');
     await page.fill('input[placeholder="Mot de passe"]', 'un-mot-de-passe-long');
     await page.click('#submit-login');
-    await page.waitForURL(/\/app\/0\/settings/, { timeout: 8000 });
+    // Un compte créé par invitation arrive sur l'assistant de première connexion.
+    await page.waitForSelector('#onboarding-title:has-text("Bienvenue")', { timeout: 8000 });
     await ctx.close();
   });
 

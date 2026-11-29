@@ -34,6 +34,10 @@ import {
 import VLoadingAnimation from '../vendor/edp/components/graphics/LoadingAnimation';
 import VEmptyStateIllustration from '../vendor/edp/components/graphics/EmptyStateIllustration';
 import VGoogleLogo from '../vendor/edp/components/graphics/GoogleLogo';
+import VDisplayThemeController from '../vendor/edp/components/generic/UserInputs/DisplayThemeController';
+import VKeyboardKey from '../vendor/edp/components/generic/KeyboardKey';
+import VPanelLogo from '../vendor/edp/components/graphics/PanelLogo';
+import VPanelLogoFullWidth from '../vendor/edp/components/graphics/PanelLogoFullWidth';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = ComponentType<any>;
@@ -65,6 +69,10 @@ export const WindowsLayout = VWindowsLayout as Any;
 export const LoadingAnimation = VLoadingAnimation as Any;
 export const EmptyStateIllustration = VEmptyStateIllustration as Any;
 export const GoogleLogo = VGoogleLogo as Any;
+export const DisplayThemeController = VDisplayThemeController as Any;
+export const KeyboardKey = VKeyboardKey as Any;
+export const PanelLogo = VPanelLogo as Any;
+export const PanelLogoFullWidth = VPanelLogoFullWidth as Any;
 
 // Icônes d'EDP utilisées par les pages du panel.
 import VAccountIcon from '../vendor/edp/components/graphics/AccountIcon';

@@ -73,6 +73,21 @@ faite. Les étapes sans objet sont retirées (ED sans serveur, Google non config
   d'état et bouton « Réinitialiser la présentation » (confirmation, comptes actifs autres que le sien). L'invitation
   redirige vers `/app`. 5 tests (`onboarding-preferences.test.ts`), web 56 / 56.
 
+- **4. Assistant** : `panel/onboarding/` : `OnboardingGate` (dans `AppShell`, remplace la coquille tant que le statut
+  est `pending` et qu'aucune visite ne tourne), `OnboardingWizard` (étape résolue par `resolveStep`, `advance` /
+  `skip` / `goto` / `complete` / `dismiss` envoyés par `useOnboardingActions`, focus sur le `h1` à chaque étape,
+  région `aria-live`, liste de progression `aria-current="step"`, boutons collés en bas du cadre), `OnboardingFrame`
+  (markup de `Login` d'EDP : le composant lui-même rend un `<Outlet />` qui afficherait la page courante),
+  `OnboardingSteps` (Bienvenue, École Directe avec `EdLinkForm`, Google Agenda et Gmail, Préférences avec
+  `DisplayThemeController` / densité / page d'accueil, Sécurité avec `TotpPanel` exporté, Visite guidée, Terminé),
+  `recap.ts` (récapitulatif pur, testé), `TourContext` (point d'accès de la visite, par défaut indisponible).
+  Retour de Google : la porte réaffiche l'étape Google et recharge le statut. L'invitation arrive sur l'assistant.
+  « Passer » existe pour École Directe, Google, Sécurité et la visite ; Bienvenue, Préférences et Terminé n'ont rien
+  d'obligatoire (« Suivant »), et « Quitter la présentation » est toujours là. API factice : états par utilisateur
+  (`u-admin` existant `idle`, `u-new` neuf, `u-invite` créé par l'invitation), routes `/api/onboarding`,
+  `/api/account/preferences`, reset admin ; `MOCK_USER=u-new` connecte d'office un profil. Parcours vérifié à
+  1440×900 sombre et 375×812 clair (DPR 2). `recap.test.ts` : 4 tests, web 60 / 60.
+
 ## Migration à appliquer (non appliquée en production)
 
 `apps/api/migrations/0005_onboarding.sql` : ajoute six colonnes à `users`, aucune donnée n'est modifiée ni supprimée,
@@ -89,5 +104,5 @@ uniquement `idle`. Déployer l'API après la migration (l'ancien code ignore les
 
 ## Prochaine action
 
-Sous-étape 4 : l'assistant (porte dans `AppShell`, cadre `.login-box`, étapes 1 à 5 et 7, reprise, détection
-automatique, accessibilité du focus et `aria-live`), puis export de `TotpPanel`.
+Sous-étape 5 : mini-tour (`Tour.tsx`, fournisseur de `TourContext`, `data-tour` dans les fichiers du panel, garde de
+`panel/shortcuts.ts`, bouton « Revoir le tour » des Paramètres).
