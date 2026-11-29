@@ -1784,6 +1784,15 @@ route(
   }),
 );
 route(
+  'DELETE',
+  /^\/api\/admin\/users\/([^/]+)$/,
+  adminOnly(({ match }) => {
+    const i = users.findIndex((x) => x.id === match[1]);
+    if (i >= 0) users.splice(i, 1);
+    return { ok: true };
+  }),
+);
+route(
   'PATCH',
   /^\/api\/admin\/users\/([^/]+)\/role$/,
   adminOnly(({ match, body }) => {
