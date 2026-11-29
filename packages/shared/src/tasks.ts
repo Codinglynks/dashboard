@@ -12,6 +12,7 @@ export const taskSourceSchema = z.enum(['manual', 'ecoledirecte', 'gmail']);
 export type TaskSource = z.infer<typeof taskSourceSchema>;
 
 const isoDateTime = z.string().datetime({ offset: true });
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format AAAA-MM-JJ');
 
 export const taskInputSchema = z.object({
   title: z.string().trim().min(1, 'Titre requis').max(200),
@@ -20,11 +21,35 @@ export const taskInputSchema = z.object({
   priority: prioritySchema.default('normal'),
   dueAt: isoDateTime.nullable().optional(),
   status: taskStatusSchema.default('todo'),
+  /** Devoir École Directe auquel la tâche est liée (« Réviser pour ce contrôle »), voir `homeworkRef`. */
+  linkedRef: z
+    .string()
+    .regex(/^\d+:\d+$/, 'Référence de devoir invalide')
+    .nullable()
+    .optional(),
+  /** Jour du devoir lié (AAAA-MM-JJ) : la tâche s'affiche ce jour-là, juste après le devoir. */
+  linkedDate: isoDate.nullable().optional(),
+  linkedSubject: z.string().trim().max(120).nullable().optional(),
 });
 export type TaskInput = z.infer<typeof taskInputSchema>;
 
 export const taskPatchSchema = taskInputSchema.partial();
 export type TaskPatch = z.infer<typeof taskPatchSchema>;
+
+/**
+ * Tâche dérivée d'un devoir École Directe (créée à la demande, pour le planifier) : le devoir reste
+ * la carte affichée dans le Cahier de textes, la tâche porte le créneau Google Calendar.
+ */
+export const derivedTaskSchema = z.object({
+  date: isoDate,
+  subject: z.string().trim().min(1).max(120),
+});
+export type DerivedTaskInput = z.infer<typeof derivedTaskSchema>;
+
+/** Référence d'un devoir École Directe : `{élève}:{idDevoir}` (sourceRef des tâches dérivées, linkedRef). */
+export function homeworkRef(studentId: number | string, homeworkId: number | string): string {
+  return `${studentId}:${homeworkId}`;
+}
 
 export interface Task {
   id: string;
@@ -43,6 +68,11 @@ export interface Task {
   calendarEventId: string | null;
   createdAt: string;
   updatedAt: string;
+  completedAt: string | null;
+  /** Devoir lié (`{élève}:{idDevoir}`), jour et matière de ce devoir. */
+  linkedRef: string | null;
+  linkedDate: string | null;
+  linkedSubject: string | null;
 }
 
 // --- Réglages de temps libre ------------------------------------------------------------------
@@ -118,7 +148,6 @@ export interface TodayView {
   events: Section<CalendarEvent[]>;
   freeSlots: Section<Slot[]>;
   tasks: Task[];
-  homework: Task[];
   mails: Section<{ messages: MailSummary[]; unreadTotal: number | null }>;
   grades: EdGradeInfo[];
 }

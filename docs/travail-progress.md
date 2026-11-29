@@ -56,7 +56,7 @@ En cas de reprise : relire ce fichier et `git log`, puis reprendre à « Prochai
 | # | Sous-étape | État |
 |---|---|---|
 | 1 | Analyse, option, ce fichier | fait |
-| 2 | Shared + API (champs liés, tâche dérivée, synchro sans tâches) | à faire |
+| 2 | Shared + API (champs liés, tâche dérivée, synchro sans tâches) | fait |
 | 3 | Migration de nettoyage des devoirs importés | à faire |
 | 4 | Adapter web (conversion, fusion, routage) + tests | à faire |
 | 5 | Provider, actions, points d'extension vendor | à faire |
@@ -65,7 +65,14 @@ En cas de reprise : relire ce fichier et `git log`, puis reprendre à « Prochai
 | 8 | API factice et parcours e2e | à faire |
 | 9 | Vérification visuelle et bilan | à faire |
 
+## Journal
+
+- **2. Shared + API** : `Task` reçoit `completedAt`, `linkedRef`, `linkedDate`, `linkedSubject` ; schémas
+  `taskInputSchema` (champs `linked*`) et `derivedTaskSchema` ; helper `homeworkRef`. Migration `0003_task_links.sql`.
+  `POST /api/ecoledirecte/homework/:id/task` crée ou renvoie la tâche dérivée (`upsertDerivedTask`, sans appel à
+  École Directe). `persistEdImport` n'écrit plus de tâches (la synchro serveur et le cron gardent les notes) ;
+  `upsertImportedTaskStatement` est supprimé. `TodayView.homework` est retiré (inutilisé par le web).
+
 ## Prochaine action
 
-Sous-étape 2 : `packages/shared/src/tasks.ts`, migration `0003_task_links.sql`, `db/tasks.ts`, endpoint de tâche
-dérivée, `persistEdImport` sans tâches, tests API.
+Sous-étape 3 : migration `0004_drop_imported_homework.sql` et son test.

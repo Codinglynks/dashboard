@@ -19,6 +19,9 @@ export interface TaskRow {
   created_at: string;
   updated_at: string;
   completed_at: string | null;
+  linked_ref: string | null;
+  linked_date: string | null;
+  linked_subject: string | null;
 }
 
 export function toTask(r: TaskRow): Task {
@@ -38,6 +41,10 @@ export function toTask(r: TaskRow): Task {
     calendarEventId: r.calendar_event_id,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
+    completedAt: r.completed_at,
+    linkedRef: r.linked_ref,
+    linkedDate: r.linked_date,
+    linkedSubject: r.linked_subject,
   };
 }
 
@@ -80,8 +87,9 @@ export async function createTask(
   await db
     .prepare(
       `INSERT INTO tasks (id, user_id, title, description, estimated_minutes, priority, due_at, status,
-                          source, source_ref, source_url, created_at, updated_at, completed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                          source, source_ref, source_url, created_at, updated_at, completed_at,
+                          linked_ref, linked_date, linked_subject)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       id,
@@ -98,6 +106,9 @@ export async function createTask(
       now,
       now,
       input.status === 'done' ? now : null,
+      input.linkedRef ?? null,
+      input.linkedRef ? (input.linkedDate ?? null) : null,
+      input.linkedRef ? (input.linkedSubject ?? null) : null,
     )
     .run();
   return (await getTask(db, userId, id))!;
@@ -115,10 +126,12 @@ export async function updateTask(
   const status = patch.status ?? current.status;
   const completedAt =
     status === 'done' ? (current.status === 'done' ? current.completed_at : now) : null;
+  const linkedRef = patch.linkedRef === undefined ? current.linked_ref : patch.linkedRef;
   await db
     .prepare(
       `UPDATE tasks SET title = ?, description = ?, estimated_minutes = ?, priority = ?, due_at = ?,
-              status = ?, completed_at = ?, updated_at = ?
+              status = ?, completed_at = ?, linked_ref = ?, linked_date = ?, linked_subject = ?,
+              updated_at = ?
         WHERE id = ? AND user_id = ?`,
     )
     .bind(
@@ -129,6 +142,13 @@ export async function updateTask(
       patch.dueAt === undefined ? current.due_at : patch.dueAt,
       status,
       completedAt,
+      linkedRef,
+      linkedRef ? (patch.linkedDate === undefined ? current.linked_date : patch.linkedDate) : null,
+      linkedRef
+        ? patch.linkedSubject === undefined
+          ? current.linked_subject
+          : patch.linkedSubject
+        : null,
       now,
       id,
       userId,
@@ -160,55 +180,41 @@ export async function setTaskSchedule(
     .run();
 }
 
-export interface ImportedTask {
-  sourceRef: string;
-  title: string;
-  description: string | null;
-  dueAt: string | null;
-  sourceUrl?: string | null;
-  priority: Priority;
-  done: boolean;
-}
-
 /**
- * Import dédoublonné (clé unique user_id + source + source_ref). À la mise à jour, le titre,
- * la description et l'échéance suivent la source ; priorité et durée choisies par
- * l'utilisateur sont conservées. Une tâche terminée n'est jamais rouverte.
+ * Tâche dérivée d'un devoir École Directe (créée à la demande, pour le planifier) : dédoublonnée par
+ * la clé unique user_id + source + source_ref. Un appel répété renvoie la même tâche ; le titre et
+ * l'échéance suivent le devoir, le reste (priorité, durée, créneau, statut) est conservé.
  */
-export function upsertImportedTaskStatement(
+export async function upsertDerivedTask(
   db: D1Database,
   userId: string,
-  source: Exclude<TaskSource, 'manual'>,
-  t: ImportedTask,
-): D1PreparedStatement {
+  t: { sourceRef: string; title: string; dueAt: string; done: boolean },
+): Promise<TaskRow> {
   const now = nowIso();
-  return db
+  await db
     .prepare(
-      `INSERT INTO tasks (id, user_id, title, description, priority, due_at, status, source, source_ref,
-                          source_url, created_at, updated_at, completed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO tasks (id, user_id, title, priority, due_at, status, source, source_ref,
+                          created_at, updated_at, completed_at)
+       VALUES (?, ?, ?, 'normal', ?, ?, 'ecoledirecte', ?, ?, ?, ?)
        ON CONFLICT (user_id, source, source_ref) WHERE source_ref IS NOT NULL DO UPDATE SET
          title = excluded.title,
-         description = excluded.description,
          due_at = excluded.due_at,
-         status = CASE WHEN excluded.status = 'done' THEN 'done' ELSE tasks.status END,
-         completed_at = CASE WHEN excluded.status = 'done' AND tasks.status != 'done'
-                             THEN excluded.completed_at ELSE tasks.completed_at END,
          updated_at = excluded.updated_at`,
     )
     .bind(
       randomId(),
       userId,
       t.title,
-      t.description,
-      t.priority,
       t.dueAt,
       t.done ? 'done' : 'todo',
-      source,
       t.sourceRef,
-      t.sourceUrl ?? null,
       now,
       now,
       t.done ? now : null,
-    );
+    )
+    .run();
+  return (await db
+    .prepare("SELECT * FROM tasks WHERE user_id = ? AND source = 'ecoledirecte' AND source_ref = ?")
+    .bind(userId, t.sourceRef)
+    .first<TaskRow>())!;
 }
