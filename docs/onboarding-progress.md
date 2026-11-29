@@ -53,11 +53,31 @@ faite. Les étapes sans objet sont retirées (ED sans serveur, Google non config
   `reduceOnboarding`, `visibleSteps`, `resolveStep`, `nextStep`, `prevStep`, `stepStatus`, pages d'accueil) et
   `test/onboarding.test.ts`. `SessionUser` n'est pas encore étendu : cela vient avec l'API (sous-étape 2).
 
-## Migration à appliquer (jamais appliquée par moi)
+- **2. Migration et API** : `0005_onboarding.sql` (six colonnes sur `users`, `idle` par défaut). `db/onboarding.ts`
+  (lecture tolérante des lignes, `saveOnboarding`). `resolveSession` lit les colonnes dans la jointure existante :
+  aucune requête de plus. `GET /api/auth/session` renvoie `user.onboarding` et `user.homePage`. Nouveaux comptes
+  en `pending` dans `insertUserStatement` et dans le SQL du premier administrateur. `routes/onboarding.ts` :
+  `GET` et `PATCH /api/onboarding` (corps = action, `reduceOnboarding`, journal `onboarding_*`). `PATCH
+/api/account/preferences` (page d'accueil). `POST /api/admin/users/:id/onboarding/reset` (audit
+  `onboarding_reset`, 409 si compte désactivé) et `onboardingStatus` dans `GET /api/admin/users`. `AccountInfo.user`
+  devient `AccountUser` (sans les champs de session). 17 tests (`onboarding.test.ts`, `migrations.test.ts`),
+  api 181 / 181.
 
-`0005_onboarding.sql` : pas encore écrite. Commande prévue : `pnpm --filter @panel/api run db:migrate:remote`.
+## Migration à appliquer (non appliquée en production)
+
+`apps/api/migrations/0005_onboarding.sql` : ajoute six colonnes à `users`, aucune donnée n'est modifiée ni supprimée,
+tous les comptes existants valent `idle` (pas d'assistant forcé). Commande, à lancer par toi :
+
+```
+pnpm --filter @panel/api run db:migrate:remote      # wrangler d1 migrations apply DB --remote
+```
+
+Vérification avant : `wrangler d1 migrations list DB --remote` (doit proposer `0005`, et `0003` / `0004` si elles
+ne sont pas encore appliquées : elles passent d'abord). Vérification après :
+`wrangler d1 execute DB --remote --command "SELECT onboarding_status, COUNT(*) FROM users GROUP BY 1"` doit montrer
+uniquement `idle`. Déployer l'API après la migration (l'ancien code ignore les nouvelles colonnes).
 
 ## Prochaine action
 
-Sous-étape 2 : migration `0005`, extension de `resolveSession` et de `/api/auth/session`, `routes/onboarding.ts`,
-préférences, reset admin, tests API.
+Sous-étape 3 : web : session (`user.onboarding`, `homePage`), densité (`displayDensity`), page d'accueil,
+section « Présentation » des Paramètres, bouton et pastille dans Administration.

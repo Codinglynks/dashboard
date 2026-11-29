@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import {
   changePasswordSchema,
+  preferencesSchema,
   profileSchema,
   totpDisableSchema,
   totpEnableSchema,
@@ -51,6 +52,16 @@ accountRoutes.patch('/profile', async (c) => {
     .bind(displayName, nowIso(), a.userId)
     .run();
   return c.json({ ok: true });
+});
+
+/** Préférences propres au compte, lues avec la session (page d'accueil). */
+accountRoutes.patch('/preferences', async (c) => {
+  const a = auth(c);
+  const { homePage } = await parseJson(c, preferencesSchema);
+  await c.env.DB.prepare('UPDATE users SET home_page = ?, updated_at = ? WHERE id = ?')
+    .bind(homePage, nowIso(), a.userId)
+    .run();
+  return c.json({ ok: true, homePage });
 });
 
 accountRoutes.post('/password', async (c) => {
