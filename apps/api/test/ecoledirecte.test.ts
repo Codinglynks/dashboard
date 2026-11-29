@@ -181,39 +181,16 @@ describe('connexion avec École Directe', () => {
 });
 
 describe('synchronisation des devoirs et notes', () => {
-  it('importe les devoirs en tâches sans doublon et stocke les notes', async () => {
+  it('ne copie plus les devoirs en tâches et stocke les notes', async () => {
     const admin = await bootstrapAdmin('admin');
     await linkEd(admin);
     const first = await admin.post('/api/ecoledirecte/sync');
     expect(first.status).toBe(200);
     expect(first.body.homework).toBe(2);
-
-    const uid = await userIdOf('admin');
-    const tasks = await env.DB.prepare(
-      "SELECT * FROM tasks WHERE user_id = ? AND source = 'ecoledirecte' ORDER BY due_at",
-    )
-      .bind(uid)
-      .all<any>();
-    expect(tasks.results).toHaveLength(2);
-    expect(tasks.results[0].title).toContain('MATHEMATIQUES');
-    expect(tasks.results[0].description).toBe('Exercices 111 & révisions');
-    expect(tasks.results[0].due_at).toBe('2099-12-01T22:59:00.000Z'); // 23:59 à Paris (UTC+1)
-    expect(tasks.results[0].status).toBe('todo');
-
-    // Deuxième synchro : aucun doublon, et le statut/priorité modifiés par l'utilisateur sont conservés.
-    await env.DB.prepare(
-      "UPDATE tasks SET priority = 'urgent', status = 'in_progress' WHERE id = ?",
-    )
-      .bind(tasks.results[0].id)
-      .run();
     await admin.post('/api/ecoledirecte/sync');
-    const again = await env.DB.prepare(
-      "SELECT * FROM tasks WHERE source = 'ecoledirecte'",
-    ).all<any>();
-    expect(again.results).toHaveLength(2);
-    const kept = again.results.find((t) => t.id === tasks.results[0].id);
-    expect(kept.priority).toBe('urgent');
-    expect(kept.status).toBe('in_progress');
+
+    const tasks = await env.DB.prepare("SELECT * FROM tasks WHERE source = 'ecoledirecte'").all();
+    expect(tasks.results).toHaveLength(0);
 
     const grades = await admin.get('/api/ecoledirecte/grades');
     expect(grades.body.grades).toHaveLength(2); // la note vide est ignorée
@@ -223,22 +200,48 @@ describe('synchronisation des devoirs et notes', () => {
     expect(status.body.lastStatus).toBe('ok');
   });
 
-  it('marque un devoir terminé côté École Directe, sans jamais rouvrir une tâche terminée', async () => {
+  it('crée à la demande une tâche dérivée par devoir, sans doublon, suivie par « effectué »', async () => {
     const admin = await bootstrapAdmin('admin');
     await linkEd(admin);
-    await admin.post('/api/ecoledirecte/sync');
-    ed.homework['2099-12-01']![0]!.effectue = true;
-    await admin.post('/api/ecoledirecte/sync');
-    const done = await env.DB.prepare(
-      "SELECT status FROM tasks WHERE title LIKE 'MATHEMATIQUES%'",
+    const body = { date: '2099-12-01', subject: 'MATHEMATIQUES' };
+    const first = await admin.post('/api/ecoledirecte/homework/42/task', body);
+    expect(first.status).toBe(200);
+    expect(first.body.task).toMatchObject({
+      source: 'ecoledirecte',
+      title: 'MATHEMATIQUES — devoir pour le 01/12',
+      dueAt: '2099-12-01T22:59:00.000Z', // 23:59 à Paris (UTC+1)
+      status: 'todo',
+    });
+    expect(first.body.task.sourceRef).toMatch(/:42$/);
+
+    // Priorité choisie par l'utilisateur conservée, même tâche renvoyée au second appel.
+    await admin.patch(`/api/tasks/${first.body.task.id}`, { priority: 'urgent' });
+    const again = await admin.post('/api/ecoledirecte/homework/42/task', body);
+    expect(again.body.task.id).toBe(first.body.task.id);
+    expect(again.body.task.priority).toBe('urgent');
+    const count = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM tasks WHERE source='ecoledirecte'",
     ).first<any>();
-    expect(done.status).toBe('done');
-    ed.homework['2099-12-01']![0]!.effectue = false;
-    await admin.post('/api/ecoledirecte/sync');
-    const still = await env.DB.prepare(
-      "SELECT status FROM tasks WHERE title LIKE 'MATHEMATIQUES%'",
-    ).first<any>();
-    expect(still.status).toBe('done');
+    expect(count.n).toBe(1);
+
+    expect(
+      (await admin.put('/api/ecoledirecte/homework/done', { done: [42], notDone: [] })).status,
+    ).toBe(200);
+    expect((await admin.get(`/api/tasks/${first.body.task.id}`)).body.task.status).toBe('done');
+
+    expect((await admin.post('/api/ecoledirecte/homework/0/task', body)).status).toBe(400);
+    expect(
+      (await admin.post('/api/ecoledirecte/homework/42/task', { date: 'demain' })).status,
+    ).toBe(400);
+  });
+
+  it('refuse une tâche dérivée sans École Directe rattaché', async () => {
+    const admin = await bootstrapAdmin('admin');
+    const res = await admin.post('/api/ecoledirecte/homework/42/task', {
+      date: '2099-12-01',
+      subject: 'MATHEMATIQUES',
+    });
+    expect(res.status).toBe(404);
   });
 
   it("détecte l'expiration du jeton, le signale et journalise l'erreur", async () => {
@@ -280,10 +283,11 @@ describe('synchronisation des devoirs et notes', () => {
     expect((await admin.put('/api/ecoledirecte/student', { studentId: 999 })).status).toBe(404);
     expect((await admin.put('/api/ecoledirecte/student', { studentId: 502 })).status).toBe(200);
     expect((await admin.post('/api/ecoledirecte/sync')).status).toBe(200);
-    const ref = await env.DB.prepare(
-      "SELECT source_ref FROM tasks WHERE source='ecoledirecte'",
-    ).first<any>();
-    expect(ref.source_ref.startsWith('502:')).toBe(true);
+    const derived = await admin.post('/api/ecoledirecte/homework/7/task', {
+      date: '2099-12-01',
+      subject: 'ANGLAIS',
+    });
+    expect(derived.body.task.sourceRef).toBe('502:7');
     const appelsNotes = mock.calls.filter((c) =>
       /\/eleves\/502\/notes\.awp$/i.test(c.url.pathname),
     );
