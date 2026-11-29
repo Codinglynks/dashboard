@@ -57,7 +57,7 @@ En cas de reprise : relire ce fichier et `git log`, puis reprendre à « Prochai
 |---|---|---|
 | 1 | Analyse, option, ce fichier | fait |
 | 2 | Shared + API (champs liés, tâche dérivée, synchro sans tâches) | fait |
-| 3 | Migration de nettoyage des devoirs importés | à faire |
+| 3 | Migration de nettoyage des devoirs importés | fait (non appliquée en production) |
 | 4 | Adapter web (conversion, fusion, routage) + tests | à faire |
 | 5 | Provider, actions, points d'extension vendor | à faire |
 | 6 | Cahier de textes (bouton Nouvelle tâche, badge, CSS) | à faire |
@@ -73,6 +73,11 @@ En cas de reprise : relire ce fichier et `git log`, puis reprendre à « Prochai
   École Directe). `persistEdImport` n'écrit plus de tâches (la synchro serveur et le cron gardent les notes) ;
   `upsertImportedTaskStatement` est supprimé. `TodayView.homework` est retiré (inutilisé par le web).
 
+- **3. Nettoyage** : `0004_drop_imported_homework.sql` supprime toutes les tâches `source = 'ecoledirecte'`,
+  planifiées ou non. Les tâches manuelles et Gmail sont conservées. Le test `test/migrations.test.ts` rejoue la
+  migration sur des données préparées. **Pas appliquée à la base distante** : compter d'abord avec la requête en
+  commentaire de la migration, puis `wrangler d1 migrations apply` (appliquer `0003` et `0004` ensemble).
+
 ## Prochaine action
 
-Sous-étape 3 : migration `0004_drop_imported_homework.sql` et son test.
+Sous-étape 4 : `apps/web/src/edp/tasks-adapter.ts` (conversion, fusion, routage) et ses tests.
