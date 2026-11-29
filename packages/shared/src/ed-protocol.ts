@@ -6,7 +6,7 @@
  * ⚠️ API non officielle : elle peut changer sans préavis. Référence : github.com/Scolup/docsdirecte
  */
 
-import type { EdTimetableEvent } from './ecoledirecte';
+import type { EdSkill, EdTimetableEvent } from './ecoledirecte';
 import { zonedToUtcMs } from './time';
 
 export const ED_BASE_URL = 'https://api.ecoledirecte.com/v3';
@@ -52,6 +52,7 @@ export interface EdGrade {
   outOf: string;
   coef: string;
   classAverage: string;
+  skills: EdSkill[];
 }
 
 export interface FaToken {
@@ -274,21 +275,49 @@ export interface RawGrade {
   moyenneClasse?: string;
   nonSignificatif?: boolean;
   codeMatiere?: string;
+  elementsProgramme?: unknown[];
+}
+
+interface RawSkill {
+  idElemProg?: number | string;
+  idCompetence?: number | string;
+  libelleCompetence?: string;
+  valeur?: string | number;
+}
+
+/** Compétences d'une évaluation ; niveau 1 à 4, sinon `null` (non évaluée). */
+function skillsOf(raw: unknown[] | undefined): EdSkill[] {
+  return (raw ?? []).map((s, i) => {
+    const skill = (s ?? {}) as RawSkill;
+    const level = parseInt(String(skill.valeur ?? ''), 10);
+    return {
+      id: String(skill.idElemProg ?? skill.idCompetence ?? i),
+      name: skill.libelleCompetence ?? '',
+      level: level >= 1 && level <= 4 ? level : null,
+    };
+  });
 }
 
 export function normalizeGrades(notes: RawGrade[] | undefined): EdGrade[] {
-  return (notes ?? [])
-    .filter((n) => n.valeur !== undefined && n.valeur !== '')
-    .map((n, i) => ({
-      id: String(n.id ?? `${n.codeMatiere ?? 'x'}-${n.date ?? i}-${n.devoir ?? ''}`),
-      subject: n.libelleMatiere ?? 'Matière',
-      title: n.devoir ?? '',
-      date: n.date ?? '',
-      value: n.valeur ?? '',
-      outOf: n.noteSur ?? '20',
-      coef: n.coef ?? '1',
-      classAverage: n.moyenneClasse ?? '',
-    }));
+  return (notes ?? []).flatMap((n, i) => {
+    const skills = skillsOf(n.elementsProgramme);
+    // Une note sans valeur est ignorée, sauf une évaluation de compétence : sa valeur est vide, mais elle
+    // porte ses compétences (niveaux), qui s'affichent en pastilles dans la grille des notes.
+    if ((n.valeur === undefined || n.valeur === '') && skills.length === 0) return [];
+    return [
+      {
+        id: String(n.id ?? `${n.codeMatiere ?? 'x'}-${n.date ?? i}-${n.devoir ?? ''}`),
+        subject: n.libelleMatiere ?? 'Matière',
+        title: n.devoir ?? '',
+        date: n.date ?? '',
+        value: n.valeur ?? '',
+        outOf: n.noteSur ?? '20',
+        coef: n.coef ?? '1',
+        classAverage: n.moyenneClasse ?? '',
+        skills,
+      },
+    ];
+  });
 }
 
 /** Nombre de prochains jours dont on charge le détail (texte) : limite les requêtes. */

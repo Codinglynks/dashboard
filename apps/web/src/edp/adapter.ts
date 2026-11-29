@@ -1,4 +1,4 @@
-import type { EdGradeInfo } from '@panel/shared';
+import type { EdGradeInfo, EdSkill as EdSkillInfo } from '@panel/shared';
 
 /**
  * Adaptateur : nos notes (liste plate issue de /api/ecoledirecte/grades) → forme du JSON brut
@@ -84,9 +84,24 @@ export function subjectCode(subject: string): string {
     .replace(/^_|_$/g, '');
 }
 
-/** Note brute : « Abs », « Disp », « NE »… si la valeur est absente (jamais une note vide). */
-function rawValue(value: string | null): string {
-  return value === null || value.trim() === '' ? 'NE' : value;
+/**
+ * Note brute : « Abs », « Disp », « NE »… si la valeur est absente. Une évaluation de compétence (compétences
+ * présentes) garde une valeur vide : EDP l'affiche alors comme « Comp » (puis en pastilles, voir SkillDots).
+ */
+function rawValue(value: string | null, skills: EdSkillInfo[] = []): string {
+  if (value !== null && value.trim() !== '') return value;
+  return skills.length > 0 ? '' : 'NE';
+}
+
+/** Compétences au format « elementsProgramme » d'École Directe (valeur 1 à 4, vide = non évaluée). */
+function rawSkills(skills: EdSkillInfo[] = []): unknown[] {
+  return skills.map((s) => ({
+    idElemProg: s.id,
+    idCompetence: s.id,
+    libelleCompetence: s.name,
+    descriptif: '',
+    valeur: s.level === null ? '' : String(s.level),
+  }));
 }
 
 export function toEdRaw(list: EdGradeInfo[]): EdRawGrades {
@@ -129,14 +144,14 @@ export function toEdRaw(list: EdGradeInfo[]): EdRawGrades {
     dateSaisie: g.date ?? today,
     coef: g.coef ?? '1',
     noteSur: g.outOf ?? '20',
-    valeur: rawValue(g.value),
+    valeur: rawValue(g.value, g.skills),
     minClasse: '',
     maxClasse: '',
     moyenneClasse: g.classAvg ?? '',
     nonSignificatif: false,
     uncSujet: '',
     uncCorrige: '',
-    elementsProgramme: [],
+    elementsProgramme: rawSkills(g.skills),
   }));
 
   return {
