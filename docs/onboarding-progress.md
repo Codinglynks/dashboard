@@ -99,6 +99,17 @@ faite. Les étapes sans objet sont retirées (ED sans serveur, Google non config
   des Paramètres (aucune écriture en base, retour au chemin d'origine). Vérifié en navigateur : les cinq bulles,
   la navigation entre pages, Échap, le retour à l'assistant. 10 tests (`onboarding-tour.test.ts`), web 70 / 70.
 
+- **6. e2e** : `scripts/e2e-flows.mjs` couvre : parcours complet d'un compte neuf (focus sur le titre, `aria-live`,
+  ED avec QCM, Google Agenda puis Gmail avec retour sur l'étape Google, densité en direct, thème, page d'accueil,
+  TOTP, cinq bulles au clavier, récapitulatif tout connecté, arrivée sur la page d'accueil choisie, état serveur
+  `completed`) ; relance depuis les Paramètres (ED déjà lié détecté, reprise après rechargement, « Précédent »,
+  « Quitter la présentation » → `dismissed`) ; tout passer par un compte invité (reprise après rechargement,
+  étapes passées côté serveur, quatre liens vers les Paramètres) ; Échap ferme la visite, aucun raccourci pendant
+  la visite, compte existant jamais forcé et tour seul sans écriture ; réinitialisation par un administrateur (la
+  personne voit l'assistant). 20 étapes sur 20, aucune requête externe ni erreur de page. Défaut trouvé et
+  corrigé : la liste « Page d'accueil » passait sous la barre de boutons collée en bas du cadre. `mock-api.mjs` :
+  connexion `sam` ajoutée.
+
 ## Migration à appliquer (non appliquée en production)
 
 `apps/api/migrations/0005_onboarding.sql` : ajoute six colonnes à `users`, aucune donnée n'est modifiée ni supprimée,
@@ -115,5 +126,5 @@ uniquement `idle`. Déployer l'API après la migration (l'ancien code ignore les
 
 ## Prochaine action
 
-Sous-étape 6 : e2e (`scripts/e2e-flows.mjs` : parcours complet, tout passé, reprise après rechargement, relance depuis
-les Paramètres et par un administrateur, tour, compte existant) ; l'API factice est déjà multi-profils.
+Sous-étape 7 : captures Playwright (`scripts/onboarding-shots.mjs`) à 1920, 1440, 1280, 768, 375 et 960×540 en DPR 2,
+thèmes clair et sombre ; passe d'accessibilité ; README ; bilan.
