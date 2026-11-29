@@ -77,6 +77,9 @@ Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache dis
   - `Homeworks/DetailedTask.jsx`, pied de carte : `renderPanelTaskFooter(task, day)` (contexte) à la place de
     « Contenu de séance » / « Fichiers » pour une tâche du panel, `renderHomeworkFooterExtra(task, day)` après
     « Planifier » pour un devoir ;
+  - `Homeworks/Homeworks.jsx` : prop `notebookHeaderActions` (bouton « Nouvelle tâche »), rendue dans l'en-tête du
+    cahier de texte et, quand EDP masque cet en-tête (≤ 869px), en tête de son contenu ; les fenêtres du panel
+    (`panelWindows`, vue « tasks », `edPlaceholder`) qui entouraient le cahier sont retirées ;
   - `utils/utils.js` : `fnv1a` (déjà ajoutée par Panel) est exportée.
 
 Les autres fichiers sont repris sans modification de fond. Les modifications sont signalées par un

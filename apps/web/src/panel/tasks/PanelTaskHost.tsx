@@ -55,6 +55,7 @@ export function PanelTaskHost() {
           key={action.kind === 'edit' ? action.task.id : 'new'}
           task={action.kind === 'edit' ? action.task : null}
           linkedTo={action.kind === 'create' ? action.linkedTo : undefined}
+          defaultDate={action.kind === 'create' ? action.date : undefined}
           tz={tz}
           onClose={close}
           onSaved={(task) => {

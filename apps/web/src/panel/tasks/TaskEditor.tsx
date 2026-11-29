@@ -17,6 +17,8 @@ interface Props {
   task?: Task | null;
   /** Création d'une tâche liée à ce devoir. */
   linkedTo?: LinkedHomework;
+  /** Échéance proposée à la création (jour sélectionné dans le cahier de texte). */
+  defaultDate?: string;
   tz: string;
   onClose: () => void;
   onSaved: (task: Task) => void;
@@ -24,7 +26,7 @@ interface Props {
   onDelete?: (task: Task) => void;
 }
 
-export function TaskEditor({ task, linkedTo, tz, onClose, onSaved, onDelete }: Props) {
+export function TaskEditor({ task, linkedTo, defaultDate, tz, onClose, onSaved, onDelete }: Props) {
   const [title, setTitle] = useState(
     task?.title ?? (linkedTo?.isInterrogation ? `Réviser : ${linkedTo.subject}` : ''),
   );
@@ -33,7 +35,9 @@ export function TaskEditor({ task, linkedTo, tz, onClose, onSaved, onDelete }: P
     task?.estimatedMinutes ? String(task.estimatedMinutes) : '',
   );
   const [priority, setPriority] = useState<Priority>(task?.priority ?? 'normal');
-  const [due, setDue] = useState(task ? dateInputFromDue(task.dueAt, tz) : (linkedTo?.date ?? ''));
+  const [due, setDue] = useState(
+    task ? dateInputFromDue(task.dueAt, tz) : (linkedTo?.date ?? defaultDate ?? ''),
+  );
   const action = useAction();
   const imported = task && task.source === 'ecoledirecte';
   const linked = linkedTo
