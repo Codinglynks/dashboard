@@ -10,6 +10,8 @@ import './vendor/edp/App.css';
 import './panel/tokens.css';
 // Panel : popups et éléments flottants (tailles, défilement, empilement) sur les tokens.
 import './panel/floating.css';
+// Panel : version mobile et tactile (défilement, navigation, zones tactiles, gestes).
+import './panel/mobile.css';
 import VNotifications from './vendor/edp/components/generic/PopUps/Notification';
 import { App } from './App';
 import { applyDocumentSettings, readStoredSettings } from './edp/EdpProvider';

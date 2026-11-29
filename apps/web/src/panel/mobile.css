@@ -1,0 +1,525 @@
+/*
+ * Panel : version mobile et tactile. Surcharges sans modifier vendor/edp ; importé dans main.tsx après floating.css.
+ * Suivi : docs/mobile-progress.md.
+ *
+ * Détection (le desktop ne change pas) :
+ *   (pointer: coarse)      ce qui concerne le doigt : barres de défilement, zones tactiles, sélection…
+ *   (hover: hover)         enveloppe des :hover (étape 4)
+ *   (max-width: 767.98px)  mise en page mobile (seuil déjà utilisé par tokens.css et floating.css)
+ * Les règles de ce fichier sont toutes sous l'une de ces conditions. Préfixe `:root` : bat la spécificité d'EDP.
+ */
+
+/* - - - Défilement (étape 2) - - - */
+
+@media (pointer: coarse) {
+  /* Barres masquées partout ; le défilement continue (overflow inchangé). !important : EDP, ScrollShadedDiv et
+     le repli Firefox de App.css posent leurs propres barres avec des sélecteurs plus précis. */
+  :root,
+  :root * {
+    scrollbar-width: none !important;
+  }
+
+  :root *::-webkit-scrollbar,
+  :root *::-webkit-scrollbar-thumb,
+  :root *::-webkit-scrollbar-track {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+
+  /* Pas de rebond de la page entière, pas de chaînage du défilement vers la page. */
+  :root,
+  :root body {
+    overscroll-behavior: none;
+  }
+
+  /* `contain` : pas de chaînage vers la page, et le geste de tirer pour rafraîchir (étape 6) est géré par
+     l'app, pas par le navigateur. */
+  :root main.content,
+  :root #pop-up-background,
+  :root #bottom-sheet-box,
+  :root .tasks-container,
+  :root .notebook-container,
+  :root .window .window-content {
+    overscroll-behavior: contain;
+  }
+
+  /* Hauteur dynamique : la barre d'adresse mobile ne masque plus le bas de l'application. */
+  :root,
+  :root body,
+  :root #root {
+    height: 100dvh;
+  }
+
+  /* `#app` garde `height: 100%` : le header d'EDP écrit `height: inherit` sur toute sa chaîne, et hériter d'une
+     longueur (100dvh) au lieu d'un pourcentage étirait la barre de navigation. */
+  :root #app {
+    max-height: 100dvh;
+  }
+
+  /* EDP anime le défilement (`scroll-behavior: smooth`) : sur tactile cela casse le momentum natif. */
+  :root main.content,
+  :root .tasks-container {
+    scroll-behavior: auto;
+  }
+}
+
+@media (pointer: coarse) and (max-width: 869px) {
+  /* Carrousel des jours du Cahier de textes (EDP : `vh` → `dvh`). */
+  :root .notebook-container {
+    height: min(70rem, 70dvh);
+  }
+}
+
+@media (max-width: 767.98px) {
+  /* Fenêtres du panel (Administration…) : EDP les borne à la hauteur de l'écran avec un défilement interne
+     (une fenêtre de 129px pour 274px de contenu). Sur mobile, c'est la page qui défile, une seule fois. */
+  :root .window:has(> .panel-window-body) {
+    flex: none;
+    max-height: none;
+  }
+
+  :root .window > .panel-window-body {
+    overflow: visible;
+  }
+}
+
+/* - - - Navigation : barre d'onglets du bas (étape 3) - - - */
+
+@media (max-width: 767.98px) {
+  :root {
+    --tabbar-h: 6.8rem;
+  }
+
+  /* La barre d'EDP (huit icônes sans libellé) est remplacée par `MobileNav` ; elle reste montée. */
+  :root .header-container {
+    display: none;
+  }
+
+  /* Le contenu ne passe pas sous la barre fixe. */
+  :root main.content {
+    padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  }
+
+  .mobile-tabbar {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: var(--z-header);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    background-color: rgb(var(--background-color-header));
+    box-shadow: var(--box-shadow-window);
+  }
+
+  .mobile-tabbar-list {
+    display: flex;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .mobile-tabbar-list > li {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .mobile-tab {
+    width: 100%;
+    min-height: var(--tabbar-h);
+    gap: var(--space-0-5);
+    padding: var(--space-1-5) var(--space-0-5);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .mobile-tab.selected {
+    background-color: rgba(var(--text-color-main), 0.1);
+  }
+
+  .mobile-tab .icon-container {
+    position: relative;
+    display: block;
+    width: 3.6rem;
+    height: 3.6rem;
+  }
+
+  .mobile-tab .icon-container svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .mobile-tab-label {
+    font-size: var(--font-size-12);
+    line-height: var(--leading-tight);
+    font-weight: 600;
+  }
+
+  .mobile-tab .notifications {
+    position: absolute;
+    top: calc(-1 * var(--space-1));
+    right: calc(-1 * var(--space-2));
+    min-width: 2rem;
+    height: 2rem;
+    padding-inline: var(--space-1);
+    border-radius: var(--radius-pill);
+    background-color: rgb(var(--background-color-error, 220 38 38));
+    color: #fff;
+    font-size: var(--font-size-12);
+    line-height: 2rem;
+    text-align: center;
+  }
+
+  .mobile-tab:focus-visible {
+    outline: 2px solid rgb(var(--text-color-main));
+    outline-offset: calc(-1 * var(--space-1));
+  }
+
+  /* Feuille « Plus » */
+  .panel-more-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--edp-gap-s);
+    margin: var(--edp-gap-s) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .panel-more-link {
+    display: flex;
+    align-items: center;
+    gap: var(--edp-gap-s);
+    width: 100%;
+    min-height: var(--hit-target);
+    padding: var(--edp-gap-s) var(--edp-pad-card);
+    border: var(--edp-border-control);
+    border-radius: var(--edp-radius-control);
+    background: none;
+    color: rgb(var(--text-color-main));
+    font: inherit;
+    font-size: var(--font-size-16);
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .panel-more-icon {
+    display: inline-flex;
+    width: 3.2rem;
+    height: 3.2rem;
+    flex: none;
+  }
+
+  .panel-more-icon svg {
+    width: 100%;
+    height: 100%;
+  }
+}
+
+/* - - - Zones de sécurité et fenêtres (étape 3) - - - */
+
+@media (pointer: coarse) {
+  /* `viewport-fit=cover` (index.html) : le contenu ne passe pas sous l'encoche ni la barre d'état. */
+  :root #app {
+    padding-top: env(safe-area-inset-top);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    box-sizing: border-box;
+  }
+}
+
+@media (max-width: 767.98px) {
+  /* Titres de fenêtre compacts : plus de place pour le contenu (EDP : 20px, 45px de haut). */
+  :root .window .window-header {
+    min-height: 4rem;
+  }
+
+  :root .window .window-header h2 {
+    font-size: var(--font-size-18);
+  }
+}
+
+/* - - - Tactile (étape 4) - - - */
+
+/* Les `:hover` d'EDP et du panel sont enveloppés dans `@media (hover: hover)` au build (postcss-hover-media.ts,
+   apps/web) : aucun effet collé au toucher. Ici : retour visuel `:active`, zones de 44px, sélection, délai. */
+
+@media (pointer: coarse) {
+  :root {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Supprime le délai de 300ms et le zoom au double-toucher sur les contrôles. */
+  :root :is(a, button, label, summary, [role='button'], [role='tab'], input, select, textarea) {
+    touch-action: manipulation;
+  }
+
+  /* Retour visuel au toucher. `:where` : spécificité nulle, les `:active` propres à EDP gardent la priorité. */
+  :where(
+    .button,
+    .header-button,
+    .mobile-tab,
+    .panel-more-link,
+    .task,
+    .task-footer-button,
+    .check-box,
+    .tab,
+    .option,
+    .timetable-icon-button,
+    .timetable-action-button,
+    .change-date-arrow,
+    .panel-identity-chip,
+    .strength-wrapper
+  ):active {
+    opacity: 0.65;
+  }
+
+  /* Pas de sélection de texte ni de menu d'appui long sur l'interface ; le contenu (devoirs, mails,
+     descriptions) reste sélectionnable. */
+  :root
+    :is(
+      button,
+      [role='button'],
+      [role='tab'],
+      .button,
+      .header-button,
+      .mobile-tab,
+      .tab,
+      .option,
+      .check-box,
+      .task-footer-button,
+      .timetable-icon-button,
+      .timetable-action-button,
+      .window-header,
+      .panel-more-link,
+      .mobile-tabbar,
+      .panel-identity-chip,
+      .change-date-arrow
+    ) {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  :where(.button, .header-button, .mobile-tab, .panel-more-link, .task, .check-box, .tab, .option) {
+    transition: opacity 0.08s linear;
+  }
+}
+
+/* Zones cliquables d'au moins 44px (étape 4). Le desktop ne change pas : tout est sous `pointer: coarse`.
+   - éléments « pleins » (boutons, onglets, options, liens de menu) : hauteur minimale ;
+   - petites cibles dont la taille visuelle ne doit pas bouger (cases, info-bulles, flèches) : la zone cliquable
+     déborde par un pseudo-élément transparent. */
+@media (pointer: coarse) {
+  :root
+    :is(
+      .button,
+      .tab,
+      .option,
+      .task-footer-button,
+      .timetable-icon-button,
+      .timetable-action-button,
+      .panel-identity-chip,
+      .copy-button,
+      .strength-wrapper,
+      .display-type-reverse-button,
+      .links a,
+      .logout button,
+      .panel-folder-trigger,
+      .timetable-layer-toggles button,
+      .panel-suggest-slots-button,
+      .session-content-footer-button,
+      .mobile-head-name,
+      .grade,
+      .cancelled-toggle
+    ) {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+
+  :root
+    :is(
+      .timetable-icon-button,
+      .copy-button,
+      .display-type-reverse-button,
+      .panel-folder-trigger,
+      .option
+    ) {
+    min-width: 44px;
+  }
+
+  :root :is(.check-box, .change-date-arrow, .arrow, .info-button, .badge-container) {
+    position: relative;
+  }
+
+  :root :is(.check-box, .change-date-arrow, .arrow, .info-button, .badge-container)::before {
+    content: '';
+    position: absolute;
+    inset: -7px;
+    /* Capte le toucher sans rien dessiner ; ne passe pas par-dessus les voisins (z-index 0). */
+  }
+}
+
+/* - - - Champs (étape 5) - - - */
+
+@media (pointer: coarse) {
+  /* Plancher de 16px : en dessous, iOS zoome sur le champ au focus. `:where` = spécificité nulle : ne joue que
+     là où EDP et le panel n'ont rien fixé (les champs d'EDP sont déjà à 18px). */
+  :where(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select) {
+    font-size: max(16px, 1.6rem);
+  }
+}
+
+@media (max-width: 767.98px) {
+  /* Clavier ouvert : la feuille remonte au-dessus du clavier (`--kb-inset`, panel/mobile/keyboard.ts), sa hauteur
+     suit l'espace restant, et la rangée de boutons reste visible en bas pendant la saisie. */
+  :root #pop-up-background,
+  :root #pop-up.panel-modal #pop-up-background,
+  :root #pop-up.panel-modal.panel-modal-wide #pop-up-background {
+    /* La variante large (éditeur de tâche, Planifier) gardait son max-width de 60rem : bottom sheet pleine largeur. */
+    max-width: none;
+    bottom: var(--kb-inset, 0px);
+    max-height: calc(100dvh - var(--kb-inset, 0px) - max(var(--space-6), env(safe-area-inset-top)));
+    padding-bottom: max(var(--space-6), env(safe-area-inset-bottom));
+    /* Le défilement fait glisser le contenu sous les boutons collés. */
+  }
+
+  :root #pop-up.panel-modal .panel-pop-up-buttons {
+    position: sticky;
+    bottom: calc(-1 * max(var(--space-6), env(safe-area-inset-bottom)));
+    z-index: var(--z-raised);
+    margin-inline: calc(-1 * var(--edp-pad-card));
+    padding: var(--edp-gap-s) var(--edp-pad-card);
+    background-color: rgb(var(--background-color-2));
+  }
+}
+
+/* - - - Gestes (étape 6) - - - */
+
+@media (pointer: coarse) {
+  /* Cartes : le défilement vertical reste natif, le glissement horizontal est pour la carte (désactivable :
+     la classe `gestures-swipe` est posée par GestureLayer seulement quand le réglage est actif). */
+  :root.gestures-swipe :is(.upcoming-assignments, .detailed-task, .task) {
+    touch-action: pan-y;
+  }
+
+  /* Glisser pour marquer fait : la carte suit le doigt, une bande de la couleur « succès » apparaît derrière. */
+  :root .swiping {
+    position: relative;
+    z-index: var(--z-raised);
+    transform: translateX(var(--swipe-x, 0px));
+    box-shadow: calc(-1 * var(--swipe-x, 0px)) 0 0 0 rgba(var(--background-color-success), 0.45);
+    transition: none;
+  }
+
+  :root .swiping.swipe-armed {
+    box-shadow: calc(-1 * var(--swipe-x, 0px)) 0 0 0 rgba(var(--background-color-success), 0.9);
+  }
+
+  /* Tirer pour rafraîchir : pastille ronde au style EDP (fond des fenêtres, ombre des fenêtres). */
+  .panel-ptr {
+    position: fixed;
+    top: calc(env(safe-area-inset-top) + var(--space-2));
+    left: 50%;
+    z-index: var(--z-toast);
+    display: grid;
+    place-items: center;
+    width: 4rem;
+    height: 4rem;
+    margin-left: -2rem;
+    border-radius: 50%;
+    background-color: rgb(var(--background-color-1));
+    box-shadow: var(--box-shadow-window);
+    transform: translateY(calc(var(--ptr-y, 0px) - 6rem));
+    pointer-events: none;
+  }
+
+  .panel-ptr > svg,
+  .panel-ptr > div {
+    width: 2.6rem;
+    height: 2.6rem;
+  }
+
+  .panel-ptr svg {
+    transform: rotate(-90deg);
+  }
+
+  .panel-ptr svg circle {
+    fill: none;
+    stroke-width: 3;
+  }
+
+  .panel-ptr .ptr-track {
+    stroke: rgba(var(--text-color-main), 0.2);
+  }
+
+  .panel-ptr .ptr-arc {
+    stroke: rgb(var(--text-color-main));
+    stroke-linecap: round;
+  }
+
+  .panel-ptr.armed .ptr-arc {
+    stroke: rgb(var(--background-color-success));
+  }
+
+  /* « Annuler » dans la notification. */
+  .panel-undo-toast {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .panel-undo-button {
+    min-height: 44px;
+    padding: 0 var(--space-2);
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+}
+
+@media (max-width: 767.98px) {
+  /* Bottom sheet glissée vers le bas : suit le doigt (--sheet-drag), la fermeture part de là. */
+  :root #pop-up-background.dragging {
+    transform: translateY(var(--sheet-drag, 0px));
+    animation: none;
+    transition: none;
+  }
+
+  :root #pop-up-background.dragging.closing {
+    animation: panel-sheet-out-from-drag 0.25s ease-in forwards;
+  }
+
+  /* Poignée : indique que la feuille se ferme en la glissant vers le bas. */
+  :root #pop-up.panel-modal #pop-up-background::before {
+    content: '';
+    position: absolute;
+    top: var(--space-1-5);
+    left: 50%;
+    width: 4rem;
+    height: 0.4rem;
+    margin-left: -2rem;
+    border-radius: var(--radius-pill);
+    background-color: rgba(var(--text-color-main), 0.3);
+  }
+}
+
+@keyframes panel-sheet-out-from-drag {
+  from {
+    transform: translateY(var(--sheet-drag, 0px));
+    opacity: 1;
+  }
+  to {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
