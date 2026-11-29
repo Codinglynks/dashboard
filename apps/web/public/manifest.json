@@ -1,0 +1,51 @@
+{
+  "id": "/",
+  "name": "Panel — tableau de bord perso",
+  "short_name": "Panel",
+  "description": "Vos tâches, votre agenda Google, vos mails Gmail et vos devoirs / notes École Directe, au même endroit.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#181829",
+  "theme_color": "#181829",
+  "categories": ["productivity", "education"],
+  "prefer_related_applications": false,
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Tâches",
+      "short_name": "Tâches",
+      "description": "Ouvrir mes tâches",
+      "url": "/tasks",
+      "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "Mails",
+      "short_name": "Mails",
+      "description": "Ouvrir mes mails Gmail",
+      "url": "/mail",
+      "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "Réglages",
+      "short_name": "Réglages",
+      "description": "Ouvrir les réglages",
+      "url": "/settings",
+      "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    }
+  ]
+}
