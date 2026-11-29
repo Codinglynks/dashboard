@@ -3,11 +3,17 @@
  * chargement de données. Les fenêtres elles-mêmes sont les composants Window d'EDP.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { ApiError, errorMessage } from '../api';
-import { Button, EmptyStateIllustration, LoadingAnimation, PopUp } from '../edp/components';
+import {
+  Button,
+  EmptyStateIllustration,
+  LoadingAnimation,
+  PopUp,
+  WindowContent,
+} from '../edp/components';
 
 export interface Loaded<T> {
   data: T | undefined;
@@ -75,6 +81,55 @@ export function useAction() {
   return { busy, error, run, setError };
 }
 
+/**
+ * Contenu d'une fenêtre du panel. Le `.window-content` d'EDP n'a aucun padding : chaque page EDP pose le sien
+ * (`.upcoming-assignments-container` : padding 15px, gap 10px, colonne). Ce composant reprend ces valeurs
+ * (`--edp-pad-card`, `--edp-gap-s`) pour tous les contenus du panel.
+ */
+export function PanelWindowBody({
+  className = '',
+  children,
+  ...props
+}: { className?: string; children: ReactNode } & Record<string, unknown>) {
+  return (
+    <WindowContent className={`panel-window-body ${className}`.trim()} {...props}>
+      {children}
+    </WindowContent>
+  );
+}
+
+/**
+ * Barre d'onglets + actions d'une fenêtre. Onglets (`Tabs` d'EDP) à gauche, retour à la ligne plutôt que
+ * troncature ; actions à droite sur grand écran, en dessous (pleine largeur) sur petit écran.
+ * Styles : `.panel-toolbar` (panel.css), surcharge limitée à ce conteneur.
+ */
+export function PanelToolbar({ tabs, actions }: { tabs: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="panel-toolbar">
+      <div className="panel-toolbar-tabs">{tabs}</div>
+      {actions && <div className="panel-toolbar-actions">{actions}</div>}
+    </div>
+  );
+}
+
+/** Zone de texte multiligne : bordure, rayon et police de `TextInput` d'EDP. */
+export function PanelTextArea(props: ComponentProps<'textarea'>) {
+  return (
+    <textarea {...props} className={`panel-input panel-textarea ${props.className ?? ''}`.trim()} />
+  );
+}
+
+/** Sélecteur de date natif : bordure, rayon et police de `TextInput` d'EDP. */
+export function PanelDateInput(props: Omit<ComponentProps<'input'>, 'type'>) {
+  return (
+    <input
+      {...props}
+      type="date"
+      className={`panel-input panel-date-input ${props.className ?? ''}`.trim()}
+    />
+  );
+}
+
 export function PanelLoading({ label = 'Chargement…' }: { label?: string }) {
   return (
     <div className="panel-loading" role="status" aria-label={label}>
@@ -137,15 +192,21 @@ export function PanelNotice({
  */
 export function PanelModal({
   className = '',
+  wide = false,
   onClose,
   children,
 }: {
   className?: string;
+  /** Variante large (60rem au lieu des 42,5rem d'EDP) pour les formulaires et la liste de créneaux. */
+  wide?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
   return createPortal(
-    <PopUp className={`panel-modal ${className}`.trim()} onClose={onClose}>
+    <PopUp
+      className={`panel-modal${wide ? ' panel-modal-wide' : ''} ${className}`.trim()}
+      onClose={onClose}
+    >
       {children}
     </PopUp>,
     document.body,

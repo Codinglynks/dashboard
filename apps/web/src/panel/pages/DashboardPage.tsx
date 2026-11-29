@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import type { CalendarEvent, MailSummary, Section, Slot, Task, TodayView } from '@panel/shared';
 import { api } from '../../api';
 import { useEdp } from '../../edp/EdpProvider';
-import { Window, WindowContent, WindowHeader } from '../../edp/components';
+import { Window, WindowHeader } from '../../edp/components';
 import VDashboard from '../../vendor/edp/components/app/Dashboard/Dashboard';
 import {
   durationMinutes,
@@ -19,7 +19,7 @@ import {
   relativeDue,
 } from '../../format';
 import { useIntegrations } from '../AppShell';
-import { PanelEmpty, PanelError, PanelLoading, PanelNotice, useLoad } from '../ui';
+import { PanelEmpty, PanelError, PanelLoading, PanelNotice, PanelWindowBody, useLoad } from '../ui';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Dashboard = VDashboard as ComponentType<any>;
@@ -46,7 +46,7 @@ function AgendaWindow({ today, tz }: { today: TodayView | undefined; tz: string 
       <WindowHeader onClick={() => navigate('../agenda')}>
         <h2>Agenda du jour</h2>
       </WindowHeader>
-      <WindowContent>
+      <PanelWindowBody>
         {!today ? (
           <PanelLoading />
         ) : !today.events.ok ? (
@@ -54,19 +54,26 @@ function AgendaWindow({ today, tz }: { today: TodayView | undefined; tz: string 
         ) : events.length === 0 ? (
           <PanelEmpty>Rien de prévu aujourd’hui dans votre agenda.</PanelEmpty>
         ) : (
-          <ul className="panel-list">
+          <ul className="panel-task-list is-compact">
             {events.map((e) => (
-              <li key={e.id} className={`panel-list-item${e.taskId ? ' is-task' : ''}`}>
-                <span className="panel-list-time">
-                  {e.allDay ? 'Journée' : `${fmtTime(e.start, tz)} – ${fmtTime(e.end, tz)}`}
+              <li
+                key={e.id}
+                className={`panel-task panel-task-compact detailed-task${e.taskId ? ' is-task' : ''}`}
+              >
+                <h4>{e.title}</h4>
+                <span className="add-date">
+                  {[
+                    e.allDay ? 'Journée' : `${fmtTime(e.start, tz)} – ${fmtTime(e.end, tz)}`,
+                    e.location,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ')}
                 </span>
-                <span className="panel-list-title">{e.title}</span>
-                {e.location && <span className="panel-list-meta">{e.location}</span>}
               </li>
             ))}
           </ul>
         )}
-      </WindowContent>
+      </PanelWindowBody>
     </Window>
   );
 }
@@ -79,7 +86,7 @@ function SlotsWindow({ today, tz }: { today: TodayView | undefined; tz: string }
       <WindowHeader onClick={() => navigate('../agenda')}>
         <h2>Créneaux libres</h2>
       </WindowHeader>
-      <WindowContent>
+      <PanelWindowBody>
         {!today ? (
           <PanelLoading />
         ) : !today.freeSlots.ok ? (
@@ -87,18 +94,18 @@ function SlotsWindow({ today, tz }: { today: TodayView | undefined; tz: string }
         ) : slots.length === 0 ? (
           <PanelEmpty>Aucun créneau libre aujourd’hui.</PanelEmpty>
         ) : (
-          <ul className="panel-chips">
+          <ul className="panel-slots">
             {slots.map((s) => (
-              <li key={s.start} className="panel-chip">
+              <li key={s.start} className="panel-slot">
                 <strong>
                   {fmtTime(s.start, tz)} – {fmtTime(s.end, tz)}
                 </strong>
-                <span>{fmtDuration(durationMinutes(s.start, s.end))}</span>
+                <span className="add-date">{fmtDuration(durationMinutes(s.start, s.end))}</span>
               </li>
             ))}
           </ul>
         )}
-      </WindowContent>
+      </PanelWindowBody>
     </Window>
   );
 }
@@ -111,22 +118,24 @@ function TasksWindow({ today, tz }: { today: TodayView | undefined; tz: string }
       <WindowHeader onClick={() => navigate('../tasks')}>
         <h2>Tâches prioritaires</h2>
       </WindowHeader>
-      <WindowContent>
+      <PanelWindowBody>
         {!today ? (
           <PanelLoading />
         ) : tasks.length === 0 ? (
           <PanelEmpty>Aucune tâche en cours.</PanelEmpty>
         ) : (
-          <ul className="panel-list">
+          <ul className="panel-task-list is-compact">
             {tasks.map((t) => {
               const due = relativeDue(t.dueAt, tz);
               return (
-                <li key={t.id} className="panel-list-item">
-                  <span className={`panel-priority panel-priority-${t.priority}`}>
-                    {PRIORITY_LABEL[t.priority]}
-                  </span>
-                  <span className="panel-list-title">{t.title}</span>
-                  <span className={`panel-list-meta${due?.overdue ? ' is-overdue' : ''}`}>
+                <li key={t.id} className="panel-task panel-task-compact detailed-task">
+                  <div className="task-header">
+                    <h4 className="panel-task-name">{t.title}</h4>
+                    <span className={`panel-priority panel-priority-${t.priority}`}>
+                      {PRIORITY_LABEL[t.priority]}
+                    </span>
+                  </div>
+                  <span className={`add-date${due?.overdue ? ' is-overdue' : ''}`}>
                     {[
                       due?.label,
                       t.estimatedMinutes ? fmtDuration(t.estimatedMinutes) : null,
@@ -142,7 +151,7 @@ function TasksWindow({ today, tz }: { today: TodayView | undefined; tz: string }
             })}
           </ul>
         )}
-      </WindowContent>
+      </PanelWindowBody>
     </Window>
   );
 }
@@ -156,7 +165,7 @@ function MailWindow({ today, tz }: { today: TodayView | undefined; tz: string })
       <WindowHeader onClick={() => navigate('../gmail')}>
         <h2>Mails non lus{unread ? ` (${unread})` : ''}</h2>
       </WindowHeader>
-      <WindowContent>
+      <PanelWindowBody>
         {!today ? (
           <PanelLoading />
         ) : !today.mails.ok ? (
@@ -164,16 +173,16 @@ function MailWindow({ today, tz }: { today: TodayView | undefined; tz: string })
         ) : mails.length === 0 ? (
           <PanelEmpty>Aucun mail non lu.</PanelEmpty>
         ) : (
-          <ul className="panel-list">
+          <ul className="panel-task-list is-compact">
             {mails.map((m) => (
-              <li key={m.id} className="panel-list-item is-clickable">
+              <li key={m.id}>
                 <button
                   type="button"
-                  className="panel-list-button"
+                  className="panel-task panel-task-compact panel-task-button detailed-task"
                   onClick={() => navigate(`../gmail#${m.id}`)}
                 >
-                  <span className="panel-list-title">{m.subject || '(sans objet)'}</span>
-                  <span className="panel-list-meta">
+                  <h4>{m.subject || '(sans objet)'}</h4>
+                  <span className="add-date">
                     {m.fromName || m.fromAddr}
                     {m.date ? ` • ${fmtTime(m.date, tz)}` : ''}
                   </span>
@@ -182,7 +191,7 @@ function MailWindow({ today, tz }: { today: TodayView | undefined; tz: string })
             ))}
           </ul>
         )}
-      </WindowContent>
+      </PanelWindowBody>
     </Window>
   );
 }
@@ -199,9 +208,9 @@ export function DashboardPage() {
     <>
       {today.error ? (
         <Window className="panel-window">
-          <WindowContent>
+          <PanelWindowBody>
             <PanelError error={today.error} onRetry={() => void today.reload()} />
-          </WindowContent>
+          </PanelWindowBody>
         </Window>
       ) : null}
       {googleEnabled && <AgendaWindow today={today.data} tz={tz} />}
@@ -216,7 +225,7 @@ export function DashboardPage() {
       <WindowHeader>
         <h2>École Directe</h2>
       </WindowHeader>
-      <WindowContent>
+      <PanelWindowBody>
         <PanelNotice
           title="École Directe n’est pas rattaché"
           to="../settings#connexions"
@@ -226,7 +235,7 @@ export function DashboardPage() {
             ? 'Rattachez votre compte École Directe pour afficher vos notes, le cahier de texte et l’emploi du temps.'
             : 'Le relais École Directe n’est pas configuré sur cette instance : les notes et devoirs ne sont pas disponibles.'}
         </PanelNotice>
-      </WindowContent>
+      </PanelWindowBody>
     </Window>
   );
 

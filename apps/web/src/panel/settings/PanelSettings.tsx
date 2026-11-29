@@ -165,7 +165,7 @@ function TimeRulesSection() {
         <label htmlFor="panel-day-start">Début de journée</label>
         <input
           id="panel-day-start"
-          className="panel-date-input panel-time-input"
+          className="panel-input panel-time-input"
           type="time"
           value={s.dayStart}
           onChange={(e) => update({ dayStart: e.target.value })}
@@ -176,7 +176,7 @@ function TimeRulesSection() {
         <label htmlFor="panel-day-end">Fin de journée</label>
         <input
           id="panel-day-end"
-          className="panel-date-input panel-time-input"
+          className="panel-input panel-time-input"
           type="time"
           value={s.dayEnd}
           onChange={(e) => update({ dayEnd: e.target.value })}
@@ -187,7 +187,7 @@ function TimeRulesSection() {
         <label htmlFor="panel-min-slot">Créneau minimum (minutes)</label>
         <input
           id="panel-min-slot"
-          className="panel-date-input panel-time-input"
+          className="panel-input panel-time-input"
           type="number"
           min={10}
           max={240}
@@ -203,7 +203,7 @@ function TimeRulesSection() {
           {s.breaks.map((b, i) => (
             <li key={i}>
               <input
-                className="panel-date-input panel-time-input"
+                className="panel-input panel-time-input"
                 type="time"
                 aria-label="Début de pause"
                 value={b.start}
@@ -215,7 +215,7 @@ function TimeRulesSection() {
               />
               <span aria-hidden="true">→</span>
               <input
-                className="panel-date-input panel-time-input"
+                className="panel-input panel-time-input"
                 type="time"
                 aria-label="Fin de pause"
                 value={b.end}

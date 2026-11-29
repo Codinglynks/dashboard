@@ -59,7 +59,7 @@ export function PlanPopUp({ task, tz, onClose, onScheduled }: Props) {
   };
 
   return (
-    <PanelModal className="panel-plan-pop-up" onClose={onClose}>
+    <PanelModal className="panel-plan-pop-up" wide onClose={onClose}>
       <h2>Planifier</h2>
       <p className="panel-plan-task">{task.title}</p>
       <label className="panel-plan-duration">
@@ -84,11 +84,11 @@ export function PlanPopUp({ task, tz, onClose, onScheduled }: Props) {
           byDay.map(([day, list]) => (
             <fieldset key={day} className="panel-plan-day">
               <legend>{day}</legend>
-              <div className="panel-chips">
+              <div className="panel-slots">
                 {list.map((s) => (
                   <label
                     key={s.start}
-                    className={`panel-chip is-selectable${selected === s.start ? ' is-selected' : ''}`}
+                    className={`panel-slot${selected === s.start ? ' is-selected' : ''}`}
                   >
                     <input
                       type="radio"
@@ -100,7 +100,9 @@ export function PlanPopUp({ task, tz, onClose, onScheduled }: Props) {
                     <strong>
                       {fmtTime(s.start, tz)} – {fmtTime(s.end, tz)}
                     </strong>
-                    <span>{fmtDuration(durationMinutes(s.start, s.end))} libres</span>
+                    <span className="add-date">
+                      {fmtDuration(durationMinutes(s.start, s.end))} libres
+                    </span>
                   </label>
                 ))}
               </div>

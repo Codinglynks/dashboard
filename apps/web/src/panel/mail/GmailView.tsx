@@ -24,7 +24,15 @@ import {
   WindowsLayout,
 } from '../../edp/components';
 import { fmtDateTime } from '../../format';
-import { PanelEmpty, PanelError, PanelLoading, PanelModal, useAction, useLoad } from '../ui';
+import {
+  PanelEmpty,
+  PanelError,
+  PanelLoading,
+  PanelModal,
+  PanelTextArea,
+  useAction,
+  useLoad,
+} from '../ui';
 
 function MailReader({
   id,
@@ -174,8 +182,7 @@ function ComposePopUp({ initial, onClose }: { initial: Draft; onClose: () => voi
           </label>
           <label className="panel-field">
             <span>Message</span>
-            <textarea
-              className="panel-textarea"
+            <PanelTextArea
               rows={8}
               maxLength={20000}
               required

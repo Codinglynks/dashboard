@@ -9,9 +9,16 @@
 import { useMemo, useState } from 'react';
 import type { Suggestion, Task } from '@panel/shared';
 import { api } from '../../api';
-import { Button, CheckBox, Tabs, Window, WindowContent, WindowHeader } from '../../edp/components';
+import { Button, CheckBox, Tabs, Window, WindowHeader } from '../../edp/components';
 import { fmtDateTime, fmtDuration, fmtTime, PRIORITY_LABEL, relativeDue } from '../../format';
-import { PanelEmpty, PanelError, PanelLoading, useAction } from '../ui';
+import {
+  PanelEmpty,
+  PanelError,
+  PanelLoading,
+  PanelToolbar,
+  PanelWindowBody,
+  useAction,
+} from '../ui';
 import type { Loaded } from '../ui';
 
 const SOURCE_LABEL = { manual: 'Manuelle', ecoledirecte: 'École Directe', gmail: 'Gmail' } as const;
@@ -60,38 +67,40 @@ function TaskItem({
     });
 
   return (
-    <li className={`panel-task${done ? ' done' : ''}`}>
-      <div className="panel-task-header">
+    <li className={`panel-task detailed-task${done ? ' done' : ''}`}>
+      <div className="task-header">
         <CheckBox
           id={`panel-task-${task.id}`}
           label={done ? 'Effectuée' : 'À faire'}
           checked={done}
           onChange={() => void patch({ status: done ? 'todo' : 'done' })}
         />
+        <h4>{task.title}</h4>
+      </div>
+      <div className="task-subtitle">
+        <span className={`add-date${due?.overdue && !done ? ' is-overdue' : ''}`}>
+          {[
+            SOURCE_LABEL[task.source],
+            due ? `Échéance : ${due.label}` : null,
+            task.estimatedMinutes ? fmtDuration(task.estimatedMinutes) : null,
+            task.status === 'in_progress' ? 'En cours' : null,
+          ]
+            .filter(Boolean)
+            .join(' • ')}
+        </span>
         <span className={`panel-priority panel-priority-${task.priority}`}>
           {PRIORITY_LABEL[task.priority]}
         </span>
       </div>
-      <h4 className="panel-task-title">{task.title}</h4>
-      <p className={`panel-task-meta${due?.overdue && !done ? ' is-overdue' : ''}`}>
-        {[
-          SOURCE_LABEL[task.source],
-          due ? `Échéance : ${due.label}` : null,
-          task.estimatedMinutes ? fmtDuration(task.estimatedMinutes) : null,
-          task.status === 'in_progress' ? 'En cours' : null,
-        ]
-          .filter(Boolean)
-          .join(' • ')}
-      </p>
-      {task.description && <p className="panel-task-description">{task.description}</p>}
+      {task.description && <p className="task-content panel-task-text">{task.description}</p>}
       {task.scheduledStart && task.scheduledEnd && (
-        <p className="panel-task-scheduled">
+        <p className="task-content panel-task-text panel-task-scheduled">
           Planifiée le {fmtDateTime(task.scheduledStart, actions.tz)} –{' '}
           {fmtTime(task.scheduledEnd, actions.tz)}
         </p>
       )}
       {action.error && <p className="panel-form-error">{action.error}</p>}
-      <div className="task-footer panel-task-footer">
+      <div className="task-footer">
         {actions.canPlan && !done && !task.scheduledStart && (
           <button type="button" className="task-footer-button" onClick={() => actions.onPlan(task)}>
             Planifier
@@ -172,36 +181,40 @@ export function TasksWindow({
       <WindowHeader>
         <h2>Tâches</h2>
       </WindowHeader>
-      <WindowContent className="panel-tasks-content">
-        <div className="panel-tasks-toolbar">
-          <Tabs
-            tabs={[...TABS]}
-            displayedTabs={[
-              `À faire (${lists.todo.length})`,
-              `Planifiées (${lists.scheduled.length})`,
-              `Terminées (${lists.done.length})`,
-            ]}
-            selected={tab}
-            fieldsetName="panel-task-tabs"
-            onChange={(v: Tab) => setTab(v)}
-          />
-          <div className="panel-tasks-buttons">
-            <Button onClick={() => actions.onEdit(null)}>+ Nouvelle tâche</Button>
-            {edLinked && (
-              <Button
-                state={sync.busy ? 'submitting' : ''}
-                disabled={sync.busy}
-                onClick={() =>
-                  void sync.run(async () => {
-                    setSyncMessage(await onSyncEd());
-                  })
-                }
-              >
-                Synchroniser École Directe
-              </Button>
-            )}
-          </div>
-        </div>
+      <PanelWindowBody>
+        <PanelToolbar
+          tabs={
+            <Tabs
+              tabs={[...TABS]}
+              displayedTabs={[
+                `À faire (${lists.todo.length})`,
+                `Planifiées (${lists.scheduled.length})`,
+                `Terminées (${lists.done.length})`,
+              ]}
+              selected={tab}
+              fieldsetName="panel-task-tabs"
+              onChange={(v: Tab) => setTab(v)}
+            />
+          }
+          actions={
+            <>
+              <Button onClick={() => actions.onEdit(null)}>+ Nouvelle tâche</Button>
+              {edLinked && (
+                <Button
+                  state={sync.busy ? 'submitting' : ''}
+                  disabled={sync.busy}
+                  onClick={() =>
+                    void sync.run(async () => {
+                      setSyncMessage(await onSyncEd());
+                    })
+                  }
+                >
+                  Synchroniser École Directe
+                </Button>
+              )}
+            </>
+          }
+        />
         {(syncMessage || sync.error) && (
           <p className={sync.error ? 'panel-form-error' : 'panel-muted'} role="status">
             {sync.error ?? syncMessage}
@@ -226,7 +239,7 @@ export function TasksWindow({
             ))}
           </ul>
         )}
-      </WindowContent>
+      </PanelWindowBody>
     </Window>
   );
 }
@@ -250,11 +263,11 @@ export function SuggestionsWindow({
   const byId = new Map((tasks.data?.tasks ?? []).map((t) => [t.id, t]));
 
   return (
-    <Window className="panel-window panel-suggestions-window">
+    <Window className="panel-window">
       <WindowHeader>
         <h2>Planification</h2>
       </WindowHeader>
-      <WindowContent>
+      <PanelWindowBody>
         {!canPlan ? (
           <p className="panel-muted">
             Connectez Google Calendar dans les paramètres pour planifier vos tâches dans vos
@@ -282,13 +295,15 @@ export function SuggestionsWindow({
               <PanelEmpty>Rien à planifier : ajoutez une durée estimée à vos tâches.</PanelEmpty>
             )}
             {result && result.suggestions.length > 0 && (
-              <ul className="panel-list panel-suggestions">
+              <ul className="panel-task-list">
                 {result.suggestions.map((s) => (
-                  <li key={s.taskId} className="panel-list-item">
-                    <span className="panel-list-time">
-                      {fmtDateTime(s.start, tz)} – {fmtTime(s.end, tz)}
-                    </span>
-                    <span className="panel-list-title">{s.title}</span>
+                  <li key={s.taskId} className="panel-task panel-card-row">
+                    <div className="panel-card-row-text">
+                      <h4>{s.title}</h4>
+                      <span className="add-date">
+                        {fmtDateTime(s.start, tz)} – {fmtTime(s.end, tz)}
+                      </span>
+                    </div>
                     <Button
                       onClick={() =>
                         void action.run(async () => {
@@ -315,11 +330,11 @@ export function SuggestionsWindow({
               </ul>
             )}
             {result && result.unplanned.length > 0 && (
-              <ul className="panel-list panel-unplanned">
+              <ul className="panel-task-list">
                 {result.unplanned.map((u) => (
-                  <li key={u.taskId} className="panel-list-item">
-                    <span className="panel-list-title">{byId.get(u.taskId)?.title ?? 'Tâche'}</span>
-                    <span className="panel-list-meta">
+                  <li key={u.taskId} className="panel-task detailed-task">
+                    <h4>{byId.get(u.taskId)?.title ?? 'Tâche'}</h4>
+                    <span className="add-date">
                       Non planifiée : {REASONS[u.reason] ?? u.reason}
                     </span>
                   </li>
@@ -328,7 +343,7 @@ export function SuggestionsWindow({
             )}
           </>
         )}
-      </WindowContent>
+      </PanelWindowBody>
     </Window>
   );
 }
