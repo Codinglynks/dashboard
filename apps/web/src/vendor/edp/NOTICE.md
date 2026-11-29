@@ -48,8 +48,9 @@ Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache dis
   reçoit la question et les propositions de notre backend et renvoie l'index de la réponse ;
   `LoginBottomSheet.jsx` sert à la reconnexion École Directe quand le jeton a expiré côté serveur.
 - **Header** : entrées de navigation supplémentaires (Tâches, Agenda, Gmail, Admin), modules École Directe
-  masqués quand il n'est pas rattaché, numéro de version, easter egg sonore, retour, patch notes et mentions
-  légales retirés ; `AccountSelector.jsx` : liens du panel, avatar à initiales.
+  masqués quand il n'est pas rattaché, entrée « Emploi du temps » retirée (le composant Timetable est affiché par
+  l'Agenda du panel, couche « Cours » ; `/timetable` y redirige), numéro de version, easter egg sonore, retour, patch notes et mentions
+  légales retirés ; `AccountSelector.jsx` : liens du panel, avatar à initiales, `agenda` à la place de `timetable` dans le plan du site.
 - **Identité** : logo et nom remplacés par ceux de Panel (`PanelLogo.jsx`, `PanelLogoFullWidth.jsx`, dessins
   originaux) ; mascotte remplacée par une illustration neutre originale (`EmptyStateIllustration.jsx`) ;
   titres de pages « … • Panel » ; textes mentionnant Ecole Directe Plus ou sa mascotte réécrits.

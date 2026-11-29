@@ -148,8 +148,22 @@ const loginWith = async (page, user) => {
     await page.goto(BASE + '/app/0/tasks');
     await page.click('label:has-text("Planifiées")');
     await page.waitForSelector('.panel-task-scheduled', { timeout: 5000 });
-    await page.goto(BASE + '/app/0/agenda');
+    // L'Agenda est la seule vue de l'emploi du temps : l'ancien /timetable y redirige.
+    await page.goto(BASE + '/app/0/timetable');
+    await page.waitForURL(/\/app\/0\/agenda$/, { timeout: 8000 });
     await page.waitForSelector('.timetable-overlay.task', { timeout: 8000 });
+    if (await page.$('.header-button-list #timetable'))
+      throw new Error('entrée « Emploi du temps » encore présente');
+  });
+
+  await step('agenda : Ctrl+Alt+4 et lien cours → cahier de texte', async () => {
+    await page.goto(BASE + '/app/0/dashboard');
+    await page.waitForSelector('.header-button-list #agenda', { timeout: 8000 });
+    await page.keyboard.press('Control+Alt+4');
+    await page.waitForURL(/\/app\/0\/agenda$/, { timeout: 5000 });
+    await page.locator('.timetable-course').first().click({ timeout: 10000 });
+    await page.locator('a:has-text("Ouvrir le cahier de texte")').first().click({ timeout: 8000 });
+    await page.waitForURL(/\/app\/0\/homeworks#\d{4}-\d{2}-\d{2}/, { timeout: 5000 });
   });
 
   await step('admin : invitation → lien à usage unique', async () => {

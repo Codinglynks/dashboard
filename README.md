@@ -243,11 +243,12 @@ mobile. L'application reste **Panel** (nom, logo et textes propres). Le plan dé
 | `/app/:userId/dashboard`                      | Accueil d'EDP + agenda du jour, créneaux libres, tâches prioritaires, mails non lus    |
 | `/app/:userId/grades`                         | Notes d'EDP (périodes réelles, simulation, graphiques, points forts, série)            |
 | `/app/:userId/homeworks`, `/tasks`            | Cahier de texte d'EDP fusionné avec les tâches et leur planification                   |
-| `/app/:userId/timetable`, `/agenda`           | Emploi du temps d'EDP + couches Google Calendar, créneaux libres, tâches planifiées    |
+| `/app/:userId/agenda`                         | Agenda : emploi du temps d'EDP (couche Cours) + Google Calendar, créneaux, tâches      |
 | `/app/:userId/messaging`, `/gmail`            | Messagerie École Directe d'EDP + dossier Gmail                                         |
 | `/app/:userId/settings`, `/account`, `/admin` | Réglages, compte (méthodes de connexion, licence), administration                      |
 
 `:userId` est l'index de l'élève (comptes parents : sélecteur de compte d'EDP, enregistré par `PUT /api/ecoledirecte/student`).
+L'ancien `/app/:userId/timetable` (« Emploi du temps » d'EDP, retiré du header) redirige vers `/app/:userId/agenda`.
 
 **Aucun appel direct à École Directe.** Le navigateur n'appelle que `/api/*` (même origine). `src/edp/data.ts` est le seul
 module qui parle à `/api/ecoledirecte/*` ; il rend aux composants d'EDP les objets au format École Directe qu'ils
