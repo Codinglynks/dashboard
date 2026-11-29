@@ -33,15 +33,24 @@ export interface EdStatus {
   lastError: string | null;
 }
 
+/** Compétence évaluée dans une évaluation : niveau de 1 (non atteint) à 4 (dépassé), `null` = non évaluée. */
+export interface EdSkill {
+  id: string;
+  name: string;
+  level: number | null;
+}
+
 export interface EdGradeInfo {
   ref: string;
   subject: string;
   title: string | null;
   date: string | null;
+  /** Vide pour une évaluation de compétence, qui porte alors `skills`. */
   value: string | null;
   outOf: string | null;
   coef: string | null;
   classAvg: string | null;
+  skills?: EdSkill[];
 }
 
 /** Période demandée pour l'emploi du temps École Directe (dates locales AAAA-MM-JJ). */

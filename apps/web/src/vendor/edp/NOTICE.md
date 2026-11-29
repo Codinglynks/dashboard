@@ -82,5 +82,14 @@ Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache dis
     (`panelWindows`, vue « tasks », `edPlaceholder`) qui entouraient le cahier sont retirées ;
   - `utils/utils.js` : `fnv1a` (déjà ajoutée par Panel) est exportée.
 
+- **Compétences en pastilles (écart volontaire, 2026-11-29)** : EDP affiche une évaluation de compétence par le
+  libellé « Comp » dans la grille Résultats ; Panel l'affiche en pastilles colorées, une par compétence, couleur du
+  niveau (les moyennes ne changent pas). Points d'extension, à réappliquer lors d'une mise à jour d'EDP :
+  - `Grades/SkillDots.jsx` (nouveau) : composant de pastilles et échelle des couleurs ;
+  - `Grades/Grade.jsx` : import de `SkillDots`, et la branche « Comp » (`grade.value === "Comp"`) rend `SkillDots`
+    au lieu du libellé ;
+  - `Grades/Grade.css` : styles `.skill-dots` et `.skill-dot` (en fin de fichier) ;
+  - `Grades/Results.jsx` : import de `SkillDots`, et la ligne « Comp » de la légende devient une légende de pastilles.
+
 Les autres fichiers sont repris sans modification de fond. Les modifications sont signalées par un
 commentaire « Panel : » dans le code.
