@@ -212,27 +212,65 @@
   overflow-y: auto;
 }
 
-/* Tâches (style des tâches du cahier de texte d'EDP) */
+/* Contenu de fenêtre : padding et gap du conteneur des devoirs à venir d'EDP (`.upcoming-assignments-container`). */
 
-.panel-tasks-content {
+.window-content.panel-window-body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  overflow-y: auto;
+  padding: var(--edp-pad-card);
+  gap: var(--edp-gap-s);
 }
 
-.panel-tasks-toolbar {
+/* Barre d'onglets et d'actions (Tâches). Surcharge de `Tabs` limitée à `.panel-toolbar` : vendor/edp inchangé. */
+
+.panel-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2-5);
+  gap: var(--edp-gap-s);
 }
 
-.panel-tasks-buttons {
+.panel-toolbar-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.panel-toolbar-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  justify-content: flex-end;
+  gap: var(--edp-gap-s);
+  margin-left: auto;
+}
+
+.panel-toolbar-actions .button {
+  margin: 0;
+  white-space: nowrap;
+}
+
+/* Onglets complets : retour à la ligne entre onglets (jamais de « … »), chacun au moins aussi large que son texte. */
+.panel-toolbar .tabs-container {
+  flex-wrap: wrap;
+  gap: var(--edp-gap-s);
+}
+
+.panel-toolbar .tabs-container .tab {
+  flex: 1 1 auto;
+  min-width: max-content;
+  white-space: nowrap;
+  text-overflow: clip;
+}
+
+@media only screen and (max-width: 767.98px) {
+  .panel-toolbar-actions {
+    flex: 1 1 100%;
+    margin-left: 0;
+    justify-content: stretch;
+  }
+
+  .panel-toolbar-actions .button {
+    flex: 1 1 auto;
+  }
 }
 
 .panel-task-list {
