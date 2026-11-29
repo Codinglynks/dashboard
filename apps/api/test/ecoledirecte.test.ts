@@ -21,15 +21,6 @@ async function linkEd(client: Client) {
   return res;
 }
 
-async function userIdOf(username: string) {
-  const r = await env.DB.prepare(
-    "SELECT user_id FROM identities WHERE provider='password' AND provider_subject=?",
-  )
-    .bind(username)
-    .first<{ user_id: string }>();
-  return r!.user_id;
-}
-
 describe('double authentification (QCM)', () => {
   beforeEach(() => {
     ed.requireMfa = true;
