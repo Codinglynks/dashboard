@@ -63,7 +63,7 @@ En cas de reprise : relire ce fichier et `git log`, puis reprendre à « Prochai
 | 6   | Cahier de textes (bouton Nouvelle tâche, badge, CSS)           | fait                               |
 | 7   | Navigation (Tâches retirée, redirections, raccourcis)          | fait                               |
 | 8   | API factice et parcours e2e                                    | fait                               |
-| 9   | Vérification visuelle et bilan                                 | à faire                            |
+| 9   | Vérification visuelle et bilan                                 | fait                               |
 
 ## Journal
 
@@ -117,6 +117,28 @@ En cas de reprise : relire ce fichier et `git log`, puis reprendre à « Prochai
   vérifié en base), modification, suppression, tâche liée (ordre après le devoir, bouton « Réviser »), devoir →
   planification (une seule tâche dérivée, jamais affichée). 18 étapes sur 18 passent.
 
+- **9. Vérification visuelle** : captures du jour contenant le contrôle de physique et sa tâche liée, à 1920×1080,
+  1440×900, 1280×800, 768×1024, 375×812 et 960×540 en DPR 2 (Windows à 200 %), en thèmes clair et sombre. Aucun
+  défilement horizontal et aucun pied de carte qui déborde. Une tâche a la même carte qu'un devoir (case
+  « Effectué », titre en h4, ligne « Donné le … par Perso », contenu, pied de carte) ; seuls le titre, « par Perso »
+  et le badge la distinguent. Correctif : un titre long comprimait la case « Effectué » (« EffectuéRéviser… » à 375px).
+  La case ne rétrécit plus et le titre passe à la ligne, aligné à droite ; la règle vaut aussi pour les devoirs.
+
+## Bilan
+
+- **Option appliquée** : A+ (adapter + 4 points d'extension vendor documentés dans `vendor/edp/NOTICE.md`).
+- **Tâches déjà importées** : la migration `0004_drop_imported_homework.sql` les supprime toutes (planifiées
+  comprises). Elle n'est pas appliquée à la base distante : compter d'abord avec la requête en commentaire, puis
+  lancer `wrangler d1 migrations apply` (`0003` et `0004`). Les événements Google déjà créés restent dans l'agenda.
+- **Pas affiché nativement** : la durée estimée n'apparaît que dans le contenu détaillé ; « Perso » n'apparaît que
+  dans la vue détaillée (« par Perso ») ; les tâches n'entrent pas dans « Prochains devoirs surveillés » ; les
+  suggestions de créneaux sont dans l'Agenda (bouton « Proposer des créneaux »).
+- **Constaté, antérieur au chantier (non corrigé)** : sous 450px, le notebook ne défile pas jusqu'au jour sélectionné
+  (`customScrollIntoView` d'EDP ; même comportement au commit `5be357a`). Badges « urgent » (rouge doux
+  d'`.interrogation-alert`) et « prioritaire » (rouge d'alerte de `.panel-priority-high`) : teintes proches.
+- **Vérifications** : `pnpm lint`, `pnpm typecheck`, `pnpm -r test` (shared 10, web 51, api 164),
+  `prettier --check .`, `e2e-flows.mjs` (18/18).
+
 ## Prochaine action
 
-Sous-étape 9 : captures à 1920, 1440, 1280, 768, 375 et 960×540 en DPR 2, thèmes clair et sombre, puis bilan.
+Aucune : chantier terminé. Reste à appliquer les migrations `0003` et `0004` en production (voir Bilan).
