@@ -17,11 +17,6 @@
     0 0 0 0.3rem rgb(var(--text-color-main)),
     0 0 0 100vmax rgba(0, 0, 0, 0.5);
   pointer-events: none;
-  transition:
-    top 0.2s,
-    left 0.2s,
-    width 0.2s,
-    height 0.2s;
 }
 
 .panel-tour-bubble {
@@ -116,11 +111,5 @@
 
   .panel-tour-count {
     text-align: center;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .panel-tour-spotlight {
-    transition: none;
   }
 }

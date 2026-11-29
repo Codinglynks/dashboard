@@ -11,3 +11,6 @@ coverage/
 .DS_Store
 .vite/
 dist-worker/
+
+# Captures de l'assistant (apps/web/scripts/onboarding-shots.mjs)
+onboarding-captures/

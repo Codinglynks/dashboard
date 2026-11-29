@@ -110,7 +110,11 @@
   gap: var(--edp-gap-s);
 }
 
+/* `.setting` d'EDP n'est une rangée flex que dans `#settings` : on la reprend pour les lignes de connexion. */
 .panel-onboarding .panel-connection {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
   row-gap: var(--edp-gap-s);
 }
 
