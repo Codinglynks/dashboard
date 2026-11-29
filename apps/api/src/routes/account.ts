@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import {
+  avatarSchema,
   changePasswordSchema,
   preferencesSchema,
   profileSchema,
@@ -11,6 +12,7 @@ import {
 import { getUser, listIdentities, type IdentityRow } from '../db/users';
 import { verifyPassword } from '../lib/crypto';
 import { badRequest, conflict, notFound, nowIso, parseJson, unauthorized } from '../lib/http';
+import { decodeAvatar } from '../services/avatar';
 import { readGoogleData } from '../integrations/google/tokens';
 import { revokeToken } from '../integrations/google/oauth';
 import { logEvent } from '../lib/logger';
@@ -36,11 +38,15 @@ accountRoutes.get('/', async (c) => {
     label: r.label,
     createdAt: r.created_at,
   }));
+  const avatar = await c.env.DB.prepare('SELECT updated_at FROM user_avatars WHERE user_id = ?')
+    .bind(a.userId)
+    .first<{ updated_at: string }>();
   const body: AccountInfo = {
     user: { id: user.id, displayName: user.display_name, role: user.role },
     identities,
     totpEnabled: pw?.data.totp?.enabled === true,
     hasPassword: pw !== null,
+    avatarVersion: avatar?.updated_at ?? null,
   };
   return c.json(body);
 });
@@ -52,6 +58,49 @@ accountRoutes.patch('/profile', async (c) => {
     .bind(displayName, nowIso(), a.userId)
     .run();
   return c.json({ ok: true });
+});
+
+// --- Photo de profil ----------------------------------------------------------------------------
+
+/** Photo du compte connecté uniquement (l'élève ou le parent voit la sienne). */
+accountRoutes.get('/avatar', async (c) => {
+  const a = auth(c);
+  const row = await c.env.DB.prepare('SELECT mime, data FROM user_avatars WHERE user_id = ?')
+    .bind(a.userId)
+    .first<{ mime: string; data: ArrayBuffer | number[] }>();
+  if (!row) throw notFound('Aucune photo de profil');
+  // D1 rend parfois un BLOB sous forme de tableau d'octets plutôt que d'ArrayBuffer : on normalise.
+  const body = Array.isArray(row.data) ? Uint8Array.from(row.data) : row.data;
+  return new Response(body, {
+    headers: {
+      'Content-Type': row.mime,
+      // L'URL porte la version (`?v=…`) : le cache peut garder l'image, elle change avec la version.
+      'Cache-Control': 'private, max-age=86400',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+});
+
+accountRoutes.put('/avatar', async (c) => {
+  const a = auth(c);
+  await enforceRateLimit(c.env.DB, `avatar:user:${a.userId}`, 30, 3600);
+  const { dataUrl } = await parseJson(c, avatarSchema);
+  const avatar = decodeAvatar(dataUrl);
+  const now = nowIso();
+  await c.env.DB.prepare(
+    `INSERT INTO user_avatars (user_id, mime, data, updated_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET mime = excluded.mime, data = excluded.data, updated_at = excluded.updated_at`,
+  )
+    .bind(a.userId, avatar.mime, avatar.data, now)
+    .run();
+  return c.json({ ok: true, avatarVersion: now });
+});
+
+accountRoutes.delete('/avatar', async (c) => {
+  const a = auth(c);
+  await c.env.DB.prepare('DELETE FROM user_avatars WHERE user_id = ?').bind(a.userId).run();
+  return c.json({ ok: true, avatarVersion: null });
 });
 
 /** Préférences propres au compte, lues avec la session (page d'accueil). */

@@ -14,9 +14,10 @@ import { edData, toEdpAccounts } from '../edp/data';
 import { taskRenderers } from '../edp/taskFooter';
 import VHeader from '../vendor/edp/components/app/Header/Header';
 import VLoginBottomSheet from '../vendor/edp/components/Login/LoginBottomSheet';
-import { AccountIcon, HomeworksIcon, SettingsIcon } from '../edp/components';
+import { HomeworksIcon } from '../edp/components';
 import { useCreateNotification } from '../vendor/edp/components/generic/PopUps/Notification';
 import { EdLinkForm } from './EdLinkForm';
+import { avatarUrl } from './settings/avatar';
 import { PanelTaskHost } from './tasks/PanelTaskHost';
 import { useEdpShortcuts } from './shortcuts';
 import { AdminIcon, AgendaIcon, MailIcon } from './icons';
@@ -130,19 +131,6 @@ function ShellContent() {
     [account, edEnabled, googleEnabled, user.role],
   );
 
-  const accountMenuLinks = useMemo(
-    () => [
-      {
-        id: 'settings-page',
-        to: `/app/${account}/settings`,
-        title: 'Paramètres',
-        icon: <SettingsIcon />,
-      },
-      { id: 'account-page', to: `/app/${account}/account`, title: 'Compte', icon: <AccountIcon /> },
-    ],
-    [account],
-  );
-
   // Raccourcis clavier d'EDP (Ctrl + Alt + …), sur les pages réellement disponibles.
   const shortcutPages = useMemo(
     () => [
@@ -181,7 +169,6 @@ function ShellContent() {
         logout={() => void doLogout()}
         edEnabled={edEnabled}
         extraNavigationButtons={extraNavigationButtons}
-        accountMenuLinks={accountMenuLinks}
       />
       <MobileNav
         ctx={{ edLinked: edEnabled, googleEnabled, isAdmin: user.role === 'admin' }}
@@ -244,10 +231,11 @@ export function AppShell() {
     void reloadGoogle();
   }, [user, reloadEd, reloadGoogle]);
 
-  const accounts = useMemo(
-    () => toEdpAccounts(ed ?? null, user?.displayName ?? ''),
-    [ed, user?.displayName],
-  );
+  // Photo de profil déposée sur le panel : elle remplace l'image d'EDP (absente) dans le header et la page Compte.
+  const accounts = useMemo(() => {
+    const picture = user?.avatarVersion ? avatarUrl(user.avatarVersion) : '';
+    return toEdpAccounts(ed ?? null, user?.displayName ?? '').map((a) => ({ ...a, picture }));
+  }, [ed, user?.displayName, user?.avatarVersion]);
   const selectedIndex = Math.max(
     0,
     ed?.linked ? ed.students.findIndex((s) => s.id === ed.selectedStudentId) : 0,

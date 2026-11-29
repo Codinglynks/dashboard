@@ -109,13 +109,22 @@ export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrati
                 <h2 className="frame-heading">Profil</h2>
                 <div id="student-informations">
                     <div id="profile-picture-container">
-                        {/* Panel : École Directe ne fournit pas la photo au panel (et aucune image externe n'est chargée) :
-                            avatar à initiales, masqué en mode streamer. */}
-                        <span
-                            ref={(el) => (profilePictureRefs.current[0] = el)}
-                            className="profile-picture profile-initials loaded"
-                            aria-hidden="true"
-                        >{settings.get("isStreamerModeEnabled") ? "" : ((accountsListState[activeAccount].firstName?.[0] ?? "") + (accountsListState[activeAccount].lastName?.[0] ?? "")).toUpperCase()}</span>
+                        {/* Panel : photo déposée sur le panel (API, jamais d'image externe), sinon avatar à initiales.
+                            Masquée en mode streamer. */}
+                        {accountsListState[activeAccount].picture && !settings.get("isStreamerModeEnabled") ? (
+                            <img
+                                ref={(el) => (profilePictureRefs.current[0] = el)}
+                                className="profile-picture loaded"
+                                src={accountsListState[activeAccount].picture}
+                                alt={"Photo de profil de " + accountsListState[activeAccount].firstName}
+                            />
+                        ) : (
+                            <span
+                                ref={(el) => (profilePictureRefs.current[0] = el)}
+                                className="profile-picture profile-initials loaded"
+                                aria-hidden="true"
+                            >{settings.get("isStreamerModeEnabled") ? "" : ((accountsListState[activeAccount].firstName?.[0] ?? "") + (accountsListState[activeAccount].lastName?.[0] ?? "")).toUpperCase()}</span>
+                        )}
                     </div>
                     <address id="informations-container">
                         <span>Dernière connexion : <time dateTime={(new Date(accountsListState[activeAccount].lastConnection ?? Date.now())).toISOString()}>
