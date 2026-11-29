@@ -53,17 +53,17 @@ En cas de reprise : relire ce fichier et `git log`, puis reprendre à « Prochai
 
 ## Sous-étapes
 
-| # | Sous-étape | État |
-|---|---|---|
-| 1 | Analyse, option, ce fichier | fait |
-| 2 | Shared + API (champs liés, tâche dérivée, synchro sans tâches) | fait |
-| 3 | Migration de nettoyage des devoirs importés | fait (non appliquée en production) |
-| 4 | Adapter web (conversion, fusion, routage) + tests | fait |
-| 5 | Provider, actions, points d'extension vendor | fait |
-| 6 | Cahier de textes (bouton Nouvelle tâche, badge, CSS) | fait |
-| 7 | Navigation (Tâches retirée, redirections, raccourcis) | à faire |
-| 8 | API factice et parcours e2e | à faire |
-| 9 | Vérification visuelle et bilan | à faire |
+| #   | Sous-étape                                                     | État                               |
+| --- | -------------------------------------------------------------- | ---------------------------------- |
+| 1   | Analyse, option, ce fichier                                    | fait                               |
+| 2   | Shared + API (champs liés, tâche dérivée, synchro sans tâches) | fait                               |
+| 3   | Migration de nettoyage des devoirs importés                    | fait (non appliquée en production) |
+| 4   | Adapter web (conversion, fusion, routage) + tests              | fait                               |
+| 5   | Provider, actions, points d'extension vendor                   | fait                               |
+| 6   | Cahier de textes (bouton Nouvelle tâche, badge, CSS)           | fait                               |
+| 7   | Navigation (Tâches retirée, redirections, raccourcis)          | à faire                            |
+| 8   | API factice et parcours e2e                                    | à faire                            |
+| 9   | Vérification visuelle et bilan                                 | à faire                            |
 
 ## Journal
 
@@ -102,7 +102,15 @@ En cas de reprise : relire ce fichier et `git log`, puis reprendre à « Prochai
   d'`.interrogation-alert`), pied de carte qui passe à la ligne, icônes. Vérifié à 1440 : 4 boutons sur un devoir
   (Contenu de séance, Fichiers, Planifier, Réviser), 3 sur une tâche (Modifier, Supprimer, Planifier).
 
+- **7. Navigation** : entrée « Tâches » retirée d'AppShell. Sans École Directe, l'entrée « Cahier de texte » d'EDP
+  (masquée) est remplacée par une entrée du panel au même nom, avec la même icône. `/app/:id/tasks` et `/tasks`
+  redirigent vers le Cahier de texte. Raccourcis : Ctrl + Alt + 3 et les flèches suivent `shortcutPages`, qui
+  contient `homeworks` dans les deux cas. Le lien de la fenêtre « Tâches prioritaires » de l'Accueil mène au Cahier de
+  texte. `TaskWindows.tsx` est supprimé ; les suggestions de créneaux deviennent `SuggestionsPopUp` (bouton
+  « Proposer des créneaux » parmi les contrôles de couches de l'Agenda, sans modifier vendor). Le message de
+  synchronisation des Paramètres est adapté. README, `edp-refonte.md` et `edp-native-progress.md` sont à jour.
+
 ## Prochaine action
 
-Sous-étape 7 : navigation (entrée Tâches retirée, Cahier de texte toujours présent, redirections, raccourcis,
-Accueil), `SuggestionsWindow` vers l'Agenda, suppression de `TaskWindows.tsx`, docs.
+Sous-étape 8 : `scripts/mock-api.mjs` (tâches liées, `completedAt`, endpoint de tâche dérivée, plus de tâches `ed-*`)
+et `scripts/e2e-flows.mjs` (création, effectué, édition, suppression, tâche liée, redirection).

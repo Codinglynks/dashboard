@@ -115,7 +115,7 @@ function TasksWindow({ today, tz }: { today: TodayView | undefined; tz: string }
   const tasks: Task[] = (today?.tasks ?? []).slice(0, 6);
   return (
     <Window className="panel-window panel-tasks-window">
-      <WindowHeader onClick={() => navigate('../tasks')}>
+      <WindowHeader onClick={() => navigate('../homeworks')}>
         <h2>Tâches prioritaires</h2>
       </WindowHeader>
       <PanelWindowBody>

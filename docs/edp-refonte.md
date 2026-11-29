@@ -102,19 +102,19 @@ Les endpoints existants (`link`, `status`, `student`, `sync`, `grades`, `timetab
 
 ## 3. Pages
 
-| Page EDP                          | Route Panel                                    | Contenu                                                                                                                        |
-| --------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Login, A2FLogin, LoginBottomSheet | `/login`                                       | Formulaire EDP ; 3 méthodes : identifiant Panel (+ TOTP), École Directe (+ QCM via `A2FLogin`), Google (masqué si désactivé)   |
-| — (style EDP)                     | `/invite/:token`, `/setup`                     | Même mise en page que le login                                                                                                 |
-| Header, AccountSelector           | toutes les pages `/app/:userId/*`              | Navigation EDP (sans « Emploi du temps ») + Tâches, Agenda, Gmail, Admin ; sélecteur d'élève (`PUT /api/ecoledirecte/student`) |
-| Dashboard, LastGrades             | `/app/:userId/dashboard`                       | Dashboard EDP + agenda du jour, créneaux libres, tâches prioritaires, mails non lus (`/api/dashboard/today`)                   |
-| Grades                            | `/app/:userId/grades`                          | Grades d'EDP (simulation, graphiques, points forts, streak), vraies périodes (`/notes`)                                        |
-| Homeworks                         | `/app/:userId/homeworks`, `/app/:userId/tasks` | Cahier de texte EDP + tâches du panel fusionnées (sans doublon) + planification → Google Calendar                              |
-| Timetable                         | `/app/:userId/agenda`                          | Agenda : EDT EDP (couche Cours) + Google Calendar, créneaux libres, tâches (`/api/dashboard/week`), couches masquables         |
-| Messaging                         | `/app/:userId/messaging`, `/app/:userId/gmail` | Messagerie EDP + dossier « Gmail » (liste, lecture, mail → tâche, envoi si `gmail.send`)                                       |
-| Settings                          | `/app/:userId/settings`                        | Réglages EDP + temps libre, connexions Google/École Directe/Gmail, sécurité                                                    |
-| Account                           | `/app/:userId/account`                         | Compte EDP (vie scolaire, documents) + méthodes de connexion + mention de licence                                              |
-| —                                 | `/app/:userId/admin`                           | Admin refaite avec Window, Tabs, Button, PopUp, Tooltip d'EDP                                                                  |
+| Page EDP                          | Route Panel                                    | Contenu                                                                                                                      |
+| --------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Login, A2FLogin, LoginBottomSheet | `/login`                                       | Formulaire EDP ; 3 méthodes : identifiant Panel (+ TOTP), École Directe (+ QCM via `A2FLogin`), Google (masqué si désactivé) |
+| — (style EDP)                     | `/invite/:token`, `/setup`                     | Même mise en page que le login                                                                                               |
+| Header, AccountSelector           | toutes les pages `/app/:userId/*`              | Navigation EDP (sans « Emploi du temps ») + Agenda, Gmail, Admin ; sélecteur d'élève (`PUT /api/ecoledirecte/student`)       |
+| Dashboard, LastGrades             | `/app/:userId/dashboard`                       | Dashboard EDP + agenda du jour, créneaux libres, tâches prioritaires, mails non lus (`/api/dashboard/today`)                 |
+| Grades                            | `/app/:userId/grades`                          | Grades d'EDP (simulation, graphiques, points forts, streak), vraies périodes (`/notes`)                                      |
+| Homeworks                         | `/app/:userId/homeworks` (`/tasks` y redirige) | Cahier de texte EDP, devoirs et tâches du panel mêlés (sans doublon) + planification → Google Calendar                       |
+| Timetable                         | `/app/:userId/agenda`                          | Agenda : EDT EDP (couche Cours) + Google Calendar, créneaux libres, tâches (`/api/dashboard/week`), couches masquables       |
+| Messaging                         | `/app/:userId/messaging`, `/app/:userId/gmail` | Messagerie EDP + dossier « Gmail » (liste, lecture, mail → tâche, envoi si `gmail.send`)                                     |
+| Settings                          | `/app/:userId/settings`                        | Réglages EDP + temps libre, connexions Google/École Directe/Gmail, sécurité                                                  |
+| Account                           | `/app/:userId/account`                         | Compte EDP (vie scolaire, documents) + méthodes de connexion + mention de licence                                            |
+| —                                 | `/app/:userId/admin`                           | Admin refaite avec Window, Tabs, Button, PopUp, Tooltip d'EDP                                                                |
 
 L'entrée « Emploi du temps » d'EDP faisait doublon avec l'Agenda (même composant Timetable) : elle est retirée du
 header, `/app/:userId/timetable` redirige vers `/app/:userId/agenda` et Ctrl + Alt + 4 ouvre l'Agenda. Couches par
@@ -123,12 +123,16 @@ masqués par défaut quand École Directe est rattaché.
 
 ### Fusion devoirs / tâches
 
-- Les devoirs École Directe sont affichés par les composants d'EDP (données en direct, `GET /homework`).
-- Les tâches du panel (`/api/tasks`) dont la source est `manual` ou `gmail` sont ajoutées dans une fenêtre
-  « Tâches » au style `Task` d'EDP (priorité, durée estimée, échéance, planification).
-- Un devoir importé par la synchro est la **même** tâche (source `ecoledirecte`, `source_ref = {élève}:{idDevoir}`) :
-  il n'est jamais affiché deux fois ; « Planifier » sur un devoir utilise cette tâche (créée au besoin par la
-  synchro), et « marquer comme fait » met à jour École Directe **et** la tâche importée.
+Mise à jour (voir [`travail-progress.md`](./travail-progress.md)) : il n'y a plus de fenêtre « Tâches » ni de page
+`/tasks` (qui redirige vers le Cahier de texte).
+
+- Les tâches du panel sont converties en « devoirs » EDP (`src/edp/tasks-adapter.ts`) et fusionnées dans
+  `sortedHomeworks` par `EdpProvider` : même carte, même regroupement par jour, même calendrier. Elles se
+  distinguent par leur titre, la mention « par Perso » et un badge de priorité.
+- La synchronisation ne copie plus les devoirs en tâches. « Planifier » sur un devoir crée à la demande une tâche
+  dérivée (source `ecoledirecte`, `sourceRef = {élève}:{idDevoir}`), jamais affichée : c'est le devoir qui fait
+  office de carte. « Effectué » met à jour École Directe et cette tâche.
+- Une tâche peut être liée à un devoir (« Réviser », « Tâche liée ») : elle s'affiche juste après lui.
 
 ### Fonctionnalités désactivées
 

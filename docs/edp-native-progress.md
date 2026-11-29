@@ -17,25 +17,25 @@ Plus (mêmes espacements, typographie, composants), sans changement fonctionnel 
 
 ## Correspondances principales
 
-| Panel | EDP |
-|---|---|
-| Contenu de fenêtre | `.upcoming-assignments-container` |
-| Carte de tâche | `.task` + `.detailed-task` (+ `.task-header`, `.add-date`, `.task-content`, `.task-footer`) |
-| Priorité, chips | `.interrogation-alert` |
-| Cadre (Admin) | `#account .frame` |
-| Barre d'onglets + actions | `Tabs` + `Button`, `.panel-toolbar` |
+| Panel                     | EDP                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------- |
+| Contenu de fenêtre        | `.upcoming-assignments-container`                                                           |
+| Carte de tâche            | `.task` + `.detailed-task` (+ `.task-header`, `.add-date`, `.task-content`, `.task-footer`) |
+| Priorité, chips           | `.interrogation-alert`                                                                      |
+| Cadre (Admin)             | `#account .frame`                                                                           |
+| Barre d'onglets + actions | `Tabs` + `Button`, `.panel-toolbar`                                                         |
 
 ## Avancement
 
-| Groupe | Pages | État |
-|---|---|---|
-| 1. Fondations | tokens `--edp-*`, `PanelWindowBody`, `PanelToolbar`, `PanelTextArea`, `PanelDateInput` | fait |
-| 2. Tâches et Planification | `TasksWindow`, `SuggestionsWindow`, éditeur de tâche, popup Planifier | fait (vérifié 1440 / 375 ; 1920, 1280, 768 et DPR 2 : voir ci-dessous) |
-| 3. Administration | Inviter, Invitations, Comptes, journaux, lien de mot de passe | fait (vérifié 1440 / 768 / 375) |
-| 3b. Accueil | `DashboardPage` | fait |
-| 4. Mail, Paramètres, Compte | `GmailView`, `PanelSettings`, `EdLinkForm`, `AccountPage` | fait |
-| 5. Connexion / auth | `LoginPage`, `AccountForms` (auth.css sur `--edp-*`) | fait (à vérifier visuellement) |
-| 6. Popups | `PanelModal` (42,5rem par défaut, `wide` 60rem, bottom sheet < 768px) | fait |
+| Groupe                      | Pages                                                                                                                                                                       | État                            |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| 1. Fondations               | tokens `--edp-*`, `PanelWindowBody`, `PanelToolbar`, `PanelTextArea`, `PanelDateInput`                                                                                      | fait                            |
+| 2. Tâches et Planification  | éditeur de tâche, popup Planifier (`TasksWindow` et `SuggestionsWindow` remplacées : tâches dans le Cahier de texte, suggestions dans l'Agenda, voir `travail-progress.md`) | fait                            |
+| 3. Administration           | Inviter, Invitations, Comptes, journaux, lien de mot de passe                                                                                                               | fait (vérifié 1440 / 768 / 375) |
+| 3b. Accueil                 | `DashboardPage`                                                                                                                                                             | fait                            |
+| 4. Mail, Paramètres, Compte | `GmailView`, `PanelSettings`, `EdLinkForm`, `AccountPage`                                                                                                                   | fait                            |
+| 5. Connexion / auth         | `LoginPage`, `AccountForms` (auth.css sur `--edp-*`)                                                                                                                        | fait (à vérifier visuellement)  |
+| 6. Popups                   | `PanelModal` (42,5rem par défaut, `wide` 60rem, bottom sheet < 768px)                                                                                                       | fait                            |
 
 ## Journal
 
@@ -73,7 +73,7 @@ Plus (mêmes espacements, typographie, composants), sans changement fonctionnel 
   `--space-*` (mise en page propre au panel).
 - **Filtre « Toutes catégories »** : valeur `all` côté composant, `''` dans la requête (voir Administration).
 - **Cahier de textes** : les cartes du panel ne sont pas plus serrées que celles d'EDP (même gap de 5px, `line-height:
-  normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à corriger partout, pas seulement dans le panel.
+normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à corriger partout, pas seulement dans le panel.
 - **`e2e-flows.mjs`** : l'étape Ctrl+Alt+4 échouait une fois sur deux avant ce chantier (le raccourci n'est actif
   qu'après le chargement) ; elle réessaie maintenant.
 - Non vérifié visuellement : la page de connexion et les popups « nouveau mail » et TOTP (changements limités à des
