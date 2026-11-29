@@ -32,9 +32,9 @@ Plus (mêmes espacements, typographie, composants), sans changement fonctionnel 
 | 1. Fondations | tokens `--edp-*`, `PanelWindowBody`, `PanelToolbar`, `PanelTextArea`, `PanelDateInput` | fait |
 | 2. Tâches et Planification | `TasksWindow`, `SuggestionsWindow`, éditeur de tâche, popup Planifier | fait (vérifié 1440 / 375 ; 1920, 1280, 768 et DPR 2 : voir ci-dessous) |
 | 3. Administration | Inviter, Invitations, Comptes, journaux, lien de mot de passe | fait (vérifié 1440 / 768 / 375) |
-| 3b. Accueil | `DashboardPage` (utilise `.panel-list*`, `.panel-chip*`) | à faire |
-| 4. Mail, Paramètres, Compte | `GmailView`, `PanelSettings`, `EdLinkForm`, `AccountPage` | à faire |
-| 5. Connexion / auth | `LoginPage`, `AccountForms` | à faire |
+| 3b. Accueil | `DashboardPage` | fait |
+| 4. Mail, Paramètres, Compte | `GmailView`, `PanelSettings`, `EdLinkForm`, `AccountPage` | fait |
+| 5. Connexion / auth | `LoginPage`, `AccountForms` (auth.css sur `--edp-*`) | fait (à vérifier visuellement) |
 | 6. Popups | `PanelModal` (largeur 425px / 600px, mobile) | à faire |
 
 ## Journal
@@ -52,6 +52,13 @@ Plus (mêmes espacements, typographie, composants), sans changement fonctionnel 
   `PanelToolbar` (« Synchronisati… » n'est plus tronqué) ; filtres des journaux : premier choix `all` (le `DropDownMenu`
   d'EDP affichait des points quand `options[0]` était vide), requête inchangée. Pas de `PanelFrame` : la fenêtre sert
   déjà de cadre (le `.frame` d'EDP n'existe que dans la page Compte).
+- **Accueil** : fenêtres sur `PanelWindowBody` ; agenda, tâches et mails en cartes compactes (`.panel-task-compact` :
+  10px / 15px, comme les rangées `.upcoming-assignments`) ; créneaux = `.panel-slot`. Les classes `.panel-list*` et
+  `.panel-chip*` sont supprimées.
+- **Mail** : barre de recherche d'EDP inchangée, boutons Actualiser / Écrire avec la marge de l'`#inbox` (10px) ;
+  zone de texte d'écriture en `PanelTextArea`.
+- **Paramètres / Compte** : sections sur `.setting` d'EDP (marge 20px sous les titres, `gap` 10px / 20px) ; champs
+  d'heure et de durée en `.panel-input` (ils s'affichaient en blanc) ; `.panel-identity` en carte `.task`.
 
 ## Ce qui ne colle pas encore à EDP
 

@@ -197,7 +197,7 @@ function UsersTab() {
               {users.data!.users.map((u) => (
                 <li key={u.id} className={`panel-task detailed-task${u.active ? '' : ' done'}`}>
                   <div className="task-header">
-                    <h4 className="panel-admin-name">{u.displayName}</h4>
+                    <h4 className="panel-task-name">{u.displayName}</h4>
                     <div className="panel-admin-badges">
                       <span className="panel-status">{ROLE_LABEL[u.role]}</span>
                       {!u.active && <span className="panel-status ko">Désactivé</span>}

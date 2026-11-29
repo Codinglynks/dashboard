@@ -159,7 +159,11 @@ const loginWith = async (page, user) => {
   await step('agenda : Ctrl+Alt+4 et lien cours → cahier de texte', async () => {
     await page.goto(BASE + '/app/0/dashboard');
     await page.waitForSelector('.header-button-list #agenda', { timeout: 8000 });
-    await page.keyboard.press('Control+Alt+4');
+    // Le raccourci n'est actif qu'une fois la page chargée : on réessaie plutôt que de dépendre du timing.
+    for (let i = 0; i < 6 && !/\/app\/0\/agenda$/.test(page.url()); i++) {
+      await page.keyboard.press('Control+Alt+4');
+      await page.waitForTimeout(700);
+    }
     await page.waitForURL(/\/app\/0\/agenda$/, { timeout: 5000 });
     await page.locator('.timetable-course').first().click({ timeout: 10000 });
     await page.locator('a:has-text("Ouvrir le cahier de texte")').first().click({ timeout: 8000 });

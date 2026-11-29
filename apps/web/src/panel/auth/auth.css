@@ -31,8 +31,8 @@
 .login-box .panel-login-divider {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  margin: var(--space-1) 0 var(--space-5);
+  gap: var(--edp-gap-s);
+  margin: var(--edp-gap-xs) 0 var(--edp-pad-section);
   color: rgb(var(--text-color-alt));
   font-size: var(--font-size-14);
 }
@@ -50,9 +50,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-3);
+  gap: var(--edp-gap-s);
   width: 100%;
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--edp-pad-section);
   text-decoration: none;
 }
 
@@ -65,10 +65,9 @@
 .login-box .panel-auth-success,
 .login-box .panel-auth-info {
   margin: -1.5rem 0 2rem;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
+  padding: var(--edp-gap-s) var(--edp-pad-card);
+  border-radius: var(--edp-radius-card);
   font-size: var(--font-size-15);
-  line-height: var(--leading-normal);
   text-align: left;
 }
 
@@ -95,7 +94,7 @@
 
 .panel-auth-form .panel-auth-field {
   display: block;
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--edp-pad-section);
 }
 
 .panel-auth-form .panel-auth-field .login-input {
@@ -105,7 +104,7 @@
 .panel-auth-form .panel-auth-hint,
 #login-form .login-hint {
   display: block;
-  margin-top: var(--space-1-5);
+  margin-top: var(--edp-gap-xs);
   color: rgb(var(--text-color-alt));
   font-size: var(--font-size-13);
   text-align: left;
@@ -119,9 +118,9 @@
 
 .panel-auth-form #submit-login,
 .panel-auth-form .login-input {
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--edp-pad-section);
 }
 
 .A2F-login.totp-login #totp-login-form .login-input {
-  margin: var(--space-5) 0;
+  margin: var(--edp-pad-section) 0;
 }

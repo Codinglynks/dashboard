@@ -24,8 +24,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2-5);
-  padding: 1.8rem var(--space-3);
+  gap: var(--edp-gap-s);
+  padding: var(--edp-gap-s) 0;
   text-align: center;
   color: rgb(var(--text-color-alt));
   font-size: var(--font-size-16);
@@ -50,7 +50,6 @@
 
 .panel-notice p {
   max-width: 46ch;
-  line-height: var(--leading-relaxed);
 }
 
 .panel-notice .button {
@@ -68,111 +67,6 @@
   background-color: rgba(var(--background-color-soft-error), 0.3);
   border: 1px solid rgb(var(--border-color-soft-error));
   text-align: center;
-}
-
-/* Listes (agenda, tâches, mails) */
-
-.panel-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: 0;
-  margin: 0;
-}
-
-.panel-list-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-2-5);
-  padding: var(--space-2-5) var(--space-3);
-  border-radius: var(--radius-md);
-  background-color: rgb(var(--background-color-0));
-  color: rgb(var(--text-color-main));
-  transition:
-    background-color 0.2s,
-    transform 0.2s;
-}
-
-.panel-list-item.is-task {
-  border-left: 0.4rem solid rgb(var(--background-color-header));
-}
-
-.panel-list-item.is-clickable {
-  padding: 0;
-}
-
-.panel-list-button {
-  all: unset;
-  box-sizing: border-box;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2-5);
-  width: 100%;
-  padding: var(--space-2-5) var(--space-3);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-}
-
-.panel-list-button:hover,
-.panel-list-button:focus-visible {
-  background-color: rgb(var(--background-color-1));
-}
-
-.panel-list-button:focus-visible {
-  outline: 0.2rem solid rgb(var(--background-color-header));
-}
-
-.panel-list-time {
-  font-weight: var(--font-weight-semi-bold);
-  font-variant-numeric: tabular-nums;
-  color: rgb(var(--text-color-alt));
-  min-width: 7.5em;
-}
-
-.panel-list-title {
-  flex: 1 1 12em;
-  font-weight: var(--font-weight-semi-bold);
-  overflow-wrap: anywhere;
-}
-
-.panel-list-meta {
-  flex-basis: 100%;
-  color: rgb(var(--text-color-alt));
-  font-size: var(--font-size-14);
-}
-
-.panel-list-meta.is-overdue {
-  color: rgb(var(--text-color-error));
-}
-
-/* Puces (créneaux libres) */
-
-.panel-chips {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding: 0;
-  margin: 0;
-}
-
-.panel-chip {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-0-5);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background-color: rgba(var(--background-color-success), 0.18);
-  border: 1px solid rgba(var(--border-color-success), 0.6);
-  color: rgb(var(--text-color-main));
-  font-size: var(--font-size-15);
-}
-
-.panel-chip span {
-  color: rgb(var(--text-color-alt));
-  font-size: var(--font-size-13);
 }
 
 /* Pastilles (priorité, statut, méthode de connexion) : cotes d'`.interrogation-alert` d'EDP
@@ -312,7 +206,7 @@
   font-size: var(--font-size-14);
 }
 
-.panel-task .task-header .panel-admin-name {
+.panel-task .task-header .panel-task-name {
   flex: 1 1 auto;
   text-align: start;
 }
@@ -382,6 +276,33 @@
 
 .panel-card-row-text h4 {
   overflow-wrap: anywhere;
+}
+
+.panel-task-list.is-compact {
+  gap: var(--edp-gap-s);
+}
+
+/* Variante compacte pour les petites fenêtres de l'accueil (rangée de `.upcoming-assignments` d'EDP :
+   10px de gap entre rangées, 15px de padding horizontal). */
+.panel-task-compact {
+  padding: var(--edp-gap-s) var(--edp-pad-card);
+}
+
+.panel-task.is-task {
+  border-left-color: rgb(var(--background-color-header));
+}
+
+.panel-task-button {
+  width: 100%;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: 0.1s;
+}
+
+.panel-task-button:is(:hover, :focus-visible) {
+  background-color: rgba(var(--background-color-3), 0.4);
+  outline: none;
 }
 
 .panel-card-row .button {
@@ -525,8 +446,11 @@
   border-radius: var(--edp-radius-card);
   background-color: rgba(var(--background-color-3), 0.5);
   color: rgb(var(--text-color-main));
-  cursor: pointer;
   transition: 0.1s;
+}
+
+label.panel-slot {
+  cursor: pointer;
 }
 
 .panel-slot:hover {
@@ -591,32 +515,31 @@
 .panel-gmail #inbox {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2-5);
   height: 100%;
 }
 
+/* Barre de recherche d'EDP (pleine largeur, sans bordure) puis boutons d'action avec la marge des lignes de l'`#inbox`. */
 .panel-gmail-toolbar {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-}
-
-.panel-gmail-toolbar .inbox-search-input {
-  flex: 1 1 18rem;
+  flex-direction: column;
 }
 
 .panel-gmail-buttons {
   display: flex;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  gap: var(--edp-gap-s);
+  padding: var(--edp-gap-s);
+}
+
+.panel-gmail-buttons .button {
+  margin: 0;
 }
 
 .panel-mail-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  line-height: var(--leading-relaxed);
   color: rgb(var(--text-color-main));
-  padding: var(--space-1) var(--space-0-5);
+  padding: var(--edp-gap-s);
 }
 
 .panel-mail-notice {
@@ -660,7 +583,7 @@
 .panel-gmail .actions-container {
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: var(--space-1-5);
+  gap: var(--edp-gap-s);
 }
 
 .panel-gmail .action-button-main {
@@ -672,17 +595,17 @@
   min-width: var(--control-height-md);
 }
 
-/* Paramètres : sections du panel (structure `.setting` d'EDP) */
+/* Paramètres : sections du panel (structure `.setting` d'EDP : marge basse de 30px, `.split-heading` de 20px). */
 
 .panel-settings {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
 }
 
 .panel-settings .panel-settings-heading {
-  margin-top: var(--space-6);
-  scroll-margin-top: var(--space-5);
+  margin-top: var(--edp-pad-section);
+  margin-bottom: var(--edp-pad-section);
+  scroll-margin-top: var(--edp-pad-section);
 }
 
 .panel-settings .setting {
@@ -690,7 +613,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2-5) var(--space-4);
+  gap: var(--edp-gap-s) var(--edp-pad-section);
 }
 
 .panel-settings .panel-setting-column {
@@ -706,10 +629,15 @@
   flex: 1 1 22rem;
 }
 
+.panel-form .button,
+.panel-time-rules > .button {
+  margin: 0;
+}
+
 .panel-connection-text {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--edp-gap-xs);
   flex: 1 1 26rem;
 }
 
@@ -720,8 +648,8 @@
 
 .panel-form-ok {
   color: rgb(var(--text-color-main));
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
+  padding: var(--edp-gap-s) var(--edp-pad-card);
+  border-radius: var(--edp-radius-card);
   background-color: rgba(var(--background-color-success), 0.25);
 }
 
@@ -729,7 +657,7 @@
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--edp-gap-s);
   padding: 0;
   margin: 0;
 }
@@ -738,7 +666,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--edp-gap-s);
 }
 
 .panel-time-input {
@@ -749,25 +677,24 @@
 .panel-weekdays {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2-5) 1.8rem;
+  gap: var(--edp-gap-s) var(--edp-pad-section);
 }
 
 .panel-time-rules {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--edp-gap-s);
   align-items: stretch;
 }
 
 .panel-time-rules > .button {
   align-self: flex-start;
-  margin-top: var(--space-2);
 }
 
 .panel-settings-form {
   min-width: 0;
   max-width: 52rem;
-  margin-top: var(--space-1);
+  margin-bottom: var(--edp-pad-section);
 }
 
 .panel-secret {
@@ -787,7 +714,7 @@
 
 .panel-ed-link-form {
   max-width: 44rem;
-  margin: var(--space-2) 0 var(--space-3);
+  margin: var(--edp-gap-s) 0 var(--edp-pad-card);
 }
 
 .button.panel-danger-button {
@@ -799,12 +726,11 @@
 .panel-frame {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--edp-pad-card);
 }
 
 .panel-frame p {
   color: rgb(var(--text-color-main));
-  line-height: var(--leading-relaxed);
 }
 
 .panel-frame .panel-muted {
@@ -815,7 +741,7 @@
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--edp-gap-s);
   padding: 0;
   margin: 0;
 }
@@ -825,17 +751,18 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2-5);
-  padding: var(--space-2-5) var(--space-3);
-  border-radius: var(--radius-md);
-  background-color: rgb(var(--background-color-0));
+  gap: var(--edp-gap-s);
+  padding: var(--edp-gap-s) var(--edp-pad-card);
+  border: var(--edp-border-card);
+  border-radius: var(--edp-radius-card);
+  background-color: rgb(var(--background-color-2));
   color: rgb(var(--text-color-main));
 }
 
 .panel-identity > div {
   display: flex;
   flex-direction: column;
-  gap: var(--space-0-5);
+  gap: var(--edp-gap-xs);
 }
 
 .panel-pop-up-buttons.panel-left {
