@@ -222,3 +222,8 @@ a .delete-grade-button:hover path {
     height: 1.2em;
     border-radius: 50%;
 }
+
+/* Panel : une note suivie de ses compétences : petit espace entre les deux. */
+.grade-container > .skill-dots {
+    margin-left: 0.4em;
+}

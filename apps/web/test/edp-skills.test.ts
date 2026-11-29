@@ -65,6 +65,14 @@ describe('évaluation de compétence : données', () => {
     ]);
   });
 
+  it('garde la note d’une évaluation qui porte aussi des compétences', () => {
+    const raw = toEdRaw([
+      grade({ ref: 'n2', subject: 'SVT', value: '14', skills: COMPETENCY.skills }),
+    ]);
+    expect(raw.notes[0]?.valeur).toBe('14');
+    expect(raw.notes[0]?.elementsProgramme).toHaveLength(3);
+  });
+
   it('garde « NE » pour une note sans valeur et sans compétence', () => {
     const raw = toEdRaw([grade({ ref: 'n1', subject: 'Français', value: null })]);
     expect(raw.notes[0]?.valeur).toBe('NE');

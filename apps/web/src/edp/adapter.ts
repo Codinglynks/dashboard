@@ -89,8 +89,8 @@ export function subjectCode(subject: string): string {
  * présentes) garde une valeur vide : EDP l'affiche alors comme « Comp » (puis en pastilles, voir SkillDots).
  */
 function rawValue(value: string | null, skills: EdSkillInfo[] = []): string {
-  if (skills.length > 0) return '';
-  return value === null || value.trim() === '' ? 'NE' : value;
+  if (value !== null && value.trim() !== '') return value;
+  return skills.length > 0 ? '' : 'NE';
 }
 
 /** Compétences au format « elementsProgramme » d'École Directe (valeur 1 à 4, vide = non évaluée). */
