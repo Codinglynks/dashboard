@@ -90,3 +90,23 @@ export function AdminIcon(props: IconProps) {
     </Svg>
   );
 }
+
+/** « Plus » : trois points dans un rectangle arrondi, même trait que les autres icônes de navigation. */
+export function MoreIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect
+        x="12"
+        y="22"
+        width="76"
+        height="56"
+        rx="14"
+        className="stroke-text-main"
+        strokeWidth="6"
+      />
+      <circle cx="32" cy="50" r="5" className="fill-text-main" />
+      <circle cx="50" cy="50" r="5" className="fill-text-main" />
+      <circle cx="68" cy="50" r="5" className="fill-text-main" />
+    </Svg>
+  );
+}

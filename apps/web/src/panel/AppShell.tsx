@@ -21,6 +21,7 @@ import { PanelTaskHost } from './tasks/PanelTaskHost';
 import { useEdpShortcuts } from './shortcuts';
 import { AdminIcon, AgendaIcon, MailIcon } from './icons';
 import { effectiveHomePage } from './homePage';
+import { MobileNav } from './mobile/MobileNav';
 import { OnboardingGate } from './onboarding/OnboardingGate';
 import { TourProvider } from './onboarding/Tour';
 import { FullPageLoading, useAuthConfig } from './auth/LoginPage';
@@ -177,6 +178,10 @@ function ShellContent() {
         edEnabled={edEnabled}
         extraNavigationButtons={extraNavigationButtons}
         accountMenuLinks={accountMenuLinks}
+      />
+      <MobileNav
+        ctx={{ edLinked: edEnabled, googleEnabled, isAdmin: user.role === 'admin' }}
+        onLogout={() => void doLogout()}
       />
       {edEnabled && !edp.isLoggedIn && ed?.needsReauth && (
         <LoginBottomSheet

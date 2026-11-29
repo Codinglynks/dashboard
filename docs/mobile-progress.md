@@ -9,7 +9,7 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
 | --- | ------------------------------------------------------------------------------------------------------- | ------- |
 | 1   | Analyse (inventaire page par page, EDP réutilisé)                                                       | fait    |
 | 2   | Défilement : barres masquées, `overscroll-behavior`, `dvh`, scroll imbriqué                             | fait    |
-| 3   | Navigation : barre du bas (Accueil, Cahier, Agenda, Mail, Plus) + sheet « Plus », safe-area, fenêtres   | à faire |
+| 3   | Navigation : barre du bas (Accueil, Cahier, Agenda, Mail, Plus) + sheet « Plus », safe-area, fenêtres   | fait    |
 | 4   | Tactile : zones 44px, `:hover` sous `hover: hover`, `:active`, tap highlight, `touch-action`, sélection | à faire |
 | 5   | Champs et clavier : 16px, `inputmode`/`enterkeyhint`/`autocomplete`, VisualViewport                     | à faire |
 | 6   | Gestes : tirer pour rafraîchir, glisser une carte, glisser pour fermer une sheet (+ réglage)            | à faire |
@@ -46,6 +46,17 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
   1440px, `scrollbar-width` reste `auto` (rien ne change). Défilement interne conservé : jours du carrousel du
   Cahier (mise en page native d'EDP).
 
+- **3. Navigation** : `panel/mobile/MobileNav.tsx` (barre fixe, rendue seulement sous 768px) et
+  `panel/mobile/navigation.ts` (logique pure : onglets, entrées de « Plus », onglet actif). Choix : plutôt que de
+  retoucher `vendor/edp/Header` (il rend un `Link` par entrée, impossible d'y mettre un bouton « Plus »), la barre
+  d'EDP reste montée (elle calcule les badges) et `mobile.css` la masque sous 768px ; la nouvelle barre reprend
+  ses classes (`header-button`, `selected`, badges `.notifications`) et ses tokens. « Mail » = Messagerie avec École
+  Directe, sinon Gmail ; avec les deux, Gmail passe dans « Plus ». Sheet « Plus » = `PanelModal` (bottom sheet) :
+  Notes, Gmail, Administration, Paramètres, Compte, Se déconnecter. Badges : messagerie sur Mail, notes + compte
+  sur Plus. `padding-bottom` de `main.content` = barre + `safe-area-inset-bottom`. Safe-area haut/côtés sur `#app`
+  (coarse). Titres de fenêtre : 18px / 40px de haut sous 768px. Les fenêtres EDP s'empilent déjà en colonne ≤ 869px.
+  Aucune modification de `vendor/edp`.
+
 ## Prochaine action
 
-Étape 3 : barre du bas sous 768px (Accueil, Cahier, Agenda, Mail, Plus) et sheet « Plus ».
+Étape 4 : tactile (zones 44px, `:hover` sous `hover: hover` + `:active`, tap highlight, `touch-action`, sélection).
