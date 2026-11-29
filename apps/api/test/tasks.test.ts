@@ -37,6 +37,36 @@ async function newTask(c: Client, body: Record<string, unknown>) {
 }
 
 describe('CRUD des tâches', () => {
+  it('lie une tâche à un devoir École Directe et efface le lien', async () => {
+    const c = await bootstrapAdmin('admin');
+    const res = await c.post('/api/tasks', {
+      title: 'Réviser le contrôle',
+      linkedRef: '501:77',
+      linkedDate: '2099-12-03',
+      linkedSubject: 'MATHEMATIQUES',
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.task).toMatchObject({
+      source: 'manual',
+      linkedRef: '501:77',
+      linkedDate: '2099-12-03',
+      linkedSubject: 'MATHEMATIQUES',
+      completedAt: null,
+    });
+    const done = await c.patch(`/api/tasks/${res.body.task.id}`, { status: 'done' });
+    expect(done.body.task.completedAt).not.toBeNull();
+    expect(done.body.task.linkedRef).toBe('501:77');
+    const unlinked = await c.patch(`/api/tasks/${res.body.task.id}`, { linkedRef: null });
+    expect(unlinked.body.task).toMatchObject({
+      linkedRef: null,
+      linkedDate: null,
+      linkedSubject: null,
+    });
+    expect((await c.post('/api/tasks', { title: 'x', linkedRef: 'pas-un-devoir' })).status).toBe(
+      400,
+    );
+  });
+
   it('crée, liste (priorité puis échéance), modifie et supprime', async () => {
     const c = await bootstrapAdmin('admin');
     await newTask(c, { title: 'Normale', dueAt: '2099-01-01T10:00:00Z' });

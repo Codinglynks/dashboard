@@ -908,3 +908,93 @@ label.panel-slot {
 .tabs-content-loader[style*='height: 44px'] {
   height: 4.4rem !important;
 }
+
+/* --- Cahier de textes : tâches du panel fusionnées aux devoirs (src/edp/tasks-adapter.ts) --- */
+
+/* Badge de priorité : `.interrogation-alert` d'EDP tel quel (urgent = même rouge que « évaluation »),
+   couleur d'alerte orange pour « prioritaire », comme `.panel-priority-high`. */
+:is(.task, .detailed-task) .interrogation-alert.panel-badge-high {
+  background-color: rgba(var(--background-color-warning-1), 0.3);
+  border-color: rgba(var(--background-color-warning-1), 0.6);
+  color: rgb(var(--text-color-main));
+}
+
+/* Titre long (titre de tâche, plus long qu'une matière) : la case « Effectué » ne se comprime pas et le titre
+   passe à la ligne en restant aligné à droite, comme une matière sur une ligne. Devoirs et tâches à l'identique. */
+.detailed-task .task-header .check-box {
+  flex-shrink: 0;
+}
+
+.detailed-task .task-header h4 {
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* Bouton « Nouvelle tâche » : dans l'en-tête du cahier (à droite, comme l'InfoButton du Calendrier),
+   et en tête du contenu quand EDP masque cet en-tête (≤ 869px). */
+.notebook-window .window-header .panel-notebook-actions-header {
+  position: absolute;
+  right: var(--edp-gap-s);
+}
+
+.panel-notebook-actions-inline {
+  display: none;
+}
+
+.button.panel-new-task-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--edp-gap-xs);
+  margin: 0;
+  padding: var(--edp-gap-xs) var(--edp-gap-s);
+  border-radius: var(--edp-radius-card);
+  font-size: var(--font-size-14);
+  cursor: pointer;
+}
+
+.panel-plus-icon {
+  width: 1em;
+  height: 1em;
+}
+
+.panel-plus-icon path {
+  fill: currentColor;
+}
+
+@media only screen and (max-width: 869px) {
+  .panel-notebook-actions-header {
+    display: none;
+  }
+
+  .panel-notebook-actions-inline {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: var(--edp-gap-s);
+  }
+}
+
+/* Pied de carte : jusqu'à 4 boutons (devoir + « Réviser ») ; ils passent à la ligne au lieu de se comprimer. */
+.detailed-task .task-footer {
+  flex-wrap: wrap;
+}
+
+.detailed-task .task-footer .task-footer-button {
+  min-width: max-content;
+}
+
+.task-footer .task-footer-button .panel-plus-icon {
+  height: 1.4rem;
+  width: 1.4rem;
+  margin-right: 1rem;
+}
+
+.task-footer .task-footer-button .panel-plus-icon path {
+  fill: rgb(var(--text-color-alt));
+  stroke: none;
+}
+
+.task-footer .task-footer-button.panel-task-delete svg path {
+  stroke: none;
+  fill: rgb(var(--text-color-alt));
+}

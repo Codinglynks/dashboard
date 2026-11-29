@@ -17,6 +17,10 @@ import {
   useState,
 } from 'react';
 import type { Context, ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
+import type { Task } from '@panel/shared';
+import { errorMessage } from '../api';
+import { todayStr } from '../format';
 import { AppContext as EdpAppContext } from '../vendor/edp/App';
 import { createGradesStore } from '../vendor/edp/gradesStore';
 import { createSorters, mapTimetableCoursework } from '../vendor/edp/sorters';
@@ -25,6 +29,20 @@ import { normalizeLiveGrades, periodsOf, toEdRawWithPeriods } from './adapter';
 import type { EdPeriodInfo } from './adapter';
 import { edData, edDownload, edTimetable, isReauthError, localIsoDate } from './data';
 import type { EdMessageFolderType, EdpAccount, Raw } from './data';
+import { taskData } from './tasks';
+import {
+  findTaskByNumericId,
+  mergeTasksIntoHomeworks,
+  remapUpcomingAssignments,
+  routeDone,
+  stripPanelItems,
+} from './tasks-adapter';
+import type {
+  EdpHomeworkItem,
+  EdpHomeworks,
+  EdpUpcomingAssignment,
+  PanelTaskItem,
+} from './tasks-adapter';
 
 // --- Réglages -------------------------------------------------------------------------------------
 
@@ -263,11 +281,51 @@ export interface EdpContextValue {
   currentEDPVersion: string;
   /** Erreur de chargement la plus récente (affichée par les pages du panel). */
   lastError: unknown;
-  /** Panel : planification d'un devoir École Directe (bouton « Planifier » du cahier de texte). */
+  /** Panel : planification d'un devoir ou d'une tâche (bouton « Planifier » du cahier de texte). */
   planHomework: (homework: PlannableHomework) => void;
   canPlanHomework: boolean;
-  /** Enregistre le gestionnaire de planification (page Cahier de texte) ; null pour le retirer. */
-  setPlanHomeworkHandler: (handler: ((homework: PlannableHomework) => void) | null) => void;
+  // --- Panel : tâches dans le Cahier de textes (src/edp/tasks-adapter.ts) ---
+  /** Tâches du panel (`/api/tasks`), `undefined` avant le premier chargement. */
+  panelTasks: Task[] | undefined;
+  /** Fuseau de l'utilisateur (réglages du panel). */
+  timezone: string;
+  /** Élève École Directe choisi (références `{élève}:{idDevoir}`). */
+  studentId: number | null;
+  reloadPanelTasks: () => Promise<void>;
+  /** Tâche créée ou modifiée : remplace (ou ajoute) la tâche dans la liste. */
+  applyPanelTask: (task: Task) => void;
+  forgetPanelTask: (id: string) => void;
+  /** Fenêtre d'action en cours (éditeur, suppression, planification), affichée par `PanelTaskHost`. */
+  taskAction: PanelTaskAction | null;
+  openTaskAction: (action: PanelTaskAction | null) => void;
+  /** Erreur d'une action sur une tâche (affichée par `PanelTaskHost`). */
+  taskError: string | null;
+  setTaskError: (message: string | null) => void;
+  /** Pied de carte d'une tâche du panel (DetailedTask d'EDP) : Modifier, Supprimer, Planifier. */
+  renderPanelTaskFooter?: (task: PanelTaskItem, day: string) => ReactNode;
+  /** Bouton ajouté au pied de carte d'un devoir École Directe (tâche liée). */
+  renderHomeworkFooterExtra?: (homework: EdpHomeworkItem, day: string) => ReactNode;
+}
+
+/** Devoir École Directe auquel rattacher une nouvelle tâche. */
+export interface LinkedHomework {
+  /** `{élève}:{idDevoir}` */
+  ref: string;
+  date: string;
+  subject: string;
+  isInterrogation: boolean;
+}
+
+export type PanelTaskAction =
+  | { kind: 'create'; linkedTo?: LinkedHomework; date?: string }
+  | { kind: 'edit'; task: Task }
+  | { kind: 'delete'; task: Task }
+  | { kind: 'plan'; task: Task };
+
+/** Rendus fournis par le panel (src/edp/taskFooter.tsx) aux points d'extension de DetailedTask. */
+export interface TaskRenderers {
+  panelTaskFooter: (task: PanelTaskItem, day: string) => ReactNode;
+  homeworkFooterExtra: (homework: EdpHomeworkItem, day: string) => ReactNode;
 }
 
 /** Devoir École Directe à planifier, tel que transmis par le composant DetailedTask d'EDP. */
@@ -298,6 +356,13 @@ interface ProviderProps {
   edReady: boolean;
   /** Appelé quand le backend signale un jeton École Directe expiré (409 reauth_required). */
   onReauthRequired: () => void;
+  /** École Directe rattaché (même si le jeton a expiré). */
+  edLinked?: boolean;
+  /** Élève École Directe choisi. */
+  studentId?: number | null;
+  /** Google Calendar connecté : tâches et devoirs planifiables. */
+  canPlan?: boolean;
+  taskRenderers?: TaskRenderers;
 }
 
 export function EdpProvider({
@@ -307,6 +372,9 @@ export function EdpProvider({
   onActiveAccountChange,
   edReady,
   onReauthRequired,
+  studentId = null,
+  canPlan = false,
+  taskRenderers,
 }: ProviderProps) {
   // Données (sortedGrades, sortedHomeworks…) : lues en direct depuis la ref, rendu déclenché par `version`.
   const dataRef = useRef<Record<number, Record<string, unknown>>>({});
@@ -319,12 +387,52 @@ export function EdpProvider({
   const [lastError, setLastError] = useState<unknown>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(edReady);
   const accountRef = useRef(activeAccount);
-  const [planHandler, setPlanHandler] = useState<((h: PlannableHomework) => void) | null>(null);
-  const setPlanHomeworkHandler = useCallback(
-    (handler: ((h: PlannableHomework) => void) | null) => setPlanHandler(() => handler),
-    [],
-  );
   accountRef.current = activeAccount;
+
+  // --- Panel : tâches fusionnées dans le Cahier de textes ---
+  const [panelTasks, setPanelTasks] = useState<Task[] | undefined>(undefined);
+  const [timezone, setTimezone] = useState('Europe/Paris');
+  const [taskAction, setTaskAction] = useState<PanelTaskAction | null>(null);
+  const [taskError, setTaskError] = useState<string | null>(null);
+  const panelTasksRef = useRef(panelTasks);
+  panelTasksRef.current = panelTasks;
+  const mergeOptsRef = useRef({
+    tz: timezone,
+    today: todayStr(timezone),
+    studentId,
+    edExpected: isLoggedIn,
+  });
+  mergeOptsRef.current = {
+    tz: timezone,
+    today: todayStr(timezone),
+    studentId,
+    edExpected: isLoggedIn,
+  };
+
+  const reloadPanelTasks = useCallback(async () => {
+    try {
+      setPanelTasks(await taskData.list());
+    } catch (err) {
+      console.error(err);
+    }
+  }, []);
+  useEffect(() => {
+    void reloadPanelTasks();
+    taskData
+      .timezone()
+      .then(setTimezone)
+      .catch(() => undefined);
+  }, [reloadPanelTasks]);
+
+  const applyPanelTask = useCallback((task: Task) => {
+    setPanelTasks((list) => {
+      const others = (list ?? []).filter((t) => t.id !== task.id);
+      return [task, ...others];
+    });
+  }, []);
+  const forgetPanelTask = useCallback((id: string) => {
+    setPanelTasks((list) => list?.filter((t) => t.id !== id));
+  }, []);
 
   useEffect(() => setIsLoggedIn(edReady), [edReady]);
 
@@ -347,7 +455,60 @@ export function EdpProvider({
     };
     bump();
   }, []);
-  const getUserData = useCallback((key: string) => dataRef.current[accountRef.current]?.[key], []);
+  /** Magasin École Directe tel quel (sorters d'EDP, chargements). */
+  const getRawUserData = useCallback(
+    (key: string) => dataRef.current[accountRef.current]?.[key],
+    [],
+  );
+
+  // Vue lue par les composants d'EDP : devoirs + tâches du panel (mémoïsée sur ses entrées).
+  const mergeCache = useRef<{
+    ed: unknown;
+    tasks: unknown;
+    key: string;
+    value: EdpHomeworks | undefined;
+  } | null>(null);
+  const mergedHomeworks = useCallback((): EdpHomeworks | undefined => {
+    const ed = getRawUserData('sortedHomeworks') as EdpHomeworks | undefined;
+    const tasks = panelTasksRef.current;
+    const opts = mergeOptsRef.current;
+    const key = `${accountRef.current}|${opts.tz}|${opts.today}|${opts.studentId}|${opts.edExpected}`;
+    const cached = mergeCache.current;
+    if (cached && cached.ed === ed && cached.tasks === tasks && cached.key === key) {
+      return cached.value;
+    }
+    const value = mergeTasksIntoHomeworks(ed, tasks, opts);
+    mergeCache.current = { ed, tasks, key, value };
+    return value;
+  }, [getRawUserData]);
+
+  const getUserData = useCallback(
+    (key: string) => {
+      if (key === 'sortedHomeworks') return mergedHomeworks();
+      if (key === 'upcomingAssignments') {
+        return remapUpcomingAssignments(
+          getRawUserData(key) as EdpUpcomingAssignment[] | undefined,
+          mergedHomeworks(),
+        );
+      }
+      return getRawUserData(key);
+    },
+    [getRawUserData, mergedHomeworks],
+  );
+  /** Écriture par les composants d'EDP : les tâches sont retirées avant de stocker les devoirs. */
+  const setUserData = useCallback(
+    (key: string, value: unknown) => {
+      if (key === 'sortedHomeworks' && value && typeof value === 'object') {
+        changeUserData(
+          key,
+          stripPanelItems(value as EdpHomeworks, getRawUserData(key) as EdpHomeworks | undefined),
+        );
+        return;
+      }
+      changeUserData(key, value);
+    },
+    [changeUserData, getRawUserData],
+  );
 
   const setSetting = useCallback((name: string, value: unknown) => {
     const previous = settingsRef.current[name];
@@ -383,12 +544,12 @@ export function EdpProvider({
   }, []);
 
   const gradesStore = useMemo(
-    () => createGradesStore(getUserData, changeUserData),
-    [getUserData, changeUserData],
+    () => createGradesStore(getRawUserData, changeUserData),
+    [getRawUserData, changeUserData],
   );
   const sorters = useMemo(
-    () => createSorters({ getUserData, changeUserData, File: EdpFile }),
-    [getUserData, changeUserData],
+    () => createSorters({ getUserData: getRawUserData, changeUserData, File: EdpFile }),
+    [getRawUserData, changeUserData],
   );
 
   /** Exécute un chargement ; un jeton expiré ouvre la reconnexion École Directe (LoginBottomSheet). */
@@ -450,7 +611,7 @@ export function EdpProvider({
         if (days) {
           changeUserData('sortedHomeworks', {
             ...sorters.sortNextHomeworks(days),
-            ...((getUserData('sortedHomeworks') as object) ?? {}),
+            ...((getRawUserData('sortedHomeworks') as object) ?? {}),
           });
         }
         return;
@@ -466,12 +627,12 @@ export function EdpProvider({
       const day = await guard(() => edData.homeworkDay(iso));
       if (day) {
         changeUserData('sortedHomeworks', {
-          ...((getUserData('sortedHomeworks') as object) ?? {}),
+          ...((getRawUserData('sortedHomeworks') as object) ?? {}),
           ...sorters.sortDayHomeworks({ [day.date]: day.matieres }),
         });
       }
     },
-    [guard, sorters, changeUserData, getUserData],
+    [guard, sorters, changeUserData, getRawUserData],
   );
 
   const fetchHomeworksDone = useCallback(
@@ -482,11 +643,64 @@ export function EdpProvider({
       tasksDone?: number[];
       tasksNotDone?: number[];
     }) => {
-      if (tasksDone.length + tasksNotDone.length === 0) return;
-      await guard(() => edData.setHomeworkDone(tasksDone, tasksNotDone));
+      // Panel : ids négatifs = tâches du panel (API tasks), ids positifs = devoirs École Directe.
+      const { ed, panel } = routeDone({ tasksDone, tasksNotDone }, panelTasksRef.current);
+      if (panel.length > 0) {
+        const now = new Date().toISOString();
+        setPanelTasks((list) =>
+          list?.map((t) => {
+            const change = panel.find((p) => p.taskId === t.id);
+            return change
+              ? { ...t, status: change.status, completedAt: change.status === 'done' ? now : null }
+              : t;
+          }),
+        );
+        void Promise.all(panel.map((p) => taskData.update(p.taskId, { status: p.status })))
+          .then((updated) => updated.forEach(applyPanelTask))
+          .catch((err) => {
+            setTaskError(errorMessage(err));
+            void reloadPanelTasks();
+          });
+      }
+      if (ed.tasksDone.length + ed.tasksNotDone.length === 0) return;
+      await guard(() => edData.setHomeworkDone(ed.tasksDone, ed.tasksNotDone));
     },
-    [guard],
+    [guard, applyPanelTask, reloadPanelTasks],
   );
+
+  // Panel : « Planifier » d'un devoir crée au besoin sa tâche dérivée (porteuse du créneau Google).
+  const planHomework = useCallback(
+    (homework: PlannableHomework) => {
+      const id = Number(homework.id);
+      if (id < 0) {
+        const task = findTaskByNumericId(panelTasksRef.current, id);
+        if (task) setTaskAction({ kind: 'plan', task });
+        return;
+      }
+      edData
+        .derivedTask(id, { date: homework.day, subject: homework.subject })
+        .then((task) => {
+          applyPanelTask(task);
+          setTaskAction({ kind: 'plan', task });
+        })
+        .catch((err) => setTaskError(errorMessage(err)));
+    },
+    [applyPanelTask],
+  );
+
+  // Panel : une journée qui ne contient que des tâches n'est pas chargée par le Notebook d'EDP (il
+  // regarde le premier élément) ; on charge ici les devoirs École Directe de la journée sélectionnée.
+  const location = useLocation();
+  const requestedDays = useRef(new Set<string>());
+  useEffect(() => {
+    const date = location.hash.slice(1).split(';')[0] ?? '';
+    if (!isLoggedIn || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    const raw = getRawUserData('sortedHomeworks') as EdpHomeworks | undefined;
+    if (!raw || date in raw || requestedDays.current.has(`${activeAccount}:${date}`)) return;
+    if (!mergedHomeworks()?.[date]?.length) return;
+    requestedDays.current.add(`${activeAccount}:${date}`);
+    void fetchHomeworks(undefined, date as unknown as Date);
+  });
 
   const fetchUserTimeline = useCallback(async () => {
     const idx = accountRef.current;
@@ -733,13 +947,13 @@ export function EdpProvider({
   const useUserData = useCallback(
     (key = '') =>
       key
-        ? { set: (value: unknown) => changeUserData(key, value), get: () => getUserData(key) }
+        ? { set: (value: unknown) => setUserData(key, value), get: () => getUserData(key) }
         : {
-            set: (k: unknown, v?: unknown) => changeUserData(k as string, v),
+            set: (k: unknown, v?: unknown) => setUserData(k as string, v),
             get: (k?: string) =>
               k === undefined ? dataRef.current[accountRef.current] : getUserData(k),
           },
-    [changeUserData, getUserData],
+    [setUserData, getUserData],
   );
 
   const useUserSettings = useCallback(
@@ -831,9 +1045,20 @@ export function EdpProvider({
       actualDisplayTheme: actualTheme(displayTheme),
       currentEDPVersion: '',
       lastError,
-      planHomework: (h: PlannableHomework) => planHandler?.(h),
-      canPlanHomework: planHandler !== null,
-      setPlanHomeworkHandler,
+      planHomework,
+      canPlanHomework: canPlan,
+      panelTasks,
+      timezone,
+      studentId,
+      reloadPanelTasks,
+      applyPanelTask,
+      forgetPanelTask,
+      taskAction,
+      openTaskAction: setTaskAction,
+      taskError,
+      setTaskError,
+      renderPanelTaskFooter: taskRenderers?.panelTaskFooter,
+      renderHomeworkFooterExtra: taskRenderers?.homeworkFooterExtra,
     }),
     // `version` : nouvelle valeur à chaque modification des données ou réglages.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -876,7 +1101,17 @@ export function EdpProvider({
       globalSettings,
       displayTheme,
       lastError,
-      planHandler,
+      planHomework,
+      canPlan,
+      panelTasks,
+      timezone,
+      studentId,
+      reloadPanelTasks,
+      applyPanelTask,
+      forgetPanelTask,
+      taskAction,
+      taskError,
+      taskRenderers,
     ],
   );
 

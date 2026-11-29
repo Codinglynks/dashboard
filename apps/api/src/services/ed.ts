@@ -1,8 +1,6 @@
 import type { EdGradeInfo, EdStatus } from '@panel/shared';
 import type { Bindings } from '../env';
-import { getSettings } from '../db/settings';
 import { getSyncState, setSyncState } from '../db/sync';
-import { upsertImportedTaskStatement } from '../db/tasks';
 import { getIdentity, updateIdentityData, type IdentityRow } from '../db/users';
 import {
   EdError,
@@ -16,7 +14,6 @@ import {
 } from '../integrations/ecoledirecte';
 import { decryptJson, encryptJson } from '../lib/crypto';
 import { writeLog } from '../lib/logger';
-import { zonedToUtcMs } from '../lib/time';
 
 /** Contenu chiffré de l'identité `ecoledirecte`. Le mot de passe n'y figure JAMAIS. */
 export interface EdIdentityData {
@@ -89,7 +86,7 @@ export interface EdSyncResult {
 const MAX_GRADES = 80;
 
 /**
- * Enregistre devoirs (→ tâches dédoublonnées) et notes d'un élève pour un utilisateur.
+ * Enregistre les notes d'un élève pour un utilisateur (les devoirs sont seulement comptés).
  * Commun à la synchro serveur (relais) et à l'import envoyé par le navigateur.
  */
 export async function persistEdImport(
@@ -99,19 +96,9 @@ export async function persistEdImport(
   homework: EdHomework[],
   grades: EdGrade[],
 ): Promise<EdSyncResult> {
-  const settings = await getSettings(env.DB, userId);
-  const nowMs = Date.now();
-  const statements: D1PreparedStatement[] = homework.map((h) => {
-    const dueMs = zonedToUtcMs(h.dueDate, '23:59', settings.timezone);
-    return upsertImportedTaskStatement(env.DB, userId, 'ecoledirecte', {
-      sourceRef: `${studentId}:${h.id}`,
-      title: `${h.subject} — devoir pour le ${h.dueDate.split('-').reverse().slice(0, 2).join('/')}`,
-      description: h.content || null,
-      dueAt: new Date(dueMs).toISOString(),
-      priority: dueMs - nowMs < 2 * 86400_000 ? 'high' : 'normal',
-      done: h.done,
-    });
-  });
+  // Les devoirs ne sont plus copiés en tâches : le Cahier de textes les affiche en direct, et une tâche
+  // dérivée n'est créée qu'à la demande, pour planifier un devoir (POST /homework/:id/task).
+  const statements: D1PreparedStatement[] = [];
   const updatedAt = new Date().toISOString();
   for (const g of grades.slice(0, MAX_GRADES)) {
     statements.push(

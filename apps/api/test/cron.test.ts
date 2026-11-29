@@ -102,13 +102,17 @@ describe('cron : synchro', () => {
     await c.post('/api/ecoledirecte/link', { identifiant: ed.identifiant, password: ed.password });
 
     await runScheduled(controller(CRON_ED), env);
+    // Les notes sont enregistrées ; les devoirs ne sont plus copiés en tâches.
+    expect(
+      (await env.DB.prepare('SELECT COUNT(*) AS n FROM ed_grades').first<{ n: number }>())?.n,
+    ).toBe(2);
     expect(
       (
         await env.DB.prepare(
           "SELECT COUNT(*) AS n FROM tasks WHERE source = 'ecoledirecte'",
         ).first<{ n: number }>()
       )?.n,
-    ).toBe(2);
+    ).toBe(0);
     expect(
       await env.DB.prepare("SELECT 1 FROM logs WHERE event = 'ed_sync_ok'").first(),
     ).not.toBeNull();
