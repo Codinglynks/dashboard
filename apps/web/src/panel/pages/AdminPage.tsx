@@ -300,6 +300,16 @@ function UsersTab() {
                           Réactiver
                         </Button>
                       )}
+                      <Button
+                        className="panel-danger-button"
+                        onClick={() =>
+                          window.confirm(
+                            `Supprimer définitivement le compte de ${u.displayName} ? Toutes ses données (tâches, notes, mails, agenda, photo, méthodes de connexion) seront effacées. Cette action est irréversible.`,
+                          ) && void act(() => api.del(`/api/admin/users/${u.id}`))
+                        }
+                      >
+                        Supprimer définitivement
+                      </Button>
                     </div>
                   )}
                 </li>
