@@ -175,9 +175,12 @@
   font-size: var(--font-size-13);
 }
 
-/* Priorités : mêmes cotes que `.interrogation-alert` d'EDP (padding 5px 10px, rayon 7px, bordure 1px). */
+/* Pastilles (priorité, statut, méthode de connexion) : cotes d'`.interrogation-alert` d'EDP
+   (padding 5px 10px, rayon 7px, bordure 1px). */
 
-.panel-priority {
+.panel-priority,
+.panel-status,
+.panel-identity-chip {
   display: inline-block;
   flex-shrink: 0;
   padding: var(--edp-gap-xs) var(--edp-gap-s);
@@ -185,10 +188,12 @@
   border: 1px solid rgb(var(--background-color-3));
   background-color: rgba(var(--background-color-3), 0.5);
   color: rgb(var(--text-color-alt));
+  font: inherit;
   font-size: var(--font-size-14);
 }
 
-.panel-priority-urgent {
+.panel-priority-urgent,
+.panel-status.ko {
   background-color: rgba(var(--background-color-soft-error), 0.3);
   border-color: rgba(var(--text-color-soft-error-main), 0.3);
   color: rgb(var(--text-color-soft-error-main));
@@ -202,6 +207,12 @@
 
 .panel-priority-low {
   background-color: transparent;
+}
+
+.panel-status.ok {
+  background-color: rgba(var(--background-color-success), 0.3);
+  border-color: rgb(var(--border-color-success));
+  color: rgb(var(--text-color-main));
 }
 
 /* Fenêtres du panel dans le tableau de bord */
@@ -295,6 +306,17 @@
   transition: opacity 0.2s;
 }
 
+.panel-task .add-date {
+  display: inline-block;
+  color: rgb(var(--text-color-alt));
+  font-size: var(--font-size-14);
+}
+
+.panel-task .task-header .panel-admin-name {
+  flex: 1 1 auto;
+  text-align: start;
+}
+
 .panel-task .task-header label {
   white-space: nowrap;
 }
@@ -341,8 +363,8 @@
   color: rgb(var(--text-color-error));
 }
 
-/* Planification : proposition de créneau, même carte que la tâche. */
-.panel-suggestion {
+/* Carte en ligne (proposition de créneau, invitation) : même carte que la tâche, texte à gauche, action à droite. */
+.panel-card-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -350,7 +372,7 @@
   gap: var(--edp-gap-s);
 }
 
-.panel-suggestion-text {
+.panel-card-row-text {
   display: flex;
   flex-direction: column;
   gap: var(--edp-gap-xs);
@@ -358,10 +380,15 @@
   min-width: 0;
 }
 
-.panel-suggestion .button {
+.panel-card-row-text h4 {
+  overflow-wrap: anywhere;
+}
+
+.panel-card-row .button {
   margin: 0;
 }
 
+.panel-form > .button,
 .panel-window-body > .button {
   margin: 0;
   align-self: flex-start;
@@ -691,27 +718,6 @@
   font-size: var(--font-size-14);
 }
 
-.panel-status {
-  display: inline-block;
-  margin-left: var(--space-1-5);
-  padding: 1px var(--space-2);
-  border-radius: var(--radius-xs);
-  font-size: var(--font-size-12);
-  font-weight: var(--font-weight-extra-bold);
-  background-color: rgb(var(--background-color-2));
-  color: rgb(var(--text-color-alt));
-}
-
-.panel-status.ok {
-  background-color: rgba(var(--background-color-success), 0.35);
-  color: rgb(var(--text-color-main));
-}
-
-.panel-status.ko {
-  background-color: rgba(var(--background-color-soft-error), 0.35);
-  color: rgb(var(--text-color-main));
-}
-
 .panel-form-ok {
   color: rgb(var(--text-color-main));
   padding: var(--space-2) var(--space-3);
@@ -766,8 +772,8 @@
 
 .panel-secret {
   display: block;
-  padding: var(--space-2-5) var(--space-3);
-  border-radius: var(--radius-md);
+  padding: var(--edp-gap-s) var(--edp-pad-card);
+  border-radius: var(--edp-radius-card);
   background-color: rgb(var(--background-color-0));
   color: rgb(var(--text-color-main));
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -853,76 +859,53 @@
   flex-direction: column;
 }
 
+/* Onglets au-dessus des fenêtres : mêmes marges que `#windows-container` d'EDP (padding 30px). */
 .panel-admin-tabs {
-  padding: var(--space-5) clamp(var(--space-2-5), 4vw, 3rem) 0;
-  max-width: 72rem;
+  padding: var(--edp-pad-page) var(--edp-pad-page) 0;
 }
 
-.panel-admin-form {
-  min-width: 0;
-  margin-top: 0;
-}
-
-.panel-admin-users {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: 0;
-  margin: 0;
-}
-
-.panel-admin-user {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3-5);
-  border-radius: var(--radius-lg);
-  background-color: rgb(var(--background-color-2));
-  color: rgb(var(--text-color-main));
-}
-
-.panel-admin-user.inactive {
-  opacity: 0.6;
-}
-
-.panel-admin-user-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--font-size-18);
-}
-
+.panel-admin-badges,
 .panel-admin-identities,
 .panel-admin-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--edp-gap-s);
+}
+
+.panel-admin-identities,
+.panel-admin-actions {
+  margin-top: var(--edp-gap-xs);
+}
+
+.panel-admin-actions .button {
+  margin: 0;
+}
+
+.panel-admin-actions .drop-down-menu {
+  width: auto;
+  min-width: 20rem;
+}
+
+.panel-admin-actions .button.panel-danger-button {
+  color: rgb(var(--text-color-error));
 }
 
 .panel-identity-chip {
-  padding: var(--space-1) var(--space-2-5);
-  border-radius: var(--radius-pill);
-  border: 1px solid rgb(var(--background-color-3));
-  background-color: rgb(var(--background-color-1));
-  color: rgb(var(--text-color-main));
-  font: inherit;
-  font-size: var(--font-size-13);
   cursor: pointer;
+  transition: 0.1s;
 }
 
 .panel-identity-chip:is(:hover, :focus-visible) {
   border-color: rgb(var(--border-color-soft-error));
+  outline: none;
 }
 
 .panel-log-filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3-5);
+  gap: var(--edp-gap-s);
 }
 
 .panel-log-filters .text-input-container {
@@ -931,7 +914,6 @@
 
 .panel-table-wrapper {
   overflow-x: auto;
-  margin-bottom: var(--space-3);
 }
 
 .panel-table {
@@ -972,7 +954,7 @@
 }
 
 .panel-link-pop-up .panel-secret {
-  margin: var(--space-3) 0;
+  margin: var(--edp-pad-card) 0;
 }
 
 /* Styles en ligne d'EDP en px (non convertis par postcss-pxtorem) : ramenés à l'échelle de l'interface. */

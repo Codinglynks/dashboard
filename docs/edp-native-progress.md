@@ -31,7 +31,7 @@ Plus (mêmes espacements, typographie, composants), sans changement fonctionnel 
 |---|---|---|
 | 1. Fondations | tokens `--edp-*`, `PanelWindowBody`, `PanelToolbar`, `PanelTextArea`, `PanelDateInput` | fait |
 | 2. Tâches et Planification | `TasksWindow`, `SuggestionsWindow`, éditeur de tâche, popup Planifier | fait (vérifié 1440 / 375 ; 1920, 1280, 768 et DPR 2 : voir ci-dessous) |
-| 3. Administration | Inviter, Invitations, Comptes, journaux, lien de mot de passe | à faire |
+| 3. Administration | Inviter, Invitations, Comptes, journaux, lien de mot de passe | fait (vérifié 1440 / 768 / 375) |
 | 3b. Accueil | `DashboardPage` (utilise `.panel-list*`, `.panel-chip*`) | à faire |
 | 4. Mail, Paramètres, Compte | `GmailView`, `PanelSettings`, `EdLinkForm`, `AccountPage` | à faire |
 | 5. Connexion / auth | `LoginPage`, `AccountForms` | à faire |
@@ -46,6 +46,12 @@ Plus (mêmes espacements, typographie, composants), sans changement fonctionnel 
   ligne ; aucun défilement horizontal à 375px). Popups : 42,5rem par défaut, `wide` (60rem) pour l'éditeur et Planifier.
   Comparaison avec le Cahier de textes : les cartes du panel ne sont pas plus serrées que celles d'EDP, qui utilise le
   même gap de 5px et `line-height: normal`. `scripts/e2e-flows.mjs` : sélecteurs `.panel-task h4` et `.panel-slot`.
+- **Administration** : fenêtres sur `PanelWindowBody` ; comptes et invitations = cartes de tâche (`.panel-task`,
+  `.task-header`, `.add-date`) ; pastilles (rôle, statut, méthodes de connexion) sur les cotes d'`.interrogation-alert` ;
+  boutons et pastilles avec `gap` régulier de `--edp-gap-s`, retour à la ligne propre ; onglets d'administration dans
+  `PanelToolbar` (« Synchronisati… » n'est plus tronqué) ; filtres des journaux : premier choix `all` (le `DropDownMenu`
+  d'EDP affichait des points quand `options[0]` était vide), requête inchangée. Pas de `PanelFrame` : la fenêtre sert
+  déjà de cadre (le `.frame` d'EDP n'existe que dans la page Compte).
 
 ## Ce qui ne colle pas encore à EDP
 

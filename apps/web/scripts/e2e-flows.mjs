@@ -168,8 +168,8 @@ const loginWith = async (page, user) => {
 
   await step('admin : invitation → lien à usage unique', async () => {
     await page.goto(BASE + '/app/0/admin');
-    await page.fill('.panel-admin-form input', 'Pour Morgane');
-    await page.click('.panel-admin-form button[type=submit]');
+    await page.fill('.panel-form input', 'Pour Morgane');
+    await page.click('.panel-form button[type=submit]');
     await page.waitForSelector('.panel-link-pop-up code', { timeout: 5000 });
   });
 
