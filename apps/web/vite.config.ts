@@ -1,12 +1,37 @@
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
+// @ts-expect-error postcss-pxtorem n'est pas typé.
+import pxtorem from 'postcss-pxtorem';
 import { defineConfig } from 'vitest/config';
 
 // En développement, le proxy /api reproduit la Service Binding de production :
 // le navigateur ne parle qu'à une seule origine (pas de CORS).
 const apiTarget = process.env.API_DEV_URL ?? 'http://localhost:8787';
 
+// CSS d'Ecole Directe Plus (src/vendor/edp) : ses tailles en px sont converties en rem au build pour suivre
+// l'échelle de l'interface (`font-size` de :root, voir src/panel/tokens.css). rootValue = 10 : EDP pose
+// `:root { font-size: 0.625em }` (1rem = 10px), donc la conversion seule ne change aucun pixel ; seule la
+// base de :root réduit ensuite l'interface. Bordures de 1px et media queries restent en px.
+const vendorEdpDir = fileURLToPath(new URL('./src/vendor/edp/', import.meta.url));
+
 export default defineConfig({
   plugins: [react()],
+  css: {
+    postcss: {
+      plugins: [
+        pxtorem({
+          rootValue: 10,
+          unitPrecision: 5,
+          propList: ['*'],
+          minPixelValue: 2,
+          mediaQuery: false,
+          replace: true,
+          exclude: (file: string) =>
+            !file.replaceAll('\\', '/').startsWith(vendorEdpDir.replaceAll('\\', '/')),
+        }),
+      ],
+    },
+  },
   build: { outDir: 'dist', sourcemap: false },
   server: {
     proxy: { '/api': { target: apiTarget, changeOrigin: false } },

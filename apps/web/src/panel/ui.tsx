@@ -4,9 +4,10 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { ApiError, errorMessage } from '../api';
-import { Button, EmptyStateIllustration, LoadingAnimation } from '../edp/components';
+import { Button, EmptyStateIllustration, LoadingAnimation, PopUp } from '../edp/components';
 
 export interface Loaded<T> {
   data: T | undefined;
@@ -125,6 +126,29 @@ export function PanelNotice({
         </Link>
       )}
     </div>
+  );
+}
+
+/**
+ * Fenêtre modale du panel : la PopUp d'EDP (fermeture par Échap, clic à l'extérieur ou croix, focus
+ * limité à la fenêtre), rendue dans <body> par un portal pour ne dépendre d'aucun conteneur de la page
+ * (positionnement fixe, défilement, empilement). Largeur, hauteur avec défilement interne, croix toujours
+ * visible et affichage en bottom sheet sur mobile : panel/floating.css (classe `panel-modal`).
+ */
+export function PanelModal({
+  className = '',
+  onClose,
+  children,
+}: {
+  className?: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return createPortal(
+    <PopUp className={`panel-modal ${className}`.trim()} onClose={onClose}>
+      {children}
+    </PopUp>,
+    document.body,
   );
 }
 

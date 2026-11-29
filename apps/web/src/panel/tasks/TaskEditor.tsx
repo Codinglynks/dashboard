@@ -5,9 +5,9 @@
 import { useState } from 'react';
 import type { Priority, Task } from '@panel/shared';
 import { api } from '../../api';
-import { Button, DropDownMenu, PopUp, TextInput } from '../../edp/components';
+import { Button, DropDownMenu, TextInput } from '../../edp/components';
 import { dateInputFromDue, dueFromDateInput, PRIORITY_LABEL } from '../../format';
-import { useAction } from '../ui';
+import { PanelModal, useAction } from '../ui';
 
 const PRIORITIES: Priority[] = ['low', 'normal', 'high', 'urgent'];
 
@@ -49,7 +49,7 @@ export function TaskEditor({ task, tz, onClose, onSaved }: Props) {
   };
 
   return (
-    <PopUp className="panel-task-editor" onClose={onClose}>
+    <PanelModal className="panel-task-editor" onClose={onClose}>
       <h2>{task ? 'Modifier la tâche' : 'Nouvelle tâche'}</h2>
       <form
         className="panel-form"
@@ -135,6 +135,6 @@ export function TaskEditor({ task, tz, onClose, onSaved }: Props) {
           </Button>
         </div>
       </form>
-    </PopUp>
+    </PanelModal>
   );
 }

@@ -6,6 +6,10 @@ import { BrowserRouter } from 'react-router-dom';
 import '@fontsource-variable/inter';
 // Interface d'Ecole Directe Plus (MIT, voir vendor/edp/LICENSE.md et NOTICE.md) : styles globaux et thèmes.
 import './vendor/edp/App.css';
+// Panel : échelle de l'interface (base rem adaptée à la hauteur de fenêtre) et tokens de design.
+import './panel/tokens.css';
+// Panel : popups et éléments flottants (tailles, défilement, empilement) sur les tokens.
+import './panel/floating.css';
 import VNotifications from './vendor/edp/components/generic/PopUps/Notification';
 import { App } from './App';
 import { applyDocumentSettings, readStoredSettings } from './edp/EdpProvider';

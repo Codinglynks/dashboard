@@ -36,6 +36,9 @@ const DEFAULT_END_MINUTES = 18 * 60;
 const TIME_OFFSET_MINUTES = 30;
 const TIME_STEP_MINUTES = 30;
 const HOUR_HEIGHT = 56; // TODO: taille dynamique dépendante de la hauteur de l'écran
+// Panel : positions calculées en px de design (1rem = 10px, comme le CSS converti au build par postcss-pxtorem)
+// puis appliquées en rem, pour suivre l'échelle de l'interface (font-size de :root).
+const toRem = (px) => `${px / 10}rem`;
 const IDLE_COURSEWORK = { status: "idle", items: [], error: "" };
 
 function dateKey(date) {
@@ -221,7 +224,7 @@ function CourseCard({ course, gridStart, gridEnd, onSelect, isStreamerModeEnable
         <button
             type="button"
             className={`timetable-course${course.isCancelled ? " cancelled" : ""}${course.isModified ? " modified" : ""}${compact ? " compact" : ""}${prioritizeTitle ? " title-priority" : ""}${course.devoirAFaire ? " has-homework" : ""}`}
-            style={{ top, height, "--course-color": course.color }}
+            style={{ top: toRem(top), height: toRem(height), "--course-color": course.color }}
             onClick={() => onSelect(course)}
             aria-label={`${course.subject}, de ${format(course.start, "HH:mm")} à ${format(course.end, "HH:mm")}, ${course.status}${course.devoirAFaire ? ", devoir à faire" : ""}`}
         >
@@ -253,8 +256,8 @@ function OverlayCard({ item, gridStart, gridEnd, onSelect }) {
         <span className="overlay-time">{format(item.start, "HH:mm")}–{format(item.end, "HH:mm")}</span>
     </>;
     return onSelect && item.kind !== "slot"
-        ? <button type="button" className={`timetable-overlay ${item.kind}${height < 44 ? " compact" : ""}`} style={{ top, height }} onClick={() => onSelect(item)} aria-label={label}>{content}</button>
-        : <div className={`timetable-overlay ${item.kind}${height < 44 ? " compact" : ""}`} style={{ top, height }} aria-label={label} role="note">{content}</div>;
+        ? <button type="button" className={`timetable-overlay ${item.kind}${height < 44 ? " compact" : ""}`} style={{ top: toRem(top), height: toRem(height) }} onClick={() => onSelect(item)} aria-label={label}>{content}</button>
+        : <div className={`timetable-overlay ${item.kind}${height < 44 ? " compact" : ""}`} style={{ top: toRem(top), height: toRem(height) }} aria-label={label} role="note">{content}</div>;
 }
 
 function CourseworkFiles({ files }) {
@@ -719,14 +722,14 @@ export default function Timetable({ isLoggedIn, activeAccount, fetchTimetable, f
                                                     ))}
                                                 </div>
                                                 <div className="timetable-grid-body">
-                                                    <div className="time-axis" style={{ height: gridHeight }}>
+                                                    <div className="time-axis" style={{ height: toRem(gridHeight) }}>
                                                         {timeMarkers.filter((minutes) => minutes > gridRange.start && minutes < gridRange.end && minutes % 60 === 0).map((minutes) => (
-                                                            <span style={{ top: ((minutes - gridRange.start) / 60) * HOUR_HEIGHT }} key={minutes}>{formatMinutes(minutes)}</span>
+                                                            <span style={{ top: toRem(((minutes - gridRange.start) / 60) * HOUR_HEIGHT) }} key={minutes}>{formatMinutes(minutes)}</span>
                                                         ))}
                                                     </div>
-                                                    <div className="days-columns" style={{ height: gridHeight }}>
+                                                    <div className="days-columns" style={{ height: toRem(gridHeight) }}>
                                                         {timeMarkers.map((minutes) => (
-                                                            <span className={`time-grid-line${minutes % 60 === 0 ? " hour" : ""}`} style={{ top: ((minutes - gridRange.start) / 60) * HOUR_HEIGHT }} key={minutes} aria-hidden="true" />
+                                                            <span className={`time-grid-line${minutes % 60 === 0 ? " hour" : ""}`} style={{ top: toRem(((minutes - gridRange.start) / 60) * HOUR_HEIGHT) }} key={minutes} aria-hidden="true" />
                                                         ))}
                                                         {visibleDays.map((day) => {
                                                             const dayCourses = displayedCourses.filter((course) => isSameDay(course.start, day));
@@ -737,7 +740,7 @@ export default function Timetable({ isLoggedIn, activeAccount, fetchTimetable, f
                                                                     {visibleOverlay.filter((item) => isSameDay(item.start, day)).map((item) => <OverlayCard item={item} gridStart={gridRange.start} gridEnd={gridRange.end} onSelect={onOverlaySelect} key={`${item.kind}-${item.id}`} />)}
                                                                     {dayCourses.map((course) => <CourseCard course={course} gridStart={gridRange.start} gridEnd={gridRange.end} onSelect={openCourse} key={course.id} isStreamerModeEnabled={settings.get("isStreamerModeEnabled")} />)}
                                                                     {showNow && (
-                                                                        <span className="current-time-line" style={{ top: ((nowMinutes - gridRange.start) / 60) * HOUR_HEIGHT }} aria-label={`Heure actuelle : ${format(now, "HH:mm")}`}>
+                                                                        <span className="current-time-line" style={{ top: toRem(((nowMinutes - gridRange.start) / 60) * HOUR_HEIGHT) }} aria-label={`Heure actuelle : ${format(now, "HH:mm")}`}>
                                                                             <i aria-hidden="true" />
                                                                         </span>
                                                                     )}
