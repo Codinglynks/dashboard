@@ -10,7 +10,7 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
 | 1   | Analyse (inventaire page par page, EDP réutilisé)                                                       | fait    |
 | 2   | Défilement : barres masquées, `overscroll-behavior`, `dvh`, scroll imbriqué                             | fait    |
 | 3   | Navigation : barre du bas (Accueil, Cahier, Agenda, Mail, Plus) + sheet « Plus », safe-area, fenêtres   | fait    |
-| 4   | Tactile : zones 44px, `:hover` sous `hover: hover`, `:active`, tap highlight, `touch-action`, sélection | à faire |
+| 4   | Tactile : zones 44px, `:hover` sous `hover: hover`, `:active`, tap highlight, `touch-action`, sélection | fait    |
 | 5   | Champs et clavier : 16px, `inputmode`/`enterkeyhint`/`autocomplete`, VisualViewport                     | à faire |
 | 6   | Gestes : tirer pour rafraîchir, glisser une carte, glisser pour fermer une sheet (+ réglage)            | à faire |
 | 7   | Vérification : lint, typecheck, tests, e2e mobile, captures 375/390/412/768 + 1440/1920                 | à faire |
@@ -57,6 +57,18 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
   (coarse). Titres de fenêtre : 18px / 40px de haut sous 768px. Les fenêtres EDP s'empilent déjà en colonne ≤ 869px.
   Aucune modification de `vendor/edp`.
 
+- **4. Tactile** : `:hover` → plugin PostCSS `apps/web/postcss-hover-media.ts` (branché dans `vite.config.ts`) qui
+  enveloppe, au build, chaque règle `:hover` (146 règles, EDP et panel) dans `@media (hover: hover)` ; `vendor/edp`
+  reste intact, desktop identique (même règle, même place, même spécificité). Tests : `test/postcss-hover-media.test.ts`.
+  `mobile.css` : `-webkit-tap-highlight-color: transparent`, `touch-action: manipulation`, `:active` (opacité 0,65,
+  `:where` = spécificité nulle pour laisser gagner les `:active` d'EDP), `user-select: none` + `-webkit-touch-callout`
+  sur boutons, onglets, options, cases, en-têtes de fenêtre, barre du bas (le contenu reste sélectionnable).
+  Zones 44px sous `pointer: coarse` : `min-height` pour les contrôles pleins, pseudo-élément transparent
+  (`inset: -7px`) pour cases, flèches de date, info-bulles. Mesuré à 390px : de 45/53/104 cibles < 44px à 2/4/15.
+  Reste (non traité) : steppers `NumberInput` (17-19px de haut, empilés ; le champ se tape), options du thème
+  (32px de large), boutons du calendrier de l'Agenda (34-39px), libellés de formulaire (non interactifs).
+  Tests de la logique de navigation : `test/mobile-navigation.test.ts`.
+
 ## Prochaine action
 
-Étape 4 : tactile (zones 44px, `:hover` sous `hover: hover` + `:active`, tap highlight, `touch-action`, sélection).
+Étape 5 : champs et clavier (16px, `inputmode`/`enterkeyhint`/`autocomplete`, VisualViewport).

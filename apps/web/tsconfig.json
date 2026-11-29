@@ -7,5 +7,5 @@
     "allowJs": true,
     "checkJs": false
   },
-  "include": ["src", "test", "worker", "vite.config.ts"]
+  "include": ["src", "test", "worker", "vite.config.ts", "postcss-hover-media.ts"]
 }
