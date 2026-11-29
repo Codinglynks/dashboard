@@ -14,12 +14,12 @@ import { edData, toEdpAccounts } from '../edp/data';
 import { taskRenderers } from '../edp/taskFooter';
 import VHeader from '../vendor/edp/components/app/Header/Header';
 import VLoginBottomSheet from '../vendor/edp/components/Login/LoginBottomSheet';
-import { AccountIcon, SettingsIcon } from '../edp/components';
+import { AccountIcon, HomeworksIcon, SettingsIcon } from '../edp/components';
 import { useCreateNotification } from '../vendor/edp/components/generic/PopUps/Notification';
 import { EdLinkForm } from './EdLinkForm';
 import { PanelTaskHost } from './tasks/PanelTaskHost';
 import { useEdpShortcuts } from './shortcuts';
-import { AdminIcon, AgendaIcon, MailIcon, TasksIcon } from './icons';
+import { AdminIcon, AgendaIcon, MailIcon } from './icons';
 import { FullPageLoading, useAuthConfig } from './auth/LoginPage';
 import type { AuthConfig } from './auth/LoginPage';
 import './panel.css';
@@ -76,13 +76,15 @@ function ShellContent() {
   const extraNavigationButtons = useMemo(
     () =>
       [
+        // Les tâches sont dans le Cahier de texte : sans École Directe, l'entrée d'EDP (masquée) est
+        // remplacée par celle-ci, à la place de l'ancienne entrée « Tâches ».
         {
-          enabled: true,
+          enabled: !edEnabled,
           id: 6,
-          name: 'tasks',
-          title: 'Tâches',
-          link: `/app/${account}/tasks`,
-          icon: <TasksIcon />,
+          name: 'homeworks',
+          title: 'Cahier de texte',
+          link: `/app/${account}/homeworks`,
+          icon: <HomeworksIcon />,
           notifications: 0,
           isNew: false,
         },
@@ -117,7 +119,7 @@ function ShellContent() {
           isNew: false,
         },
       ].filter((b) => b.enabled),
-    [account, googleEnabled, user.role],
+    [account, edEnabled, googleEnabled, user.role],
   );
 
   const accountMenuLinks = useMemo(
@@ -138,6 +140,7 @@ function ShellContent() {
     () => [
       'dashboard',
       ...(edEnabled ? ['grades', 'homeworks', 'messaging'] : []),
+      // Sans École Directe, « homeworks » vient des entrées du panel (Cahier de texte des tâches).
       ...extraNavigationButtons.map((b) => b.name),
     ],
     [edEnabled, extraNavigationButtons],

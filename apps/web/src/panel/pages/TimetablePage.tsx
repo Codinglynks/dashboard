@@ -15,6 +15,7 @@ import VTimetable from '../../vendor/edp/components/app/Timetable/Timetable';
 import { fmtDateTime, fmtTime } from '../../format';
 import { useIntegrations } from '../AppShell';
 import { useAction } from '../ui';
+import { SuggestionsPopUp } from '../tasks/SuggestionsPopUp';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Timetable = VTimetable as ComponentType<any>;
@@ -76,6 +77,8 @@ export function TimetablePage() {
   const { ed, google } = useIntegrations();
   const edLinked = Boolean(ed?.linked);
   const googleCalendar = Boolean(google?.enabled && google.features.calendar);
+  const canPlan = googleCalendar && !google?.needsReauth;
+  const [suggesting, setSuggesting] = useState(false);
   const [chosenLayers, setChosenLayers] = useState<Partial<Layers>>(readLayers);
   const layers = useMemo<Layers>(
     () => ({ ...defaultLayers(edLinked), ...chosenLayers }),
@@ -184,6 +187,16 @@ export function TimetablePage() {
           {LAYER_LABELS[layer]}
         </button>
       ))}
+      {/* Planification automatique des tâches (anciennement dans la page Tâches). */}
+      {canPlan && (
+        <button
+          type="button"
+          className="panel-suggest-slots-button"
+          onClick={() => setSuggesting(true)}
+        >
+          Proposer des créneaux
+        </button>
+      )}
     </div>
   );
 
@@ -212,6 +225,12 @@ export function TimetablePage() {
             Réessayer
           </button>
         </p>
+      )}
+      {suggesting && (
+        <SuggestionsPopUp
+          onClose={() => setSuggesting(false)}
+          onScheduled={() => weekStart && void loadWeek(weekStart)}
+        />
       )}
       {selected && (
         <BottomSheet

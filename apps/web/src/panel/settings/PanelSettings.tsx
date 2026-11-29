@@ -441,7 +441,9 @@ function EdConnection() {
               const r = await api.post<{ homework: number; grades: number }>(
                 '/api/ecoledirecte/sync',
               );
-              setOk(`${r.homework} devoir(s) et ${r.grades} note(s) synchronisés.`);
+              setOk(
+                `${r.grades} note(s) synchronisée(s). Les ${r.homework} devoir(s) sont lus en direct dans le cahier de texte.`,
+              );
               await reloadEd();
             })
           }
