@@ -114,13 +114,19 @@ export function PanelToolbar({ tabs, actions }: { tabs: ReactNode; actions?: Rea
 
 /** Zone de texte multiligne : bordure, rayon et police de `TextInput` d'EDP. */
 export function PanelTextArea(props: ComponentProps<'textarea'>) {
-  return <textarea {...props} className={`panel-input panel-textarea ${props.className ?? ''}`.trim()} />;
+  return (
+    <textarea {...props} className={`panel-input panel-textarea ${props.className ?? ''}`.trim()} />
+  );
 }
 
 /** Sélecteur de date natif : bordure, rayon et police de `TextInput` d'EDP. */
 export function PanelDateInput(props: Omit<ComponentProps<'input'>, 'type'>) {
   return (
-    <input {...props} type="date" className={`panel-input panel-date-input ${props.className ?? ''}`.trim()} />
+    <input
+      {...props}
+      type="date"
+      className={`panel-input panel-date-input ${props.className ?? ''}`.trim()}
+    />
   );
 }
 
@@ -186,15 +192,21 @@ export function PanelNotice({
  */
 export function PanelModal({
   className = '',
+  wide = false,
   onClose,
   children,
 }: {
   className?: string;
+  /** Variante large (60rem au lieu des 42,5rem d'EDP) pour les formulaires et la liste de créneaux. */
+  wide?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
   return createPortal(
-    <PopUp className={`panel-modal ${className}`.trim()} onClose={onClose}>
+    <PopUp
+      className={`panel-modal${wide ? ' panel-modal-wide' : ''} ${className}`.trim()}
+      onClose={onClose}
+    >
       {children}
     </PopUp>,
     document.body,

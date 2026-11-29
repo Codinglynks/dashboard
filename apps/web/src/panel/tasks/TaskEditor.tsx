@@ -7,7 +7,7 @@ import type { Priority, Task } from '@panel/shared';
 import { api } from '../../api';
 import { Button, DropDownMenu, TextInput } from '../../edp/components';
 import { dateInputFromDue, dueFromDateInput, PRIORITY_LABEL } from '../../format';
-import { PanelModal, useAction } from '../ui';
+import { PanelDateInput, PanelModal, PanelTextArea, useAction } from '../ui';
 
 const PRIORITIES: Priority[] = ['low', 'normal', 'high', 'urgent'];
 
@@ -49,7 +49,7 @@ export function TaskEditor({ task, tz, onClose, onSaved }: Props) {
   };
 
   return (
-    <PanelModal className="panel-task-editor" onClose={onClose}>
+    <PanelModal className="panel-task-editor" wide onClose={onClose}>
       <h2>{task ? 'Modifier la tâche' : 'Nouvelle tâche'}</h2>
       <form
         className="panel-form"
@@ -74,8 +74,7 @@ export function TaskEditor({ task, tz, onClose, onSaved }: Props) {
         {!imported && (
           <label className="panel-field">
             <span>Description</span>
-            <textarea
-              className="panel-textarea"
+            <PanelTextArea
               rows={3}
               maxLength={5000}
               value={description}
@@ -108,12 +107,7 @@ export function TaskEditor({ task, tz, onClose, onSaved }: Props) {
           {!imported && (
             <label className="panel-field">
               <span>Échéance</span>
-              <input
-                className="panel-date-input"
-                type="date"
-                value={due}
-                onChange={(e) => setDue(e.target.value)}
-              />
+              <PanelDateInput value={due} onChange={(e) => setDue(e.target.value)} />
             </label>
           )}
         </div>

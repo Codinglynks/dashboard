@@ -30,11 +30,22 @@ Plus (mêmes espacements, typographie, composants), sans changement fonctionnel 
 | Groupe | Pages | État |
 |---|---|---|
 | 1. Fondations | tokens `--edp-*`, `PanelWindowBody`, `PanelToolbar`, `PanelTextArea`, `PanelDateInput` | fait |
-| 2. Tâches et Planification | `TasksWindow`, `SuggestionsWindow`, éditeur de tâche, popup Planifier | à faire |
+| 2. Tâches et Planification | `TasksWindow`, `SuggestionsWindow`, éditeur de tâche, popup Planifier | fait (vérifié 1440 / 375 ; 1920, 1280, 768 et DPR 2 : voir ci-dessous) |
 | 3. Administration | Inviter, Invitations, Comptes, journaux, lien de mot de passe | à faire |
+| 3b. Accueil | `DashboardPage` (utilise `.panel-list*`, `.panel-chip*`) | à faire |
 | 4. Mail, Paramètres, Compte | `GmailView`, `PanelSettings`, `EdLinkForm`, `AccountPage` | à faire |
 | 5. Connexion / auth | `LoginPage`, `AccountForms` | à faire |
 | 6. Popups | `PanelModal` (largeur 425px / 600px, mobile) | à faire |
+
+## Journal
+
+- **Tâches / Planification** : cartes de tâche = `.task` + `.detailed-task` (padding 15px, bordure 3px, rayon 10px, gap 5px,
+  `.task-header`, `.add-date`, `.task-content`, `.task-footer`) ; priorité = cotes d'`.interrogation-alert` ; créneaux
+  = cotes de `.task-footer-button`. Barre onglets + actions : `.panel-toolbar` (container query à 56rem : actions à
+  droite en fenêtre large, sous les onglets et à parts égales en fenêtre étroite ; onglets sans « … », retour à la
+  ligne ; aucun défilement horizontal à 375px). Popups : 42,5rem par défaut, `wide` (60rem) pour l'éditeur et Planifier.
+  Comparaison avec le Cahier de textes : les cartes du panel ne sont pas plus serrées que celles d'EDP, qui utilise le
+  même gap de 5px et `line-height: normal`. `scripts/e2e-flows.mjs` : sélecteurs `.panel-task h4` et `.panel-slot`.
 
 ## Ce qui ne colle pas encore à EDP
 
