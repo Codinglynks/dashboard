@@ -36,7 +36,9 @@ export function useKeyboardInset(): void {
         requestAnimationFrame(() =>
           (document.activeElement as HTMLElement | null)?.scrollIntoView({
             block: 'center',
-            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+              ? 'auto'
+              : 'smooth',
           }),
         );
       }

@@ -83,7 +83,7 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
 
 - **6. Gestes** : `panel/mobile/gestures.ts` (règles pures + `DragTracker`), `GestureLayer.tsx` (écouteurs
   document, aucune modification de vendor/edp), `refresh.tsx` (registre de l'action « actualiser » par page).
-  *Conflit avec le défilement* : axe verrouillé après 10px, le vertical l'emporte (horizontal seulement si
+  _Conflit avec le défilement_ : axe verrouillé après 10px, le vertical l'emporte (horizontal seulement si
   |dx| > 1,5 × |dy|), axe figé ensuite, un geste ne démarre que si rien ne peut défiler plus haut, `preventDefault`
   seulement une fois le geste engagé, second doigt / `touchcancel` = annulation.
   - **Tirer pour rafraîchir** (Cahier : `refreshApp`, Agenda : rechargement de la semaine, Messagerie : `refreshApp`,

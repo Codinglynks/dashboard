@@ -117,7 +117,8 @@ export function GestureLayer() {
         candidates = ['sheet'];
       } else {
         main = document.querySelector<HTMLElement>('main.content');
-        if (!main || !main.contains(target) || document.querySelector('#pop-up, #bottom-sheet')) return;
+        if (!main || !main.contains(target) || document.querySelector('#pop-up, #bottom-sheet'))
+          return;
         const c = target.closest<HTMLElement>(CARD);
         if (c && live.current.swipeEnabled && doneCheckbox(c)) {
           card = c;
@@ -141,7 +142,8 @@ export function GestureLayer() {
       if (mode === null) {
         // Axe verrouillé : un seul geste peut s'engager, sinon c'est le défilement natif.
         if (s.axis === 'x' && s.dx > 0 && candidates.includes('swipe')) mode = 'swipe';
-        else if (s.axis === 'y' && s.dy > 0 && candidates.includes('sheet') && startScroll <= 0) mode = 'sheet';
+        else if (s.axis === 'y' && s.dy > 0 && candidates.includes('sheet') && startScroll <= 0)
+          mode = 'sheet';
         else if (s.axis === 'y' && s.dy > 0 && candidates.includes('ptr')) mode = 'ptr';
         else return reset();
         if (mode === 'swipe') card!.classList.add('swiping');

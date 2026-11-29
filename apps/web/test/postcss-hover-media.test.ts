@@ -14,9 +14,7 @@ describe('postcss-hover-media', () => {
   });
 
   it('enveloppe une règle :hover, garde le reste en place', () => {
-    expect(squash(run('.a:hover{color:red}'))).toBe(
-      '@media(hover:hover){.a:hover{color:red}}',
-    );
+    expect(squash(run('.a:hover{color:red}'))).toBe('@media(hover:hover){.a:hover{color:red}}');
     const out = squash(run('.a:hover,.a:focus-visible{color:red}'));
     expect(out).toBe('.a:focus-visible{color:red}@media(hover:hover){.a:hover{color:red}}');
   });
