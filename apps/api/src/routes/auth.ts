@@ -66,6 +66,7 @@ authRoutes.get('/session', (c) => {
           role: a.role,
           onboarding: a.onboarding,
           homePage: a.homePage,
+          avatarVersion: a.avatarVersion,
         },
       }
     : { authenticated: false, csrfToken };
