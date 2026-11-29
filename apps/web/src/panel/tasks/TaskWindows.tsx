@@ -297,8 +297,8 @@ export function SuggestionsWindow({
             {result && result.suggestions.length > 0 && (
               <ul className="panel-task-list">
                 {result.suggestions.map((s) => (
-                  <li key={s.taskId} className="panel-task panel-suggestion">
-                    <div className="panel-suggestion-text">
+                  <li key={s.taskId} className="panel-task panel-card-row">
+                    <div className="panel-card-row-text">
                       <h4>{s.title}</h4>
                       <span className="add-date">
                         {fmtDateTime(s.start, tz)} – {fmtTime(s.end, tz)}
