@@ -20,6 +20,7 @@ import { EdLinkForm } from './EdLinkForm';
 import { PanelTaskHost } from './tasks/PanelTaskHost';
 import { useEdpShortcuts } from './shortcuts';
 import { AdminIcon, AgendaIcon, MailIcon } from './icons';
+import { effectiveHomePage } from './homePage';
 import { FullPageLoading, useAuthConfig } from './auth/LoginPage';
 import type { AuthConfig } from './auth/LoginPage';
 import './panel.css';
@@ -281,8 +282,10 @@ export function AppShell() {
   if (loading) return <FullPageLoading />;
   if (!user) return <Navigate to="/login" replace />;
   if (!integrations) return <FullPageLoading />;
+  // Page d'accueil choisie (Paramètres, assistant de première connexion), si elle est disponible.
+  const home = effectiveHomePage(user.homePage, ed ?? null, google ?? null);
   if (userId !== String(activeAccount)) {
-    const rest = window.location.pathname.split('/').slice(3).join('/') || 'dashboard';
+    const rest = window.location.pathname.split('/').slice(3).join('/') || home;
     return <Navigate to={`/app/${activeAccount}/${rest}`} replace />;
   }
 
@@ -294,7 +297,7 @@ export function AppShell() {
         onActiveAccountChange={(index) => {
           // Le header d'EDP rappelle setActiveAccount au montage : rien à faire si l'élève ne change pas.
           if (index === activeAccount) return;
-          const rest = window.location.pathname.split('/').slice(3).join('/') || 'dashboard';
+          const rest = window.location.pathname.split('/').slice(3).join('/') || home;
           navigate(`/app/${index}/${rest}`);
         }}
         edReady={integrations.edReady}
@@ -309,6 +312,12 @@ export function AppShell() {
       </EdpProvider>
     </IntegrationsContext.Provider>
   );
+}
+
+/** Index de `/app/:userId` : redirige vers la page d'accueil choisie (tableau de bord par défaut). */
+export function HomeRedirect() {
+  const { user, ed, google } = useIntegrations();
+  return <Navigate to={effectiveHomePage(user.homePage, ed, google)} replace />;
 }
 
 /** Route réservée aux administrateurs. */

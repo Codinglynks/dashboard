@@ -12,6 +12,7 @@ import type {
   AuditEntryDto,
   LinkResponse,
   LogEntryDto,
+  OnboardingStatus,
   Role,
   SyncStatusDto,
 } from '@panel/shared';
@@ -48,6 +49,12 @@ const PROVIDER: Record<string, string> = {
   ecoledirecte: 'École Directe',
 };
 const ROLE_LABEL: Record<Role, string> = { user: 'Utilisateur', admin: 'Administrateur' };
+const ONBOARDING_LABEL: Record<OnboardingStatus, string> = {
+  idle: 'Présentation jamais proposée',
+  pending: 'Présentation en cours',
+  completed: 'Présentation terminée',
+  dismissed: 'Présentation quittée',
+};
 const TABS = ['users', 'logs', 'audit', 'sync'] as const;
 type Tab = (typeof TABS)[number];
 
@@ -201,6 +208,11 @@ function UsersTab() {
                     <div className="panel-admin-badges">
                       <span className="panel-status">{ROLE_LABEL[u.role]}</span>
                       {!u.active && <span className="panel-status ko">Désactivé</span>}
+                      <span
+                        className={`panel-status${u.onboardingStatus === 'completed' ? ' ok' : ''}`}
+                      >
+                        {ONBOARDING_LABEL[u.onboardingStatus]}
+                      </span>
                       {u.id === me.id && <span className="panel-status ok">Vous</span>}
                     </div>
                   </div>
@@ -255,6 +267,18 @@ function UsersTab() {
                       >
                         Lien de mot de passe
                       </Button>
+                      {u.active && (
+                        <Button
+                          onClick={() =>
+                            window.confirm(
+                              `Relancer la présentation pour ${u.displayName} ? Elle s’affichera à sa prochaine visite.`,
+                            ) &&
+                            void act(() => api.post(`/api/admin/users/${u.id}/onboarding/reset`))
+                          }
+                        >
+                          Réinitialiser la présentation
+                        </Button>
+                      )}
                       {u.active ? (
                         <Button
                           className="panel-danger-button"
