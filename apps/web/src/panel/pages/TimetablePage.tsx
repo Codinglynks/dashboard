@@ -192,6 +192,7 @@ export function TimetablePage() {
         <button
           type="button"
           className="panel-suggest-slots-button"
+          data-tour="suggest-slots"
           onClick={() => setSuggesting(true)}
         >
           Proposer des créneaux
