@@ -70,5 +70,14 @@ Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache dis
   la grille de `Timetable.jsx` (appliquées en rem) et les largeurs de référence de `Notebook.jsx` (multipliées par
   l'échelle) ont été adaptées.
 
+- **Tâches du panel dans le Cahier de textes** : les tâches sont converties en « devoirs » et fusionnées dans
+  `sortedHomeworks` par `apps/web/src/edp/EdpProvider.tsx` (voir `apps/web/src/edp/tasks-adapter.ts`) ; le tri et
+  l'affichage d'EDP sont inchangés. Points d'extension ajoutés (à réappliquer lors d'une mise à jour d'EDP) :
+  - `Homeworks/Task.jsx`, `Homeworks/DetailedTask.jsx` : badge `task.panelBadge` (classe `.interrogation-alert`) ;
+  - `Homeworks/DetailedTask.jsx`, pied de carte : `renderPanelTaskFooter(task, day)` (contexte) à la place de
+    « Contenu de séance » / « Fichiers » pour une tâche du panel, `renderHomeworkFooterExtra(task, day)` après
+    « Planifier » pour un devoir ;
+  - `utils/utils.js` : `fnv1a` (déjà ajoutée par Panel) est exportée.
+
 Les autres fichiers sont repris sans modification de fond. Les modifications sont signalées par un
 commentaire « Panel : » dans le code.

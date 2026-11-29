@@ -12,4 +12,6 @@ export const taskData = {
   update: async (id: string, patch: TaskPatch) =>
     (await api.patch<{ task: Task }>(`/api/tasks/${encodeURIComponent(id)}`, patch)).task,
   remove: (id: string) => api.del<{ ok: true }>(`/api/tasks/${encodeURIComponent(id)}`),
+  /** Fuseau de l'utilisateur (réglages de temps libre), pour ranger les tâches par jour. */
+  timezone: async () => (await api.get<{ timezone: string }>('/api/settings')).timezone,
 };

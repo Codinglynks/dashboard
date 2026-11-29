@@ -59,7 +59,7 @@ En cas de reprise : relire ce fichier et `git log`, puis reprendre à « Prochai
 | 2 | Shared + API (champs liés, tâche dérivée, synchro sans tâches) | fait |
 | 3 | Migration de nettoyage des devoirs importés | fait (non appliquée en production) |
 | 4 | Adapter web (conversion, fusion, routage) + tests | fait |
-| 5 | Provider, actions, points d'extension vendor | à faire |
+| 5 | Provider, actions, points d'extension vendor | fait |
 | 6 | Cahier de textes (bouton Nouvelle tâche, badge, CSS) | à faire |
 | 7 | Navigation (Tâches retirée, redirections, raccourcis) | à faire |
 | 8 | API factice et parcours e2e | à faire |
@@ -84,7 +84,17 @@ En cas de reprise : relire ce fichier et `git log`, puis reprendre à « Prochai
   fois avant de l'assainir. `fnv1a` est exporté de `vendor/edp/utils/utils.js` (fonction ajoutée par Panel) pour ne
   pas le dupliquer. `edp/tasks.ts` (API tasks), `edData.derivedTask`. 14 tests dans `test/edp-tasks-adapter.test.ts`.
 
+- **5. Provider et actions** : `EdpProvider` charge les tâches et le fuseau. `useUserData('sortedHomeworks')` lit la
+  fusion, mémoïsée sur le magasin ED, les tâches et le fuseau ; l'écriture passe par `stripPanelItems`. Les sorters
+  d'EDP et `fetchHomeworks` lisent le magasin brut. `upcomingAssignments` est réindexé. « Effectué » est routé (mise à
+  jour optimiste, puis `PATCH /api/tasks/:id`). « Planifier » sur un devoir appelle la tâche dérivée (plus de « sync
+  puis recherche »). Une journée qui ne contient que des tâches déclenche le chargement du jour ED. Les actions
+  (`openTaskAction`) sont rendues par `panel/tasks/PanelTaskHost.tsx`, monté dans AppShell ; elles marchent donc
+  aussi dans le notebook de l'Accueil. Pied de carte : `edp/taskFooter.tsx` (Modifier, Supprimer, Planifier ;
+  « Réviser » ou « Tâche liée » sur un devoir). `TaskEditor` gère la tâche liée et la suppression. Patchs vendor 1 et
+  2 consignés dans NOTICE. `HomeworksPage` réduit à la page native.
+
 ## Prochaine action
 
-Sous-étape 5 : intégration dans `EdpProvider` (vue fusionnée, « effectué » routé, actions), `PanelTaskHost`, points
-d'extension vendor 1 et 2.
+Sous-étape 6 : patch `Homeworks.jsx` (colonne du panel retirée, bouton « Nouvelle tâche » dans l'en-tête du Cahier),
+cas sans École Directe, CSS du badge et du pied de carte.
