@@ -367,3 +367,129 @@
     background-color: rgb(var(--background-color-2));
   }
 }
+
+/* - - - Gestes (étape 6) - - - */
+
+@media (pointer: coarse) {
+  /* Cartes : le défilement vertical reste natif, le glissement horizontal est pour la carte (désactivable :
+     la classe `gestures-swipe` est posée par GestureLayer seulement quand le réglage est actif). */
+  :root.gestures-swipe :is(.upcoming-assignments, .detailed-task, .task) {
+    touch-action: pan-y;
+  }
+
+  /* Glisser pour marquer fait : la carte suit le doigt, une bande de la couleur « succès » apparaît derrière. */
+  :root .swiping {
+    position: relative;
+    z-index: var(--z-raised);
+    transform: translateX(var(--swipe-x, 0px));
+    box-shadow: calc(-1 * var(--swipe-x, 0px)) 0 0 0 rgba(var(--background-color-success), 0.45);
+    transition: none;
+  }
+
+  :root .swiping.swipe-armed {
+    box-shadow: calc(-1 * var(--swipe-x, 0px)) 0 0 0 rgba(var(--background-color-success), 0.9);
+  }
+
+  /* Tirer pour rafraîchir : pastille ronde au style EDP (fond des fenêtres, ombre des fenêtres). */
+  .panel-ptr {
+    position: fixed;
+    top: calc(env(safe-area-inset-top) + var(--space-2));
+    left: 50%;
+    z-index: var(--z-toast);
+    display: grid;
+    place-items: center;
+    width: 4rem;
+    height: 4rem;
+    margin-left: -2rem;
+    border-radius: 50%;
+    background-color: rgb(var(--background-color-1));
+    box-shadow: var(--box-shadow-window);
+    transform: translateY(calc(var(--ptr-y, 0px) - 6rem));
+    pointer-events: none;
+  }
+
+  .panel-ptr > svg,
+  .panel-ptr > div {
+    width: 2.6rem;
+    height: 2.6rem;
+  }
+
+  .panel-ptr svg {
+    transform: rotate(-90deg);
+  }
+
+  .panel-ptr svg circle {
+    fill: none;
+    stroke-width: 3;
+  }
+
+  .panel-ptr .ptr-track {
+    stroke: rgba(var(--text-color-main), 0.2);
+  }
+
+  .panel-ptr .ptr-arc {
+    stroke: rgb(var(--text-color-main));
+    stroke-linecap: round;
+  }
+
+  .panel-ptr.armed .ptr-arc {
+    stroke: rgb(var(--background-color-success));
+  }
+
+  /* « Annuler » dans la notification. */
+  .panel-undo-toast {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .panel-undo-button {
+    min-height: 44px;
+    padding: 0 var(--space-2);
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+}
+
+@media (max-width: 767.98px) {
+  /* Bottom sheet glissée vers le bas : suit le doigt (--sheet-drag), la fermeture part de là. */
+  :root #pop-up-background.dragging {
+    transform: translateY(var(--sheet-drag, 0px));
+    animation: none;
+    transition: none;
+  }
+
+  :root #pop-up-background.dragging.closing {
+    animation: panel-sheet-out-from-drag 0.25s ease-in forwards;
+  }
+
+  /* Poignée : indique que la feuille se ferme en la glissant vers le bas. */
+  :root #pop-up.panel-modal #pop-up-background::before {
+    content: '';
+    position: absolute;
+    top: var(--space-1-5);
+    left: 50%;
+    width: 4rem;
+    height: 0.4rem;
+    margin-left: -2rem;
+    border-radius: var(--radius-pill);
+    background-color: rgba(var(--text-color-main), 0.3);
+  }
+}
+
+@keyframes panel-sheet-out-from-drag {
+  from {
+    transform: translateY(var(--sheet-drag, 0px));
+    opacity: 1;
+  }
+  to {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}

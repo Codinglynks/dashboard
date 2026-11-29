@@ -53,6 +53,7 @@ export const SETTING_DEFAULTS = {
   displayTheme: 'auto',
   displayMode: 'quality',
   displayDensity: 'normal',
+  touchGestures: true,
   isSepiaEnabled: false,
   isHighContrastEnabled: false,
   isGrayscaleEnabled: false,

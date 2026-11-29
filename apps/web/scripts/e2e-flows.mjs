@@ -10,7 +10,8 @@
  * mail → tâche, tâches dans le cahier de texte (création, effectuée, modification, suppression, tâche liée),
  * devoir → planification → agenda, administration, déconnexion ; assistant de première connexion (parcours complet,
  * tout passé, reprise après rechargement, relance depuis les Paramètres, mini-tour, compte existant, réinitialisation
- * par un administrateur) ; signale toute requête externe.
+ * par un administrateur) ; émulation mobile tactile 390×844 DPR 3 (barre du bas, feuille « Plus », tirer pour
+ * rafraîchir, glisser pour marquer fait puis annuler, réglage des gestes) ; signale toute requête externe.
  */
 /* global document -- le code passé à `page.evaluate` / `waitForFunction` s'exécute dans le navigateur */
 import { createRequire } from 'node:module';
@@ -483,6 +484,133 @@ const loginWith = async (page, user) => {
     await page.click('#logout-button');
     await page.waitForURL(/\/login/, { timeout: 8000 });
   });
+
+  // --- Mobile : émulation tactile 390×844, DPR 3 (barre du bas, bottom sheet, gestes) ---
+  {
+    const mctx = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 3,
+      hasTouch: true,
+      isMobile: true,
+      colorScheme: 'dark',
+    });
+    const mp = await mctx.newPage();
+    mp.on('pageerror', (e) => results.push(`PAGEERROR (mobile) ${e.message}`));
+    const cdp = await mctx.newCDPSession(mp);
+    // Glissement d'un doigt (évènements tactiles réels, pas de clic simulé).
+    const drag = async (x0, y0, x1, y1, { steps = 12, release = true } = {}) => {
+      const pt = (x, y) => [{ x, y }];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(x0, y0) });
+      for (let i = 1; i <= steps; i++) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: pt(x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps),
+        });
+        await mp.waitForTimeout(16);
+      }
+      if (release) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const checked = () => mp.locator('.upcoming-assignments input[type=checkbox]:checked').count();
+
+    await step('mobile : connexion, barre du bas à la place du header', async () => {
+      await loginWith(mp, 'demo');
+      await mp.waitForURL(/\/app\/0\/dashboard/, { timeout: 8000 });
+      await mp.locator('.mobile-tabbar').waitFor({ timeout: 8000 });
+      if (await mp.locator('.header-container').isVisible()) throw new Error('header EDP visible');
+      const labels = await mp.locator('.mobile-tab-label').allTextContents();
+      if (labels.join() !== 'Accueil,Cahier,Agenda,Mail,Plus') throw new Error(`onglets : ${labels}`);
+    });
+    await step('mobile : navigation par la barre du bas', async () => {
+      await mp.tap('#tab-homeworks a');
+      await mp.waitForURL(/\/homeworks/);
+      await mp.tap('#tab-agenda a');
+      await mp.waitForURL(/\/agenda/);
+      if (!(await mp.locator('#tab-agenda .selected').count())) throw new Error('onglet actif');
+      await mp.tap('#tab-mail a');
+      await mp.waitForURL(/\/messaging/);
+      await mp.tap('#tab-dashboard a');
+      await mp.waitForURL(/\/dashboard/);
+    });
+    await step('mobile : ni débordement horizontal ni barre de défilement', async () => {
+      for (const page of ['dashboard', 'homeworks', 'agenda', 'settings', 'admin']) {
+        await mp.goto(`${BASE}/app/0/${page}`);
+        await mp.waitForTimeout(1200);
+        const r = await mp.evaluate(() => ({
+          ox: document.documentElement.scrollWidth - innerWidth,
+          bar: getComputedStyle(document.querySelector('main.content')).scrollbarWidth,
+        }));
+        if (r.ox > 0 || r.bar !== 'none') throw new Error(`${page} : ${JSON.stringify(r)}`);
+      }
+    });
+    await step('mobile : feuille « Plus » (ouverture, navigation, fermeture)', async () => {
+      await mp.goto(BASE + '/app/0/dashboard');
+      await mp.tap('#tab-more button');
+      await mp.locator('#pop-up-background').waitFor();
+      await mp.tap('.panel-more-link >> text=Paramètres');
+      await mp.waitForURL(/\/settings/);
+      if (await mp.locator('#pop-up-background').count()) throw new Error('feuille restée ouverte');
+      await mp.tap('#tab-more button');
+      await mp.locator('#pop-up-background').waitFor();
+      await mp.locator('.default-closing-cross').tap();
+      await mp.waitForSelector('#pop-up-background', { state: 'detached', timeout: 3000 });
+    });
+    await step('mobile : fermer une feuille en la glissant vers le bas', async () => {
+      await mp.tap('#tab-more button');
+      const box = await mp.locator('#pop-up-background').boundingBox();
+      await drag(200, box.y + 40, 200, box.y + 100); // trop court : reste ouverte
+      await mp.waitForTimeout(500);
+      if (!(await mp.locator('#pop-up-background').count())) throw new Error('fermée par un geste court');
+      const box2 = await mp.locator('#pop-up-background').boundingBox();
+      await drag(200, box2.y + 40, 200, box2.y + 260);
+      await mp.waitForSelector('#pop-up-background', { state: 'detached', timeout: 3000 });
+    });
+    await step('mobile : tirer pour rafraîchir (Agenda), geste court sans effet', async () => {
+      await mp.goto(BASE + '/app/0/agenda');
+      await mp.waitForTimeout(1800);
+      const calls = [];
+      mp.on('request', (r) => r.url().includes('/api/dashboard/week') && calls.push(r.url()));
+      await drag(200, 150, 200, 190);
+      await mp.waitForTimeout(700);
+      if (calls.length) throw new Error('rafraîchi par un geste court');
+      await drag(200, 150, 200, 420);
+      await mp.waitForTimeout(1200);
+      if (!calls.length) throw new Error("pas d'actualisation");
+    });
+    await step('mobile : glisser une carte pour la marquer faite, puis annuler', async () => {
+      await mp.goto(BASE + '/app/0/dashboard');
+      await mp.waitForTimeout(1500);
+      const row = mp.locator('.upcoming-assignments').first();
+      const box = await row.boundingBox();
+      const before = await checked();
+      await drag(box.x + 30, box.y + box.height / 2, box.x + 90, box.y + box.height / 2);
+      await mp.waitForTimeout(400);
+      if ((await checked()) !== before) throw new Error('validée par un geste trop court');
+      await drag(box.x + 30, box.y + box.height / 2, box.x + 280, box.y + box.height / 2);
+      await mp.waitForTimeout(700);
+      if ((await checked()) !== before + 1) throw new Error('carte non marquée faite');
+      await mp.locator('.panel-undo-button').first().tap();
+      await mp.waitForTimeout(600);
+      if ((await checked()) !== before) throw new Error('annulation sans effet');
+    });
+    await step('mobile : glisser désactivé dans les Paramètres, la case reste', async () => {
+      await mp.goto(BASE + '/app/0/settings');
+      await mp.waitForTimeout(1200);
+      await mp.locator('#touch-gestures label.check-box').tap();
+      await mp.goto(BASE + '/app/0/dashboard');
+      await mp.waitForTimeout(1500);
+      const row = mp.locator('.upcoming-assignments').first();
+      const box = await row.boundingBox();
+      const before = await checked();
+      await drag(box.x + 30, box.y + box.height / 2, box.x + 280, box.y + box.height / 2);
+      await mp.waitForTimeout(600);
+      if ((await checked()) !== before) throw new Error('geste actif malgré le réglage');
+      await row.locator('label.check-box').tap();
+      await mp.waitForTimeout(500);
+      if ((await checked()) !== before + 1) throw new Error('la case ne répond plus');
+    });
+    await mctx.close();
+  }
+
   await ctx.close();
   await browser.close();
   console.log(results.join('\n'));
