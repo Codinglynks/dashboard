@@ -9,7 +9,6 @@ import PanelLogo from "../../graphics/PanelLogo";
 import DashboardIcon from "../../graphics/DashboardIcon";
 import HomeworksIconOfficial from "../../graphics/HomeworksIconOfficial";
 import GradesIcon from "../../graphics/GradesIcon";
-import TimetableIcon from "../../graphics/TimetableIcon";
 import MessagingIcon from "../../graphics/MessagingIcon";
 import BottomSheet from "../../generic/PopUps/BottomSheet";
 
@@ -25,6 +24,7 @@ import "./Header.css";
 
 // Panel : entrées de navigation supplémentaires (Tâches, Agenda, Gmail, Admin) passées par `extraNavigationButtons`,
 // modules École Directe masqués quand il n'est pas rattaché (`edEnabled`), retour/patch notes/mentions d'EDP retirés.
+// L'entrée « Emploi du temps » d'EDP est retirée : l'Agenda du panel affiche le même composant Timetable (couche « Cours »).
 export default function Header({ accountsList, setActiveAccount, activeAccount, isLoggedIn, fetchUserTimeline, timeline, isFullScreen, isTabletLayout, logout, edEnabled = true, extraNavigationButtons = [], accountMenuLinks = [] }) {
     const navigate = useNavigate();
     const location = useLocation();
@@ -149,16 +149,6 @@ export default function Header({ accountsList, setActiveAccount, activeAccount, 
             link: `/app/${activeAccount}/homeworks`,
             icon: <HomeworksIconOfficial />,
             notifications: notifications?.homeworks || 0,
-            isNew: false
-        },
-        {
-            enabled: edEnabled,
-            id: 4,
-            name: "timetable",
-            title: "Emploi du temps",
-            link: `/app/${activeAccount}/timetable`,
-            icon: <TimetableIcon />,
-            notifications: notifications?.timetable || 0,
             isNew: false
         },
         {

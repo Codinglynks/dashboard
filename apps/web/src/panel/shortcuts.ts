@@ -2,7 +2,7 @@
  * Raccourcis clavier affichés dans la page Paramètres d'EDP (Ctrl + Alt + …), gérés ici pour le panel :
  *  - T : alterner thème clair / sombre ;  D : alterner le mode d'affichage ;  F : plein écran ;
  *  - ← / → : page précédente / suivante ;  ↑ / ↓ : élève précédent / suivant ;
- *  - 1 à 7 : accueil, notes, cahier de texte, emploi du temps, messagerie, paramètres, compte ;
+ *  - 1 à 7 : accueil, notes, cahier de texte, agenda, messagerie, paramètres, compte ;
  *  - M : cibler le sélecteur de compte.
  */
 import { useEffect } from 'react';
@@ -11,15 +11,7 @@ import { useEdp } from '../edp/EdpProvider';
 import { actualTheme } from '../edp/EdpProvider';
 
 const DISPLAY_MODES = ['quality', 'balanced', 'performance'];
-const NUMBERED = [
-  'dashboard',
-  'grades',
-  'homeworks',
-  'timetable',
-  'messaging',
-  'settings',
-  'account',
-];
+const NUMBERED = ['dashboard', 'grades', 'homeworks', 'agenda', 'messaging', 'settings', 'account'];
 /** Touches 1 à 7, y compris sur un clavier AZERTY sans Maj (&, é, ", ', (, -, è). */
 const DIGIT_KEYS: Record<string, number> = {
   '1': 0,

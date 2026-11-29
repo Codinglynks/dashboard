@@ -1,7 +1,8 @@
 /**
- * Emploi du temps (`/timetable`) et Agenda (`/agenda`) : emploi du temps d'EDP (cours École Directe) avec, en
- * surcouche, les événements Google Calendar, les créneaux libres et les tâches planifiées
- * (`/api/dashboard/week`). Chaque couche peut être affichée ou masquée (préférence gardée localement).
+ * Agenda (`/agenda`, et `/timetable` qui y redirige) : seule vue de l'emploi du temps. Composant Timetable
+ * d'EDP (couche « Cours » École Directe) avec, en surcouche, les événements Google Calendar, les créneaux
+ * libres et les tâches planifiées (`/api/dashboard/week`). Chaque couche peut être affichée ou masquée
+ * (préférence gardée localement).
  */
 import { useCallback, useMemo, useState } from 'react';
 import type { ComponentType } from 'react';
@@ -21,10 +22,18 @@ const Timetable = VTimetable as ComponentType<any>;
 type Layer = 'courses' | 'event' | 'slot' | 'task';
 type Layers = Record<Layer, boolean>;
 
-const DEFAULT_LAYERS: Record<'timetable' | 'agenda', Layers> = {
-  timetable: { courses: true, event: true, slot: false, task: true },
-  agenda: { courses: true, event: true, slot: true, task: true },
-};
+const LAYERS_KEY = 'panel:layers:agenda';
+/** Préférence de l'ancienne page « Emploi du temps », fusionnée dans l'Agenda. */
+const LEGACY_LAYERS_KEY = 'panel:layers:timetable';
+
+/**
+ * Couches par défaut : cours, agenda Google et tâches planifiées. Les créneaux libres, calculés sur le seul
+ * agenda Google, ne tiennent pas compte des cours : masqués par défaut quand École Directe est rattaché
+ * (ils recouvriraient les cours), affichés sinon.
+ */
+function defaultLayers(edLinked: boolean): Layers {
+  return { courses: true, event: true, slot: !edLinked, task: true };
+}
 
 const LAYER_LABELS: Record<Layer, string> = {
   courses: 'Cours',
@@ -43,31 +52,35 @@ interface OverlayItem {
   task?: Task;
 }
 
-function readLayers(view: 'timetable' | 'agenda'): Layers {
+/** Couches choisies explicitement (les autres suivent les valeurs par défaut). */
+function readLayers(): Partial<Layers> {
   try {
-    const raw = localStorage.getItem(`panel:layers:${view}`);
-    return raw
-      ? { ...DEFAULT_LAYERS[view], ...(JSON.parse(raw) as Partial<Layers>) }
-      : DEFAULT_LAYERS[view];
+    localStorage.removeItem(LEGACY_LAYERS_KEY);
+    const raw = localStorage.getItem(LAYERS_KEY);
+    return raw ? (JSON.parse(raw) as Partial<Layers>) : {};
   } catch {
-    return DEFAULT_LAYERS[view];
+    return {};
   }
 }
 
-function writeLayers(view: 'timetable' | 'agenda', layers: Layers): void {
+function writeLayers(layers: Partial<Layers>): void {
   try {
-    localStorage.setItem(`panel:layers:${view}`, JSON.stringify(layers));
+    localStorage.setItem(LAYERS_KEY, JSON.stringify(layers));
   } catch {
     /* stockage indisponible */
   }
 }
 
-export function TimetablePage({ view }: { view: 'timetable' | 'agenda' }) {
+export function TimetablePage() {
   const edp = useEdp();
   const { ed, google } = useIntegrations();
   const edLinked = Boolean(ed?.linked);
   const googleCalendar = Boolean(google?.enabled && google.features.calendar);
-  const [layers, setLayers] = useState<Layers>(() => readLayers(view));
+  const [chosenLayers, setChosenLayers] = useState<Partial<Layers>>(readLayers);
+  const layers = useMemo<Layers>(
+    () => ({ ...defaultLayers(edLinked), ...chosenLayers }),
+    [edLinked, chosenLayers],
+  );
   const [week, setWeek] = useState<WeekView | null>(null);
   const [weekError, setWeekError] = useState<string | null>(null);
   const [weekStart, setWeekStart] = useState<string | null>(null);
@@ -93,9 +106,9 @@ export function TimetablePage({ view }: { view: 'timetable' | 'agenda' }) {
   );
 
   const toggle = (layer: Layer) => {
-    const next = { ...layers, [layer]: !layers[layer] };
-    setLayers(next);
-    writeLayers(view, next);
+    const next = { ...chosenLayers, [layer]: !layers[layer] };
+    setChosenLayers(next);
+    writeLayers(next);
   };
 
   const overlayItems = useMemo<OverlayItem[]>(() => {
@@ -147,8 +160,8 @@ export function TimetablePage({ view }: { view: 'timetable' | 'agenda' }) {
 
   const available: Layer[] = [
     ...(edLinked ? (['courses'] as const) : []),
-    ...(googleCalendar ? (['event'] as const) : []),
-    'slot',
+    // Événements et créneaux libres viennent de Google Agenda.
+    ...(googleCalendar ? (['event', 'slot'] as const) : []),
     'task',
   ];
 
@@ -190,7 +203,7 @@ export function TimetablePage({ view }: { view: 'timetable' | 'agenda' }) {
         layerControls={layerControls}
         onPeriodChange={onPeriodChange}
         onOverlaySelect={setSelected}
-        title={view === 'agenda' ? 'Agenda' : 'Emploi du temps'}
+        title="Agenda"
       />
       {weekError && (
         <p className="panel-floating-error" role="alert">

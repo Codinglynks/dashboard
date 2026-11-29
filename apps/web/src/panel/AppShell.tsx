@@ -128,7 +128,7 @@ function ShellContent() {
   const shortcutPages = useMemo(
     () => [
       'dashboard',
-      ...(edEnabled ? ['grades', 'homeworks', 'timetable', 'messaging'] : []),
+      ...(edEnabled ? ['grades', 'homeworks', 'messaging'] : []),
       ...extraNavigationButtons.map((b) => b.name),
     ],
     [edEnabled, extraNavigationButtons],

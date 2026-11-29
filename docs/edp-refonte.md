@@ -20,23 +20,23 @@ Plus » sont remplacés. Le design (mise en page, header, animations, thèmes, p
 
 Appels École Directe recensés dans `src/App.jsx` :
 
-| Fonction EDP                                                                                     | Appel École Directe                                                            |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| `setupGtkToken`, `fetchLogin`                                                                    | `login.awp?gtk=1`, `login.awp`                                                 |
-| `fetchA2F`                                                                                       | `connexion/doubleauth.awp?verbe=get                                            | post`                                                        |
-| `fetchUserTimeline`                                                                              | `eleves/{id}/timeline.awp`                                                     |
-| `fetchTimetable`                                                                                 | `E/{id}/emploidutemps.awp` + `Eleves/{id}/cahierdetexte.awp` (enrichissement)  |
-| `fetchTimetableCoursework`                                                                       | `Eleves/{id}/cahierdetexte/{date}.awp`                                         |
-| `fetchUserGrades`                                                                                | `eleves/{id}/notes.awp`                                                        |
-| `fetchHomeworks(Sequentially)`                                                                   | `Eleves/{id}/cahierdetexte.awp` et `…/cahierdetexte/{date}.awp`                |
-| `fetchHomeworksDone`                                                                             | `Eleves/{id}/cahierdetexte.awp?verbe=put`                                      |
-| `fetchMessages`                                                                                  | `{eleves/{id}                                                                  | familles/{id}}/messages.awp?typeRecuperation=…&idClasseur=…` |
-| `fetchMessageContent`                                                                            | `…/messages/{id}.awp?mode=destinataire                                         | expediteur`                                                  |
-| `fetchMessageMarkAsUnread`, `archiveMessage`, `unarchiveMessage`, `moveMessage`, `deleteMessage` | `…/messages.awp?verbe=put` (actions)                                           |
-| `createFolder`, `renameFolder`, `deleteFolder` (+ `createFolderStorage`)                         | `messagerie/classeurs.awp?verbe=post`, `messagerie/classeur/{id}.awp?verbe=put | delete`                                                      |
-| `fetchSchoolLife`                                                                                | `eleves/{id}/viescolaire.awp`                                                  |
-| `fetchAdministrativeDocuments`                                                                   | `{eleves                                                                       | famille}Documents.awp?archive=…`                             |
-| `fetchFile`                                                                                      | `telechargement.awp?fichierId=…&leTypeDeFichier=…`                             |
+| Fonction EDP                                                                                     | Appel École Directe                                                                     |
+| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `setupGtkToken`, `fetchLogin`                                                                    | `login.awp?gtk=1`, `login.awp`                                                          |
+| `fetchA2F`                                                                                       | `connexion/doubleauth.awp?verbe=get\|post`                                              |
+| `fetchUserTimeline`                                                                              | `eleves/{id}/timeline.awp`                                                              |
+| `fetchTimetable`                                                                                 | `E/{id}/emploidutemps.awp` + `Eleves/{id}/cahierdetexte.awp` (enrichissement)           |
+| `fetchTimetableCoursework`                                                                       | `Eleves/{id}/cahierdetexte/{date}.awp`                                                  |
+| `fetchUserGrades`                                                                                | `eleves/{id}/notes.awp`                                                                 |
+| `fetchHomeworks(Sequentially)`                                                                   | `Eleves/{id}/cahierdetexte.awp` et `…/cahierdetexte/{date}.awp`                         |
+| `fetchHomeworksDone`                                                                             | `Eleves/{id}/cahierdetexte.awp?verbe=put`                                               |
+| `fetchMessages`                                                                                  | `{eleves/{id}\|familles/{id}}/messages.awp?typeRecuperation=…&idClasseur=…`             |
+| `fetchMessageContent`                                                                            | `…/messages/{id}.awp?mode=destinataire\|expediteur`                                     |
+| `fetchMessageMarkAsUnread`, `archiveMessage`, `unarchiveMessage`, `moveMessage`, `deleteMessage` | `…/messages.awp?verbe=put` (actions)                                                    |
+| `createFolder`, `renameFolder`, `deleteFolder` (+ `createFolderStorage`)                         | `messagerie/classeurs.awp?verbe=post`, `messagerie/classeur/{id}.awp?verbe=put\|delete` |
+| `fetchSchoolLife`                                                                                | `eleves/{id}/viescolaire.awp`                                                           |
+| `fetchAdministrativeDocuments`                                                                   | `{eleves\|famille}Documents.awp?archive=…`                                              |
+| `fetchFile`                                                                                      | `telechargement.awp?fichierId=…&leTypeDeFichier=…`                                      |
 
 Autres sorties réseau d'EDP : webhooks Discord (feedback, statistiques), serveur `server/` (mails, cache),
 `unblock.ecole-directe.plus`, `cdn.jsdelivr.net` (confettis), Google Fonts, images `i.ibb.co`/`freepik`.
@@ -102,19 +102,24 @@ Les endpoints existants (`link`, `status`, `student`, `sync`, `grades`, `timetab
 
 ## 3. Pages
 
-| Page EDP                          | Route Panel                                     | Contenu                                                                                                                      |
-| --------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Login, A2FLogin, LoginBottomSheet | `/login`                                        | Formulaire EDP ; 3 méthodes : identifiant Panel (+ TOTP), École Directe (+ QCM via `A2FLogin`), Google (masqué si désactivé) |
-| — (style EDP)                     | `/invite/:token`, `/setup`                      | Même mise en page que le login                                                                                               |
-| Header, AccountSelector           | toutes les pages `/app/:userId/*`               | Navigation EDP + Tâches, Agenda, Gmail, Admin (admin) ; sélecteur d'élève (`PUT /api/ecoledirecte/student`)                  |
-| Dashboard, LastGrades             | `/app/:userId/dashboard`                        | Dashboard EDP + agenda du jour, créneaux libres, tâches prioritaires, mails non lus (`/api/dashboard/today`)                 |
-| Grades                            | `/app/:userId/grades`                           | Grades d'EDP (simulation, graphiques, points forts, streak), vraies périodes (`/notes`)                                      |
-| Homeworks                         | `/app/:userId/homeworks`, `/app/:userId/tasks`  | Cahier de texte EDP + tâches du panel fusionnées (sans doublon) + planification → Google Calendar                            |
-| Timetable                         | `/app/:userId/timetable`, `/app/:userId/agenda` | EDT EDP + couches Google Calendar et créneaux libres (`/api/dashboard/week`), chaque couche masquable                        |
-| Messaging                         | `/app/:userId/messaging`, `/app/:userId/gmail`  | Messagerie EDP + dossier « Gmail » (liste, lecture, mail → tâche, envoi si `gmail.send`)                                     |
-| Settings                          | `/app/:userId/settings`                         | Réglages EDP + temps libre, connexions Google/École Directe/Gmail, sécurité                                                  |
-| Account                           | `/app/:userId/account`                          | Compte EDP (vie scolaire, documents) + méthodes de connexion + mention de licence                                            |
-| —                                 | `/app/:userId/admin`                            | Admin refaite avec Window, Tabs, Button, PopUp, Tooltip d'EDP                                                                |
+| Page EDP                          | Route Panel                                    | Contenu                                                                                                                        |
+| --------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Login, A2FLogin, LoginBottomSheet | `/login`                                       | Formulaire EDP ; 3 méthodes : identifiant Panel (+ TOTP), École Directe (+ QCM via `A2FLogin`), Google (masqué si désactivé)   |
+| — (style EDP)                     | `/invite/:token`, `/setup`                     | Même mise en page que le login                                                                                                 |
+| Header, AccountSelector           | toutes les pages `/app/:userId/*`              | Navigation EDP (sans « Emploi du temps ») + Tâches, Agenda, Gmail, Admin ; sélecteur d'élève (`PUT /api/ecoledirecte/student`) |
+| Dashboard, LastGrades             | `/app/:userId/dashboard`                       | Dashboard EDP + agenda du jour, créneaux libres, tâches prioritaires, mails non lus (`/api/dashboard/today`)                   |
+| Grades                            | `/app/:userId/grades`                          | Grades d'EDP (simulation, graphiques, points forts, streak), vraies périodes (`/notes`)                                        |
+| Homeworks                         | `/app/:userId/homeworks`, `/app/:userId/tasks` | Cahier de texte EDP + tâches du panel fusionnées (sans doublon) + planification → Google Calendar                              |
+| Timetable                         | `/app/:userId/agenda`                          | Agenda : EDT EDP (couche Cours) + Google Calendar, créneaux libres, tâches (`/api/dashboard/week`), couches masquables         |
+| Messaging                         | `/app/:userId/messaging`, `/app/:userId/gmail` | Messagerie EDP + dossier « Gmail » (liste, lecture, mail → tâche, envoi si `gmail.send`)                                       |
+| Settings                          | `/app/:userId/settings`                        | Réglages EDP + temps libre, connexions Google/École Directe/Gmail, sécurité                                                    |
+| Account                           | `/app/:userId/account`                         | Compte EDP (vie scolaire, documents) + méthodes de connexion + mention de licence                                              |
+| —                                 | `/app/:userId/admin`                           | Admin refaite avec Window, Tabs, Button, PopUp, Tooltip d'EDP                                                                  |
+
+L'entrée « Emploi du temps » d'EDP faisait doublon avec l'Agenda (même composant Timetable) : elle est retirée du
+header, `/app/:userId/timetable` redirige vers `/app/:userId/agenda` et Ctrl + Alt + 4 ouvre l'Agenda. Couches par
+défaut : cours, agenda Google et tâches planifiées ; les créneaux libres (calculés sur le seul agenda Google) sont
+masqués par défaut quand École Directe est rattaché.
 
 ### Fusion devoirs / tâches
 
@@ -128,8 +133,8 @@ Les endpoints existants (`link`, `status`, `student`, `sync`, `grades`, `timetab
 ### Fonctionnalités désactivées
 
 `GET /api/auth/config`, `/api/ecoledirecte/status` et `/api/google/status` pilotent l'affichage : sans École
-Directe rattaché, les pages Notes / Cahier de texte / EDT / Messagerie ÉD affichent un message clair avec un lien
-vers les réglages (les onglets panel restent disponibles) ; sans Google, l'onglet Gmail, la couche Calendar et
+Directe rattaché, les pages Notes / Cahier de texte / Messagerie ÉD affichent un message clair avec un lien
+vers les réglages (les onglets panel restent disponibles, l'Agenda sans la couche Cours) ; sans Google, l'onglet Gmail, la couche Calendar et
 le bouton Google sont masqués ; sans relais (`ED_RELAY_KEY`/`ED_API_BASE` vides), l'erreur du backend est affichée
 telle quelle.
 

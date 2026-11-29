@@ -30,8 +30,9 @@ export function App() {
         <Route path="grades" element={<GradesPage />} />
         <Route path="homeworks" element={<HomeworksPage view="homeworks" />} />
         <Route path="tasks" element={<HomeworksPage view="tasks" />} />
-        <Route path="timetable" element={<TimetablePage view="timetable" />} />
-        <Route path="agenda" element={<TimetablePage view="agenda" />} />
+        {/* L'emploi du temps d'EDP est affiché par l'Agenda (couche « Cours ») */}
+        <Route path="timetable" element={<Navigate to="../agenda" replace />} />
+        <Route path="agenda" element={<TimetablePage />} />
         <Route path="messaging" element={<MessagingPage source="ecoledirecte" />} />
         <Route path="gmail" element={<MessagingPage source="gmail" />} />
         <Route path="settings" element={<SettingsPage />} />
