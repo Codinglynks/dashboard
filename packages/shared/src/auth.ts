@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { HomePage, OnboardingState } from './onboarding';
 
 export const roleSchema = z.enum(['admin', 'user']);
 export type Role = z.infer<typeof roleSchema>;
@@ -80,7 +81,14 @@ export interface SessionUser {
   id: string;
   displayName: string;
   role: Role;
+  /** État de l'assistant de première connexion : lu au chargement de la session. */
+  onboarding: OnboardingState;
+  /** Page d'accueil choisie (l'application l'applique si elle est disponible). */
+  homePage: HomePage;
 }
+
+/** Identité d'un compte sans les préférences de session (page Compte). */
+export type AccountUser = Pick<SessionUser, 'id' | 'displayName' | 'role'>;
 
 export interface SessionInfo {
   authenticated: boolean;
@@ -98,7 +106,7 @@ export interface IdentityInfo {
 }
 
 export interface AccountInfo {
-  user: SessionUser;
+  user: AccountUser;
   identities: IdentityInfo[];
   totpEnabled: boolean;
   hasPassword: boolean;

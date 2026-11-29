@@ -46,3 +46,35 @@ describe('0004_drop_imported_homework', () => {
     expect(rows.results.map((r) => r.id)).toEqual(['mail', 'perso']);
   });
 });
+
+describe('0005_onboarding', () => {
+  it('les comptes existants avant la migration valent « idle » : l’assistant ne s’ouvre pas', async () => {
+    // Ligne écrite comme avant la migration : sans aucune des nouvelles colonnes.
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      "INSERT INTO users (id, display_name, role, active, created_at, updated_at) VALUES ('old', 'Ancien', 'user', 1, ?, ?)",
+    )
+      .bind(now, now)
+      .run();
+    const row = await env.DB.prepare(
+      "SELECT onboarding_status, onboarding_step, onboarding_skipped, home_page FROM users WHERE id = 'old'",
+    ).first();
+    expect(row).toEqual({
+      onboarding_status: 'idle',
+      onboarding_step: null,
+      onboarding_skipped: '[]',
+      home_page: 'dashboard',
+    });
+  });
+
+  it('refuse un statut inconnu', async () => {
+    const now = new Date().toISOString();
+    await expect(
+      env.DB.prepare(
+        "INSERT INTO users (id, display_name, role, active, created_at, updated_at, onboarding_status) VALUES ('x', 'X', 'user', 1, ?, ?, 'bizarre')",
+      )
+        .bind(now, now)
+        .run(),
+    ).rejects.toThrow(/CHECK/i);
+  });
+});

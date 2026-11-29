@@ -1,5 +1,11 @@
 import type { Context } from 'hono';
 import type { Role } from '@panel/shared';
+import {
+  ONBOARDING_SELECT,
+  rowToHomePage,
+  rowToOnboarding,
+  type OnboardingColumns,
+} from '../db/onboarding';
 import type { AppEnv, AuthContext } from '../types';
 import { clearCookie, readCookie, writeCookie } from './cookies';
 import { randomToken, sha256Hex } from './crypto';
@@ -7,7 +13,7 @@ import { getIp, nowSec } from './http';
 
 export const SESSION_TTL_SEC = 14 * 24 * 3600;
 
-interface SessionJoinRow {
+interface SessionJoinRow extends OnboardingColumns {
   id: string;
   user_id: string;
   csrf_token: string;
@@ -57,7 +63,7 @@ export async function resolveSession(c: Context<AppEnv>): Promise<AuthContext | 
   const now = nowSec();
   const row = await c.env.DB.prepare(
     `SELECT s.id, s.user_id, s.csrf_token, s.expires_at_ts, s.last_seen_ts,
-            u.display_name, u.role, u.active
+            u.display_name, u.role, u.active, ${ONBOARDING_SELECT}
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.id = ?`,
   )
@@ -77,6 +83,8 @@ export async function resolveSession(c: Context<AppEnv>): Promise<AuthContext | 
     userId: row.user_id,
     displayName: row.display_name,
     role: row.role,
+    onboarding: rowToOnboarding(row),
+    homePage: rowToHomePage(row),
     sessionId: row.id,
     csrfToken: row.csrf_token,
   };
