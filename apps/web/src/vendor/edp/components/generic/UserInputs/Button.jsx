@@ -1,7 +1,3 @@
-/*
- * Source : Ecole Directe Plus, src/components/generic/UserInputs/Button.jsx (github.com/Magic-Fish-Labs/Ecole-Directe-Plus).
- * Auteur : Magic-Fish, 2024. Licence MIT : voir LICENSE.md dans ce dossier.
- */
 import "./Button.css";
 
 export default function Button({ buttonType="button", children, value, onClick, disabled=false, state="", className="", id="", ...props }) {

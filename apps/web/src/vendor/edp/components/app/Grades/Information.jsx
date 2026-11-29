@@ -1,7 +1,3 @@
-/*
- * Source : Ecole Directe Plus, src/components/app/Grades/Information.jsx (github.com/Magic-Fish-Labs/Ecole-Directe-Plus).
- * Auteur : Magic-Fish, 2024. Licence MIT : voir LICENSE.md dans ce dossier.
- */
 
 import { useState, useContext } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -27,7 +23,7 @@ import {
 
 
 // graphics
-import CanardmanSearching from "../../graphics/CanardmanSearching";
+import EmptyStateIllustration from "../../graphics/EmptyStateIllustration";
 import DownloadIcon from "../../graphics/DownloadIcon";
 import LoadingAnimation from "../../graphics/LoadingAnimation";
 
@@ -158,7 +154,7 @@ export default function Information({ sortedGrades, activeAccount, selectedPerio
                         </div>
                     </div>
                 </div> : ["none", undefined].includes(selectedElement) ? <div className="no-selected-grades">
-                    <CanardmanSearching />
+                    <EmptyStateIllustration />
                     <p>Sélectionnez une note pour en voir les détails ici</p>
                 </div> : selectedElement.elementType === "grade" ? <div className="element-information">
                     <div className="grade-zone">

@@ -1,7 +1,3 @@
-/*
- * Source : Ecole Directe Plus, src/utils/gradesTools.js (github.com/Magic-Fish-Labs/Ecole-Directe-Plus).
- * Auteur : Magic-Fish, 2024. Licence MIT : voir LICENSE.md dans ce dossier.
- */
 export function getGradeValue(gradeValue) {
     if (gradeValue.includes("Abs")) {
         return "Abs";

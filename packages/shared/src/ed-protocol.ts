@@ -72,6 +72,26 @@ export const edPaths = {
   grades: (studentId: number) => `/eleves/${studentId}/notes.awp?verbe=get&v=${ED_API_VERSION}`,
   timetable: (studentId: number) =>
     `/E/${studentId}/emploidutemps.awp?verbe=get&v=${ED_API_VERSION}`,
+  homeworkPut: (studentId: number) =>
+    `/Eleves/${studentId}/cahierdetexte.awp?verbe=put&v=${ED_API_VERSION}`,
+  timeline: (studentId: number) =>
+    `/eleves/${studentId}/timeline.awp?verbe=get&v=${ED_API_VERSION}`,
+  schoolLife: (studentId: number) =>
+    `/eleves/${studentId}/viescolaire.awp?verbe=get&v=${ED_API_VERSION}`,
+  /** `owner` : `eleves/{id}` (compte élève) ou `familles/{id}` (compte parent). */
+  messages: (owner: string, type: string, classeur: number) =>
+    `/${owner}/messages.awp?force=false&typeRecuperation=${encodeURIComponent(type)}&idClasseur=${classeur}&orderBy=date&order=desc&query=&onlyRead=&getAll=1&verbe=get&v=${ED_API_VERSION}`,
+  message: (owner: string, id: number, mode: string) =>
+    `/${owner}/messages/${id}.awp?verbe=get&mode=${encodeURIComponent(mode)}&v=${ED_API_VERSION}`,
+  messagesPut: (owner: string) => `/${owner}/messages.awp?verbe=put&v=${ED_API_VERSION}`,
+  folderCreate: () => `/messagerie/classeurs.awp?verbe=post&v=${ED_API_VERSION}`,
+  folderRename: (id: number) => `/messagerie/classeur/${id}.awp?verbe=put&v=${ED_API_VERSION}`,
+  folderDelete: (id: number) => `/messagerie/classeur/${id}.awp?verbe=delete&v=${ED_API_VERSION}`,
+  /** `kind` : `eleves` (compte élève) ou `famille` (compte parent). */
+  documents: (kind: string, year: string) =>
+    `/${kind}Documents.awp?archive=${encodeURIComponent(year)}&verbe=get&v=${ED_API_VERSION}`,
+  download: (fileId: string, type: string, idDevoir?: number) =>
+    `/telechargement.awp?verbe=get&fichierId=${encodeURIComponent(fileId)}&leTypeDeFichier=${encodeURIComponent(type)}${idDevoir ? `&idDevoir=${idDevoir}` : ''}&v=${ED_API_VERSION}`,
 };
 
 /** Cours brut de l'emploi du temps (champs tels que renvoyés par l'API ; certains peuvent être absents). */

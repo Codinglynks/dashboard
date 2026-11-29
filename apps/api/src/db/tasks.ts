@@ -31,6 +31,7 @@ export function toTask(r: TaskRow): Task {
     dueAt: r.due_at,
     status: r.status,
     source: r.source,
+    sourceRef: r.source_ref,
     sourceUrl: r.source_url,
     scheduledStart: r.scheduled_start,
     scheduledEnd: r.scheduled_end,

@@ -1,0 +1,1706 @@
+#!/usr/bin/env node
+/**
+ * API factice pour développer et vérifier le frontend sans Cloudflare, Google ni École Directe.
+ *
+ *   node apps/web/scripts/mock-api.mjs            # écoute sur http://localhost:8787
+ *   MOCK_PORT=9000 MOCK_LOGGED_IN=0 node …        # port, session initiale (1 = connecté en admin)
+ *   MOCK_GOOGLE=0 MOCK_ED=0 MOCK_ED_SERVER=0      # désactive Google, École Directe, le relais ÉD
+ *
+ * Vite (`pnpm --filter @panel/web dev`) relaie /api vers ce serveur (même origine pour le navigateur).
+ * Toutes les données sont inventées. Identifiants de démonstration :
+ *   - compte Panel : `demo` / n'importe quel mot de passe ; `totp` / … demande le code 123456 ;
+ *   - École Directe : `eleve` / … ; `qcm` / … pose le QCM (bonne réponse : « Mars »).
+ */
+import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
+
+const PORT = Number(process.env.MOCK_PORT ?? 8787);
+const flag = (name, def = '1') => (process.env[name] ?? def) !== '0';
+const GOOGLE = flag('MOCK_GOOGLE');
+const ED = flag('MOCK_ED');
+const ED_SERVER = flag('MOCK_ED_SERVER');
+const TZ = 'Europe/Paris';
+
+// --- Dates ---------------------------------------------------------------------------------------
+
+const DAY = 86400_000;
+const pad = (n) => String(n).padStart(2, '0');
+const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = new Date();
+today.setHours(0, 0, 0, 0);
+const addDays = (d, n) => new Date(d.getTime() + n * DAY);
+const at = (d, h, m = 0) => {
+  const x = new Date(d);
+  x.setHours(h, m, 0, 0);
+  return x;
+};
+const edDateTime = (d) => `${isoDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+/** Prochain jour ouvré (lundi-vendredi) à partir de `d` + n jours. */
+function schoolDay(n) {
+  let d = addDays(today, n);
+  while (d.getDay() === 0 || d.getDay() === 6) d = addDays(d, 1);
+  return d;
+}
+const b64 = (s) => Buffer.from(s, 'utf8').toString('base64');
+
+// --- État ----------------------------------------------------------------------------------------
+
+const users = [
+  {
+    id: 'u-admin',
+    displayName: 'Alex Martin',
+    role: 'admin',
+    active: true,
+    createdAt: '2026-09-01T08:00:00Z',
+  },
+  {
+    id: 'u-sam',
+    displayName: 'Sam Bernard',
+    role: 'user',
+    active: true,
+    createdAt: '2026-09-12T18:30:00Z',
+  },
+  {
+    id: 'u-old',
+    displayName: 'Ancien compte',
+    role: 'user',
+    active: false,
+    createdAt: '2026-09-20T10:00:00Z',
+  },
+];
+const identities = {
+  'u-admin': [
+    { id: 'i-pw', provider: 'password', label: 'demo', createdAt: '2026-09-01T08:00:00Z' },
+    ...(GOOGLE
+      ? [
+          {
+            id: 'i-g',
+            provider: 'google',
+            label: 'alex.martin@example.com',
+            createdAt: '2026-09-02T08:00:00Z',
+          },
+        ]
+      : []),
+    ...(ED
+      ? [
+          {
+            id: 'i-ed',
+            provider: 'ecoledirecte',
+            label: 'Alex Martin',
+            createdAt: '2026-09-03T08:00:00Z',
+          },
+        ]
+      : []),
+  ],
+  'u-sam': [{ id: 'i-sam', provider: 'password', label: 'sam', createdAt: '2026-09-12T18:30:00Z' }],
+  'u-old': [],
+};
+const sessions = new Map();
+if (flag('MOCK_LOGGED_IN')) sessions.set('mock-session', 'u-admin');
+const challenges = new Map();
+let totpEnabled = false;
+
+const students = [
+  { id: 1201, name: 'Camille Martin', className: '1ère G3' },
+  { id: 1202, name: 'Léo Martin', className: '4ème B' },
+];
+const edState = { linked: ED, selectedStudentId: 1201, needsReauth: false };
+
+let settings = {
+  timezone: TZ,
+  dayStart: '08:00',
+  dayEnd: '22:00',
+  breaks: [{ start: '12:00', end: '13:30' }],
+  excludedDays: [0],
+  minSlotMinutes: 30,
+};
+
+// --- Données École Directe ---------------------------------------------------------------------
+
+const SUBJECTS = [
+  { code: 'MATHS', name: 'MATHEMATIQUES', prof: 'M. Robert', color: '#7e88e8' },
+  { code: 'FRANC', name: 'FRANCAIS', prof: 'Mme Petit', color: '#e88ca4' },
+  { code: 'AGL1', name: 'ANGLAIS LV1', prof: 'Mme Garnier', color: '#7fd1b9' },
+  { code: 'HI-GE', name: 'HISTOIRE-GEOGRAPHIE', prof: 'M. Lefèvre', color: '#f0b36a' },
+  { code: 'PH-CH', name: 'PHYSIQUE-CHIMIE', prof: 'Mme Moreau', color: '#a68ce8' },
+  { code: 'SVT', name: 'SCIENCES VIE & TERRE', prof: 'M. Fontaine', color: '#8ed36d' },
+  { code: 'EPS', name: 'ED.PHYSIQUE & SPORT.', prof: 'M. Chevalier', color: '#6cc4e8' },
+];
+
+function grades() {
+  const periods = [
+    { code: 'A001', name: '1er Trimestre', start: '2026-09-01', end: '2026-11-30' },
+    { code: 'A002', name: '2ème Trimestre', start: '2026-12-01', end: '2027-03-06' },
+    { code: 'A003', name: '3ème Trimestre', start: '2027-03-07', end: '2027-07-04' },
+  ];
+  const disciplines = SUBJECTS.map((s, i) => ({
+    id: i + 1,
+    codeMatiere: s.code,
+    codeSousMatiere: '',
+    discipline: s.name,
+    groupeMatiere: false,
+    sousMatiere: false,
+    coef: s.code === 'MATHS' ? 3 : s.code === 'EPS' ? 1 : 2,
+    effectif: '31',
+    rang: '',
+    moyenneClasse: '',
+    moyenneMin: '',
+    moyenneMax: '',
+    professeurs: [{ id: 100 + i, nom: s.prof }],
+    appreciations: [],
+  }));
+  const rows = [
+    ['MATHS', 'Contrôle — fonctions affines', '2026-09-18', '15,5', '20', '2', '11,8', '4', '19'],
+    ['MATHS', 'Interrogation — suites', '2026-10-09', '17', '20', '1', '12,4', '6', '20'],
+    ['MATHS', 'DS — second degré', '2026-11-13', '13', '20', '3', '10,9', '3', '18'],
+    ['FRANC', 'Commentaire de texte', '2026-09-25', '12', '20', '2', '11,2', '5', '17'],
+    ['FRANC', 'Lecture cursive', '2026-10-16', '14', '20', '1', '12,9', '8', '18'],
+    ['FRANC', 'Dissertation', '2026-11-20', '11,5', '20', '3', '10,6', '4', '16,5'],
+    ['AGL1', 'Compréhension orale', '2026-09-30', '16', '20', '1', '13,1', '7', '19'],
+    ['AGL1', 'Expression écrite', '2026-11-06', '18', '20', '2', '12,7', '6', '19,5'],
+    ['HI-GE', 'Croquis — la France', '2026-10-02', '14,5', '20', '1', '12', '6', '18'],
+    ['HI-GE', 'Composition', '2026-11-17', '13', '20', '2', '11,4', '5', '17'],
+    ['PH-CH', 'TP — dosage', '2026-10-07', '16,5', '20', '1', '13,6', '8', '19'],
+    ['PH-CH', 'DS — mouvement', '2026-11-24', '9,5', '20', '2', '10,2', '3', '17,5'],
+    ['SVT', 'Exposé — génétique', '2026-10-14', '17,5', '20', '1', '14,2', '10', '19'],
+    ['SVT', 'Contrôle — cellule', '2026-11-26', 'Abs', '20', '2', '11,5', '4', '18'],
+    ['EPS', 'Course d’orientation', '2026-10-21', '15', '20', '1', '14', '9', '18'],
+    ['MATHS', 'Interrogation — dérivation', '2026-12-04', '18', '20', '1', '12,1', '5', '20'],
+    ['FRANC', 'Oral — poésie', '2026-12-08', '15', '20', '1', '13', '8', '18'],
+  ];
+  const notes = rows.map(([code, devoir, date, valeur, noteSur, coef, moy, min, max], i) => {
+    const s = SUBJECTS.find((x) => x.code === code);
+    const period = periods.find((p) => date >= p.start && date <= p.end) ?? periods[0];
+    return {
+      id: 5000 + i,
+      devoir,
+      codePeriode: period.code,
+      codeMatiere: code,
+      codeSousMatiere: '',
+      libelleMatiere: s.name,
+      typeDevoir: devoir.split(' ')[0].toUpperCase(),
+      enLettre: false,
+      commentaire: '',
+      uncSujet: '',
+      uncCorrige: '',
+      coef,
+      noteSur,
+      valeur,
+      nonSignificatif: false,
+      date,
+      dateSaisie: date,
+      valeurisee: false,
+      moyenneClasse: moy,
+      minClasse: min,
+      maxClasse: max,
+      elementsProgramme: [],
+    };
+  });
+  return {
+    periodes: periods.map((p) => ({
+      idPeriode: p.code,
+      codePeriode: p.code,
+      periode: p.name,
+      annuel: false,
+      dateDebut: p.start,
+      dateFin: p.end,
+      examenBlanc: false,
+      cloture: p.end < isoDate(today),
+      ensembleMatieres: {
+        dateCalcul: '',
+        moyenneGenerale: '',
+        moyenneClasse: '',
+        moyenneMin: '',
+        moyenneMax: '',
+        nomPP: 'M. Robert',
+        appreciationPP: '',
+        disciplines,
+      },
+    })),
+    notes,
+    parametrage: {
+      moyenneClasse: true,
+      moyenneMin: true,
+      moyenneMax: true,
+      coefficientNote: true,
+      moyenneCoefMatiere: true,
+      moyenneGenerale: true,
+      moyenneRang: false,
+    },
+  };
+}
+
+const homework = [
+  {
+    day: 1,
+    code: 'MATHS',
+    id: 9101,
+    done: false,
+    test: false,
+    text: '<p>Exercices 34 à 38 page 112 (dérivation).</p>',
+  },
+  {
+    day: 1,
+    code: 'AGL1',
+    id: 9102,
+    done: true,
+    test: false,
+    text: '<p>Apprendre le vocabulaire de l’unité 4.</p>',
+  },
+  {
+    day: 2,
+    code: 'PH-CH',
+    id: 9103,
+    done: false,
+    test: true,
+    text: '<p>Contrôle sur le chapitre « Mouvement et interactions ».</p>',
+  },
+  {
+    day: 3,
+    code: 'FRANC',
+    id: 9104,
+    done: false,
+    test: false,
+    text: '<p>Lire l’acte II de <em>On ne badine pas avec l’amour</em>.</p>',
+  },
+  {
+    day: 4,
+    code: 'HI-GE',
+    id: 9105,
+    done: false,
+    test: true,
+    text: '<p>Évaluation : la Révolution française, repères et notions.</p>',
+  },
+  {
+    day: 6,
+    code: 'SVT',
+    id: 9106,
+    done: false,
+    test: false,
+    text: '<p>Compte rendu du TP sur la mitose (1 page).</p>',
+  },
+];
+const hwDate = (h) => isoDate(schoolDay(h.day));
+const hwSubject = (code) => SUBJECTS.find((s) => s.code === code);
+
+function homeworkList() {
+  const out = {};
+  for (const h of homework) {
+    const s = hwSubject(h.code);
+    (out[hwDate(h)] ??= []).push({
+      matiere: s.name,
+      codeMatiere: s.code,
+      aFaire: true,
+      idDevoir: h.id,
+      donneLe: isoDate(addDays(today, -2)),
+      effectue: h.done,
+      interrogation: h.test,
+      rendreEnLigne: false,
+    });
+  }
+  return out;
+}
+
+function homeworkDay(date) {
+  const items = homework.filter((h) => hwDate(h) === date);
+  const matieres = items.map((h) => {
+    const s = hwSubject(h.code);
+    return {
+      id: h.id,
+      matiere: s.name,
+      codeMatiere: s.code,
+      nomProf: s.prof,
+      interrogation: h.test,
+      aFaire: {
+        idDevoir: h.id,
+        contenu: b64(h.text),
+        rendreEnLigne: false,
+        donneLe: isoDate(addDays(today, -2)),
+        effectue: h.done,
+        documents:
+          h.code === 'MATHS'
+            ? [
+                {
+                  id: 77001,
+                  libelle: 'fiche-derivation.pdf',
+                  date: isoDate(today),
+                  taille: 48211,
+                  type: 'FICHIER_CDT',
+                },
+              ]
+            : [],
+        contenuDeSeance: {
+          contenu: b64('<p>Correction de l’exercice 12, rappel du cours.</p>'),
+          documents: [],
+        },
+      },
+    };
+  });
+  // Contenu de séance seul, sans devoir.
+  if (date === isoDate(schoolDay(0))) {
+    matieres.push({
+      id: 9200,
+      matiere: 'SCIENCES VIE & TERRE',
+      codeMatiere: 'SVT',
+      nomProf: 'M. Fontaine',
+      interrogation: false,
+      contenuDeSeance: {
+        idDevoir: 9200,
+        contenu: b64('<p>Observation de cellules au microscope.</p>'),
+        documents: [],
+      },
+    });
+  }
+  return { date, matieres };
+}
+
+function courses(start, end) {
+  const out = [];
+  const plan = [
+    ['MATHS', 8, 0, 9, 0, 'B12'],
+    ['FRANC', 9, 0, 10, 0, 'A04'],
+    ['AGL1', 10, 15, 11, 15, 'C21'],
+    ['HI-GE', 11, 15, 12, 15, 'A11'],
+    ['PH-CH', 13, 30, 15, 30, 'LABO 2'],
+    ['SVT', 15, 45, 16, 45, 'LABO 1'],
+  ];
+  for (let d = new Date(start); d <= end; d = addDays(d, 1)) {
+    const wd = d.getDay();
+    if (wd === 0 || wd === 6) continue;
+    plan.forEach(([code, h1, m1, h2, m2, room], i) => {
+      if ((wd === 3 && h1 >= 12) || (wd === 5 && i === 5)) return;
+      const s = SUBJECTS.find((x) => x.code === (wd === 2 && i === 5 ? 'EPS' : code));
+      out.push({
+        id: Number(`${d.getDate()}${i}`),
+        text: s.name,
+        matiere: s.name,
+        codeMatiere: s.code,
+        typeCours: 'COURS',
+        start_date: edDateTime(at(d, h1, m1)),
+        end_date: edDateTime(at(d, h2, m2)),
+        color: s.color,
+        dispensable: false,
+        dispense: 0,
+        prof: s.prof,
+        salle: room,
+        classe: '1ère G3',
+        groupe: '',
+        isFlexible: false,
+        isModifie: wd === 4 && i === 1,
+        isAnnule: wd === 1 && i === 3,
+        contenuDeSeance: i === 0,
+        devoirAFaire: false,
+      });
+    });
+  }
+  return out;
+}
+
+const edMessages = [
+  {
+    id: 801,
+    subject: 'Sortie au musée des sciences',
+    from: 'M. Fontaine',
+    role: 'P',
+    days: 1,
+    read: false,
+    folder: 0,
+    body: '<p>Bonjour,</p><p>La sortie au musée aura lieu <strong>jeudi prochain</strong>. Merci de rendre l’autorisation signée.</p><p>Cordialement,<br>M. Fontaine</p>',
+    files: [{ id: 66001, libelle: 'autorisation-sortie.pdf', type: 'PIECE_JOINTE' }],
+  },
+  {
+    id: 802,
+    subject: 'Conseil de classe du 1er trimestre',
+    from: 'Vie scolaire',
+    role: 'A',
+    days: 3,
+    read: true,
+    folder: 0,
+    body: '<p>Le conseil de classe se tiendra le 10 décembre à 17h30.</p>',
+    files: [],
+  },
+  {
+    id: 803,
+    subject: 'Correction du DS de mathématiques',
+    from: 'M. Robert',
+    role: 'P',
+    days: 5,
+    read: true,
+    folder: 7,
+    body: '<p>La correction est disponible dans le cahier de texte.</p><script>alert(1)</script>',
+    files: [],
+  },
+  {
+    id: 804,
+    subject: 'Réunion parents-professeurs',
+    from: 'Direction',
+    role: 'A',
+    days: 9,
+    read: true,
+    folder: -2,
+    body: '<p>Inscriptions ouvertes jusqu’au 5 décembre.</p>',
+    files: [],
+  },
+];
+const edSent = [
+  {
+    id: 850,
+    subject: 'Absence de vendredi',
+    to: 'Vie scolaire',
+    days: 2,
+    body: '<p>Bonjour, Camille sera absente vendredi matin (rendez-vous médical).</p>',
+  },
+];
+const edFolders = [{ id: 7, libelle: 'Mathématiques' }];
+
+function messageSummary(m) {
+  const date = addDays(today, -m.days);
+  return {
+    id: m.id,
+    mtype: 'received',
+    read: m.read,
+    idDossier: 0,
+    idClasseur: m.folder > 0 ? m.folder : 0,
+    transferred: false,
+    answered: false,
+    brouillon: false,
+    canAnswer: true,
+    subject: m.subject,
+    date: `${isoDate(date)} 09:${pad(10 + m.days)}:00`,
+    from: {
+      id: 1,
+      name: m.from,
+      nom: m.from,
+      prenom: '',
+      civilite: '',
+      particule: '',
+      role: m.role,
+    },
+    to: [],
+    files: m.files,
+  };
+}
+
+// --- Données panel -------------------------------------------------------------------------------
+
+const nowIso = () => new Date().toISOString();
+let tasks = [
+  {
+    id: 't1',
+    title: 'Préparer l’exposé d’histoire',
+    description: 'Diaporama de 10 diapositives',
+    estimatedMinutes: 90,
+    priority: 'high',
+    dueAt: at(schoolDay(4), 8).toISOString(),
+    status: 'todo',
+    source: 'manual',
+    sourceUrl: null,
+    scheduledStart: null,
+    scheduledEnd: null,
+    calendarEventId: null,
+    createdAt: nowIso(),
+    updatedAt: nowIso(),
+  },
+  {
+    id: 't2',
+    title: 'Réserver la salle de sport',
+    description: null,
+    estimatedMinutes: 15,
+    priority: 'normal',
+    dueAt: null,
+    status: 'todo',
+    source: 'manual',
+    sourceUrl: null,
+    scheduledStart: null,
+    scheduledEnd: null,
+    calendarEventId: null,
+    createdAt: nowIso(),
+    updatedAt: nowIso(),
+  },
+  {
+    id: 't3',
+    title: 'Répondre à Lucie pour le projet',
+    description: 'Mail du 25/11',
+    estimatedMinutes: 20,
+    priority: 'urgent',
+    dueAt: at(addDays(today, 1), 18).toISOString(),
+    status: 'in_progress',
+    source: 'gmail',
+    sourceUrl: null,
+    scheduledStart: at(addDays(today, 0), 17).toISOString(),
+    scheduledEnd: at(addDays(today, 0), 17, 30).toISOString(),
+    calendarEventId: 'ev-task-t3',
+    createdAt: nowIso(),
+    updatedAt: nowIso(),
+  },
+  {
+    id: 't4',
+    title: 'Rendre le livre au CDI',
+    description: null,
+    estimatedMinutes: 10,
+    priority: 'low',
+    dueAt: null,
+    status: 'done',
+    source: 'manual',
+    sourceUrl: null,
+    scheduledStart: null,
+    scheduledEnd: null,
+    calendarEventId: null,
+    createdAt: nowIso(),
+    updatedAt: nowIso(),
+  },
+  ...homework.map((h) => ({
+    id: `ed-${h.id}`,
+    title: `${hwSubject(h.code).name} — devoir pour le ${hwDate(h).split('-').reverse().slice(0, 2).join('/')}`,
+    description: h.text.replace(/<[^>]+>/g, ''),
+    estimatedMinutes: null,
+    priority: h.day <= 1 ? 'high' : 'normal',
+    dueAt: at(schoolDay(h.day), 23, 59).toISOString(),
+    status: h.done ? 'done' : 'todo',
+    source: 'ecoledirecte',
+    sourceUrl: null,
+    scheduledStart: null,
+    scheduledEnd: null,
+    calendarEventId: null,
+    createdAt: nowIso(),
+    updatedAt: nowIso(),
+    sourceRef: `1201:${h.id}`,
+  })),
+];
+
+function calendarEvents(from, to) {
+  const out = [];
+  for (let d = new Date(from); d < to; d = addDays(d, 1)) {
+    const wd = d.getDay();
+    if (wd === 3)
+      out.push({
+        id: `ev-sport-${isoDate(d)}`,
+        title: 'Entraînement de basket',
+        start: at(d, 14).toISOString(),
+        end: at(d, 16).toISOString(),
+        allDay: false,
+        location: 'Gymnase',
+        htmlLink: null,
+        taskId: null,
+      });
+    if (wd === 2 || wd === 4)
+      out.push({
+        id: `ev-piano-${isoDate(d)}`,
+        title: 'Cours de piano',
+        start: at(d, 18).toISOString(),
+        end: at(d, 19).toISOString(),
+        allDay: false,
+        location: 'Conservatoire',
+        htmlLink: null,
+        taskId: null,
+      });
+    if (wd === 6)
+      out.push({
+        id: `ev-family-${isoDate(d)}`,
+        title: 'Déjeuner en famille',
+        start: at(d, 12).toISOString(),
+        end: at(d, 14, 30).toISOString(),
+        allDay: false,
+        location: null,
+        htmlLink: null,
+        taskId: null,
+      });
+  }
+  for (const t of tasks) {
+    if (
+      t.scheduledStart &&
+      t.calendarEventId &&
+      new Date(t.scheduledStart) >= from &&
+      new Date(t.scheduledStart) < to
+    ) {
+      out.push({
+        id: t.calendarEventId,
+        title: t.title,
+        start: t.scheduledStart,
+        end: t.scheduledEnd,
+        allDay: false,
+        location: null,
+        htmlLink: null,
+        taskId: t.id,
+      });
+    }
+  }
+  return out.sort((a, b) => a.start.localeCompare(b.start));
+}
+
+function freeSlots(from, to) {
+  const out = [];
+  for (let d = new Date(from); d < to; d = addDays(d, 1)) {
+    if (d.getDay() === 0) continue;
+    const school = d.getDay() !== 6;
+    const ranges = school
+      ? [
+          [17, 0, 18, 0],
+          [19, 15, 21, 30],
+        ]
+      : [
+          [9, 0, 12, 0],
+          [15, 0, 19, 0],
+        ];
+    for (const [h1, m1, h2, m2] of ranges)
+      out.push({ start: at(d, h1, m1).toISOString(), end: at(d, h2, m2).toISOString() });
+  }
+  return out;
+}
+
+const mails = [
+  {
+    id: 'm1',
+    threadId: 'th1',
+    fromName: 'Lucie Dupré',
+    fromAddr: 'lucie@example.com',
+    subject: 'Projet de SVT : on se répartit les parties ?',
+    days: 0,
+    unread: true,
+    text: 'Salut ! Je propose que je fasse l’introduction et toi la partie expérience. On en parle demain ?',
+    html: null,
+  },
+  {
+    id: 'm2',
+    threadId: 'th2',
+    fromName: 'Club de basket',
+    fromAddr: 'contact@basket.example',
+    subject: 'Match de samedi : convocation',
+    days: 1,
+    unread: true,
+    text: 'Rendez-vous samedi à 13h au gymnase, maillot bleu.',
+    html: null,
+  },
+  {
+    id: 'm3',
+    threadId: 'th3',
+    fromName: 'Bibliothèque municipale',
+    fromAddr: 'biblio@ville.example',
+    subject: 'Rappel : retour de vos documents',
+    days: 2,
+    unread: false,
+    text: 'Vos documents sont à rendre avant le 3 décembre.',
+    html: null,
+  },
+  {
+    id: 'm4',
+    threadId: 'th4',
+    fromName: 'Conservatoire',
+    fromAddr: 'accueil@conservatoire.example',
+    subject: 'Audition de fin de trimestre',
+    days: 4,
+    unread: false,
+    text: 'L’audition aura lieu le 15 décembre à 18h.',
+    html: null,
+  },
+];
+const mailSummary = (m) => ({
+  id: m.id,
+  threadId: m.threadId,
+  fromName: m.fromName,
+  fromAddr: m.fromAddr,
+  subject: m.subject,
+  date: at(addDays(today, -m.days), 8 + m.days).toISOString(),
+  unread: m.unread,
+});
+
+const logs = [
+  {
+    id: 3,
+    createdAt: nowIso(),
+    level: 'info',
+    category: 'auth',
+    event: 'login_success',
+    userId: 'u-admin',
+    userName: 'Alex Martin',
+    method: 'password',
+    ip: '203.0.113.10',
+    detail: null,
+  },
+  {
+    id: 2,
+    createdAt: new Date(Date.now() - 3600_000).toISOString(),
+    level: 'warn',
+    category: 'sync',
+    event: 'ed_token_expired',
+    userId: 'u-sam',
+    userName: 'Sam Bernard',
+    method: 'ecoledirecte',
+    ip: null,
+    detail: null,
+  },
+  {
+    id: 1,
+    createdAt: new Date(Date.now() - 7200_000).toISOString(),
+    level: 'error',
+    category: 'server',
+    event: 'unhandled_error',
+    userId: null,
+    userName: null,
+    method: null,
+    ip: null,
+    detail: { path: '/api/gmail/sync' },
+  },
+];
+let invitations = [
+  {
+    id: 'inv1',
+    kind: 'invite',
+    role: 'user',
+    note: 'Pour Jordan',
+    targetUserName: null,
+    createdAt: nowIso(),
+    expiresAt: new Date(Date.now() + 2 * DAY).toISOString(),
+  },
+];
+
+// --- Serveur -------------------------------------------------------------------------------------
+
+function send(res, status, body, headers = {}) {
+  res.writeHead(status, { 'Content-Type': 'application/json', ...headers });
+  res.end(body === undefined ? '' : JSON.stringify(body));
+}
+const err = (res, status, code, message) => send(res, status, { error: { code, message } });
+
+function sessionUser(req) {
+  const sid = /(?:^|;\s*)mock_sid=([^;]+)/.exec(req.headers.cookie ?? '')?.[1];
+  const uid =
+    (sid && sessions.get(sid)) ??
+    (sessions.has('mock-session') && !req.headers.cookie?.includes('mock_logout=1')
+      ? sessions.get('mock-session')
+      : undefined);
+  return users.find((u) => u.id === uid);
+}
+function login(res, userId) {
+  const sid = randomUUID();
+  sessions.set(sid, userId);
+  return {
+    'Set-Cookie': [
+      `mock_sid=${sid}; Path=/; HttpOnly; SameSite=Lax`,
+      'mock_logout=; Path=/; Max-Age=0',
+    ],
+  };
+}
+async function readBody(req) {
+  let raw = '';
+  for await (const chunk of req) raw += chunk;
+  try {
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function edStatus() {
+  return {
+    linked: edState.linked,
+    displayName: edState.linked ? 'Alex Martin' : null,
+    students: edState.linked ? students : [],
+    selectedStudentId: edState.linked ? edState.selectedStudentId : null,
+    needsReauth: edState.needsReauth,
+    lastSyncAt: edState.linked ? new Date(Date.now() - 900_000).toISOString() : null,
+    lastStatus: edState.linked ? 'ok' : null,
+    lastError: null,
+  };
+}
+
+const routes = [];
+const route = (method, pattern, handler) => routes.push({ method, pattern, handler });
+
+// Authentification
+route('GET', '/api/auth/config', () => ({ googleEnabled: GOOGLE, edServerEnabled: ED_SERVER }));
+route('GET', '/api/auth/csrf', () => ({ csrfToken: 'mock-csrf' }));
+route('GET', '/api/auth/session', ({ user }) =>
+  user
+    ? {
+        authenticated: true,
+        csrfToken: 'mock-csrf',
+        user: { id: user.id, displayName: user.displayName, role: user.role },
+      }
+    : { authenticated: false, csrfToken: 'mock-csrf' },
+);
+route('GET', '/api/auth/bootstrap', () => ({ needsBootstrap: process.env.MOCK_BOOTSTRAP === '1' }));
+route('POST', '/api/auth/bootstrap', ({ res }) =>
+  send(res, 200, { status: 'ok' }, login(res, 'u-admin')),
+);
+route('POST', '/api/auth/login', ({ body, res }) => {
+  if (!body.username || !body.password) return err(res, 400, 'validation', 'Champs requis');
+  if (body.username === 'faux')
+    return err(res, 401, 'invalid_credentials', 'Identifiants invalides');
+  if (body.username === 'totp' || totpEnabled) {
+    const id = randomUUID();
+    challenges.set(id, 'totp');
+    return { status: 'totp_required', challengeId: id };
+  }
+  return send(res, 200, { status: 'ok' }, login(res, 'u-admin'));
+});
+route('POST', '/api/auth/login/totp', ({ body, res }) => {
+  if (challenges.get(body.challengeId) !== 'totp')
+    return err(res, 401, 'challenge_expired', 'Étape expirée, recommencez la connexion');
+  if (body.code !== '123456') return err(res, 401, 'invalid_code', 'Code invalide');
+  challenges.delete(body.challengeId);
+  return send(res, 200, { status: 'ok' }, login(res, 'u-admin'));
+});
+route('POST', '/api/auth/logout', ({ res }) =>
+  send(
+    res,
+    200,
+    { ok: true },
+    { 'Set-Cookie': ['mock_sid=; Path=/; Max-Age=0', 'mock_logout=1; Path=/'] },
+  ),
+);
+function edLoginStart(body, res, purpose, done) {
+  if (!ED_SERVER) return err(res, 502, 'ecoledirecte_relay', 'Relais École Directe non configuré');
+  if (body.identifiant === 'faux')
+    return err(res, 401, 'invalid_credentials', 'Identifiants École Directe invalides');
+  if (body.identifiant === 'qcm') {
+    const id = randomUUID();
+    challenges.set(id, purpose);
+    return {
+      status: 'ecoledirecte_mfa',
+      challengeId: id,
+      question: 'Quel est le mois de naissance de l’élève ?',
+      propositions: ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin'],
+    };
+  }
+  return done();
+}
+function edLoginMfa(body, res, purpose, done) {
+  if (challenges.get(body.challengeId) !== purpose)
+    return err(res, 401, 'challenge_expired', 'Étape expirée, recommencez la connexion');
+  challenges.delete(body.challengeId);
+  if (body.choice !== 2)
+    return err(res, 401, 'mfa_failed', 'Mauvaise réponse à la question de sécurité');
+  return done();
+}
+route('POST', '/api/auth/ecoledirecte/login', ({ body, res }) =>
+  edLoginStart(body, res, 'login', () => send(res, 200, { status: 'ok' }, login(res, 'u-admin'))),
+);
+route('POST', '/api/auth/ecoledirecte/mfa', ({ body, res }) =>
+  edLoginMfa(body, res, 'login', () => send(res, 200, { status: 'ok' }, login(res, 'u-admin'))),
+);
+route('GET', '/api/auth/google/login', ({ res }) => {
+  res.writeHead(302, { Location: '/app', 'Set-Cookie': login(res, 'u-admin')['Set-Cookie'] });
+  res.end();
+});
+route('GET', /^\/api\/auth\/invitation\/(.+)$/, ({ match, res }) =>
+  match[1] === 'expire'
+    ? err(res, 410, 'invalid', 'Lien invalide')
+    : {
+        kind: match[1].startsWith('reset') ? 'reset' : 'invite',
+        needsUsername: false,
+        expiresAt: new Date(Date.now() + DAY).toISOString(),
+      },
+);
+route('POST', '/api/auth/register', ({ res }) =>
+  send(res, 200, { status: 'ok' }, login(res, 'u-admin')),
+);
+route('POST', '/api/auth/reset-password', () => ({ ok: true }));
+
+// Compte
+const needUser = (handler) => (ctx) =>
+  ctx.user ? handler(ctx) : err(ctx.res, 401, 'unauthorized', 'Authentification requise');
+route(
+  'GET',
+  '/api/account',
+  needUser(({ user }) => ({
+    user: { id: user.id, displayName: user.displayName, role: user.role },
+    identities: identities[user.id] ?? [],
+    totpEnabled,
+    hasPassword: true,
+  })),
+);
+route(
+  'PATCH',
+  '/api/account/profile',
+  needUser(({ user, body }) => {
+    user.displayName = body.displayName ?? user.displayName;
+    return { ok: true };
+  }),
+);
+route(
+  'POST',
+  '/api/account/password',
+  needUser(() => ({ ok: true })),
+);
+route(
+  'POST',
+  '/api/account/totp/setup',
+  needUser(() => ({
+    secret: 'JBSWY3DPEHPK3PXP',
+    otpauthUri: 'otpauth://totp/Panel:demo?secret=JBSWY3DPEHPK3PXP&issuer=Panel',
+  })),
+);
+route(
+  'POST',
+  '/api/account/totp/enable',
+  needUser(({ body, res }) =>
+    body.code === '123456'
+      ? ((totpEnabled = true), { ok: true })
+      : err(res, 400, 'invalid_code', 'Code invalide'),
+  ),
+);
+route(
+  'POST',
+  '/api/account/totp/disable',
+  needUser(() => ((totpEnabled = false), { ok: true })),
+);
+route(
+  'POST',
+  '/api/account/sessions/revoke-others',
+  needUser(() => ({ ok: true, revoked: 2 })),
+);
+route(
+  'DELETE',
+  /^\/api\/account\/identities\/(.+)$/,
+  needUser(({ user, match }) => {
+    identities[user.id] = (identities[user.id] ?? []).filter((i) => i.id !== match[1]);
+    if (match[1] === 'i-ed') edState.linked = false;
+    return { ok: true };
+  }),
+);
+
+// Google
+route(
+  'GET',
+  '/api/google/status',
+  needUser(() => ({
+    enabled: GOOGLE,
+    linked: GOOGLE,
+    email: GOOGLE ? 'alex.martin@example.com' : null,
+    features: { calendar: GOOGLE, gmail: GOOGLE, gmail_send: GOOGLE },
+    needsReauth: false,
+  })),
+);
+route(
+  'POST',
+  '/api/google/connect',
+  needUser(() => ({ url: '/app/0/settings?google=connected' })),
+);
+route(
+  'POST',
+  '/api/google/revoke',
+  needUser(() => ({ ok: true })),
+);
+
+// École Directe : rattachement et données
+route(
+  'GET',
+  '/api/ecoledirecte/status',
+  needUser(() => edStatus()),
+);
+route(
+  'POST',
+  '/api/ecoledirecte/link',
+  needUser(({ body, res }) =>
+    edLoginStart(
+      body,
+      res,
+      'link',
+      () => ((edState.linked = true), (edState.needsReauth = false), { status: 'ok' }),
+    ),
+  ),
+);
+route(
+  'POST',
+  '/api/ecoledirecte/link/mfa',
+  needUser(({ body, res }) =>
+    edLoginMfa(
+      body,
+      res,
+      'link',
+      () => ((edState.linked = true), (edState.needsReauth = false), { status: 'ok' }),
+    ),
+  ),
+);
+route(
+  'PUT',
+  '/api/ecoledirecte/student',
+  needUser(({ body }) => ((edState.selectedStudentId = body.studentId), { ok: true })),
+);
+route(
+  'POST',
+  '/api/ecoledirecte/sync',
+  needUser(() => ({ ok: true, homework: homework.length, grades: 17 })),
+);
+const edGuard = (handler) =>
+  needUser((ctx) => {
+    if (!edState.linked) return err(ctx.res, 404, 'ed_not_linked', 'École Directe non rattaché');
+    if (edState.needsReauth)
+      return err(
+        ctx.res,
+        409,
+        'reauth_required',
+        'Session École Directe expirée : reconnectez-vous',
+      );
+    return handler(ctx);
+  });
+route(
+  'GET',
+  '/api/ecoledirecte/grades',
+  edGuard(() => ({
+    grades: grades().notes.map((n) => ({
+      ref: `1201:${n.id}`,
+      subject: n.libelleMatiere,
+      title: n.devoir,
+      date: n.date,
+      value: n.valeur,
+      outOf: n.noteSur,
+      coef: n.coef,
+      classAvg: n.moyenneClasse,
+    })),
+  })),
+);
+route(
+  'GET',
+  '/api/ecoledirecte/notes',
+  edGuard(() => grades()),
+);
+route(
+  'GET',
+  '/api/ecoledirecte/timeline',
+  edGuard(() => ({
+    timeline: [
+      {
+        date: isoDate(addDays(today, -1)),
+        typeElement: 'Note',
+        titre: 'Nouvelle évaluation',
+        soustitre: 'MATHEMATIQUES',
+        contenu: 'Interrogation — dérivation',
+      },
+      {
+        date: isoDate(today),
+        typeElement: 'Messagerie',
+        titre: 'Nouveau message',
+        soustitre: 'M. Fontaine',
+        contenu: 'Sortie au musée des sciences',
+      },
+    ],
+  })),
+);
+route(
+  'GET',
+  '/api/ecoledirecte/homework',
+  edGuard(() => ({ days: homeworkList() })),
+);
+route(
+  'GET',
+  /^\/api\/ecoledirecte\/homework\/(\d{4}-\d{2}-\d{2})$/,
+  edGuard(({ match }) => homeworkDay(match[1])),
+);
+route(
+  'PUT',
+  '/api/ecoledirecte/homework/done',
+  edGuard(({ body }) => {
+    for (const h of homework) {
+      if (body.done?.includes(h.id)) h.done = true;
+      if (body.notDone?.includes(h.id)) h.done = false;
+    }
+    for (const t of tasks)
+      if (t.sourceRef) {
+        const id = Number(t.sourceRef.split(':')[1]);
+        if (body.done?.includes(id)) t.status = 'done';
+        if (body.notDone?.includes(id) && t.status === 'done') t.status = 'todo';
+      }
+    return { ok: true };
+  }),
+);
+route(
+  'GET',
+  '/api/ecoledirecte/timetable/courses',
+  edGuard(({ query }) => ({
+    courses: courses(
+      new Date(`${query.get('start')}T00:00:00`),
+      new Date(`${query.get('end')}T23:59:59`),
+    ),
+  })),
+);
+route(
+  'GET',
+  '/api/ecoledirecte/messages',
+  edGuard(({ query }) => {
+    const folder = query.get('folder') ?? 'received';
+    const classeur = Number(query.get('classeur') ?? 0);
+    const received = edMessages
+      .filter((m) => (classeur ? m.folder === classeur : m.folder === 0 || m.folder > 0))
+      .map(messageSummary);
+    return {
+      classeurs: edFolders,
+      messages: {
+        received: folder === 'received' ? received : [],
+        sent:
+          folder === 'sent'
+            ? edSent.map((m) => ({
+                ...messageSummary({
+                  ...m,
+                  from: 'Alex Martin',
+                  role: 'F',
+                  read: true,
+                  folder: -1,
+                  files: [],
+                }),
+                to: [{ name: m.to, role: 'A' }],
+              }))
+            : [],
+        archived:
+          folder === 'archived'
+            ? edMessages.filter((m) => m.folder === -2).map(messageSummary)
+            : [],
+        draft: [],
+      },
+    };
+  }),
+);
+route(
+  'GET',
+  /^\/api\/ecoledirecte\/messages\/(\d+)$/,
+  edGuard(({ match, res }) => {
+    const id = Number(match[1]);
+    const m = edMessages.find((x) => x.id === id) ?? edSent.find((x) => x.id === id);
+    if (!m) return err(res, 404, 'not_found', 'Message introuvable');
+    if ('read' in m) m.read = true;
+    return {
+      ...messageSummary({ files: [], read: true, folder: 0, role: 'P', from: 'Alex Martin', ...m }),
+      content: b64(m.body),
+    };
+  }),
+);
+for (const action of ['unread', 'archive', 'unarchive', 'delete', 'move'])
+  route(
+    'POST',
+    `/api/ecoledirecte/messages/${action}`,
+    edGuard(() => ({ ok: true })),
+  );
+route(
+  'POST',
+  '/api/ecoledirecte/folders',
+  edGuard(({ body }) => {
+    const folder = { id: 100 + edFolders.length, libelle: body.name };
+    edFolders.push(folder);
+    return { folder };
+  }),
+);
+route(
+  'PATCH',
+  /^\/api\/ecoledirecte\/folders\/(\d+)$/,
+  edGuard(() => ({ ok: true })),
+);
+route(
+  'DELETE',
+  /^\/api\/ecoledirecte\/folders\/(\d+)$/,
+  edGuard(() => ({ ok: true })),
+);
+route(
+  'GET',
+  '/api/ecoledirecte/schoollife',
+  edGuard(() => ({
+    absencesRetards: [
+      {
+        id: 1,
+        typeElement: 'Retard',
+        date: '2026-10-06',
+        displayDate: 'lundi 6 octobre 2026',
+        libelle: '10 minutes',
+        motif: 'Transport',
+        justifie: true,
+        commentaire: '',
+        par: 'Vie scolaire',
+      },
+      {
+        id: 2,
+        typeElement: 'Absence',
+        date: '2026-11-14',
+        displayDate: 'vendredi 14 novembre 2026',
+        libelle: '1 demi-journée',
+        motif: 'Rendez-vous médical',
+        justifie: true,
+        commentaire: '',
+        par: 'Vie scolaire',
+      },
+    ],
+    sanctionsEncouragements: [
+      {
+        id: 3,
+        typeElement: 'Punition',
+        date: '2026-10-20',
+        displayDate: 'lundi 20 octobre 2026',
+        libelle: 'Travail supplémentaire',
+        motif: 'Travail non fait',
+        justifie: false,
+        commentaire: '',
+        aFaire: 'Exercices 1 à 5',
+        par: 'M. Robert',
+      },
+    ],
+  })),
+);
+route(
+  'GET',
+  '/api/ecoledirecte/documents',
+  edGuard(() => ({
+    administratifs: [
+      {
+        id: 31,
+        libelle: 'Certificat de scolarité 2026-2027',
+        date: '2026-09-10',
+        type: 'ADMINISTRATIF',
+      },
+    ],
+    notes: [
+      { id: 32, libelle: 'Relevé de notes — 1er trimestre', date: '2026-12-01', type: 'NOTES' },
+    ],
+    viescolaire: [],
+    entreprises: [],
+    factures: [
+      { id: 33, libelle: 'Facture restauration — novembre', date: '2026-11-30', type: 'FACTURES' },
+    ],
+  })),
+);
+route(
+  'GET',
+  /^\/api\/ecoledirecte\/files\/([A-Z_]+)\/([A-Za-z0-9._-]+)$/,
+  edGuard(({ res, query }) => {
+    res.writeHead(200, {
+      'Content-Type': 'application/octet-stream',
+      'Content-Disposition': `attachment; filename="${(query.get('name') ?? 'fichier').replace(/[^\w.-]/g, '_')}"`,
+    });
+    res.end('%PDF-1.4\n% fichier de démonstration\n');
+  }),
+);
+
+// Tâches, calendrier, réglages
+route(
+  'GET',
+  '/api/tasks',
+  needUser(({ query }) => {
+    const status = query.get('status');
+    return {
+      tasks: tasks
+        .filter((t) => !status || t.status === status)
+        .map((t) => ({ sourceRef: null, ...t })),
+    };
+  }),
+);
+route(
+  'POST',
+  '/api/tasks',
+  needUser(({ body }) => {
+    const t = {
+      id: randomUUID(),
+      description: null,
+      estimatedMinutes: null,
+      priority: 'normal',
+      dueAt: null,
+      status: 'todo',
+      source: 'manual',
+      sourceUrl: null,
+      scheduledStart: null,
+      scheduledEnd: null,
+      calendarEventId: null,
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
+      ...body,
+    };
+    tasks.unshift(t);
+    return { task: t };
+  }),
+);
+route(
+  'GET',
+  /^\/api\/tasks\/([^/]+)$/,
+  needUser(({ match, res }) => {
+    const t = tasks.find((x) => x.id === match[1]);
+    return t ? { task: t } : err(res, 404, 'not_found', 'Introuvable');
+  }),
+);
+route(
+  'PATCH',
+  /^\/api\/tasks\/([^/]+)$/,
+  needUser(({ match, body, res }) => {
+    const t = tasks.find((x) => x.id === match[1]);
+    if (!t) return err(res, 404, 'not_found', 'Introuvable');
+    Object.assign(t, body, { updatedAt: nowIso() });
+    return { task: t };
+  }),
+);
+route(
+  'DELETE',
+  /^\/api\/tasks\/([^/]+)$/,
+  needUser(({ match }) => ((tasks = tasks.filter((t) => t.id !== match[1])), { ok: true })),
+);
+route(
+  'GET',
+  '/api/calendar/events',
+  needUser(({ query }) => ({
+    events: calendarEvents(
+      new Date(query.get('from') ?? today),
+      new Date(query.get('to') ?? addDays(today, 7)),
+    ),
+  })),
+);
+route(
+  'GET',
+  '/api/calendar/free-slots',
+  needUser(({ query }) => ({
+    slots: freeSlots(
+      new Date(query.get('from') ?? today),
+      new Date(query.get('to') ?? addDays(today, 7)),
+    ),
+  })),
+);
+route(
+  'GET',
+  '/api/calendar/suggestions',
+  needUser(() => {
+    const slots = freeSlots(today, addDays(today, 7)).filter((s) => new Date(s.start) > new Date());
+    const open = tasks.filter(
+      (t) => t.status !== 'done' && !t.scheduledStart && t.estimatedMinutes,
+    );
+    return {
+      unplanned: open.slice(slots.length).map((t) => ({ taskId: t.id, reason: 'no_slot' })),
+      suggestions: open.slice(0, slots.length).map((t, i) => ({
+        taskId: t.id,
+        title: t.title,
+        start: slots[i].start,
+        end: new Date(
+          new Date(slots[i].start).getTime() + t.estimatedMinutes * 60_000,
+        ).toISOString(),
+      })),
+    };
+  }),
+);
+route(
+  'POST',
+  '/api/calendar/schedule',
+  needUser(({ body, res }) => {
+    const t = tasks.find((x) => x.id === body.taskId);
+    if (!t) return err(res, 404, 'not_found', 'Tâche introuvable');
+    Object.assign(t, {
+      scheduledStart: body.start,
+      scheduledEnd: body.end,
+      calendarEventId: `ev-task-${t.id}`,
+    });
+    return {
+      task: t,
+      event: {
+        id: t.calendarEventId,
+        title: t.title,
+        start: body.start,
+        end: body.end,
+        allDay: false,
+        taskId: t.id,
+      },
+    };
+  }),
+);
+route(
+  'DELETE',
+  /^\/api\/calendar\/schedule\/([^/]+)$/,
+  needUser(({ match }) => {
+    const t = tasks.find((x) => x.id === match[1]);
+    if (t) Object.assign(t, { scheduledStart: null, scheduledEnd: null, calendarEventId: null });
+    return { ok: true };
+  }),
+);
+route(
+  'GET',
+  '/api/settings',
+  needUser(() => settings),
+);
+route(
+  'PUT',
+  '/api/settings',
+  needUser(({ body }) => ((settings = { ...settings, ...body }), settings)),
+);
+
+// Tableau de bord
+route(
+  'GET',
+  '/api/dashboard/today',
+  needUser(() => {
+    const from = today;
+    const to = addDays(today, 1);
+    const open = tasks.filter((t) => t.status !== 'done');
+    return {
+      date: isoDate(today),
+      timezone: TZ,
+      integrations: {
+        calendar: GOOGLE,
+        gmail: GOOGLE,
+        googleNeedsReauth: false,
+        ecoledirecte: edState.linked,
+        ecoledirecteNeedsReauth: edState.needsReauth,
+      },
+      events: GOOGLE
+        ? { ok: true, data: calendarEvents(from, to) }
+        : { ok: false, error: 'google_disabled' },
+      freeSlots: { ok: true, data: freeSlots(from, to) },
+      tasks: open
+        .filter((t) => t.source !== 'ecoledirecte')
+        .sort(
+          (a, b) =>
+            ['urgent', 'high', 'normal', 'low'].indexOf(a.priority) -
+            ['urgent', 'high', 'normal', 'low'].indexOf(b.priority),
+        ),
+      homework: open.filter((t) => t.source === 'ecoledirecte'),
+      mails: GOOGLE
+        ? {
+            ok: true,
+            data: {
+              messages: mails.filter((m) => m.unread).map(mailSummary),
+              unreadTotal: mails.filter((m) => m.unread).length,
+            },
+          }
+        : { ok: false, error: 'google_disabled' },
+      grades: [],
+    };
+  }),
+);
+route(
+  'GET',
+  '/api/dashboard/week',
+  needUser(({ query }) => {
+    const start = query.get('start') ? new Date(`${query.get('start')}T00:00:00`) : today;
+    const from = addDays(start, -((start.getDay() + 6) % 7));
+    const to = addDays(from, 7);
+    const days = Array.from({ length: 7 }, (_, i) => isoDate(addDays(from, i)));
+    return {
+      from: from.toISOString(),
+      to: to.toISOString(),
+      timezone: TZ,
+      days,
+      events: GOOGLE
+        ? { ok: true, data: calendarEvents(from, to) }
+        : { ok: false, error: 'google_disabled' },
+      freeSlots: { ok: true, data: freeSlots(from, to) },
+      scheduledTasks: tasks.filter((t) => t.scheduledStart),
+    };
+  }),
+);
+
+// Gmail
+const gmailGuard = (handler) =>
+  needUser((ctx) =>
+    GOOGLE ? handler(ctx) : err(ctx.res, 409, 'google_disabled', 'Google n’est pas configuré'),
+  );
+route(
+  'GET',
+  '/api/gmail/messages',
+  gmailGuard(() => ({
+    messages: mails.map(mailSummary),
+    unreadTotal: mails.filter((m) => m.unread).length,
+    lastSyncAt: new Date(Date.now() - 600_000).toISOString(),
+    lastStatus: 'ok',
+    lastError: null,
+  })),
+);
+route(
+  'GET',
+  /^\/api\/gmail\/messages\/([^/]+)$/,
+  gmailGuard(({ match, res }) => {
+    const m = mails.find((x) => x.id === match[1]);
+    if (!m) return err(res, 404, 'not_found', 'Mail introuvable');
+    m.unread = false;
+    return {
+      ...mailSummary(m),
+      to: 'alex.martin@example.com',
+      text: m.text,
+      hasHtmlOnly: Boolean(m.html) && !m.text,
+    };
+  }),
+);
+route(
+  'POST',
+  /^\/api\/gmail\/messages\/([^/]+)\/task$/,
+  gmailGuard(({ match, body }) => {
+    const m = mails.find((x) => x.id === match[1]);
+    const t = {
+      id: randomUUID(),
+      title: body.title ?? m?.subject ?? 'Mail',
+      description: m?.text ?? null,
+      estimatedMinutes: body.estimatedMinutes ?? null,
+      priority: body.priority ?? 'normal',
+      dueAt: body.dueAt ?? null,
+      status: 'todo',
+      source: 'gmail',
+      sourceUrl: null,
+      scheduledStart: null,
+      scheduledEnd: null,
+      calendarEventId: null,
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
+    };
+    tasks.unshift(t);
+    return { task: t };
+  }),
+);
+route(
+  'POST',
+  '/api/gmail/sync',
+  gmailGuard(() => ({ ok: true, fetched: mails.length })),
+);
+route(
+  'POST',
+  '/api/gmail/send',
+  gmailGuard(() => ({ ok: true, id: randomUUID() })),
+);
+
+// Administration
+const adminOnly = (handler) =>
+  needUser((ctx) =>
+    ctx.user.role === 'admin' ? handler(ctx) : err(ctx.res, 403, 'forbidden', 'Accès refusé'),
+  );
+route(
+  'GET',
+  '/api/admin/users',
+  adminOnly(() => ({ users: users.map((u) => ({ ...u, identities: identities[u.id] ?? [] })) })),
+);
+route(
+  'POST',
+  /^\/api\/admin\/users\/([^/]+)\/(deactivate|reactivate)$/,
+  adminOnly(({ match }) => {
+    const u = users.find((x) => x.id === match[1]);
+    if (u) u.active = match[2] === 'reactivate';
+    return { ok: true };
+  }),
+);
+route(
+  'PATCH',
+  /^\/api\/admin\/users\/([^/]+)\/role$/,
+  adminOnly(({ match, body }) => {
+    const u = users.find((x) => x.id === match[1]);
+    if (u) u.role = body.role;
+    return { ok: true };
+  }),
+);
+route(
+  'POST',
+  /^\/api\/admin\/users\/([^/]+)\/reset-password$/,
+  adminOnly(() => ({
+    url: 'http://localhost:5173/invite/reset-demo',
+    expiresAt: new Date(Date.now() + DAY).toISOString(),
+  })),
+);
+route(
+  'DELETE',
+  /^\/api\/admin\/users\/([^/]+)\/identities\/([^/]+)$/,
+  adminOnly(
+    ({ match }) => (
+      (identities[match[1]] = (identities[match[1]] ?? []).filter((i) => i.id !== match[2])),
+      { ok: true }
+    ),
+  ),
+);
+route(
+  'POST',
+  '/api/admin/invitations',
+  adminOnly(({ body }) => {
+    const inv = {
+      id: randomUUID(),
+      kind: 'invite',
+      role: body.role ?? 'user',
+      note: body.note ?? null,
+      targetUserName: null,
+      createdAt: nowIso(),
+      expiresAt: new Date(Date.now() + (body.ttlHours ?? 72) * 3600_000).toISOString(),
+    };
+    invitations.unshift(inv);
+    return {
+      url: `http://localhost:5173/invite/demo-${inv.id.slice(0, 8)}`,
+      expiresAt: inv.expiresAt,
+    };
+  }),
+);
+route(
+  'GET',
+  '/api/admin/invitations',
+  adminOnly(() => ({ invitations })),
+);
+route(
+  'DELETE',
+  /^\/api\/admin\/invitations\/([^/]+)$/,
+  adminOnly(
+    ({ match }) => ((invitations = invitations.filter((i) => i.id !== match[1])), { ok: true }),
+  ),
+);
+route(
+  'GET',
+  '/api/admin/logs',
+  adminOnly(() => ({ logs, nextBefore: null })),
+);
+route(
+  'GET',
+  '/api/admin/audit',
+  adminOnly(() => ({
+    entries: [
+      {
+        id: 1,
+        createdAt: nowIso(),
+        actorId: 'u-admin',
+        actorName: 'Alex Martin',
+        action: 'invitation_created',
+        targetUserId: null,
+        targetUserName: null,
+        detail: { role: 'user' },
+        ip: '203.0.113.10',
+      },
+    ],
+    nextBefore: null,
+  })),
+);
+route(
+  'GET',
+  '/api/admin/sync-status',
+  adminOnly(() => ({
+    sync: [
+      {
+        userId: 'u-admin',
+        userName: 'Alex Martin',
+        kind: 'ecoledirecte',
+        lastSyncAt: nowIso(),
+        lastStatus: 'ok',
+        lastError: null,
+      },
+      {
+        userId: 'u-sam',
+        userName: 'Sam Bernard',
+        kind: 'gmail',
+        lastSyncAt: nowIso(),
+        lastStatus: 'error',
+        lastError: 'token_revoked',
+      },
+    ],
+  })),
+);
+
+createServer(async (req, res) => {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  const body = req.method === 'GET' ? {} : await readBody(req);
+  for (const r of routes) {
+    if (r.method !== req.method) continue;
+    const match =
+      typeof r.pattern === 'string'
+        ? r.pattern === url.pathname
+          ? [url.pathname]
+          : null
+        : r.pattern.exec(url.pathname);
+    if (!match) continue;
+    try {
+      const out = await r.handler({
+        req,
+        res,
+        body,
+        match,
+        query: url.searchParams,
+        user: sessionUser(req),
+      });
+      if (!res.headersSent && out !== undefined) send(res, 200, out);
+    } catch (e) {
+      console.error(e);
+      if (!res.headersSent) err(res, 500, 'internal_error', 'Erreur interne');
+    }
+    return;
+  }
+  console.warn(`[mock] route inconnue : ${req.method} ${url.pathname}`);
+  err(res, 404, 'not_found', 'Introuvable');
+}).listen(PORT, () => console.info(`API factice sur http://localhost:${PORT}`));

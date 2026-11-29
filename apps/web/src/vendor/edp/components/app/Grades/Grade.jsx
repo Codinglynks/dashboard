@@ -1,8 +1,3 @@
-/*
- * Source : Ecole Directe Plus, src/components/app/Grades/Grade.jsx (github.com/Magic-Fish-Labs/Ecole-Directe-Plus).
- * Auteur : Magic-Fish, 2024. Licence MIT : voir LICENSE.md dans ce dossier.
- * Modifié : pastilles colorées selon les seuils 15/13/10/8 sur 20 (fonction toneClass).
- */
 import { useState, useEffect, useRef, useContext, createElement } from "react";
 import { Link } from 'react-router-dom';
 
@@ -49,10 +44,6 @@ export default function Grade({ grade, subject, className = "", ...props }) {
 
 
     const gradeScore = (subjectCoef * (grade.value - (generalAverage ?? grade.value))) / ((subjectsSummedCoefs - subjectCoef) || 1);
-    // Couleur de la pastille : seuils absolus sur 20 (15 / 13 / 10 / 8), adaptation du projet.
-    // EDP colorait selon l'impact relatif (gradeScore), conservé pour l'infobulle ci-dessous.
-    const score20 = grade.scale ? (grade.value * 20) / grade.scale : NaN;
-    const toneClass = score20 >= 15 ? "very-good" : score20 >= 13 ? "good" : score20 >= 10 ? "average" : score20 >= 8 ? "bad" : "very-bad";
 
     const coefficientEnabled = useUserData().get("gradesEnabledFeatures")?.coefficient;
     const isGradeScaleEnabled = useUserSettings("isGradeScaleEnabled");
@@ -151,7 +142,17 @@ export default function Grade({ grade, subject, className = "", ...props }) {
                     <Tooltip placement="left">
                         <TooltipTrigger>
                             <span
-                                className={toneClass}
+                                className={
+                                    gradeScore < -0.2
+                                        ? "very-bad"
+                                        : gradeScore < -0.07
+                                            ? "bad"
+                                            : gradeScore < 0.07
+                                                ? "average"
+                                                : gradeScore < 0.2
+                                                    ? "good"
+                                                    : "very-good"
+                                }
                             >
                                 {(
                                     isGradeScaleEnabled.get() && !isNaN(grade.value)

@@ -1,0 +1,547 @@
+/**
+ * Administration (admins uniquement), refaite avec les composants génériques d'EDP (Window, Tabs, Button,
+ * DropDownMenu, PopUp, Tooltip) :
+ *  - Comptes : invitations (création, liste, révocation), comptes (rôle, désactivation, lien de
+ *    réinitialisation du mot de passe, méthodes de connexion détachables) ;
+ *  - Journaux techniques (filtres, pagination), journal d'audit, état des synchronisations.
+ */
+import { useState } from 'react';
+import type {
+  AdminInvitation,
+  AdminUser,
+  AuditEntryDto,
+  LinkResponse,
+  LogEntryDto,
+  Role,
+  SyncStatusDto,
+} from '@panel/shared';
+import { api } from '../../api';
+import {
+  Button,
+  DropDownMenu,
+  PopUp,
+  Tabs,
+  TextInput,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  Window,
+  WindowContent,
+  WindowHeader,
+  WindowsContainer,
+  WindowsLayout,
+} from '../../edp/components';
+import { fmtDateTime } from '../../format';
+import { useIntegrations } from '../AppShell';
+import { PanelEmpty, PanelError, PanelLoading, useAction, useLoad } from '../ui';
+
+const PROVIDER: Record<string, string> = {
+  password: 'Mot de passe',
+  google: 'Google',
+  ecoledirecte: 'École Directe',
+};
+const ROLE_LABEL: Record<Role, string> = { user: 'Utilisateur', admin: 'Administrateur' };
+const TABS = ['users', 'logs', 'audit', 'sync'] as const;
+type Tab = (typeof TABS)[number];
+
+/** Lien à usage unique (invitation, réinitialisation) : affiché une seule fois, dans une PopUp d'EDP. */
+function LinkPopUp({
+  title,
+  link,
+  onClose,
+}: {
+  title: string;
+  link: LinkResponse;
+  onClose: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <PopUp className="panel-link-pop-up" onClose={onClose}>
+      <h2>{title}</h2>
+      <p className="panel-muted">
+        Lien à usage unique, valable jusqu’au {fmtDateTime(link.expiresAt)}. Il ne sera plus affiché
+        : copiez-le maintenant.
+      </p>
+      <code className="panel-secret">{link.url}</code>
+      <div className="panel-pop-up-buttons">
+        <Button
+          onClick={() => void navigator.clipboard?.writeText(link.url).then(() => setCopied(true))}
+        >
+          {copied ? 'Copié ✓' : 'Copier le lien'}
+        </Button>
+        <Button onClick={onClose}>Fermer</Button>
+      </div>
+    </PopUp>
+  );
+}
+
+function UsersTab() {
+  const { user: me } = useIntegrations();
+  const users = useLoad(() => api.get<{ users: AdminUser[] }>('/api/admin/users'));
+  const invitations = useLoad(() =>
+    api.get<{ invitations: AdminInvitation[] }>('/api/admin/invitations'),
+  );
+  const [note, setNote] = useState('');
+  const [role, setRole] = useState<Role>('user');
+  const [link, setLink] = useState<{ title: string; link: LinkResponse } | null>(null);
+  const action = useAction();
+  const act = (fn: () => Promise<unknown>) =>
+    action.run(async () => {
+      await fn();
+      await Promise.all([users.reload(), invitations.reload()]);
+    });
+
+  return (
+    <WindowsLayout direction="row" ultimateContainer={true}>
+      <WindowsLayout direction="column">
+        <Window className="panel-window" growthFactor={1.5}>
+          <WindowHeader>
+            <h2>Inviter quelqu’un</h2>
+          </WindowHeader>
+          <WindowContent>
+            <form
+              className="panel-form panel-admin-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void action.run(async () => {
+                  const res = await api.post<LinkResponse>('/api/admin/invitations', {
+                    role,
+                    note: note.trim() || undefined,
+                    ttlHours: 72,
+                  });
+                  setNote('');
+                  setLink({ title: 'Lien d’invitation', link: res });
+                  await invitations.reload();
+                });
+              }}
+            >
+              <label className="panel-field">
+                <span>Note (facultatif, ex. le prénom)</span>
+                <TextInput
+                  textType="text"
+                  value={note}
+                  maxLength={120}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNote(e.target.value)}
+                />
+              </label>
+              <div className="panel-field">
+                <span>Rôle</span>
+                <DropDownMenu
+                  name="invite-role"
+                  options={['user', 'admin']}
+                  displayedOptions={['Utilisateur', 'Administrateur']}
+                  selected={role}
+                  onChange={(v: Role) => setRole(v)}
+                />
+              </div>
+              <div>
+                <Button buttonType="submit" state={action.busy ? 'submitting' : ''}>
+                  Créer le lien (72 h)
+                </Button>
+              </div>
+            </form>
+          </WindowContent>
+        </Window>
+        <Window className="panel-window">
+          <WindowHeader>
+            <h2>Invitations en attente</h2>
+          </WindowHeader>
+          <WindowContent>
+            {invitations.loading && !invitations.data ? (
+              <PanelLoading />
+            ) : invitations.error ? (
+              <PanelError error={invitations.error} onRetry={() => void invitations.reload()} />
+            ) : (invitations.data?.invitations ?? []).length === 0 ? (
+              <PanelEmpty>Aucune invitation en attente.</PanelEmpty>
+            ) : (
+              <ul className="panel-list">
+                {invitations.data!.invitations.map((i) => (
+                  <li key={i.id} className="panel-list-item">
+                    <span className="panel-list-title">
+                      {i.kind === 'reset'
+                        ? `Réinitialisation — ${i.targetUserName ?? 'compte'}`
+                        : `Invitation ${ROLE_LABEL[i.role].toLowerCase()}${i.note ? ` — ${i.note}` : ''}`}
+                    </span>
+                    <Button
+                      onClick={() => void act(() => api.del(`/api/admin/invitations/${i.id}`))}
+                    >
+                      Révoquer
+                    </Button>
+                    <span className="panel-list-meta">Expire le {fmtDateTime(i.expiresAt)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </WindowContent>
+        </Window>
+      </WindowsLayout>
+      <Window className="panel-window" growthFactor={2}>
+        <WindowHeader>
+          <h2>Comptes</h2>
+        </WindowHeader>
+        <WindowContent>
+          {action.error && <p className="panel-form-error">{action.error}</p>}
+          {users.loading && !users.data ? (
+            <PanelLoading />
+          ) : users.error ? (
+            <PanelError error={users.error} onRetry={() => void users.reload()} />
+          ) : (
+            <ul className="panel-admin-users">
+              {users.data!.users.map((u) => (
+                <li key={u.id} className={`panel-admin-user${u.active ? '' : ' inactive'}`}>
+                  <div className="panel-admin-user-head">
+                    <strong>{u.displayName}</strong>
+                    <span className="panel-status">{ROLE_LABEL[u.role]}</span>
+                    {!u.active && <span className="panel-status ko">Désactivé</span>}
+                    {u.id === me.id && <span className="panel-status ok">Vous</span>}
+                  </div>
+                  <span className="panel-muted">Créé le {fmtDateTime(u.createdAt)}</span>
+                  <div className="panel-admin-identities">
+                    {u.identities.length === 0 && (
+                      <span className="panel-muted">Aucune méthode de connexion</span>
+                    )}
+                    {u.identities.map((i) => (
+                      <Tooltip key={i.id} placement="top">
+                        <TooltipTrigger>
+                          <button
+                            type="button"
+                            className="panel-identity-chip"
+                            aria-label={`Délier ${PROVIDER[i.provider]} de ${u.displayName}`}
+                            onClick={() =>
+                              window.confirm(
+                                `Délier « ${PROVIDER[i.provider]} » de ${u.displayName} ?`,
+                              ) &&
+                              void act(() => api.del(`/api/admin/users/${u.id}/identities/${i.id}`))
+                            }
+                          >
+                            {PROVIDER[i.provider]}
+                            {i.label ? ` · ${i.label}` : ''} ✕
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>Délier cette méthode de connexion</TooltipContent>
+                      </Tooltip>
+                    ))}
+                  </div>
+                  {u.id !== me.id && (
+                    <div className="panel-admin-actions">
+                      <DropDownMenu
+                        name={`role-${u.id}`}
+                        options={['user', 'admin']}
+                        displayedOptions={['Utilisateur', 'Administrateur']}
+                        selected={u.role}
+                        onChange={(v: Role) =>
+                          void act(() => api.patch(`/api/admin/users/${u.id}/role`, { role: v }))
+                        }
+                      />
+                      <Button
+                        onClick={() =>
+                          void action.run(async () => {
+                            const res = await api.post<LinkResponse>(
+                              `/api/admin/users/${u.id}/reset-password`,
+                            );
+                            setLink({ title: `Réinitialisation — ${u.displayName}`, link: res });
+                            await invitations.reload();
+                          })
+                        }
+                      >
+                        Lien de mot de passe
+                      </Button>
+                      {u.active ? (
+                        <Button
+                          className="panel-danger-button"
+                          onClick={() =>
+                            window.confirm(
+                              `Désactiver ${u.displayName} ? Ses sessions seront fermées.`,
+                            ) && void act(() => api.post(`/api/admin/users/${u.id}/deactivate`))
+                          }
+                        >
+                          Désactiver
+                        </Button>
+                      ) : (
+                        <Button
+                          onClick={() =>
+                            void act(() => api.post(`/api/admin/users/${u.id}/reactivate`))
+                          }
+                        >
+                          Réactiver
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </WindowContent>
+      </Window>
+      {link && <LinkPopUp title={link.title} link={link.link} onClose={() => setLink(null)} />}
+    </WindowsLayout>
+  );
+}
+
+const LOG_FILTERS = {
+  category: {
+    options: ['', 'auth', 'sync', 'server', 'admin'],
+    labels: ['Toutes catégories', 'Connexions', 'Synchros', 'Erreurs serveur', 'Admin'],
+  },
+  level: {
+    options: ['', 'info', 'warn', 'error'],
+    labels: ['Tous niveaux', 'info', 'warn', 'error'],
+  },
+  method: {
+    options: ['', 'password', 'google', 'ecoledirecte', 'bootstrap', 'invitation'],
+    labels: [
+      'Toutes méthodes',
+      'Mot de passe',
+      'Google',
+      'École Directe',
+      'Amorçage',
+      'Invitation',
+    ],
+  },
+} as const;
+type LogFilters = { category: string; level: string; method: string; event: string };
+
+function LogsTab() {
+  const [filters, setFilters] = useState<LogFilters>({
+    category: '',
+    level: '',
+    method: '',
+    event: '',
+  });
+  const [applied, setApplied] = useState(filters);
+  const [extra, setExtra] = useState<LogEntryDto[]>([]);
+  const [next, setNext] = useState<number | null | undefined>(undefined);
+  const query = (before?: number) => {
+    const q = new URLSearchParams({ limit: '50' });
+    for (const [k, v] of Object.entries(applied)) if (v) q.set(k, v);
+    if (before) q.set('before', String(before));
+    return `/api/admin/logs?${q}`;
+  };
+  const logs = useLoad(
+    () => api.get<{ logs: LogEntryDto[]; nextBefore: number | null }>(query()),
+    [applied],
+  );
+  const more = useAction();
+  const rows = [...(logs.data?.logs ?? []), ...extra];
+  const cursor = next === undefined ? (logs.data?.nextBefore ?? null) : next;
+
+  return (
+    <Window className="panel-window">
+      <WindowHeader>
+        <h2>Journaux techniques</h2>
+      </WindowHeader>
+      <WindowContent>
+        <form
+          className="panel-log-filters"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setExtra([]);
+            setNext(undefined);
+            setApplied(filters);
+          }}
+        >
+          {(Object.keys(LOG_FILTERS) as (keyof typeof LOG_FILTERS)[]).map((k) => (
+            <DropDownMenu
+              key={k}
+              name={`log-${k}`}
+              options={[...LOG_FILTERS[k].options]}
+              displayedOptions={[...LOG_FILTERS[k].labels]}
+              selected={filters[k]}
+              onChange={(v: string) => setFilters({ ...filters, [k]: v })}
+            />
+          ))}
+          <TextInput
+            textType="text"
+            placeholder="Événement (ex. login_failed)"
+            value={filters.event}
+            maxLength={64}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              setFilters({ ...filters, event: e.target.value })
+            }
+          />
+          <Button buttonType="submit">Filtrer</Button>
+        </form>
+        {logs.loading && !logs.data ? (
+          <PanelLoading />
+        ) : logs.error ? (
+          <PanelError error={logs.error} onRetry={() => void logs.reload()} />
+        ) : rows.length === 0 ? (
+          <PanelEmpty>Aucune entrée.</PanelEmpty>
+        ) : (
+          <div className="panel-table-wrapper">
+            <table className="panel-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Niveau</th>
+                  <th>Catégorie</th>
+                  <th>Événement</th>
+                  <th>Utilisateur</th>
+                  <th>Méthode</th>
+                  <th>Détail</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((l) => (
+                  <tr key={l.id} className={`level-${l.level}`}>
+                    <td>{fmtDateTime(l.createdAt)}</td>
+                    <td>
+                      <span className={`panel-status${l.level === 'error' ? ' ko' : ''}`}>
+                        {l.level}
+                      </span>
+                    </td>
+                    <td>{l.category}</td>
+                    <td>{l.event}</td>
+                    <td>{l.userName ?? '—'}</td>
+                    <td>{l.method ?? '—'}</td>
+                    <td className="panel-mono">{l.detail ? JSON.stringify(l.detail) : ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {more.error && <p className="panel-form-error">{more.error}</p>}
+        {cursor && (
+          <Button
+            state={more.busy ? 'submitting' : ''}
+            onClick={() =>
+              void more.run(async () => {
+                const r = await api.get<{ logs: LogEntryDto[]; nextBefore: number | null }>(
+                  query(cursor),
+                );
+                setExtra((e) => [...e, ...r.logs]);
+                setNext(r.nextBefore);
+              })
+            }
+          >
+            Plus ancien
+          </Button>
+        )}
+      </WindowContent>
+    </Window>
+  );
+}
+
+function AuditTab() {
+  const audit = useLoad(() => api.get<{ entries: AuditEntryDto[] }>('/api/admin/audit?limit=100'));
+  return (
+    <Window className="panel-window">
+      <WindowHeader>
+        <h2>Journal d’audit des actions admin</h2>
+      </WindowHeader>
+      <WindowContent>
+        {audit.loading && !audit.data ? (
+          <PanelLoading />
+        ) : audit.error ? (
+          <PanelError error={audit.error} onRetry={() => void audit.reload()} />
+        ) : (audit.data?.entries ?? []).length === 0 ? (
+          <PanelEmpty>Aucune action enregistrée.</PanelEmpty>
+        ) : (
+          <div className="panel-table-wrapper">
+            <table className="panel-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Par</th>
+                  <th>Action</th>
+                  <th>Compte visé</th>
+                  <th>IP</th>
+                </tr>
+              </thead>
+              <tbody>
+                {audit.data!.entries.map((a) => (
+                  <tr key={a.id}>
+                    <td>{fmtDateTime(a.createdAt)}</td>
+                    <td>{a.actorName ?? '—'}</td>
+                    <td>{a.action}</td>
+                    <td>{a.targetUserName ?? '—'}</td>
+                    <td className="panel-mono">{a.ip ?? ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </WindowContent>
+    </Window>
+  );
+}
+
+function SyncTab() {
+  const sync = useLoad(() => api.get<{ sync: SyncStatusDto[] }>('/api/admin/sync-status'));
+  return (
+    <Window className="panel-window">
+      <WindowHeader>
+        <h2>État des synchronisations</h2>
+      </WindowHeader>
+      <WindowContent>
+        {sync.loading && !sync.data ? (
+          <PanelLoading />
+        ) : sync.error ? (
+          <PanelError error={sync.error} onRetry={() => void sync.reload()} />
+        ) : (sync.data?.sync ?? []).length === 0 ? (
+          <PanelEmpty>Aucune synchronisation pour le moment.</PanelEmpty>
+        ) : (
+          <div className="panel-table-wrapper">
+            <table className="panel-table">
+              <thead>
+                <tr>
+                  <th>Utilisateur</th>
+                  <th>Type</th>
+                  <th>Dernière synchro</th>
+                  <th>Statut</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sync.data!.sync.map((s) => (
+                  <tr key={`${s.userId}-${s.kind}`}>
+                    <td>{s.userName}</td>
+                    <td>{s.kind === 'ecoledirecte' ? 'École Directe' : 'Gmail'}</td>
+                    <td>{s.lastSyncAt ? fmtDateTime(s.lastSyncAt) : 'jamais'}</td>
+                    <td>
+                      {s.lastStatus === 'ok' ? (
+                        <span className="panel-status ok">OK</span>
+                      ) : s.lastStatus === 'error' ? (
+                        <span className="panel-status ko">erreur : {s.lastError}</span>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </WindowContent>
+    </Window>
+  );
+}
+
+export function AdminPage() {
+  const [tab, setTab] = useState<Tab>('users');
+  return (
+    <div id="admin" className="panel-page">
+      <div className="panel-admin-tabs">
+        <Tabs
+          tabs={[...TABS]}
+          displayedTabs={['Comptes', 'Journaux', 'Audit', 'Synchronisations']}
+          selected={tab}
+          fieldsetName="admin-tabs"
+          onChange={(v: Tab) => setTab(v)}
+        />
+      </div>
+      <WindowsContainer name={`admin-${tab}`}>
+        {tab === 'users' ? (
+          <UsersTab />
+        ) : (
+          <WindowsLayout direction="row" ultimateContainer={true}>
+            {tab === 'logs' ? <LogsTab /> : tab === 'audit' ? <AuditTab /> : <SyncTab />}
+          </WindowsLayout>
+        )}
+      </WindowsContainer>
+    </div>
+  );
+}

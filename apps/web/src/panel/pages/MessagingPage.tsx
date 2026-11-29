@@ -1,0 +1,90 @@
+/**
+ * Messagerie (`/messaging`) et Gmail (`/gmail`) : messagerie École Directe d'EDP (dossiers, lecture,
+ * archivage, déplacement, pièces jointes) et, dans la même interface, un dossier « Gmail ».
+ */
+import type { ComponentType } from 'react';
+import { Link } from 'react-router-dom';
+import { useEdp } from '../../edp/EdpProvider';
+import VMessaging from '../../vendor/edp/components/app/Messaging/Messaging';
+import { useIntegrations } from '../AppShell';
+import { GmailView } from '../mail/GmailView';
+import { MailIcon } from '../icons';
+import { EdNotLinked } from './EdNotLinked';
+import { PanelNotice } from '../ui';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const Messaging = VMessaging as ComponentType<any>;
+
+export function MessagingPage({ source }: { source: 'ecoledirecte' | 'gmail' }) {
+  const edp = useEdp();
+  const { ed, google } = useIntegrations();
+  const edLinked = Boolean(ed?.linked);
+  const gmailAvailable = Boolean(google?.enabled);
+
+  // Sans École Directe ni Google : rien à afficher, message clair.
+  if (!edLinked && !gmailAvailable) return <EdNotLinked page="messaging" title="Messagerie" />;
+
+  const googleNotice = !google?.enabled ? (
+    <PanelNotice title="Google n’est pas configuré">
+      L’intégration Google (Gmail) n’est pas activée sur cette instance.
+    </PanelNotice>
+  ) : !google.linked || !google.features.gmail ? (
+    <PanelNotice
+      title="Gmail n’est pas connecté"
+      to="../settings#connexions"
+      linkLabel="Connecter Gmail"
+    >
+      Autorisez l’accès à Gmail dans les paramètres pour afficher vos mails ici.
+    </PanelNotice>
+  ) : google.needsReauth ? (
+    <PanelNotice
+      title="Connexion Google expirée"
+      to="../settings#connexions"
+      linkLabel="Reconnecter Google"
+    >
+      La connexion à Google a expiré : reconnectez-la dans les paramètres.
+    </PanelNotice>
+  ) : null;
+
+  const gmailView = (
+    <GmailView
+      canSend={Boolean(google?.features.gmail_send)}
+      googleNotice={googleNotice}
+      edFolderLink={
+        edLinked ? (
+          <Link to="../messaging" className="folder-button">
+            Boîte de réception École Directe
+          </Link>
+        ) : null
+      }
+    />
+  );
+
+  return (
+    <Messaging
+      isLoggedIn={edp.isLoggedIn}
+      activeAccount={edp.activeAccount}
+      fetchMessages={edp.fetchMessages}
+      fetchMessageContent={edp.fetchMessageContent}
+      fetchMessageMarkAsUnread={edp.fetchMessageMarkAsUnread}
+      renameFolder={edp.renameFolder}
+      deleteFolder={edp.deleteFolder}
+      createFolder={edp.createFolder}
+      archiveMessage={edp.archiveMessage}
+      unarchiveMessage={edp.unarchiveMessage}
+      moveMessage={edp.moveMessage}
+      deleteMessage={edp.deleteMessage}
+      edEnabled={edLinked}
+      source={source}
+      gmailView={gmailView}
+      gmailFolderLink={
+        gmailAvailable ? (
+          <Link to="../gmail" className="folder-button">
+            <MailIcon className="folder-icon-tooltip" />
+            Gmail
+          </Link>
+        ) : null
+      }
+    />
+  );
+}
