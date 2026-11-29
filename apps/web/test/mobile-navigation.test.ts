@@ -40,3 +40,18 @@ describe('barre d’onglets mobile', () => {
     expect(activeTab('/app/0', tabs)).toBeNull();
   });
 });
+
+import { keyboardInset } from '../src/panel/mobile/keyboard';
+
+describe('clavier virtuel', () => {
+  it('hauteur masquée = viewport de mise en page − viewport visuel', () => {
+    expect(keyboardInset(844, { height: 844, offsetTop: 0 })).toBe(0);
+    expect(keyboardInset(844, { height: 520, offsetTop: 0 })).toBe(324);
+    // iOS fait défiler le viewport visuel : le haut remonte d'autant.
+    expect(keyboardInset(844, { height: 520, offsetTop: 100 })).toBe(224);
+  });
+
+  it('ignore les arrondis de la barre d’adresse', () => {
+    expect(keyboardInset(844, { height: 843.4, offsetTop: 0 })).toBe(0);
+  });
+});

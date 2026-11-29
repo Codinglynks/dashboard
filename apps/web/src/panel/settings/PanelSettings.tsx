@@ -91,6 +91,8 @@ function ProfileSection({ account, onChange }: { account: AccountInfo; onChange:
         <TextInput
           id="panel-display-name-input"
           textType="text"
+          autoComplete="name"
+          enterKeyHint="done"
           value={name}
           maxLength={60}
           isRequired={true}
@@ -190,6 +192,8 @@ function TimeRulesSection() {
           id="panel-min-slot"
           className="panel-input panel-time-input"
           type="number"
+          inputMode="numeric"
+          enterKeyHint="done"
           min={10}
           max={240}
           step={5}
@@ -509,6 +513,7 @@ function PasswordForm({ account, onDone }: { account: AccountInfo; onDone: () =>
           <TextInput
             textType="password"
             autoComplete="current-password"
+            enterKeyHint="next"
             value={form.currentPassword}
             onChange={set('currentPassword')}
             isRequired={true}
@@ -520,6 +525,10 @@ function PasswordForm({ account, onDone }: { account: AccountInfo; onDone: () =>
           <TextInput
             textType="text"
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="next"
             value={form.username}
             onChange={set('username')}
             isRequired={true}
@@ -533,6 +542,7 @@ function PasswordForm({ account, onDone }: { account: AccountInfo; onDone: () =>
         <TextInput
           textType="password"
           autoComplete="new-password"
+          enterKeyHint="go"
           value={form.newPassword}
           onChange={set('newPassword')}
           isRequired={true}
@@ -581,6 +591,7 @@ export function TotpPanel({ account, onDone }: { account: AccountInfo; onDone: (
           <TextInput
             textType="password"
             autoComplete="current-password"
+            enterKeyHint="next"
             value={password}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
             isRequired={true}
@@ -591,6 +602,9 @@ export function TotpPanel({ account, onDone }: { account: AccountInfo; onDone: (
           <TextInput
             textType="text"
             inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9]*"
+            enterKeyHint="go"
             maxLength={6}
             value={code}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCode(e.target.value)}
@@ -659,6 +673,8 @@ export function TotpPanel({ account, onDone }: { account: AccountInfo; onDone: (
           textType="text"
           inputMode="numeric"
           autoComplete="one-time-code"
+          pattern="[0-9]*"
+          enterKeyHint="go"
           maxLength={6}
           value={code}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCode(e.target.value)}

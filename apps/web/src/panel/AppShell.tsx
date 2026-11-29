@@ -22,6 +22,7 @@ import { useEdpShortcuts } from './shortcuts';
 import { AdminIcon, AgendaIcon, MailIcon } from './icons';
 import { effectiveHomePage } from './homePage';
 import { MobileNav } from './mobile/MobileNav';
+import { useKeyboardInset } from './mobile/keyboard';
 import { OnboardingGate } from './onboarding/OnboardingGate';
 import { TourProvider } from './onboarding/Tour';
 import { FullPageLoading, useAuthConfig } from './auth/LoginPage';
@@ -73,6 +74,7 @@ function ShellContent() {
   const { logout } = useSession();
   const navigate = useNavigate();
   const { user, ed, google, config } = integrations;
+  useKeyboardInset();
   const account = edp.activeAccount;
   const edEnabled = Boolean(ed?.linked);
   const googleEnabled = Boolean(google?.enabled);

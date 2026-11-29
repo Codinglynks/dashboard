@@ -333,3 +333,37 @@
     /* Capte le toucher sans rien dessiner ; ne passe pas par-dessus les voisins (z-index 0). */
   }
 }
+
+/* - - - Champs (étape 5) - - - */
+
+@media (pointer: coarse) {
+  /* Plancher de 16px : en dessous, iOS zoome sur le champ au focus. `:where` = spécificité nulle : ne joue que
+     là où EDP et le panel n'ont rien fixé (les champs d'EDP sont déjà à 18px). */
+  :where(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select) {
+    font-size: max(16px, 1.6rem);
+  }
+}
+
+@media (max-width: 767.98px) {
+  /* Clavier ouvert : la feuille remonte au-dessus du clavier (`--kb-inset`, panel/mobile/keyboard.ts), sa hauteur
+     suit l'espace restant, et la rangée de boutons reste visible en bas pendant la saisie. */
+  :root #pop-up-background,
+  :root #pop-up.panel-modal #pop-up-background,
+  :root #pop-up.panel-modal.panel-modal-wide #pop-up-background {
+    /* La variante large (éditeur de tâche, Planifier) gardait son max-width de 60rem : bottom sheet pleine largeur. */
+    max-width: none;
+    bottom: var(--kb-inset, 0px);
+    max-height: calc(100dvh - var(--kb-inset, 0px) - max(var(--space-6), env(safe-area-inset-top)));
+    padding-bottom: max(var(--space-6), env(safe-area-inset-bottom));
+    /* Le défilement fait glisser le contenu sous les boutons collés. */
+  }
+
+  :root #pop-up.panel-modal .panel-pop-up-buttons {
+    position: sticky;
+    bottom: calc(-1 * max(var(--space-6), env(safe-area-inset-bottom)));
+    z-index: var(--z-raised);
+    margin-inline: calc(-1 * var(--edp-pad-card));
+    padding: var(--edp-gap-s) var(--edp-pad-card);
+    background-color: rgb(var(--background-color-2));
+  }
+}

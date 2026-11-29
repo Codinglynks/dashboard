@@ -87,6 +87,8 @@ export function TaskEditor({ task, linkedTo, defaultDate, tz, onClose, onSaved, 
           <TextInput
             textType="text"
             placeholder="Ex. : réviser le chapitre 4"
+            enterKeyHint="next"
+            autoCapitalize="sentences"
             value={title}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTitle(e.target.value)}
             isRequired={!imported}
@@ -112,6 +114,8 @@ export function TaskEditor({ task, linkedTo, defaultDate, tz, onClose, onSaved, 
             <TextInput
               textType="number"
               placeholder="45"
+              inputMode="numeric"
+              enterKeyHint="done"
               min={5}
               max={1440}
               value={minutes}
