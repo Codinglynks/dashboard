@@ -7,6 +7,7 @@ export interface AuthContext {
   role: Role;
   onboarding: OnboardingState;
   homePage: HomePage;
+  avatarVersion: string | null;
   sessionId: string;
   csrfToken: string;
 }

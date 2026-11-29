@@ -77,6 +77,23 @@ export const totpDisableSchema = z.object({
 
 export const profileSchema = z.object({ displayName: displayNameSchema });
 
+/** Photo de profil déposée sur le panel : JPEG, PNG ou WebP, 256 Ko au plus (recadrée à 256 px côté navigateur). */
+export const AVATAR_MAX_BYTES = 256 * 1024;
+export const AVATAR_MIMES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export type AvatarMime = (typeof AVATAR_MIMES)[number];
+
+const AVATAR_DATA_URL_PATTERN = new RegExp(
+  `^data:(?:${AVATAR_MIMES.join('|').replace(/\//g, '\\/')});base64,[A-Za-z0-9+/]+={0,2}$`,
+);
+
+export const avatarSchema = z.object({
+  dataUrl: z
+    .string()
+    // Base64 : 4 caractères pour 3 octets, plus l'en-tête « data:… ».
+    .max(Math.ceil((AVATAR_MAX_BYTES * 4) / 3) + 64)
+    .regex(AVATAR_DATA_URL_PATTERN, 'Image attendue (JPEG, PNG ou WebP)'),
+});
+
 export interface SessionUser {
   id: string;
   displayName: string;
@@ -85,6 +102,8 @@ export interface SessionUser {
   onboarding: OnboardingState;
   /** Page d'accueil choisie (l'application l'applique si elle est disponible). */
   homePage: HomePage;
+  /** Version de la photo de profil (date de dépôt), ou null sans photo : sert aussi à invalider le cache. */
+  avatarVersion: string | null;
 }
 
 /** Identité d'un compte sans les préférences de session (page Compte). */
@@ -110,6 +129,8 @@ export interface AccountInfo {
   identities: IdentityInfo[];
   totpEnabled: boolean;
   hasPassword: boolean;
+  /** Version de la photo de profil du panel, ou null sans photo. */
+  avatarVersion: string | null;
 }
 
 export type LoginResult =
