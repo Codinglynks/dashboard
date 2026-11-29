@@ -23,6 +23,8 @@
 :root {
   --ui-density: 1;
   --ui-scale: clamp(0.75em, 0.2em + 1.230769vh, 1em);
+  /* Repli explicite (échelle 1) si clamp() n'est pas reconnu : la déclaration suivante serait ignorée. */
+  font-size: 62.5%;
   /* 0.625 × 1em = 62.5 % de la police du navigateur (1rem = 10px à l'échelle 1) */
   font-size: calc(0.625 * var(--ui-density) * var(--ui-scale));
 

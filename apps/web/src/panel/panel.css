@@ -924,6 +924,11 @@
   gap: var(--space-5) !important;
 }
 
+/* Colonne de démonstration de la légende des notes (`<col style={{ width: 80 }}>`). */
+.visual-demo-col {
+  width: 8rem !important;
+}
+
 .message-content[style*='575px'] {
   height: 57.5rem !important;
   width: min(80rem, 100%) !important;
