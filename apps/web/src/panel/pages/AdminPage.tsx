@@ -25,14 +25,22 @@ import {
   TooltipContent,
   TooltipTrigger,
   Window,
-  WindowContent,
   WindowHeader,
   WindowsContainer,
   WindowsLayout,
 } from '../../edp/components';
 import { fmtDateTime } from '../../format';
 import { useIntegrations } from '../AppShell';
-import { PanelEmpty, PanelError, PanelLoading, PanelModal, useAction, useLoad } from '../ui';
+import {
+  PanelEmpty,
+  PanelError,
+  PanelLoading,
+  PanelModal,
+  PanelToolbar,
+  PanelWindowBody,
+  useAction,
+  useLoad,
+} from '../ui';
 
 const PROVIDER: Record<string, string> = {
   password: 'Mot de passe',
@@ -97,9 +105,9 @@ function UsersTab() {
           <WindowHeader>
             <h2>Inviter quelqu’un</h2>
           </WindowHeader>
-          <WindowContent>
+          <PanelWindowBody>
             <form
-              className="panel-form panel-admin-form"
+              className="panel-form"
               onSubmit={(e) => {
                 e.preventDefault();
                 void action.run(async () => {
@@ -133,19 +141,17 @@ function UsersTab() {
                   onChange={(v: Role) => setRole(v)}
                 />
               </div>
-              <div>
-                <Button buttonType="submit" state={action.busy ? 'submitting' : ''}>
-                  Créer le lien (72 h)
-                </Button>
-              </div>
+              <Button buttonType="submit" state={action.busy ? 'submitting' : ''}>
+                Créer le lien (72 h)
+              </Button>
             </form>
-          </WindowContent>
+          </PanelWindowBody>
         </Window>
         <Window className="panel-window">
           <WindowHeader>
             <h2>Invitations en attente</h2>
           </WindowHeader>
-          <WindowContent>
+          <PanelWindowBody>
             {invitations.loading && !invitations.data ? (
               <PanelLoading />
             ) : invitations.error ? (
@@ -153,51 +159,55 @@ function UsersTab() {
             ) : (invitations.data?.invitations ?? []).length === 0 ? (
               <PanelEmpty>Aucune invitation en attente.</PanelEmpty>
             ) : (
-              <ul className="panel-list">
+              <ul className="panel-task-list">
                 {invitations.data!.invitations.map((i) => (
-                  <li key={i.id} className="panel-list-item">
-                    <span className="panel-list-title">
-                      {i.kind === 'reset'
-                        ? `Réinitialisation — ${i.targetUserName ?? 'compte'}`
-                        : `Invitation ${ROLE_LABEL[i.role].toLowerCase()}${i.note ? ` — ${i.note}` : ''}`}
-                    </span>
+                  <li key={i.id} className="panel-task panel-card-row">
+                    <div className="panel-card-row-text">
+                      <h4>
+                        {i.kind === 'reset'
+                          ? `Réinitialisation — ${i.targetUserName ?? 'compte'}`
+                          : `Invitation ${ROLE_LABEL[i.role].toLowerCase()}${i.note ? ` — ${i.note}` : ''}`}
+                      </h4>
+                      <span className="add-date">Expire le {fmtDateTime(i.expiresAt)}</span>
+                    </div>
                     <Button
                       onClick={() => void act(() => api.del(`/api/admin/invitations/${i.id}`))}
                     >
                       Révoquer
                     </Button>
-                    <span className="panel-list-meta">Expire le {fmtDateTime(i.expiresAt)}</span>
                   </li>
                 ))}
               </ul>
             )}
-          </WindowContent>
+          </PanelWindowBody>
         </Window>
       </WindowsLayout>
       <Window className="panel-window" growthFactor={2}>
         <WindowHeader>
           <h2>Comptes</h2>
         </WindowHeader>
-        <WindowContent>
+        <PanelWindowBody>
           {action.error && <p className="panel-form-error">{action.error}</p>}
           {users.loading && !users.data ? (
             <PanelLoading />
           ) : users.error ? (
             <PanelError error={users.error} onRetry={() => void users.reload()} />
           ) : (
-            <ul className="panel-admin-users">
+            <ul className="panel-task-list">
               {users.data!.users.map((u) => (
-                <li key={u.id} className={`panel-admin-user${u.active ? '' : ' inactive'}`}>
-                  <div className="panel-admin-user-head">
-                    <strong>{u.displayName}</strong>
-                    <span className="panel-status">{ROLE_LABEL[u.role]}</span>
-                    {!u.active && <span className="panel-status ko">Désactivé</span>}
-                    {u.id === me.id && <span className="panel-status ok">Vous</span>}
+                <li key={u.id} className={`panel-task detailed-task${u.active ? '' : ' done'}`}>
+                  <div className="task-header">
+                    <h4 className="panel-task-name">{u.displayName}</h4>
+                    <div className="panel-admin-badges">
+                      <span className="panel-status">{ROLE_LABEL[u.role]}</span>
+                      {!u.active && <span className="panel-status ko">Désactivé</span>}
+                      {u.id === me.id && <span className="panel-status ok">Vous</span>}
+                    </div>
                   </div>
-                  <span className="panel-muted">Créé le {fmtDateTime(u.createdAt)}</span>
+                  <span className="add-date">Créé le {fmtDateTime(u.createdAt)}</span>
                   <div className="panel-admin-identities">
                     {u.identities.length === 0 && (
-                      <span className="panel-muted">Aucune méthode de connexion</span>
+                      <span className="add-date">Aucune méthode de connexion</span>
                     )}
                     {u.identities.map((i) => (
                       <Tooltip key={i.id} placement="top">
@@ -271,24 +281,27 @@ function UsersTab() {
               ))}
             </ul>
           )}
-        </WindowContent>
+        </PanelWindowBody>
       </Window>
       {link && <LinkPopUp title={link.title} link={link.link} onClose={() => setLink(null)} />}
     </WindowsLayout>
   );
 }
 
+/** Valeur du premier choix des filtres : le DropDownMenu d'EDP affiche des points quand `options[0]` est vide. */
+const ALL = 'all';
+
 const LOG_FILTERS = {
   category: {
-    options: ['', 'auth', 'sync', 'server', 'admin'],
+    options: [ALL, 'auth', 'sync', 'server', 'admin'],
     labels: ['Toutes catégories', 'Connexions', 'Synchros', 'Erreurs serveur', 'Admin'],
   },
   level: {
-    options: ['', 'info', 'warn', 'error'],
+    options: [ALL, 'info', 'warn', 'error'],
     labels: ['Tous niveaux', 'info', 'warn', 'error'],
   },
   method: {
-    options: ['', 'password', 'google', 'ecoledirecte', 'bootstrap', 'invitation'],
+    options: [ALL, 'password', 'google', 'ecoledirecte', 'bootstrap', 'invitation'],
     labels: [
       'Toutes méthodes',
       'Mot de passe',
@@ -330,7 +343,7 @@ function LogsTab() {
       <WindowHeader>
         <h2>Journaux techniques</h2>
       </WindowHeader>
-      <WindowContent>
+      <PanelWindowBody>
         <form
           className="panel-log-filters"
           onSubmit={(e) => {
@@ -346,8 +359,8 @@ function LogsTab() {
               name={`log-${k}`}
               options={[...LOG_FILTERS[k].options]}
               displayedOptions={[...LOG_FILTERS[k].labels]}
-              selected={filters[k]}
-              onChange={(v: string) => setFilters({ ...filters, [k]: v })}
+              selected={filters[k] || ALL}
+              onChange={(v: string) => setFilters({ ...filters, [k]: v === ALL ? '' : v })}
             />
           ))}
           <TextInput
@@ -418,7 +431,7 @@ function LogsTab() {
             Plus ancien
           </Button>
         )}
-      </WindowContent>
+      </PanelWindowBody>
     </Window>
   );
 }
@@ -430,7 +443,7 @@ function AuditTab() {
       <WindowHeader>
         <h2>Journal d’audit des actions admin</h2>
       </WindowHeader>
-      <WindowContent>
+      <PanelWindowBody>
         {audit.loading && !audit.data ? (
           <PanelLoading />
         ) : audit.error ? (
@@ -463,7 +476,7 @@ function AuditTab() {
             </table>
           </div>
         )}
-      </WindowContent>
+      </PanelWindowBody>
     </Window>
   );
 }
@@ -475,7 +488,7 @@ function SyncTab() {
       <WindowHeader>
         <h2>État des synchronisations</h2>
       </WindowHeader>
-      <WindowContent>
+      <PanelWindowBody>
         {sync.loading && !sync.data ? (
           <PanelLoading />
         ) : sync.error ? (
@@ -514,7 +527,7 @@ function SyncTab() {
             </table>
           </div>
         )}
-      </WindowContent>
+      </PanelWindowBody>
     </Window>
   );
 }
@@ -524,12 +537,16 @@ export function AdminPage() {
   return (
     <div id="admin" className="panel-page">
       <div className="panel-admin-tabs">
-        <Tabs
-          tabs={[...TABS]}
-          displayedTabs={['Comptes', 'Journaux', 'Audit', 'Synchronisations']}
-          selected={tab}
-          fieldsetName="admin-tabs"
-          onChange={(v: Tab) => setTab(v)}
+        <PanelToolbar
+          tabs={
+            <Tabs
+              tabs={[...TABS]}
+              displayedTabs={['Comptes', 'Journaux', 'Audit', 'Synchronisations']}
+              selected={tab}
+              fieldsetName="admin-tabs"
+              onChange={(v: Tab) => setTab(v)}
+            />
+          }
         />
       </div>
       <WindowsContainer name={`admin-${tab}`}>

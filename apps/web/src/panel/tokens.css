@@ -45,7 +45,7 @@
 
   --leading-tight: 1.15;
   --leading-normal: 1.35;
-  --leading-relaxed: 1.5;
+  --leading-relaxed: 1.5; /* hors composants EDP : EDP n'en définit pas (line-height: normal) */
 
   /* - Espacements (grille de 4px du design d'EDP) - */
   --space-0-5: 0.2rem;
@@ -61,6 +61,23 @@
   --space-8: 3.2rem;
   --space-10: 4rem;
   --space-12: 4.8rem;
+
+  /* - Espacements d'EDP (valeurs exactes de vendor/edp, en px convertis en rem) - */
+  /*
+   * RÈGLE : tout ce qui imite un composant ou une page d'EDP (fenêtres, cartes de tâche, cadres, barres
+   * d'onglets, formulaires, popups) utilise `--edp-*`, copié tel quel de vendor/edp. `--space-*` (grille de 4px)
+   * ne sert qu'aux mises en page propres au panel (barre de navigation, éléments flottants, tableaux…).
+   * Ne pas mélanger les deux dans un même composant. Source de chaque valeur :
+   */
+  --edp-gap-xs: 0.5rem; /* .detailed-task { gap: 5px } */
+  --edp-gap-s: 1rem; /* .upcoming-assignments-container, .task-header, .task-footer { gap: 10px } */
+  --edp-pad-card: 1.5rem; /* .tasks-container, .task-content, #account .frame { padding: 15px } */
+  --edp-pad-section: 2rem; /* .notebook-container { padding: 20px } */
+  --edp-pad-page: 3rem; /* #account, #settings-box { padding: 30px } */
+  --edp-radius-card: 1rem; /* .task, .task-content, .frame { border-radius: 10px } */
+  --edp-radius-control: 1.5rem; /* .button, .text-input-container, .tab { border-radius: 15px } */
+  --edp-border-card: 0.3rem solid rgb(var(--background-color-3)); /* .task { border: 3px } */
+  --edp-border-control: 0.2rem solid rgb(var(--border-color-0)); /* .button, .text-input-container */
 
   /* - Rayons - */
   --radius-xs: 0.6rem;

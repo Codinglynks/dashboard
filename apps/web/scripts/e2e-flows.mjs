@@ -133,7 +133,7 @@ const loginWith = async (page, user) => {
     await page.click('button:has-text("→ Tâche")');
     await page.waitForSelector('text=Tâche créée.', { timeout: 5000 });
     await page.goto(BASE + '/app/0/tasks');
-    await page.waitForSelector('.panel-task-title:has-text("Match de samedi")', { timeout: 8000 });
+    await page.waitForSelector('.panel-task h4:has-text("Match de samedi")', { timeout: 8000 });
   });
 
   await step('devoir → planification → événement Calendar', async () => {
@@ -141,7 +141,7 @@ const loginWith = async (page, user) => {
     await page.waitForSelector('.plan-homework-button', { timeout: 10000 });
     await page.locator('.plan-homework-button').first().click();
     await page.waitForSelector('.panel-plan-pop-up', { timeout: 8000 });
-    await page.locator('.panel-plan-pop-up .panel-chip.is-selectable').first().click();
+    await page.locator('.panel-plan-pop-up .panel-slot').first().click();
 
     await page.click('.panel-plan-pop-up button:has-text("Ajouter à l’agenda")');
     await page.waitForSelector('.panel-plan-pop-up', { state: 'detached', timeout: 8000 });
@@ -159,7 +159,11 @@ const loginWith = async (page, user) => {
   await step('agenda : Ctrl+Alt+4 et lien cours → cahier de texte', async () => {
     await page.goto(BASE + '/app/0/dashboard');
     await page.waitForSelector('.header-button-list #agenda', { timeout: 8000 });
-    await page.keyboard.press('Control+Alt+4');
+    // Le raccourci n'est actif qu'une fois la page chargée : on réessaie plutôt que de dépendre du timing.
+    for (let i = 0; i < 6 && !/\/app\/0\/agenda$/.test(page.url()); i++) {
+      await page.keyboard.press('Control+Alt+4');
+      await page.waitForTimeout(700);
+    }
     await page.waitForURL(/\/app\/0\/agenda$/, { timeout: 5000 });
     await page.locator('.timetable-course').first().click({ timeout: 10000 });
     await page.locator('a:has-text("Ouvrir le cahier de texte")').first().click({ timeout: 8000 });
@@ -168,8 +172,8 @@ const loginWith = async (page, user) => {
 
   await step('admin : invitation → lien à usage unique', async () => {
     await page.goto(BASE + '/app/0/admin');
-    await page.fill('.panel-admin-form input', 'Pour Morgane');
-    await page.click('.panel-admin-form button[type=submit]');
+    await page.fill('.panel-form input', 'Pour Morgane');
+    await page.click('.panel-form button[type=submit]');
     await page.waitForSelector('.panel-link-pop-up code', { timeout: 5000 });
   });
 
