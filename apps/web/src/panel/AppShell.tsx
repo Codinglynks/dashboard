@@ -27,6 +27,12 @@ const Header = VHeader as ComponentType<any>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const LoginBottomSheet = VLoginBottomSheet as ComponentType<any>;
 
+/** Signature de `addNotification` (EDP) : le second argument n'a pas de valeur par défaut. */
+type AddNotification = (
+  content: ReactNode,
+  options: { customClass?: string; timer?: number | 'infinite' },
+) => void;
+
 export interface Integrations {
   user: SessionUser;
   config: AuthConfig;
@@ -133,7 +139,13 @@ function ShellContent() {
     ],
     [edEnabled, extraNavigationButtons],
   );
-  const notify = (useCreateNotification as () => ((content: ReactNode) => void) | undefined)();
+  // EDP exige un second argument (`{ customClass, timer }`) : on le fournit ici pour que les raccourcis
+  // (Ctrl + Alt + T / D…) n'appellent jamais `addNotification` avec un seul argument.
+  const addNotification = (useCreateNotification as () => AddNotification | undefined)();
+  const notify = useCallback(
+    (content: ReactNode) => addNotification?.(content, {}),
+    [addNotification],
+  );
   useEdpShortcuts(shortcutPages, notify);
 
   const doLogout = async () => {
