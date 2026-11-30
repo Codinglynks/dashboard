@@ -1,9 +1,14 @@
 import { Hono } from 'hono';
-import { scheduleSchema, settingsSchema, suggestQuerySchema } from '@panel/shared';
+import {
+  rescheduleSchema,
+  scheduleSchema,
+  settingsSchema,
+  suggestQuerySchema,
+} from '@panel/shared';
 import { getSettings, saveSettings } from '../db/settings';
-import { getTask, setTaskSchedule, toTask } from '../db/tasks';
+import { getTask, moveTaskSchedule, setTaskSchedule, toTask } from '../db/tasks';
 import { withGoogle } from '../integrations/google/api';
-import { createEvent, deleteEvent, freeBusy } from '../integrations/google/calendar';
+import { createEvent, deleteEvent, freeBusy, moveEvent } from '../integrations/google/calendar';
 import { badRequest, conflict, notFound, parseJson, validate } from '../lib/http';
 import { guardGoogle } from '../lib/google-errors';
 import { logEvent } from '../lib/logger';
@@ -92,6 +97,33 @@ calendarRoutes.post('/schedule', async (c) => {
   });
   const updated = await getTask(c.env.DB, a.userId, task.id);
   return c.json({ task: toTask(updated!), event }, 201);
+});
+
+/**
+ * Déplace un événement Google Agenda (celui d'une tâche planifiée ou n'importe quel événement horaire).
+ * Pas de contrôle de disponibilité : l'événement lui-même occupe l'ancien créneau, et déplacer un
+ * événement existant sur une plage déjà prise reste permis dans Google Agenda.
+ */
+calendarRoutes.patch('/events/:eventId', async (c) => {
+  const a = auth(c);
+  const input = await parseJson(c, rescheduleSchema);
+  const start = Date.parse(input.start);
+  const end = Date.parse(input.end);
+  if (end <= start) throw badRequest('La fin doit suivre le début');
+  if (end - start > 12 * 3600_000) throw badRequest('Un événement ne peut pas dépasser 12 heures');
+  const eventId = c.req.param('eventId');
+  const settings = await getSettings(c.env.DB, a.userId);
+  const event = await guardGoogle(() =>
+    withGoogle(c.env, a.userId, 'calendar', (token) =>
+      moveEvent(token, eventId, {
+        start: input.start,
+        end: input.end,
+        timeZone: settings.timezone,
+      }),
+    ),
+  );
+  await moveTaskSchedule(c.env.DB, a.userId, eventId, input);
+  return c.json({ event });
 });
 
 calendarRoutes.delete('/schedule/:taskId', async (c) => {
