@@ -100,6 +100,7 @@ export function calcCategoryAverage(period, category) {
     while (i < subjectsKeys.length && period.subjects[subjectsKeys[i]].name !== category.name) { i++ }
     while (++i < subjectsKeys.length && !period.subjects[subjectsKeys[i]].isCategory) {
         const currentSubject = period.subjects[subjectsKeys[i]];
+        if (currentSubject.excluded) { continue; } // Panel : matière retirée du calcul des moyennes
         let coefMultiplicator = 1;
         if (currentSubject.isSubSubject) {
             const subjectCode = currentSubject.name.split(" - ")[0];
@@ -124,7 +125,7 @@ export function calcGeneralAverage(period) {
     const list = []
     for (let subject in period.subjects) {
         const currentSubject = period.subjects[subject];
-        if (!currentSubject.isCategory) {
+        if (!currentSubject.isCategory && !currentSubject.excluded) { // Panel : `excluded` = matière retirée du calcul
             let coefMultiplicator = 1;
             if (currentSubject.isSubSubject) {
                 const subjectCode = currentSubject.name.split(" - ")[0];
@@ -151,7 +152,7 @@ export function calcClassGeneralAverage(period) {
     const list = []
     for (let subject in period.subjects) {
         const currentSubject = period.subjects[subject];
-        if (!currentSubject.isCategory) {
+        if (!currentSubject.isCategory && !currentSubject.excluded) { // Panel : `excluded` = matière retirée du calcul
             let coefMultiplicator = 1;
             if (currentSubject.isSubSubject) {
                 const subjectCode = currentSubject.name.split(" - ")[0];

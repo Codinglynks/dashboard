@@ -246,6 +246,7 @@ export interface EdpContextValue {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   addNewGrade: (draft: any) => void;
   deleteFakeGrade: (uuid: string, subjectKey: string, periodKey: string) => void;
+  toggleSubjectExcluded: (subjectKey: string, periodKey: string) => void;
   fetchUserGrades: (controller?: AbortController) => Promise<void>;
   fetchHomeworks: (controller?: AbortController, date?: Date | 'incoming') => Promise<void>;
   fetchHomeworksSequentially: (
@@ -1015,6 +1016,7 @@ export function EdpProvider({
       sortGrades: gradesStore.sortGrades,
       addNewGrade: gradesStore.addNewGrade,
       deleteFakeGrade: gradesStore.deleteFakeGrade,
+      toggleSubjectExcluded: gradesStore.toggleSubjectExcluded,
       fetchUserGrades,
       fetchHomeworks,
       fetchHomeworksSequentially: fetchHomeworks,
