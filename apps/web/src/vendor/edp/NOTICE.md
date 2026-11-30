@@ -62,6 +62,14 @@ Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache dis
   `js-sha256` (`utils/utils.js`) ; images distantes du cadre holographique et du fond des paramètres remplacées
   par des dégradés CSS ; liens promotionnels d'EDP (Discord, GitHub) retirés des textes.
 
+- **Matière retirée du calcul des moyennes** : un bouton ⊘ à côté de chaque matière (`Grades/Results.jsx`,
+  `Grades/MobileResults.jsx`) l'exclut de la moyenne générale, de la moyenne de classe générale et des moyennes de
+  catégorie ; elle reste affichée, atténuée, avec « ↺ exclue » pour la remettre. Points d'extension à réappliquer lors
+  d'une mise à jour d'EDP : `gradesStore.js` (`toggleSubjectExcluded`, drapeau `subject.excluded` posé dans
+  `sortGrades`, choix mémorisés par période dans `localStorage` clé `panel:edp:excluded-subjects`),
+  `utils/gradesTools.js` (`calcGeneralAverage`, `calcClassGeneralAverage`, `calcCategoryAverage` ignorent
+  `excluded`), `Grades/Grade.jsx` (`getSummedCoef`) et `EdpProvider.tsx` (`toggleSubjectExcluded` dans le contexte).
+
 - **Échelle de l'interface** : EDP réduisait toute l'interface par `document.documentElement.style.zoom` selon la
   taille de la fenêtre (`handleWindowResize` de `App.jsx`). Panel ne reprend pas ce zoom : les px des fichiers CSS de
   ce dossier sont convertis en rem au build (`postcss-pxtorem`, `rootValue` 10, bordures de 1px et media queries

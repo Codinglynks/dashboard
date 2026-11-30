@@ -3,7 +3,46 @@
 // seules les dépendances (magasin de données, adaptation du format des notes) sont injectées.
 import { calcAverage, calcCategoryAverage, calcClassAverage, calcClassGeneralAverage, calcGeneralAverage, findCategory, formatSkills, getGradeValue, safeParseFloat } from "./utils/gradesTools";
 
+// Panel : matières retirées du calcul des moyennes, mémorisées par période (localStorage, try/catch).
+const EXCLUDED_KEY = "panel:edp:excluded-subjects";
+
+function readExcluded() {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(EXCLUDED_KEY) ?? "{}");
+        return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+        return {};
+    }
+}
+
+function writeExcluded(value) {
+    try {
+        localStorage.setItem(EXCLUDED_KEY, JSON.stringify(value));
+    } catch {
+        /* stockage indisponible : l'exclusion reste valable pour la session */
+    }
+}
+
 export function createGradesStore(getUserData, changeUserData) {
+    let excluded = readExcluded();
+
+    function toggleSubjectExcluded(subjectKey, periodKey) {
+        /** Retire (ou remet) une matière entière du calcul des moyennes, puis recalcule la période. */
+        const sortedGrades = getUserData("sortedGrades");
+        const subject = sortedGrades?.[periodKey]?.subjects?.[subjectKey];
+        if (!subject || subject.isCategory) return;
+        subject.excluded = !subject.excluded;
+        const id = periodKey + ":" + subjectKey;
+        excluded = { ...excluded };
+        if (subject.excluded) {
+            excluded[id] = true;
+        } else {
+            delete excluded[id];
+        }
+        writeExcluded(excluded);
+        updatePeriodGrades(periodKey);
+    }
+
     function addNewGrade({ value, coef, scale, name, type, subjectKey, periodKey }) {
         /** 
          * Ajoute une nouvelle note à l'utilisateur (simulation)
@@ -142,6 +181,7 @@ export function createGradesStore(getUserData, changeUserData) {
                         newSubject.teachers = matiere.professeurs;
                         newSubject.appreciations = matiere.appreciations;
                         newSubject.grades = [];
+                        newSubject.excluded = !matiere.groupeMatiere && excluded[period.codePeriode + ":" + subjectCode] === true; // Panel
                         newSubject.average = "N/A";
                         newSubject.streak = 0;
                         newSubject.badges = {
@@ -407,5 +447,5 @@ export function createGradesStore(getUserData, changeUserData) {
         setDefaultPeriod(periods)
     }
 
-    return { addNewGrade, deleteFakeGrade, updatePeriodGrades, setDefaultPeriod, sortGrades };
+    return { addNewGrade, deleteFakeGrade, toggleSubjectExcluded, updatePeriodGrades, setDefaultPeriod, sortGrades };
 }

@@ -101,3 +101,22 @@ describe('toEdRaw + tri EDP', () => {
     expect(after.ANNEE?.subjects.ANGLAIS?.grades).toHaveLength(1);
   });
 });
+
+describe('matière exclue du calcul', () => {
+  it('retire la matière de la moyenne générale puis la remet', () => {
+    const { data, store } = makeStore();
+    const raw = toEdRaw([
+      grade({ ref: '1', subject: 'Mathématiques', value: '18', coef: '1' }),
+      grade({ ref: '2', subject: 'Histoire', value: '8', coef: '1' }),
+    ]);
+    store.sortGrades({ [EDP_ACCOUNT]: raw }, EDP_ACCOUNT);
+    const periods = data.sortedGrades as Record<string, any>;
+    const key = Object.keys(periods)[0]!;
+    const hist = Object.keys(periods[key].subjects).find((k) => /HIST/i.test(k))!;
+    const before = periods[key].generalAverage;
+    store.toggleSubjectExcluded(hist, key);
+    expect((data.sortedGrades as any)[key].generalAverage).toBe(18);
+    store.toggleSubjectExcluded(hist, key);
+    expect((data.sortedGrades as any)[key].generalAverage).toBe(before);
+  });
+});
