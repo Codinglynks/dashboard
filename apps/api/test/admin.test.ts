@@ -490,3 +490,22 @@ describe('confidentialité', () => {
     expect((await admin.get('/api/ecoledirecte/grades')).body.grades).toEqual([]);
   });
 });
+
+describe('ordre de rechargement', () => {
+  it('le jeton public change quand un admin envoie un ordre', async () => {
+    const admin = await bootstrapAdmin('admin');
+    const user = await registerUser('bob', '198.51.100.110');
+    const anon = new Client('198.51.100.111');
+    const first = (await anon.get('/api/app/refresh')).body.token;
+    expect(first).toBe('0');
+    expect((await user.post('/api/admin/refresh', {})).status).toBe(403);
+    expect((await anon.get('/api/app/refresh')).body.token).toBe(first);
+    expect((await admin.post('/api/admin/refresh', {})).status).toBe(200);
+    const second = (await anon.get('/api/app/refresh')).body.token;
+    expect(second).not.toBe(first);
+    await admin.post('/api/admin/refresh', {});
+    expect((await anon.get('/api/app/refresh')).body.token).not.toBe(second);
+    const audit = (await admin.get('/api/admin/audit')).body.entries;
+    expect(audit.filter((a: any) => a.action === 'app_refresh')).toHaveLength(2);
+  });
+});

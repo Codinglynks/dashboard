@@ -982,6 +982,8 @@ const route = (method, pattern, handler) => routes.push({ method, pattern, handl
 // Authentification
 route('GET', '/api/auth/config', () => ({ googleEnabled: GOOGLE, edServerEnabled: ED_SERVER }));
 route('GET', '/api/auth/csrf', () => ({ csrfToken: 'mock-csrf' }));
+let refreshToken = '0';
+route('GET', '/api/app/refresh', () => ({ token: refreshToken }));
 route('GET', '/api/auth/session', ({ user }) =>
   user
     ? {
@@ -1973,6 +1975,14 @@ route(
     ],
     nextBefore: null,
   })),
+);
+route(
+  'POST',
+  '/api/admin/refresh',
+  adminOnly(() => {
+    refreshToken = randomUUID();
+    return { ok: true };
+  }),
 );
 route(
   'GET',
