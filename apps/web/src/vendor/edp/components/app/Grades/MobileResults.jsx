@@ -17,11 +17,12 @@ import GradeScaleToggle from "./GradeScaleToggle";
 import DropDownMenu from "../../generic/UserInputs/DropDownMenu";
 import { Tooltip, TooltipTrigger, TooltipContent } from "../../generic/PopUps/Tooltip";
 import { GradeSimulationTrigger } from "./GradeSimulation"
+import SubjectExclusionTrigger from "./SubjectExclusionTrigger"
 
 import "./MobileResults.css";
 
 export default function Results({ activeAccount, sortedGrades, selectedPeriod, setSelectedPeriod, selectedDisplayType, setSelectedDisplayType, ...props }) {
-    const { isMobileLayout, isTabletLayout, actualDisplayTheme, useUserSettings, toggleSubjectExcluded } = useContext(AppContext);
+    const { isMobileLayout, isTabletLayout, actualDisplayTheme, useUserSettings } = useContext(AppContext);
     const settings = useUserSettings();
     const contentLoadersRandomValues = useRef({ subjectNameWidth: Array.from({ length: 13 }, (_) => Math.round(Math.random() * 100) + 100), gradeNumbers: Array.from({ length: 13 }, (_) => Math.floor(Math.random() * 8) + 2) });
     const location = useLocation();
@@ -176,10 +177,8 @@ export default function Results({ activeAccount, sortedGrades, selectedPeriod, s
                                             </div>
                                         ]
                                     } else {
-                                        return (el && el.grades ? <><div key={"subject-" + el.id} className="mobile-subject-row mobile-row">
+                                        return (el && el.grades ? <><div key={"subject-" + el.id} className={`mobile-subject-row mobile-row${el.excluded ? " excluded" : ""}`}>
                                             <Link to={"#" + (el.id ?? "")} id={(el.id ?? "")} className={`mobile-head-name${(el.id && location.hash === "#" + el.id) ? " selected" : ""}`} replace={true}> {el.name} </Link>
-                                            {/* Panel : retire la matière du calcul des moyennes */}
-                                            {toggleSubjectExcluded ? <button type="button" aria-pressed={!!el.excluded} title={el.excluded ? "Remettre la matière dans le calcul des moyennes" : "Retirer la matière du calcul des moyennes"} onClick={() => toggleSubjectExcluded(idx, selectedPeriod)} style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", opacity: .7, padding: "0 4px" }}>{el.excluded ? "↺ exclue" : "⊘"}</button> : null}
                                             <div className="subject-average"><Grade grade={{ value: el.average, subject: el }} /></div>
                                         </div>
                                             <div key={"grade-" + el.id} className="mobile-grade-row mobile-row">
@@ -189,6 +188,7 @@ export default function Results({ activeAccount, sortedGrades, selectedPeriod, s
                                                     )
                                                 })}
                                                 <GradeSimulationTrigger subjectKey={idx} selectedPeriod={selectedPeriod} />
+                                                <SubjectExclusionTrigger subjectKey={idx} selectedPeriod={selectedPeriod} excluded={el.excluded} /> {/* Panel */}
                                                 {el.grades.filter(el => !el.isReal).map((grade) => {
                                                     return (
                                                         <Grade grade={grade} key={grade.id} className={`${(grade.id && location.hash === "#" + grade.id) ? " selected" : ""}`} />

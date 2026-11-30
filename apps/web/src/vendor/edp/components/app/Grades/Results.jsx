@@ -18,12 +18,13 @@ import GradeScaleToggle from "./GradeScaleToggle";
 import DropDownMenu from "../../generic/UserInputs/DropDownMenu";
 import Charts from "./Charts";
 import { GradeSimulationTrigger } from "./GradeSimulation"
+import SubjectExclusionTrigger from "./SubjectExclusionTrigger"
 
 import "./Results.css";
 import { getBrowser } from "../../../utils/utils";
 
 export default function Results({ activeAccount, sortedGrades, selectedPeriod, setSelectedPeriod, selectedDisplayType, setSelectedDisplayType, ...props }) {
-    const { isTabletLayout, actualDisplayTheme, useUserSettings, toggleSubjectExcluded } = useContext(AppContext);
+    const { isTabletLayout, actualDisplayTheme, useUserSettings } = useContext(AppContext);
     const settings = useUserSettings();
     const contentLoadersRandomValues = useRef({ subjectNameWidth: Array.from({ length: 13 }, (_) => Math.round(Math.random() * 100) + 100), gradeNumbers: Array.from({ length: 13 }, (_) => Math.floor(Math.random() * 8) + 2) })
     const [fixFirefoxLayout, setFixFirefoxLayout] = useState(true);
@@ -185,17 +186,13 @@ export default function Results({ activeAccount, sortedGrades, selectedPeriod, s
                                         ? Object.keys(sortedGrades[selectedPeriod].subjects).map((idx) => {
                                             const el = sortedGrades[selectedPeriod].subjects[idx]
                                             return (
-                                                <tr key={el.id} className={el.isCategory ? "category-row" : "subject-row"} style={el.excluded ? { opacity: .55 } : undefined}>
+                                                <tr key={el.id} className={el.isCategory ? "category-row" : `subject-row${el.excluded ? " excluded" : ""}`}>
                                                     <th className="head-cell">
                                                         {el.isCategory
                                                             ? <div className="head-name">{el.name}</div>
                                                             : <Link to={"#" + (el.id ?? "")} id={(el.id ?? "")} className={`head-name${(el.id && location.hash === "#" + el.id) ? " selected" : ""}`} replace={true}>{el.name}</Link>
 
                                                         }
-                                                        {/* Panel : retire la matière du calcul des moyennes */}
-                                                        {!el.isCategory && toggleSubjectExcluded
-                                                            ? <button type="button" className="subject-exclude-toggle" aria-pressed={!!el.excluded} title={el.excluded ? "Remettre la matière dans le calcul des moyennes" : "Retirer la matière du calcul des moyennes"} onClick={() => toggleSubjectExcluded(idx, selectedPeriod)} style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", fontSize: "1.2rem", opacity: .7, padding: "0 4px" }}>{el.excluded ? "↺ exclue" : "⊘"}</button>
-                                                            : null}
                                                     </th>
                                                     <td className="moyenne-cell">
                                                         {el.isCategory ? <Grade grade={{ value: el.average }} />
@@ -214,6 +211,7 @@ export default function Results({ activeAccount, sortedGrades, selectedPeriod, s
                                                                     )
                                                                 })}
                                                                 <GradeSimulationTrigger subjectKey={idx} selectedPeriod={selectedPeriod} />
+                                                                <SubjectExclusionTrigger subjectKey={idx} selectedPeriod={selectedPeriod} excluded={el.excluded} /> {/* Panel */}
                                                                 {el.grades.filter(el => !el.isReal).map((grade) => {
                                                                     return (
                                                                         <Grade grade={grade} key={grade.id} className={`${(grade.id && location.hash === "#" + grade.id) ? " selected" : ""}`} />
