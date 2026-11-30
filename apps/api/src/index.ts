@@ -12,6 +12,7 @@ import { authRoutes } from './routes/auth';
 import { calendarRoutes, settingsRoutes } from './routes/calendar';
 import { taskRoutes } from './routes/tasks';
 import { adminRoutes } from './routes/admin';
+import { appRoutes } from './routes/app';
 import { dashboardRoutes } from './routes/dashboard';
 import { gmailRoutes } from './routes/gmail';
 import { edAuthRoutes, edRoutes } from './routes/ecoledirecte';
@@ -68,6 +69,7 @@ app.route('/api/tasks', taskRoutes);
 app.route('/api/gmail', gmailRoutes);
 app.route('/api/dashboard', dashboardRoutes);
 app.route('/api/admin', adminRoutes);
+app.route('/api/app', appRoutes);
 app.route('/api/calendar', calendarRoutes);
 app.route('/api/settings', settingsRoutes);
 
