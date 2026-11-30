@@ -212,7 +212,7 @@ a .delete-grade-button:hover path {
     align-items: center;
     gap: 0.3em;
     padding: 0.2em 0.4em;
-    border: 1px solid #000;
+    border: 1px solid rgb(var(--text-color-main));
     border-radius: 0.5em;
 }
 
