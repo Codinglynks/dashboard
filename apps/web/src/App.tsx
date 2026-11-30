@@ -11,12 +11,14 @@ import { SettingsPage } from './panel/pages/SettingsPage';
 import { AccountPage } from './panel/pages/AccountPage';
 import { AdminPage } from './panel/pages/AdminPage';
 import { NotFoundPage } from './panel/pages/NotFoundPage';
+import { useAppRefresh } from './panel/appRefresh';
 
 /**
  * Routes : mêmes chemins qu'Ecole Directe Plus (`/app/:userId/<page>`, `userId` = index de l'élève), plus
  * les pages du panel (agenda, Gmail, admin). Les tâches sont dans le Cahier de texte. Les anciens chemins du panel redirigent ici.
  */
 export function App() {
+  useAppRefresh();
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />

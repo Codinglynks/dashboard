@@ -15,8 +15,24 @@ const apiTarget = process.env.API_DEV_URL ?? 'http://localhost:8787';
 // base de :root réduit ensuite l'interface. Bordures de 1px et media queries restent en px.
 const vendorEdpDir = fileURLToPath(new URL('./src/vendor/edp/', import.meta.url));
 
+// Identifiant du build : le client le compare à /version.json pour se recharger après un déploiement.
+const buildId = Date.now().toString(36);
+
 export default defineConfig({
-  plugins: [react()],
+  define: { __BUILD_ID__: JSON.stringify(buildId) },
+  plugins: [
+    react(),
+    {
+      name: 'panel-version',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'version.json',
+          source: JSON.stringify({ build: buildId }),
+        });
+      },
+    },
+  ],
   css: {
     postcss: {
       plugins: [
