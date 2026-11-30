@@ -1683,6 +1683,16 @@ route(
   }),
 );
 route(
+  'PATCH',
+  /^\/api\/calendar\/events\/([^/]+)$/,
+  needUser(({ match, body }) => {
+    const id = decodeURIComponent(match[1]);
+    const t = tasks.find((x) => x.calendarEventId === id);
+    if (t) Object.assign(t, { scheduledStart: body.start, scheduledEnd: body.end });
+    return { event: { id, htmlLink: null } };
+  }),
+);
+route(
   'DELETE',
   /^\/api\/calendar\/schedule\/([^/]+)$/,
   needUser(({ match }) => {
