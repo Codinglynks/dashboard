@@ -7,8 +7,9 @@ import { useMemo, useState } from 'react';
 import type { Slot, Task } from '@panel/shared';
 import { api } from '../../api';
 import { Button, NumberInput } from '../../edp/components';
-import { durationMinutes, fmtDayShort, fmtDuration, fmtTime } from '../../format';
+import { durationMinutes, fmtDayShort, fmtDuration, fmtTime, minutesInDay } from '../../format';
 import { PanelEmpty, PanelError, PanelLoading, PanelModal, useAction, useLoad } from '../ui';
+import { startBounds, startInSlot, toHHMM } from './plan-time';
 
 const DAY = 86400_000;
 
@@ -22,6 +23,7 @@ interface Props {
 export function PlanPopUp({ task, tz, onClose, onScheduled }: Props) {
   const [minutes, setMinutes] = useState(task.estimatedMinutes ?? 45);
   const [selected, setSelected] = useState<string | null>(null);
+  const [startTime, setStartTime] = useState('');
   const action = useAction();
   const slots = useLoad(() => {
     const from = new Date();
@@ -43,10 +45,25 @@ export function PlanPopUp({ task, tz, onClose, onScheduled }: Props) {
     return [...groups];
   }, [slots.data, minutes, tz]);
 
+  const selectedSlot = useMemo(
+    () => byDay.flatMap(([, list]) => list).find((s) => s.start === selected) ?? null,
+    [byDay, selected],
+  );
+  const bounds = selectedSlot ? startBounds(selectedSlot, tz, minutes, Date.now()) : null;
+  const timing = selectedSlot
+    ? startInSlot(selectedSlot, tz, startTime, minutes, Date.now())
+    : null;
+
+  const pick = (s: Slot) => {
+    setSelected(s.start);
+    // Début du créneau, ou maintenant si le créneau est déjà entamé.
+    const b = startBounds(s, tz, minutes, Date.now());
+    setStartTime(b?.min ?? toHHMM(minutesInDay(s.start, tz)));
+  };
+
   const schedule = async () => {
-    if (!selected) return;
-    const start = new Date(Math.max(Date.parse(selected), Date.now() + 5 * 60_000));
-    start.setSeconds(0, 0);
+    if (!selectedSlot || !timing || 'error' in timing) return;
+    const start = new Date(timing.startMs);
     const end = new Date(start.getTime() + minutes * 60_000);
     const res = await action.run(() =>
       api.post<{ task: Task }>('/api/calendar/schedule', {
@@ -95,7 +112,7 @@ export function PlanPopUp({ task, tz, onClose, onScheduled }: Props) {
                       name="plan-slot"
                       value={s.start}
                       checked={selected === s.start}
-                      onChange={() => setSelected(s.start)}
+                      onChange={() => pick(s)}
                     />
                     <strong>
                       {fmtTime(s.start, tz)} – {fmtTime(s.end, tz)}
@@ -110,12 +127,37 @@ export function PlanPopUp({ task, tz, onClose, onScheduled }: Props) {
           ))
         )}
       </div>
+      {selectedSlot && (
+        <div className="panel-plan-start">
+          <label className="panel-plan-duration">
+            <span>Heure de début</span>
+            <input
+              className="panel-input panel-time-input"
+              type="time"
+              step={300}
+              min={bounds?.min}
+              max={bounds?.max}
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value)}
+              required
+            />
+          </label>
+          {timing && 'startMs' in timing ? (
+            <span className="add-date">
+              {fmtTime(new Date(timing.startMs).toISOString(), tz)} –{' '}
+              {fmtTime(new Date(timing.startMs + minutes * 60_000).toISOString(), tz)}
+            </span>
+          ) : (
+            <p className="panel-form-error">{timing?.error}</p>
+          )}
+        </div>
+      )}
       {action.error && <p className="panel-form-error">{action.error}</p>}
       <div className="panel-pop-up-buttons">
         <Button onClick={onClose}>Annuler</Button>
         <Button
           buttonType="button"
-          disabled={!selected || action.busy}
+          disabled={!timing || 'error' in timing || action.busy}
           state={action.busy ? 'submitting' : ''}
           onClick={() => void schedule()}
         >

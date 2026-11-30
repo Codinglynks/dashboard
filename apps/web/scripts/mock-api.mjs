@@ -191,7 +191,10 @@ let settings = {
   timezone: TZ,
   dayStart: '08:00',
   dayEnd: '22:00',
-  breaks: [{ start: '12:00', end: '13:30' }],
+  breaks: [],
+  lunchEnabled: true,
+  lunchStart: '12:00',
+  lunchEnd: '13:30',
   excludedDays: [0],
   minSlotMinutes: 30,
 };
@@ -1668,6 +1671,25 @@ route(
         taskId: t.id,
       },
     };
+  }),
+);
+route(
+  'PATCH',
+  /^\/api\/calendar\/events\/([^/]+)$/,
+  needUser(({ match, body }) => {
+    const t = tasks.find((x) => x.calendarEventId === decodeURIComponent(match[1]));
+    if (t) Object.assign(t, { scheduledStart: body.start, scheduledEnd: body.end });
+    return { event: { id: decodeURIComponent(match[1]), htmlLink: null } };
+  }),
+);
+route(
+  'PATCH',
+  /^\/api\/calendar\/events\/([^/]+)$/,
+  needUser(({ match, body }) => {
+    const id = decodeURIComponent(match[1]);
+    const t = tasks.find((x) => x.calendarEventId === id);
+    if (t) Object.assign(t, { scheduledStart: body.start, scheduledEnd: body.end });
+    return { event: { id, htmlLink: null } };
   }),
 );
 route(
