@@ -85,10 +85,17 @@ export const settingsSchema = z
     dayStart: hhmm,
     dayEnd: hhmm,
     breaks: z.array(z.object({ start: hhmm, end: hhmm })).max(6),
+    /** Pause déjeuner personnelle : retirée des créneaux libres quand elle est activée. */
+    lunchEnabled: z.boolean().default(true),
+    lunchStart: hhmm.default('12:00'),
+    lunchEnd: hhmm.default('13:30'),
     excludedDays: z.array(z.number().int().min(0).max(6)).max(7),
     minSlotMinutes: z.number().int().min(10).max(240),
   })
   .refine((s) => s.dayStart < s.dayEnd, { message: 'La fin de journée doit suivre le début' })
+  .refine((s) => !s.lunchEnabled || s.lunchStart < s.lunchEnd, {
+    message: 'Le déjeuner doit finir après son début',
+  })
   .refine((s) => s.breaks.every((b) => b.start < b.end), {
     message: 'Chaque pause doit finir après son début',
   });

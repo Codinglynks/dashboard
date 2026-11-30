@@ -173,3 +173,23 @@ describe('computeFreeSlots', () => {
     expect(slots).toHaveLength(8); // lun → jeu : 4 jours × 2 créneaux
   });
 });
+
+describe('déjeuner personnel', () => {
+  const day = { from: Date.UTC(2025, 0, 8, 6), to: Date.UTC(2025, 0, 8, 20) };
+  it('retire le déjeuner quand il est activé', () => {
+    const slots = computeFreeSlots({
+      ...day,
+      busy: [],
+      rules: { ...rules, breaks: [], lunchEnabled: true, lunchStart: '12:00', lunchEnd: '14:00' },
+    });
+    expect(slots).toHaveLength(2);
+  });
+  it('garde la journée entière quand il est désactivé', () => {
+    const slots = computeFreeSlots({
+      ...day,
+      busy: [],
+      rules: { ...rules, breaks: [], lunchEnabled: false, lunchStart: '12:00', lunchEnd: '14:00' },
+    });
+    expect(slots).toHaveLength(1);
+  });
+});

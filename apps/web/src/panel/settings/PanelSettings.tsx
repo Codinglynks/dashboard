@@ -288,8 +288,41 @@ function TimeRulesSection() {
           required
         />
       </div>
+      <div className="setting panel-setting-column" id="panel-lunch">
+        <CheckBox
+          id="panel-lunch-enabled"
+          label="Retirer l’heure du déjeuner des créneaux libres"
+          checked={s.lunchEnabled}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+            update({ lunchEnabled: e.target.checked })
+          }
+        />
+        {s.lunchEnabled && (
+          <ul className="panel-breaks">
+            <li>
+              <input
+                className="panel-input panel-time-input"
+                type="time"
+                aria-label="Début du déjeuner"
+                value={s.lunchStart}
+                onChange={(e) => update({ lunchStart: e.target.value })}
+                required
+              />
+              <span aria-hidden="true">→</span>
+              <input
+                className="panel-input panel-time-input"
+                type="time"
+                aria-label="Fin du déjeuner"
+                value={s.lunchEnd}
+                onChange={(e) => update({ lunchEnd: e.target.value })}
+                required
+              />
+            </li>
+          </ul>
+        )}
+      </div>
       <div className="setting panel-setting-column">
-        <span>Pauses</span>
+        <span>Autres pauses</span>
         <ul className="panel-breaks">
           {s.breaks.map((b, i) => (
             <li key={i}>
