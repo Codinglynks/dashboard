@@ -223,6 +223,36 @@ describe('planification Google Calendar', () => {
     expect((await c.get(`/api/tasks/${task.id}`)).body.task.calendarEventId).toBeNull();
   });
 
+  it('déplace un événement et aligne la tâche liée', async () => {
+    const c = await bootstrapAdmin('admin');
+    await connectGoogle(c, 'calendar');
+    const task = await newTask(c, {});
+    const start = hoursFromNow(48);
+    const end = new Date(start.getTime() + 3600_000);
+    await c.post('/api/calendar/schedule', {
+      taskId: task.id,
+      start: start.toISOString(),
+      end: end.toISOString(),
+    });
+    const newStart = hoursFromNow(72);
+    const newEnd = new Date(newStart.getTime() + 1800_000);
+    const res = await c.patch('/api/calendar/events/evt-1', {
+      start: newStart.toISOString(),
+      end: newEnd.toISOString(),
+    });
+    expect(res.status).toBe(200);
+    expect(cal.moved).toHaveLength(1);
+    expect(cal.moved[0]!.id).toBe('evt-1');
+    const moved = (await c.get(`/api/tasks/${task.id}`)).body.task;
+    expect(moved.scheduledStart).toBe(newStart.toISOString());
+    expect(moved.scheduledEnd).toBe(newEnd.toISOString());
+    const bad = await c.patch('/api/calendar/events/evt-1', {
+      start: newEnd.toISOString(),
+      end: newStart.toISOString(),
+    });
+    expect(bad.status).toBe(400);
+  });
+
   it('refuse un créneau devenu occupé, passé ou invalide', async () => {
     const c = await bootstrapAdmin('admin');
     await connectGoogle(c, 'calendar');

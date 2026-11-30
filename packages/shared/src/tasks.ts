@@ -133,6 +133,12 @@ export const scheduleSchema = z.object({
   end: isoDateTime,
 });
 
+/** Déplacement d'un événement Google Agenda (nouvelle plage horaire). */
+export const rescheduleSchema = z.object({
+  start: isoDateTime,
+  end: isoDateTime,
+});
+
 export const suggestQuerySchema = z.object({
   days: z.coerce.number().int().min(1).max(21).default(7),
 });

@@ -1674,6 +1674,15 @@ route(
   }),
 );
 route(
+  'PATCH',
+  /^\/api\/calendar\/events\/([^/]+)$/,
+  needUser(({ match, body }) => {
+    const t = tasks.find((x) => x.calendarEventId === decodeURIComponent(match[1]));
+    if (t) Object.assign(t, { scheduledStart: body.start, scheduledEnd: body.end });
+    return { event: { id: decodeURIComponent(match[1]), htmlLink: null } };
+  }),
+);
+route(
   'DELETE',
   /^\/api\/calendar\/schedule\/([^/]+)$/,
   needUser(({ match }) => {
