@@ -26,7 +26,7 @@ export default function Grade({ grade, subject, className = "", ...props }) {
     function getSummedCoef(subjects) {
         let sum = 0;
         for (let key in subjects) {
-            if (subjects[key].grades.length > 0) {
+            if (subjects[key].grades.length > 0 && !subjects[key].excluded) { // Panel : matière exclue ignorée
                 sum += subjects[key].coef;
             }
         }
