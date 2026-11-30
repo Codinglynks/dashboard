@@ -13,6 +13,7 @@ function routes() {
 
 const PUBLIC_GET = new Set([
   '/api/health',
+  '/api/app/refresh',
   '/api/auth/config',
   '/api/auth/csrf',
   '/api/auth/session',

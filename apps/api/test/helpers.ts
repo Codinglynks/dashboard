@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 export const ORIGIN = 'https://panel.test';
 
 const TABLES = [
+  'app_state',
   'audit_log',
   'logs',
   'oauth_states',

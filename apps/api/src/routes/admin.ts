@@ -63,6 +63,21 @@ async function activeAdminCount(db: D1Database, excludingUserId?: string): Promi
   return row?.n ?? 0;
 }
 
+// --- Rechargement des clients ----------------------------------------------------------------
+
+/** Ordre de rechargement : tous les clients ouverts rechargent la page à leur prochaine vérification. */
+adminRoutes.post('/refresh', async (c) => {
+  const token = crypto.randomUUID();
+  await c.env.DB.prepare(
+    `INSERT INTO app_state (key, value, updated_at) VALUES ('refresh_token', ?, ?)
+     ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+  )
+    .bind(token, nowIso())
+    .run();
+  await audit(c, 'app_refresh', null);
+  return c.json({ ok: true });
+});
+
 // --- Comptes ---------------------------------------------------------------------------------
 
 adminRoutes.get('/users', async (c) => {

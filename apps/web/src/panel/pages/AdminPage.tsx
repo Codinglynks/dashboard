@@ -520,6 +520,37 @@ function AuditTab() {
   );
 }
 
+function RefreshWindow() {
+  const action = useAction();
+  const [sent, setSent] = useState(false);
+  return (
+    <Window className="panel-window">
+      <WindowHeader>
+        <h2>Rechargement des applications</h2>
+      </WindowHeader>
+      <PanelWindowBody>
+        <p className="panel-muted">
+          Les applications ouvertes se rechargent déjà après chaque mise à jour. Cet ordre force le
+          rechargement de tous les appareils connectés, dans la minute.
+        </p>
+        {action.error && <p className="panel-form-error">{action.error}</p>}
+        <Button
+          state={action.busy ? 'submitting' : ''}
+          onClick={() => {
+            if (!window.confirm('Recharger la page de tous les utilisateurs connectés ?')) return;
+            void action.run(async () => {
+              await api.post('/api/admin/refresh');
+              setSent(true);
+            });
+          }}
+        >
+          {sent ? 'Ordre envoyé ✓' : 'Forcer le rechargement'}
+        </Button>
+      </PanelWindowBody>
+    </Window>
+  );
+}
+
 function SyncTab() {
   const sync = useLoad(() => api.get<{ sync: SyncStatusDto[] }>('/api/admin/sync-status'));
   return (
@@ -593,7 +624,16 @@ export function AdminPage() {
           <UsersTab />
         ) : (
           <WindowsLayout direction="row" ultimateContainer={true}>
-            {tab === 'logs' ? <LogsTab /> : tab === 'audit' ? <AuditTab /> : <SyncTab />}
+            {tab === 'logs' ? (
+              <LogsTab />
+            ) : tab === 'audit' ? (
+              <AuditTab />
+            ) : (
+              <>
+                <SyncTab />
+                <RefreshWindow />
+              </>
+            )}
           </WindowsLayout>
         )}
       </WindowsContainer>
