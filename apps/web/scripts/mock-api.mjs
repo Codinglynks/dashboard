@@ -191,7 +191,10 @@ let settings = {
   timezone: TZ,
   dayStart: '08:00',
   dayEnd: '22:00',
-  breaks: [{ start: '12:00', end: '13:30' }],
+  breaks: [],
+  lunchEnabled: true,
+  lunchStart: '12:00',
+  lunchEnd: '13:30',
   excludedDays: [0],
   minSlotMinutes: 30,
 };

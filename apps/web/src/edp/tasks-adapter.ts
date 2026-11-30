@@ -12,7 +12,7 @@
  */
 import { homeworkRef } from '@panel/shared';
 import type { Priority, Task, TaskStatus } from '@panel/shared';
-import { dayOf, fmtDuration } from '../format';
+import { dayOf, fmtDateTime, fmtDuration, fmtTime } from '../format';
 import { fnv1a } from '../vendor/edp/utils/utils';
 
 /** Code et libellé « matière » d'une tâche du panel. */
@@ -105,7 +105,13 @@ function toBase64Utf8(text: string): string {
 }
 
 /** Contenu détaillé d'une tâche (HTML encodé comme les devoirs École Directe) : jamais vide. */
-export function taskContentHtml(task: Task): string {
+/** Créneau Google Agenda d'une tâche planifiée (« mar. 2 déc., 17:00 – 17:30 »), sinon null. */
+export function scheduledLabel(task: Task, tz?: string): string | null {
+  if (!task.scheduledStart || !task.scheduledEnd) return null;
+  return `${fmtDateTime(task.scheduledStart, tz)} – ${fmtTime(task.scheduledEnd, tz)}`;
+}
+
+export function taskContentHtml(task: Task, tz?: string): string {
   const parts: string[] = [];
   const description = task.description?.trim();
   if (description) {
@@ -119,6 +125,8 @@ export function taskContentHtml(task: Task): string {
   if (task.estimatedMinutes) {
     parts.push(`<p>Durée estimée : ${fmtDuration(task.estimatedMinutes)}</p>`);
   }
+  const scheduled = scheduledLabel(task, tz);
+  if (scheduled) parts.push(`<p>Événement dans votre agenda : ${escapeText(scheduled)}</p>`);
   if (parts.length === 0) parts.push('<p>Aucune description.</p>');
   return parts.join('');
 }
@@ -132,7 +140,7 @@ export function taskNotebookDate(task: Task, tz: string, today: string): string 
   return today;
 }
 
-export function taskToEdpHomework(task: Task): PanelTaskItem {
+export function taskToEdpHomework(task: Task, tz?: string): PanelTaskItem {
   return {
     id: panelTaskNumericId(task.id),
     type: 'task',
@@ -142,7 +150,7 @@ export function taskToEdpHomework(task: Task): PanelTaskItem {
     isInterrogation: false,
     isDone: task.status === 'done',
     teacher: PANEL_TEACHER,
-    content: toBase64Utf8(taskContentHtml(task)),
+    content: toBase64Utf8(taskContentHtml(task, tz)),
     files: [],
     sessionContent: '',
     sessionContentFiles: [],
@@ -224,9 +232,9 @@ export function mergeTasksIntoHomeworks(
     const day: EdpHomeworkItem[] = [];
     items.forEach((item, index) => {
       day.push(item);
-      for (const task of afterHomework.get(index) ?? []) day.push(taskToEdpHomework(task));
+      for (const task of afterHomework.get(index) ?? []) day.push(taskToEdpHomework(task, opts.tz));
     });
-    for (const task of unplaced) day.push(taskToEdpHomework(task));
+    for (const task of unplaced) day.push(taskToEdpHomework(task, opts.tz));
     merged[date] = day;
   }
   return merged;
