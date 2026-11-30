@@ -9,7 +9,9 @@ import type { MouseEvent, ReactNode } from 'react';
 import { ClockIcon, EditIcon, PlusIcon, TrashIcon } from './components';
 import { useEdp } from './EdpProvider';
 import type { TaskRenderers } from './EdpProvider';
+import { scheduledLabel } from './tasks-adapter';
 import type { EdpHomeworkItem, PanelTaskItem } from './tasks-adapter';
+import { taskData } from './tasks';
 
 function FooterButton({
   icon,
@@ -40,6 +42,27 @@ function FooterButton({
   );
 }
 
+/** « Retirer de l'agenda » : supprime l'événement Google et rend la tâche à nouveau planifiable. */
+function UnscheduleButton({ taskId }: { taskId: string }) {
+  const edp = useEdp();
+  return (
+    <FooterButton
+      className="panel-unschedule-button"
+      icon={<TrashIcon className="plan-icon" />}
+      onClick={() =>
+        void taskData
+          .unschedule(taskId)
+          .then(() => edp.reloadPanelTasks())
+          .catch((err: unknown) =>
+            edp.setTaskError(err instanceof Error ? err.message : String(err)),
+          )
+      }
+    >
+      Retirer de l’agenda
+    </FooterButton>
+  );
+}
+
 function PanelTaskFooter({ item }: { item: PanelTaskItem }) {
   const edp = useEdp();
   // Tâche à jour (le cache de l'élément peut précéder la dernière modification).
@@ -60,7 +83,8 @@ function PanelTaskFooter({ item }: { item: PanelTaskItem }) {
       >
         Supprimer
       </FooterButton>
-      {edp.canPlanHomework && (
+      {edp.canPlanHomework && task.calendarEventId && <UnscheduleButton taskId={task.id} />}
+      {edp.canPlanHomework && !task.calendarEventId && (
         <FooterButton
           className="plan-homework-button"
           icon={<ClockIcon className="plan-icon" />}
@@ -78,24 +102,39 @@ function HomeworkFooterExtra({ homework, day }: { homework: EdpHomeworkItem; day
   const edp = useEdp();
   if (edp.studentId === null || typeof homework.id !== 'number' || homework.id <= 0) return null;
   const isInterrogation = Boolean(homework.isInterrogation);
+  // Tâche dérivée (cachée dans le cahier) qui porte l'événement Google du devoir planifié.
+  const ref = homeworkRef(edp.studentId, homework.id);
+  const derived = edp.panelTasks?.find(
+    (t) => t.source === 'ecoledirecte' && t.sourceRef === ref && t.calendarEventId,
+  );
   return (
-    <FooterButton
-      className="panel-linked-task-button"
-      icon={<PlusIcon className="plan-icon panel-plus-icon" />}
-      onClick={() =>
-        edp.openTaskAction({
-          kind: 'create',
-          linkedTo: {
-            ref: homeworkRef(edp.studentId!, homework.id),
-            date: day,
-            subject: homework.subject,
-            isInterrogation,
-          },
-        })
-      }
-    >
-      {isInterrogation ? 'Réviser' : 'Tâche liée'}
-    </FooterButton>
+    <>
+      {derived && (
+        <>
+          <span className="add-date panel-homework-event">
+            Planifié : {scheduledLabel(derived, edp.timezone)}
+          </span>
+          <UnscheduleButton taskId={derived.id} />
+        </>
+      )}
+      <FooterButton
+        className="panel-linked-task-button"
+        icon={<PlusIcon className="plan-icon panel-plus-icon" />}
+        onClick={() =>
+          edp.openTaskAction({
+            kind: 'create',
+            linkedTo: {
+              ref: homeworkRef(edp.studentId!, homework.id),
+              date: day,
+              subject: homework.subject,
+              isInterrogation,
+            },
+          })
+        }
+      >
+        {isInterrogation ? 'Réviser' : 'Tâche liée'}
+      </FooterButton>
+    </>
   );
 }
 

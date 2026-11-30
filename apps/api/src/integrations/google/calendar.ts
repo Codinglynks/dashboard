@@ -109,3 +109,24 @@ export async function deleteEvent(token: string, eventId: string): Promise<void>
     throw err;
   }
 }
+
+/** Déplace un événement (seuls début et fin changent). */
+export async function moveEvent(
+  token: string,
+  eventId: string,
+  p: { start: string; end: string; timeZone: string },
+): Promise<{ id: string; htmlLink: string | null }> {
+  const data = await googleJson<{ id: string; htmlLink?: string }>(
+    token,
+    `${BASE}/calendars/primary/events/${encodeURIComponent(eventId)}`,
+    {
+      method: 'PATCH',
+      body: {
+        start: { dateTime: p.start, timeZone: p.timeZone },
+        end: { dateTime: p.end, timeZone: p.timeZone },
+      },
+    },
+  );
+  if (!data?.id) throw new Error('Réponse Calendar inattendue');
+  return { id: data.id, htmlLink: data.htmlLink ?? null };
+}

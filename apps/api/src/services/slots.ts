@@ -12,6 +12,10 @@ export interface SlotRules {
   dayStart: string;
   dayEnd: string;
   breaks: { start: string; end: string }[];
+  /** Déjeuner personnel : une pause de plus quand il est activé (absent = désactivé). */
+  lunchEnabled?: boolean;
+  lunchStart?: string;
+  lunchEnd?: string;
   /** 0 = dimanche … 6 = samedi */
   excludedDays: number[];
   minSlotMinutes: number;
@@ -74,7 +78,11 @@ export function computeFreeSlots(p: {
     const winEnd = Math.min(zonedToUtcMs(date, rules.dayEnd, rules.timezone), to);
     if (winEnd <= winStart) continue;
 
-    const breaks: Interval[] = rules.breaks
+    const allBreaks =
+      rules.lunchEnabled && rules.lunchStart && rules.lunchEnd
+        ? [...rules.breaks, { start: rules.lunchStart, end: rules.lunchEnd }]
+        : rules.breaks;
+    const breaks: Interval[] = allBreaks
       .filter((b) => minutesOfTime(b.end) > minutesOfTime(b.start))
       .map((b) => ({
         start: zonedToUtcMs(date, b.start, rules.timezone),

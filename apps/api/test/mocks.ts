@@ -503,10 +503,11 @@ export interface CalendarMockState {
   events: any[];
   created: any[];
   deleted: string[];
+  moved: { id: string; body: any }[];
 }
 
 export function newCalendarState(over: Partial<CalendarMockState> = {}): CalendarMockState {
-  return { busy: [], events: [], created: [], deleted: [], ...over };
+  return { busy: [], events: [], created: [], deleted: [], moved: [], ...over };
 }
 
 export function calendarHandler(state: CalendarMockState): MockHandler {
@@ -534,6 +535,11 @@ export function calendarHandler(state: CalendarMockState): MockHandler {
     if (del && call.method === 'DELETE') {
       state.deleted.push(decodeURIComponent(del[1]!));
       return new Response(null, { status: 204 });
+    }
+    if (del && call.method === 'PATCH') {
+      const id = decodeURIComponent(del[1]!);
+      state.moved.push({ id, body: JSON.parse(call.body) });
+      return json({ id, htmlLink: `https://calendar.google.com/event?eid=${id}` });
     }
     return undefined;
   };

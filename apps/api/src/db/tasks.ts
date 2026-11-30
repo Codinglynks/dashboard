@@ -180,6 +180,22 @@ export async function setTaskSchedule(
     .run();
 }
 
+/** Aligne le créneau des tâches liées à un événement Google déplacé. */
+export async function moveTaskSchedule(
+  db: D1Database,
+  userId: string,
+  eventId: string,
+  s: { start: string; end: string },
+): Promise<void> {
+  await db
+    .prepare(
+      `UPDATE tasks SET scheduled_start = ?, scheduled_end = ?, updated_at = ?
+        WHERE user_id = ? AND calendar_event_id = ?`,
+    )
+    .bind(s.start, s.end, nowIso(), userId, eventId)
+    .run();
+}
+
 /**
  * Tâche dérivée d'un devoir École Directe (créée à la demande, pour le planifier) : dédoublonnée par
  * la clé unique user_id + source + source_ref. Un appel répété renvoie la même tâche ; le titre et

@@ -12,10 +12,12 @@ import { useEdp } from '../../edp/EdpProvider';
 import { localIsoDate } from '../../edp/data';
 import { BottomSheet, Button } from '../../edp/components';
 import VTimetable from '../../vendor/edp/components/app/Timetable/Timetable';
-import { fmtDateTime, fmtTime } from '../../format';
+import { zonedToUtcMs } from '@panel/shared';
+import { dayOf, fmtDateTime, fmtTime, minutesInDay } from '../../format';
 import { useIntegrations } from '../AppShell';
 import { useAction } from '../ui';
 import { useRefreshHandler } from '../mobile/refresh';
+import { toHHMM } from '../tasks/plan-time';
 import { SuggestionsPopUp } from '../tasks/SuggestionsPopUp';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -71,6 +73,85 @@ function writeLayers(layers: Partial<Layers>): void {
   } catch {
     /* stockage indisponible */
   }
+}
+
+/** Déplacement d'un événement Google Agenda : nouveau jour et nouvelles heures. */
+function MoveEventForm({
+  item,
+  eventId,
+  tz,
+  onMoved,
+}: {
+  item: OverlayItem;
+  eventId: string;
+  tz: string;
+  onMoved: () => Promise<void>;
+}) {
+  const startIso = item.start.toISOString();
+  const endIso = item.end.toISOString();
+  const [date, setDate] = useState(dayOf(startIso, tz));
+  const [from, setFrom] = useState(toHHMM(minutesInDay(startIso, tz)));
+  const [to, setTo] = useState(toHHMM(minutesInDay(endIso, tz)));
+  const move = useAction();
+  const start = zonedToUtcMs(date, from, tz);
+  const end = zonedToUtcMs(date, to, tz);
+  const invalid = !date || !from || !to || end <= start;
+  return (
+    <form
+      className="panel-move-event"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (invalid) return;
+        void move.run(async () => {
+          await api.patch(`/api/calendar/events/${encodeURIComponent(eventId)}`, {
+            start: new Date(start).toISOString(),
+            end: new Date(end).toISOString(),
+          });
+          await onMoved();
+        });
+      }}
+    >
+      <h4>Déplacer</h4>
+      <div className="panel-plan-duration">
+        <input
+          className="panel-input"
+          type="date"
+          aria-label="Jour"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+          required
+        />
+        <input
+          className="panel-input panel-time-input"
+          type="time"
+          step={300}
+          aria-label="Début"
+          value={from}
+          onChange={(e) => setFrom(e.target.value)}
+          required
+        />
+        <span aria-hidden="true">→</span>
+        <input
+          className="panel-input panel-time-input"
+          type="time"
+          step={300}
+          aria-label="Fin"
+          value={to}
+          onChange={(e) => setTo(e.target.value)}
+          required
+        />
+      </div>
+      {end <= start && <p className="panel-form-error">La fin doit suivre le début.</p>}
+      {move.error && <p className="panel-form-error">{move.error}</p>}
+      <Button
+        buttonType="submit"
+        disabled={invalid || move.busy}
+        state={move.busy ? 'submitting' : ''}
+      >
+        Enregistrer le nouveau créneau
+      </Button>
+    </form>
+  );
 }
 
 export function TimetablePage() {
@@ -267,6 +348,21 @@ export function TimetablePage() {
                 </div>
               )}
             </dl>
+            {canPlan &&
+              selected.kind !== 'slot' &&
+              (selected.event?.id ?? selected.task?.calendarEventId) && (
+                <MoveEventForm
+                  key={selected.id}
+                  item={selected}
+                  eventId={(selected.event?.id ?? selected.task?.calendarEventId) as string}
+                  tz={tz}
+                  onMoved={async () => {
+                    setSelected(null);
+                    if (weekStart) await loadWeek(weekStart);
+                    await edp.reloadPanelTasks();
+                  }}
+                />
+              )}
             {action.error && <p className="panel-form-error">{action.error}</p>}
             <div className="panel-pop-up-buttons">
               {selected.event?.htmlLink && (
