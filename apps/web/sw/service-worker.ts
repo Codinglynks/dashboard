@@ -1,0 +1,201 @@
+/**
+ * Service worker du panel : l'application s'ouvre et reste consultable hors ligne.
+ *
+ * - Coquille (index, JS, CSS, polices, icônes) enregistrée à l'installation ; la liste des fichiers du build
+ *   est injectée par vite.config.ts (`self.__PANEL_PRECACHE__`).
+ * - Lectures de l'API : réseau d'abord ; chaque réponse réussie est enregistrée et ressert hors ligne (ou si le
+ *   serveur ne répond pas), avec l'en-tête `X-Panel-From-Cache` que lit src/api.ts pour l'indicateur.
+ * - Les données enregistrées sont effacées à la déconnexion, quand la session expire ou change de compte.
+ *
+ * Construit à part (tsconfig.sw.json, bibliothèque WebWorker) : n'importe que sw/policy.ts.
+ */
+import {
+  CACHED_AT_HEADER,
+  DATA_CACHE,
+  DATA_TIMEOUT_MS,
+  FROM_CACHE_HEADER,
+  LOGOUT_PATH,
+  SESSION_PATH,
+  SHELL_CACHE_PREFIX,
+  SHELL_TIMEOUT_MS,
+  isStorable,
+  mustPurge,
+  sessionUserId,
+  shouldFallBack,
+  strategyFor,
+} from './policy';
+import type { SessionSnapshot } from './policy';
+
+declare const self: ServiceWorkerGlobalScope & {
+  __PANEL_PRECACHE__?: { build: string; files: string[] };
+};
+
+const manifest = self.__PANEL_PRECACHE__ ?? { build: 'dev', files: [] };
+const SHELL_CACHE = `${SHELL_CACHE_PREFIX}${manifest.build}`;
+/** Page de l'application (routeur côté client) : sert toutes les navigations hors ligne. */
+const APP_PAGE = '/';
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      await cache.addAll([APP_PAGE, ...manifest.files]);
+      // La page se recharge déjà d'elle-même après un déploiement (src/panel/appRefresh.ts).
+      await self.skipWaiting();
+    })(),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      for (const name of await caches.keys()) {
+        if (name.startsWith(SHELL_CACHE_PREFIX) && name !== SHELL_CACHE) await caches.delete(name);
+      }
+      await self.clients.claim();
+    })(),
+  );
+});
+
+self.addEventListener('message', (event) => {
+  if ((event.data as { type?: string } | null)?.type !== 'clear-data') return;
+  event.waitUntil(caches.delete(DATA_CACHE).then(() => event.ports[0]?.postMessage({ ok: true })));
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+  const strategy = strategyFor(request.method, url, request.mode, self.location.origin);
+  if (strategy === 'shell') event.respondWith(shell(request, event));
+  else if (strategy === 'asset') event.respondWith(asset(request));
+  else if (strategy === 'data') event.respondWith(data(request, event));
+  else if (request.method === 'POST' && url.pathname === LOGOUT_PATH) {
+    event.respondWith(
+      fetch(request).then(async (res) => {
+        if (res.ok) await caches.delete(DATA_CACHE);
+        return res;
+      }),
+    );
+  }
+});
+
+/** Réponse du réseau, ou `null` si elle n'est pas arrivée avant `ms` (elle continue en fond). */
+function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return Promise.race([
+    promise,
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), ms)),
+  ]);
+}
+
+async function shell(request: Request, event: FetchEvent): Promise<Response> {
+  let stored: Promise<void> = Promise.resolve();
+  const network = fetch(request).then((res) => {
+    if (res.ok && !res.redirected) {
+      const copy = res.clone();
+      stored = caches.open(SHELL_CACHE).then((cache) => cache.put(APP_PAGE, copy));
+    }
+    return res;
+  });
+  event.waitUntil(
+    network.then(
+      () => stored,
+      () => undefined,
+    ),
+  );
+  try {
+    const res = await within(network, SHELL_TIMEOUT_MS);
+    if (res && !shouldFallBack(res.status)) return res;
+  } catch {
+    /* hors ligne */
+  }
+  const cached = await caches.match(APP_PAGE, { cacheName: SHELL_CACHE, ignoreVary: true });
+  return cached ?? network;
+}
+
+async function asset(request: Request): Promise<Response> {
+  // `ignoreVary` : les scripts modules envoient `Origin`, absent des requêtes de l’installation.
+  const cached = await caches.match(request, { ignoreVary: true });
+  if (cached) return cached;
+  const res = await fetch(request);
+  if (res.ok) {
+    const cache = await caches.open(SHELL_CACHE);
+    await cache.put(request, res.clone());
+  }
+  return res;
+}
+
+async function data(request: Request, event: FetchEvent): Promise<Response> {
+  const url = new URL(request.url);
+  let stored: Promise<void> = Promise.resolve();
+  const network = fetch(request).then((res) => {
+    // Copie prise avant que la page ne lise la réponse ; enregistrée en fond.
+    stored = store(url, res.clone());
+    return res;
+  });
+  event.waitUntil(
+    network.then(
+      () => stored,
+      () => undefined,
+    ),
+  );
+  try {
+    const res = await within(network, DATA_TIMEOUT_MS);
+    if (res === null) {
+      // Réseau très lent : la copie enregistrée s'il y en a une, sinon on attend le réseau.
+      return (await fromCache(request, 'network')) ?? (await network);
+    }
+    if (!shouldFallBack(res.status)) return res;
+    return (await fromCache(request, 'server')) ?? res;
+  } catch (err) {
+    const cached = await fromCache(request, 'network');
+    if (cached) return cached;
+    throw err;
+  }
+}
+
+/** Enregistre une réponse réussie de l'API ; la session décide si les données en cache restent valables. */
+async function store(url: URL, res: Response): Promise<void> {
+  if (url.pathname === SESSION_PATH && res.ok) {
+    const next = sessionUserId(
+      (await res
+        .clone()
+        .json()
+        .catch(() => null)) as SessionSnapshot | null,
+    );
+    const previous = await cachedSessionUser();
+    if (mustPurge(previous, next)) await caches.delete(DATA_CACHE);
+    // Personne n'est connecté : rien à garder pour un usage hors ligne.
+    if (next === null) return;
+  }
+  if (!isStorable(res.status, res.type)) return;
+  const headers = new Headers(res.headers);
+  headers.set(CACHED_AT_HEADER, new Date().toISOString());
+  const copy = new Response(await res.blob(), {
+    status: res.status,
+    statusText: res.statusText,
+    headers,
+  });
+  const cache = await caches.open(DATA_CACHE);
+  await cache.put(url.href, copy);
+}
+
+async function cachedSessionUser(): Promise<string | null | undefined> {
+  const cache = await caches.open(DATA_CACHE);
+  const res = await cache.match(SESSION_PATH, { ignoreSearch: true, ignoreVary: true });
+  if (!res) return undefined;
+  try {
+    return sessionUserId((await res.json()) as SessionSnapshot | null);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Copie enregistrée ; `reason` : réseau injoignable, ou serveur en erreur (relais École Directe…). */
+async function fromCache(request: Request, reason: 'network' | 'server'): Promise<Response | null> {
+  const cache = await caches.open(DATA_CACHE);
+  const res = await cache.match(request, { ignoreVary: true });
+  if (!res) return null;
+  const headers = new Headers(res.headers);
+  headers.set(FROM_CACHE_HEADER, reason);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}

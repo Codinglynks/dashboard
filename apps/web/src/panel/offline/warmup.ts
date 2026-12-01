@@ -1,0 +1,130 @@
+/**
+ * Préchargement pour la consultation hors ligne : quand l'application est ouverte en ligne, les données des
+ * pages principales sont demandées en fond (une fois par demi-heure au plus) pour que le service worker les
+ * enregistre, même si l'utilisateur n'a pas ouvert ces pages : notes, cahier de textes (jours à venir et
+ * semaine en cours), emploi du temps et agenda des semaines proches, vie scolaire, documents, messages.
+ *
+ * Les requêtes passent par les mêmes fonctions que les pages (data.ts, tasks.ts) : mêmes URL, donc mêmes
+ * entrées du cache. Le contenu des messages n'est pas préchargé (l'ouvrir le marque comme lu sur École
+ * Directe), ni le corps des mails Gmail (jamais stocké).
+ */
+import { useEffect } from 'react';
+import { api, isOfflineError } from '../../api';
+import { edData, localIsoDate } from '../../edp/data';
+import { taskData } from '../../edp/tasks';
+import { useIntegrations } from '../AppShell';
+import { getOfflineState } from './status';
+import { warmupCourseRanges, warmupDue, warmupHomeworkDays, warmupWeeks } from './warmupPlan';
+
+const KEY_PREFIX = 'panel:offline:warmup:';
+/** Laisse la page courante charger ses propres données d'abord. */
+const START_DELAY_MS = 8_000;
+/** Pause entre deux requêtes (le relais École Directe est partagé). */
+const STEP_DELAY_MS = 250;
+
+function readLast(userId: string): number | null {
+  try {
+    const raw = localStorage.getItem(KEY_PREFIX + userId);
+    return raw ? Number(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLast(userId: string, at: number): void {
+  try {
+    localStorage.setItem(KEY_PREFIX + userId, String(at));
+  } catch {
+    /* stockage indisponible : préchargement à chaque ouverture */
+  }
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Préchargement en fond, lancé par l’indicateur hors ligne (enveloppe des pages connectées). */
+export function useOfflineWarmup(): void {
+  const { user, edReady, google } = useIntegrations();
+  const gmail = Boolean(google?.enabled && google.features.gmail && !google.needsReauth);
+
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    let unmounted = false;
+
+    const run = async () => {
+      let stopped = false;
+      // Chaque étape est indépendante : une erreur (page indisponible…) n'arrête pas les suivantes, sauf
+      // la perte de connexion.
+      const step = async <T>(load: () => Promise<T>): Promise<T | undefined> => {
+        if (stopped || unmounted || getOfflineState().offline) {
+          stopped = true;
+          return undefined;
+        }
+        try {
+          return await load();
+        } catch (err) {
+          if (isOfflineError(err)) stopped = true;
+          return undefined;
+        } finally {
+          await wait(STEP_DELAY_MS);
+        }
+      };
+
+      // Sans service worker actif, rien ne serait enregistré.
+      if (!navigator.serviceWorker.controller || getOfflineState().offline) return;
+      if (document.visibilityState !== 'visible') return;
+      if (!warmupDue(readLast(user.id), Date.now())) return;
+      writeLast(user.id, Date.now());
+      const today = new Date();
+
+      // Ouverture de l'application : session, configuration et état des intégrations (la toute première
+      // visite les a chargés avant que le service worker ne contrôle la page).
+      for (const path of [
+        '/api/auth/session',
+        '/api/auth/config',
+        '/api/ecoledirecte/status',
+        '/api/google/status',
+        '/api/settings',
+      ]) {
+        await step(() => api.get(path));
+      }
+      await step(() => api.get('/api/dashboard/today'));
+      await step(() => taskData.list());
+      await step(() => api.get('/api/account'));
+      // Agenda : événements Google, tâches planifiées et créneaux libres de chaque semaine.
+      for (const monday of warmupWeeks(today)) {
+        await step(() => api.get(`/api/dashboard/week?start=${localIsoDate(monday)}`));
+      }
+      if (gmail) await step(() => api.get('/api/gmail/messages'));
+
+      if (edReady) {
+        await step(() => edData.grades());
+        await step(() => edData.storedGrades());
+        const upcoming = await step(() => edData.homeworkList());
+        for (const day of warmupHomeworkDays(today, Object.keys(upcoming ?? {}))) {
+          await step(() => edData.homeworkDay(day));
+        }
+        for (const [start, end] of warmupCourseRanges(today)) {
+          await step(() => edData.courses(start, end));
+        }
+        await step(() => edData.timeline());
+        await step(() => edData.schoolLife());
+        await step(() => edData.documents());
+        await step(() => edData.messages('received'));
+        await step(() => edData.messages('sent'));
+      }
+    };
+
+    const timer = window.setTimeout(() => void run(), START_DELAY_MS);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void run();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onVisible);
+    return () => {
+      unmounted = true;
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onVisible);
+    };
+  }, [user.id, edReady, gmail]);
+}

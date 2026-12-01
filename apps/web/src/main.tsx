@@ -16,11 +16,14 @@ import VNotifications from './vendor/edp/components/generic/PopUps/Notification'
 import { App } from './App';
 import { applyDocumentSettings, readStoredSettings } from './edp/EdpProvider';
 import { SessionProvider } from './session';
+import { registerServiceWorker } from './panel/offline/register';
 
 const Notifications = VNotifications as ComponentType<{ children: ReactNode }>;
 
 // Thème et mode d'affichage appliqués dès le premier rendu (y compris sur la page de connexion).
 applyDocumentSettings(readStoredSettings());
+// Hors ligne : l'application et les données déjà consultées restent disponibles (sw/service-worker.ts).
+registerServiceWorker();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -7,8 +7,9 @@
  * de l'API École Directe qu'ils attendent (même logique que adapter.ts pour les notes).
  */
 import type { DerivedTaskInput, EdGradeInfo, EdStatus, Task } from '@panel/shared';
-import { api, ApiError } from '../api';
+import { api, ApiError, isOfflineError } from '../api';
 import { enrichTimetableWithHomework } from '../vendor/edp/sorters';
+import { applyToHomeworkDay, applyToHomeworkList, queueHomeworkDone } from './outbox';
 
 export type Raw = Record<string, unknown>;
 
@@ -35,6 +36,11 @@ export function isNotLinkedError(err: unknown): boolean {
 }
 
 const ED = '/api/ecoledirecte';
+
+/** Envoi direct (sans file d'attente), utilisé aussi pour vider la file au retour de la connexion. */
+export function sendHomeworkDone(done: number[], notDone: number[]) {
+  return api.put<{ ok: true }>(`${ED}/homework/done`, { done, notDone });
+}
 
 function qs(params: Record<string, string | number | undefined>): string {
   const search = new URLSearchParams();
@@ -63,13 +69,25 @@ export const edData = {
   /** Notes enregistrées par la synchronisation (repli quand École Directe est injoignable). */
   storedGrades: async () => (await api.get<{ grades: EdGradeInfo[] }>(`${ED}/grades`)).grades,
 
-  homeworkList: async () => (await api.get<{ days: Record<string, Raw[]> }>(`${ED}/homework`)).days,
-  homeworkDay: (date: Date | string) =>
-    api.get<{ date: string; matieres: Raw[] }>(
+  // Les devoirs cochés hors ligne (outbox.ts) restent cochés tant qu'ils n'ont pas été envoyés.
+  homeworkList: async () =>
+    applyToHomeworkList((await api.get<{ days: Record<string, Raw[]> }>(`${ED}/homework`)).days),
+  homeworkDay: async (date: Date | string) => {
+    const day = await api.get<{ date: string; matieres: Raw[] }>(
       `${ED}/homework/${typeof date === 'string' ? date : localIsoDate(date)}`,
-    ),
-  setHomeworkDone: (done: number[], notDone: number[]) =>
-    api.put<{ ok: true }>(`${ED}/homework/done`, { done, notDone }),
+    );
+    return { ...day, matieres: applyToHomeworkDay(day.matieres) };
+  },
+  /** Hors ligne, le changement est gardé et envoyé au retour de la connexion. */
+  setHomeworkDone: async (done: number[], notDone: number[]) => {
+    try {
+      return await sendHomeworkDone(done, notDone);
+    } catch (err) {
+      if (!isOfflineError(err)) throw err;
+      queueHomeworkDone(done, notDone);
+      return { ok: true } as const;
+    }
+  },
   /** Tâche dérivée d'un devoir (créée au besoin), pour le planifier dans Google Calendar. */
   derivedTask: async (homeworkId: number, body: DerivedTaskInput) =>
     (await api.post<{ task: Task }>(`${ED}/homework/${homeworkId}/task`, body)).task,
