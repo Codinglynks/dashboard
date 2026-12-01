@@ -270,6 +270,30 @@ messagerie, classeurs, vie scolaire, documents, téléchargements en streaming),
 messages est assaini par DOMPurify, qui retire aussi les ressources externes ; Gmail est affiché en texte brut. Le test
 `apps/web/test/no-external-domains.test.ts` vérifie qu'aucune URL absolue externe n'est présente dans `apps/web/src`.
 
+### Hors ligne
+
+L'application s'ouvre et reste consultable sans connexion (service worker `apps/web/sw/service-worker.ts`, construit en
+`/sw.js` par `vite.config.ts` avec la liste des fichiers du build ; règles dans `apps/web/sw/policy.ts`) :
+
+- **Coquille** (HTML, JS, CSS, polices, icônes) enregistrée à l'installation ; navigation réseau d'abord, repli sur la copie.
+- **Données** : chaque lecture `GET /api/*` réussie est enregistrée (réseau d'abord, repli sur la copie si le réseau
+  échoue, met plus de 10 s ou si le serveur répond 5xx). Ne sont **jamais** enregistrés : le jeton CSRF, l'ordre de
+  rechargement, les redirections OAuth, les invitations et le **corps des mails Gmail** (comme côté serveur).
+- **Préchargement** (`src/panel/offline/warmup.ts`, au plus toutes les 30 min, en fond) : session et intégrations,
+  accueil, tâches, agenda des semaines −1 à +3, mails (liste), notes, cahier de textes (jours à venir et semaine en
+  cours), emploi du temps, timeline, vie scolaire, documents, messages reçus et envoyés. Le contenu des messages École
+  Directe n'est pas préchargé (l'ouvrir le marque comme lu).
+- **Actions hors ligne** : cocher / décocher un devoir ou une tâche « Effectué » est gardé sur l'appareil
+  (`src/edp/outbox.ts`, par compte), appliqué à l'affichage et envoyé au retour de la connexion. Les autres actions
+  affichent « Vous êtes hors ligne : réessayez une fois la connexion rétablie. »
+- **Indicateur** : notification d'EDP au passage hors ligne / en ligne et pastille « Hors ligne » (date des données,
+  modifications en attente).
+- **Confidentialité** : les données enregistrées sont effacées à la déconnexion (même hors ligne), quand la session
+  expire et au changement de compte.
+
+Le service worker n'est actif qu'en production (`pnpm --filter @panel/web build` puis `vite preview`, qui relaie aussi
+`/api` vers l'API factice).
+
 ### Développer sans Cloudflare, Google ni École Directe
 
 `apps/web/scripts/mock-api.mjs` est une API factice (données inventées) :

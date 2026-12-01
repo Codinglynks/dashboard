@@ -27,6 +27,7 @@ import { useKeyboardInset } from './mobile/keyboard';
 import { GestureLayer } from './mobile/GestureLayer';
 import { RefreshProvider } from './mobile/refresh';
 import { OnboardingGate } from './onboarding/OnboardingGate';
+import { OfflineIndicator } from './offline/OfflineIndicator';
 import { TourProvider } from './onboarding/Tour';
 import { FullPageLoading, useAuthConfig } from './auth/LoginPage';
 import type { AuthConfig } from './auth/LoginPage';
@@ -175,6 +176,7 @@ function ShellContent() {
         onLogout={() => void doLogout()}
       />
       <GestureLayer />
+      <OfflineIndicator />
       {edEnabled && !edp.isLoggedIn && ed?.needsReauth && (
         <LoginBottomSheet
           explanation={

@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { SessionInfo, SessionUser } from '@panel/shared';
-import { api, setCsrfToken } from './api';
+import { api, isOfflineError, setCsrfToken } from './api';
+import { setOutboxUser } from './edp/outbox';
+import { clearOfflineData } from './panel/offline/register';
 
 interface SessionState {
   loading: boolean;
@@ -37,11 +39,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     try {
       await api.post('/api/auth/logout');
+    } catch (err) {
+      // Hors ligne : les données enregistrées sur l'appareil sont tout de même effacées.
+      if (!isOfflineError(err)) throw err;
     } finally {
       setCsrfToken(null);
+      await clearOfflineData();
       await refresh();
     }
   }, [refresh]);
+
+  // File des actions hors ligne (cahier de textes) : propre à chaque compte.
+  useEffect(() => setOutboxUser(user?.id ?? null), [user?.id]);
 
   useEffect(() => {
     void refresh();
