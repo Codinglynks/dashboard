@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { isStorable, mustPurge, sessionUserId, shouldFallBack, strategyFor } from '../sw/policy';
+
+const ORIGIN = 'https://panel.example.fr';
+const url = (path: string) => new URL(path, ORIGIN);
+
+describe('service worker : stratégie par requête', () => {
+  it('navigation dans l’application : coquille enregistrée', () => {
+    expect(strategyFor('GET', url('/app/0/grades'), 'navigate', ORIGIN)).toBe('shell');
+    expect(strategyFor('GET', url('/login'), 'navigate', ORIGIN)).toBe('shell');
+  });
+
+  it('fichiers du build et de public/ : cache d’abord', () => {
+    for (const path of [
+      '/assets/index-abc.js',
+      '/assets/index-abc.css',
+      '/fonts/Luciole/Luciole-Regular.woff2',
+      '/icons/icon-192.png',
+      '/favicon.svg',
+      '/manifest.json',
+    ]) {
+      expect(strategyFor('GET', url(path), 'no-cors', ORIGIN)).toBe('asset');
+    }
+  });
+
+  it('lectures de l’API : réseau d’abord avec copie enregistrée', () => {
+    for (const path of [
+      '/api/auth/session',
+      '/api/tasks',
+      '/api/ecoledirecte/notes?year=',
+      '/api/ecoledirecte/homework/2026-12-01',
+      '/api/ecoledirecte/timetable/courses?start=2026-11-30&end=2026-12-06',
+      '/api/dashboard/week?start=2026-11-30',
+      '/api/gmail/messages',
+      '/api/account/avatar?v=1',
+    ]) {
+      expect(strategyFor('GET', url(path), 'cors', ORIGIN)).toBe('data');
+    }
+  });
+
+  it('jamais enregistrés : mutations, CSRF, rechargement, corps des mails, OAuth, autre origine', () => {
+    expect(strategyFor('POST', url('/api/tasks'), 'cors', ORIGIN)).toBe('network');
+    expect(strategyFor('PUT', url('/api/ecoledirecte/homework/done'), 'cors', ORIGIN)).toBe(
+      'network',
+    );
+    expect(strategyFor('GET', url('/api/auth/csrf'), 'cors', ORIGIN)).toBe('network');
+    expect(strategyFor('GET', url('/api/app/refresh'), 'cors', ORIGIN)).toBe('network');
+    expect(strategyFor('GET', url('/api/gmail/messages/18c2f'), 'cors', ORIGIN)).toBe('network');
+    expect(strategyFor('GET', url('/api/auth/google/callback?code=x'), 'navigate', ORIGIN)).toBe(
+      'network',
+    );
+    expect(strategyFor('GET', url('/api/auth/invitation/tok'), 'cors', ORIGIN)).toBe('network');
+    expect(strategyFor('GET', url('/version.json'), 'cors', ORIGIN)).toBe('network');
+    expect(strategyFor('GET', url('/sw.js'), 'cors', ORIGIN)).toBe('network');
+    expect(strategyFor('GET', new URL('https://autre.example.com/a.js'), 'no-cors', ORIGIN)).toBe(
+      'network',
+    );
+  });
+
+  it('seules les réponses 200 sont enregistrées ; repli sur la copie pour les erreurs serveur', () => {
+    expect(isStorable(200, 'basic')).toBe(true);
+    expect(isStorable(204, 'basic')).toBe(false);
+    expect(isStorable(409, 'basic')).toBe(false);
+    expect(isStorable(200, 'opaque')).toBe(false);
+    expect(shouldFallBack(502)).toBe(true);
+    expect(shouldFallBack(409)).toBe(false);
+    expect(shouldFallBack(200)).toBe(false);
+  });
+});
+
+describe('service worker : données d’un seul compte', () => {
+  it('lit le compte de la session', () => {
+    expect(sessionUserId({ authenticated: true, user: { id: 'u1' } })).toBe('u1');
+    expect(sessionUserId({ authenticated: false })).toBeNull();
+    expect(sessionUserId(null)).toBeNull();
+  });
+
+  it('efface les données à la déconnexion et au changement de compte', () => {
+    expect(mustPurge(undefined, 'u1')).toBe(false);
+    expect(mustPurge('u1', 'u1')).toBe(false);
+    expect(mustPurge('u1', 'u2')).toBe(true);
+    expect(mustPurge('u1', null)).toBe(true);
+    expect(mustPurge(undefined, null)).toBe(true);
+  });
+});

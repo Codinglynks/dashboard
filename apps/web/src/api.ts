@@ -1,4 +1,5 @@
 import type { ApiErrorBody } from '@panel/shared';
+import { reportNetworkError, reportResponse } from './panel/offline/status';
 
 /**
  * Client HTTP : uniquement des chemins relatifs `/api/...` (même origine, pas de CORS).
@@ -51,6 +52,13 @@ async function parse<T>(res: Response): Promise<T> {
   return data as T;
 }
 
+function networkErrorMessage(method: string): string {
+  if (navigator.onLine !== false) return 'Impossible de joindre le serveur';
+  return method === 'GET'
+    ? 'Vous êtes hors ligne et ces données n’ont pas encore été enregistrées sur cet appareil.'
+    : 'Vous êtes hors ligne : réessayez une fois la connexion rétablie.';
+}
+
 async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -64,7 +72,14 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, 'network', 'Impossible de joindre le serveur');
+    reportNetworkError();
+    throw new ApiError(0, 'network', networkErrorMessage(method));
+  }
+  // Réponse servie par le service worker depuis son cache (sw/service-worker.ts) : `network` quand le
+  // serveur n'a pas pu être joint ; `server` quand il a répondu par une erreur (rien à signaler).
+  const fromCache = res.headers.get('X-Panel-From-Cache');
+  if (fromCache !== 'server') {
+    reportResponse(fromCache === 'network', res.headers.get('X-Panel-Cached-At'));
   }
   try {
     return await parse<T>(res);
@@ -85,6 +100,11 @@ export const api = {
   patch: <T>(path: string, body: unknown = {}) => request<T>('PATCH', path, body),
   del: <T>(path: string) => request<T>('DELETE', path),
 };
+
+/** Vrai si la requête n'a pas pu partir faute de connexion (rien n'a été fait côté serveur). */
+export function isOfflineError(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 0 && err.code === 'network';
+}
 
 export function errorMessage(err: unknown): string {
   if (err instanceof ApiError) {
