@@ -110,3 +110,19 @@ export function MoreIcon(props: IconProps) {
     </Svg>
   );
 }
+
+/** Hors ligne : nuage barré, même trait que les autres icônes du panel. */
+export function OfflineIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path
+        d="M30 78 H72 C83 78 91 70 91 59 C91 48 83 40 72 40 C69 27 58 19 46 19 C31 19 20 31 20 45 C13 47 9 54 9 61 C9 70 17 78 26 78"
+        className="stroke-text-main"
+        strokeWidth="6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M16 12 L84 88" className="stroke-text-main" strokeWidth="6" strokeLinecap="round" />
+    </Svg>
+  );
+}

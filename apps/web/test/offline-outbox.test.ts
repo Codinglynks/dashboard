@@ -1,0 +1,104 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Task } from '@panel/shared';
+import {
+  applyToHomeworkDay,
+  applyToHomeworkList,
+  applyToTasks,
+  flushOutbox,
+  pendingCount,
+  queueHomeworkDone,
+  queueTaskStatus,
+  readOutbox,
+  setOutboxUser,
+} from '../src/edp/outbox';
+
+const store = new Map<string, string>();
+vi.stubGlobal('localStorage', {
+  getItem: (k: string) => store.get(k) ?? null,
+  setItem: (k: string, v: string) => void store.set(k, v),
+  removeItem: (k: string) => void store.delete(k),
+});
+
+const offline = Object.assign(new Error('hors ligne'), { offline: true });
+const isOffline = (err: unknown) => (err as { offline?: boolean }).offline === true;
+
+function task(id: string, status: Task['status']): Task {
+  return { id, status, completedAt: null } as Task;
+}
+
+beforeEach(() => {
+  store.clear();
+  setOutboxUser('u1');
+});
+
+describe('actions hors ligne du cahier de textes', () => {
+  it('garde la dernière valeur de chaque devoir et tâche, par compte', () => {
+    queueHomeworkDone([1, 2], []);
+    queueHomeworkDone([], [2]);
+    queueTaskStatus('t1', 'done');
+    expect(readOutbox()).toEqual({ homework: { 1: true, 2: false }, tasks: { t1: 'done' } });
+    expect(pendingCount()).toBe(3);
+    setOutboxUser('u2');
+    expect(pendingCount()).toBe(0);
+    setOutboxUser(null);
+    queueTaskStatus('t2', 'done');
+    expect(pendingCount()).toBe(0);
+  });
+
+  it('s’applique aux données affichées (liste, journée, tâches)', () => {
+    queueHomeworkDone([10], [11]);
+    queueTaskStatus('t1', 'done');
+    const list = applyToHomeworkList({
+      '2026-12-02': [
+        { idDevoir: 10, effectue: false },
+        { idDevoir: 11, effectue: true },
+        { idDevoir: 12, effectue: false },
+      ],
+    });
+    expect(list['2026-12-02']!.map((h) => h.effectue)).toEqual([true, false, false]);
+    const day = applyToHomeworkDay([
+      { id: 10, aFaire: { effectue: false } },
+      { id: 12, contenuDeSeance: {} },
+    ]);
+    expect((day[0]!.aFaire as { effectue: boolean }).effectue).toBe(true);
+    expect(day[1]).toEqual({ id: 12, contenuDeSeance: {} });
+    const [t1, t2] = applyToTasks([task('t1', 'todo'), task('t2', 'todo')]);
+    expect(t1!.status).toBe('done');
+    expect(t1!.completedAt).not.toBeNull();
+    expect(t2!.status).toBe('todo');
+  });
+
+  it('envoie au retour de la connexion et ne garde que ce qui n’a pas pu partir', async () => {
+    queueHomeworkDone([10], [11]);
+    queueTaskStatus('t1', 'done');
+    queueTaskStatus('t2', 'todo');
+    const homework = vi.fn().mockResolvedValue({ ok: true });
+    const sendTask = vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(offline);
+    expect(await flushOutbox({ homework, task: sendTask, isOffline })).toBe(true);
+    expect(homework).toHaveBeenCalledWith([10], [11]);
+    expect(readOutbox()).toEqual({ homework: {}, tasks: { t2: 'todo' } });
+  });
+
+  it('abandonne une action refusée par le serveur', async () => {
+    queueTaskStatus('supprimee', 'done');
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await flushOutbox({
+      homework: vi.fn(),
+      task: vi.fn().mockRejectedValue(new Error('404')),
+      isOffline,
+    });
+    expect(pendingCount()).toBe(0);
+    errors.mockRestore();
+  });
+
+  it('toujours hors ligne : rien n’est perdu', async () => {
+    queueHomeworkDone([10], []);
+    queueTaskStatus('t1', 'done');
+    await flushOutbox({
+      homework: vi.fn().mockRejectedValue(offline),
+      task: vi.fn(),
+      isOffline,
+    });
+    expect(pendingCount()).toBe(2);
+  });
+});

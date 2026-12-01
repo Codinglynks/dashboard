@@ -19,7 +19,8 @@ import {
 import type { Context, ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { Task } from '@panel/shared';
-import { errorMessage } from '../api';
+import { errorMessage, isOfflineError } from '../api';
+import { getOfflineState, subscribeOffline } from '../panel/offline/status';
 import { todayStr } from '../format';
 import { AppContext as EdpAppContext } from '../vendor/edp/App';
 import { createGradesStore } from '../vendor/edp/gradesStore';
@@ -27,7 +28,15 @@ import { createSorters, mapTimetableCoursework } from '../vendor/edp/sorters';
 import { getCurrentSchoolYear } from '../vendor/edp/utils/date';
 import { normalizeLiveGrades, periodsOf, toEdRawWithPeriods } from './adapter';
 import type { EdPeriodInfo } from './adapter';
-import { edData, edDownload, edTimetable, isReauthError, localIsoDate } from './data';
+import {
+  edData,
+  edDownload,
+  edTimetable,
+  isReauthError,
+  localIsoDate,
+  sendHomeworkDone,
+} from './data';
+import { flushOutbox } from './outbox';
 import type { EdMessageFolderType, EdpAccount, Raw } from './data';
 import { taskData } from './tasks';
 import {
@@ -433,6 +442,25 @@ export function EdpProvider({
       .catch(() => undefined);
   }, [reloadPanelTasks]);
 
+  // Devoirs et tâches cochés hors ligne : envoyés au chargement puis à chaque retour de la connexion.
+  useEffect(() => {
+    const flush = () =>
+      void flushOutbox({
+        homework: sendHomeworkDone,
+        task: (id, status) => taskData.update(id, { status }),
+        isOffline: isOfflineError,
+      }).then((sent) => {
+        if (sent) void reloadPanelTasks();
+      });
+    let wasOffline = getOfflineState().offline;
+    if (!wasOffline) flush();
+    return subscribeOffline(() => {
+      const { offline } = getOfflineState();
+      if (wasOffline && !offline) flush();
+      wasOffline = offline;
+    });
+  }, [reloadPanelTasks]);
+
   const applyPanelTask = useCallback((task: Task) => {
     setPanelTasks((list) => {
       const others = (list ?? []).filter((t) => t.id !== task.id);
@@ -665,8 +693,12 @@ export function EdpProvider({
               : t;
           }),
         );
-        void Promise.all(panel.map((p) => taskData.update(p.taskId, { status: p.status })))
-          .then((updated) => updated.forEach(applyPanelTask))
+        void Promise.all(panel.map((p) => taskData.setStatus(p.taskId, p.status)))
+          .then((updated) =>
+            updated.forEach((task) => {
+              if (task) applyPanelTask(task);
+            }),
+          )
           .catch((err) => {
             setTaskError(errorMessage(err));
             void reloadPanelTasks();
