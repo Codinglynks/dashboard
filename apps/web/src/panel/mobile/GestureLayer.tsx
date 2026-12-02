@@ -44,12 +44,12 @@ function doneCheckbox(card: Element): HTMLInputElement | null {
   return input && !input.checked && !input.disabled ? input : null;
 }
 
-/** `scrollTop` de tous les conteneurs défilants entre l'élément touché et `main.content` (inclus). */
-function scrollTopsAbove(el: Element, main: Element): number[] {
+/** `scrollTop` de tous les conteneurs défilants entre l'élément touché et `root` (inclus). */
+function scrollTopsAbove(el: Element, root: Element): number[] {
   const tops: number[] = [];
   for (let n: Element | null = el; n; n = n.parentElement) {
     if (n.scrollHeight > n.clientHeight + 1) tops.push(n.scrollTop);
-    if (n === main) break;
+    if (n === root) break;
   }
   return tops;
 }
@@ -87,7 +87,7 @@ export function GestureLayer() {
     let sheet: HTMLElement | null = null;
     let main: HTMLElement | null = null;
     let width = 0;
-    let startScroll = 0;
+    let sheetAtTop = false;
     let refreshing = false;
 
     const reset = () => {
@@ -113,7 +113,8 @@ export function GestureLayer() {
       if (sheetEl) {
         if (!isMobileLayout()) return;
         sheet = sheetEl;
-        startScroll = sheetEl.scrollTop;
+        // Un bloc défilant dans la feuille (liste, champ) garde son défilement tant qu'il n'est pas en haut.
+        sheetAtTop = atTop(scrollTopsAbove(target, sheetEl));
         candidates = ['sheet'];
       } else {
         main = document.querySelector<HTMLElement>('main.content');
@@ -142,7 +143,7 @@ export function GestureLayer() {
       if (mode === null) {
         // Axe verrouillé : un seul geste peut s'engager, sinon c'est le défilement natif.
         if (s.axis === 'x' && s.dx > 0 && candidates.includes('swipe')) mode = 'swipe';
-        else if (s.axis === 'y' && s.dy > 0 && candidates.includes('sheet') && startScroll <= 0)
+        else if (s.axis === 'y' && s.dy > 0 && candidates.includes('sheet') && sheetAtTop)
           mode = 'sheet';
         else if (s.axis === 'y' && s.dy > 0 && candidates.includes('ptr')) mode = 'ptr';
         else return reset();

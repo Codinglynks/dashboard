@@ -26,7 +26,7 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
   pointe vers la Messagerie ou Gmail selon ce qui est disponible.
 - **Glisser une carte** : vers la droite seulement = « fait » (pas de conflit avec le carrousel horizontal du cahier).
 - **Carrousel du Cahier de textes** (EDP, `.notebook-container` en scroll-snap horizontal, un `.tasks-container` par
-  jour) : conservé, c'est la mise en page mobile native d'EDP. Barres masquées, `overscroll-behavior: contain`.
+  jour) : conservé, c'est la mise en page mobile native d'EDP. Barres masquées, `overscroll-behavior-x: contain`.
 - Aucune modification de `vendor/edp` prévue ; tout point d'extension éventuel sera documenté dans `NOTICE.md`.
 - Les surcharges tactiles vivent dans `apps/web/src/panel/mobile.css` (importé après `floating.css`, sélecteurs
   `:root …` pour battre la spécificité d'EDP).
@@ -39,7 +39,7 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
 
 - **2. Défilement** : `panel/mobile.css` (importé dans `main.tsx`). Sous `pointer: coarse` : `scrollbar-width: none` et
   `::-webkit-scrollbar { display: none }` (!important, EDP et ScrollShadedDiv ont des sélecteurs plus précis),
-  `overscroll-behavior: none` sur html/body et `contain` sur main.content, popups, sheets, fenêtres et carrousel,
+  `overscroll-behavior: none` sur html/body et `contain` sur main.content, popups et sheets (`-x: contain` seulement sur fenêtres et carrousel, voir correctif ci-dessous),
   `100dvh` sur html/body/#root/#app, `scroll-behavior: auto`. Carrousel du cahier : `70vh` → `70dvh`. Sous 768px,
   les fenêtres du panel (Admin) n'ont plus de défilement interne (la page défile). Vérifié à 390px : le défilement
   de `main.content` fonctionne, Admin 274/274 · 163/163 · 1478/1478 (contenu/hauteur), aucun débordement ; à
@@ -114,6 +114,12 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
     d'EDP (barre à 768–869px tactile étirée, icônes hors écran). `#app` reste à `height: 100%` + `max-height: 100dvh`.
     Garde-fou ajouté à l'e2e.
   - Captures : 375 / 390 / 412 / 768 / 1440, clair et sombre, 9 pages ; popups à 390 et 768.
+
+- **Correctif (défilement bloqué dans les fenêtres)** : `overscroll-behavior: contain` sur `.window .window-content`,
+  `.tasks-container` et `.notebook-container` coupait le chaînage vers `main.content` : un doigt posé dans une
+  fenêtre (même sans contenu à faire défiler) ne faisait plus défiler la page, seul le fond le faisait. Ces blocs
+  ne contiennent plus que l'axe horizontal (`overscroll-behavior-x`). Le geste « glisser pour fermer » tient compte
+  aussi des blocs défilants à l'intérieur de la feuille (il ne démarre que s'ils sont tous en haut).
 
 ## Prochaine action
 

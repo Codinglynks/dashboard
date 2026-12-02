@@ -37,11 +37,17 @@
      l'app, pas par le navigateur. */
   :root main.content,
   :root #pop-up-background,
-  :root #bottom-sheet-box,
+  :root #bottom-sheet-box {
+    overscroll-behavior: contain;
+  }
+
+  /* Blocs défilants dans la page (fenêtres, jours du Cahier de textes) : le défilement vertical doit passer à
+     `main.content`, sinon un doigt posé sur une fenêtre ne fait plus défiler la page. Seul l'axe horizontal est
+     contenu (carrousel), comme le Timetable d'EDP. */
   :root .tasks-container,
   :root .notebook-container,
   :root .window .window-content {
-    overscroll-behavior: contain;
+    overscroll-behavior-x: contain;
   }
 
   /* Hauteur dynamique : la barre d'adresse mobile ne masque plus le bas de l'application. */
