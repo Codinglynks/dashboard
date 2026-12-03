@@ -71,6 +71,11 @@ Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache dis
   `calcClassGeneralAverage`, `calcCategoryAverage` ignorent `excluded`), `Grades/Grade.jsx` (`getSummedCoef`) et
   `EdpProvider.tsx` (`toggleSubjectExcluded` dans le contexte).
 
+- **Moyenne de classe des graphiques** : l'API du panel ne fournit pas la moyenne de classe par matière, seulement
+  celle de chaque note. `gradesStore.js` (fin de `sortGrades`, boucle « add the average of all subjects ») recopie dans
+  `subjectsComparativeInformation` la `classAverage` calculée depuis les notes (une ligne, commentaire `Panel`), pour que
+  la courbe « Moyenne classe » des graphiques `Charts.jsx` s'affiche.
+
 - **Photo de profil** : `Account/Account.jsx` affiche `accountsListState[activeAccount].picture` (photo déposée sur
   l'API du panel) à la place de l'avatar à initiales quand elle existe ; le reste du composant est inchangé.
 
