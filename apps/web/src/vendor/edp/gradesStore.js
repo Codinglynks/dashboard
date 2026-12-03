@@ -430,6 +430,7 @@ export function createGradesStore(getUserData, changeUserData) {
                             break;
                         }
                         subjectsComparativeInformation[period][subjectID].average = newAverage;
+                        subjectsComparativeInformation[period][subjectID].classAverage = periods[period].subjects[subject].classAverage; // Panel : moyenne de classe calculée depuis les notes
                         break;
                     }
                 }
