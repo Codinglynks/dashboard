@@ -3,6 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { PRIVACY_CLIENT_HEADER, type SessionInfo } from '@panel/shared';
 import type { Bindings } from './env';
 import { configureEd } from './integrations/ecoledirecte';
+import { appRefreshMiddleware } from './lib/app-refresh';
 import { googleEnabled } from './lib/google-config';
 import { HttpError, unauthorized } from './lib/http';
 import { errorSummary, logEvent } from './lib/logger';
@@ -25,6 +26,9 @@ import { runScheduled } from './cron';
 import type { AppEnv } from './types';
 
 export const app = new Hono<AppEnv>();
+
+// Toute réponse indique au client s'il doit recharger la page (ordre de rechargement d'un admin).
+app.use('/api/*', appRefreshMiddleware);
 
 // Configuration minimale : sans ENCRYPTION_KEY valide, on répond clairement au lieu d'une erreur interne.
 app.use('/api/*', async (c, next) => {
