@@ -36,6 +36,11 @@ describe('récapitulatif de fin', () => {
     expect(items.find((i) => i.label === 'Gmail')?.status).toBe('todo');
   });
 
+  it('Gmail désactivé sur l’instance : seul l’Agenda est demandé', () => {
+    const items = recap(ctx({ googleGmailEnabled: false, googleCalendar: true }));
+    expect(items.map((i) => i.label)).toEqual(['École Directe', 'Google Agenda']);
+  });
+
   it('les étapes sans objet n’apparaissent pas', () => {
     const labels = recap(ctx({ googleEnabled: false, edServerEnabled: false })).map((i) => i.label);
     expect(labels).toEqual([]);

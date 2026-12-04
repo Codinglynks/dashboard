@@ -4,7 +4,7 @@ import { PRIVACY_CLIENT_HEADER, type SessionInfo } from '@panel/shared';
 import type { Bindings } from './env';
 import { configureEd } from './integrations/ecoledirecte';
 import { appRefreshMiddleware } from './lib/app-refresh';
-import { googleEnabled } from './lib/google-config';
+import { gmailEnabled, googleEnabled } from './lib/google-config';
 import { HttpError, unauthorized } from './lib/http';
 import { errorSummary, logEvent } from './lib/logger';
 import { writeCookie } from './lib/cookies';
@@ -99,6 +99,7 @@ app.get('/api/health', (c) =>
     ok: true,
     encryptionKey: Boolean(c.env.ENCRYPTION_KEY?.trim()),
     google: googleEnabled(c.env),
+    gmail: gmailEnabled(c.env),
   }),
 );
 app.route('/api/auth', authRoutes);

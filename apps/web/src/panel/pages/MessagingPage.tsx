@@ -20,7 +20,7 @@ export function MessagingPage({ source }: { source: 'ecoledirecte' | 'gmail' }) 
   const edp = useEdp();
   const { ed, google } = useIntegrations();
   const edLinked = Boolean(ed?.linked);
-  const gmailAvailable = Boolean(google?.enabled);
+  const gmailAvailable = Boolean(google?.enabled && google.gmailEnabled);
 
   // Sans École Directe ni Google : rien à afficher, message clair.
   if (!edLinked && !gmailAvailable) return <EdNotLinked page="messaging" title="Messagerie" />;
@@ -28,6 +28,10 @@ export function MessagingPage({ source }: { source: 'ecoledirecte' | 'gmail' }) 
   const googleNotice = !google?.enabled ? (
     <PanelNotice title="Google n’est pas configuré">
       L’intégration Google (Gmail) n’est pas activée sur cette instance.
+    </PanelNotice>
+  ) : !google.gmailEnabled ? (
+    <PanelNotice title="Gmail n’est pas disponible">
+      Gmail est désactivé sur cette instance.
     </PanelNotice>
   ) : !google.linked || !google.features.gmail ? (
     <PanelNotice

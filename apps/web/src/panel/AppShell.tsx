@@ -83,7 +83,7 @@ function ShellContent() {
   useKeyboardInset();
   const account = edp.activeAccount;
   const edEnabled = Boolean(ed?.linked);
-  const googleEnabled = Boolean(google?.enabled);
+  const gmailEnabled = Boolean(google?.enabled && google.gmailEnabled);
 
   const extraNavigationButtons = useMemo(
     () =>
@@ -111,7 +111,7 @@ function ShellContent() {
           isNew: false,
         },
         {
-          enabled: googleEnabled,
+          enabled: gmailEnabled,
           id: 8,
           name: 'gmail',
           title: 'Gmail',
@@ -131,7 +131,7 @@ function ShellContent() {
           isNew: false,
         },
       ].filter((b) => b.enabled),
-    [account, edEnabled, googleEnabled, user.role],
+    [account, edEnabled, gmailEnabled, user.role],
   );
 
   // Liens du menu du compte, après « Paramètres » et « Compte ».
@@ -188,7 +188,7 @@ function ShellContent() {
         accountMenuLinks={accountMenuLinks}
       />
       <MobileNav
-        ctx={{ edLinked: edEnabled, googleEnabled, isAdmin: user.role === 'admin' }}
+        ctx={{ edLinked: edEnabled, gmailEnabled, isAdmin: user.role === 'admin' }}
         onLogout={() => void doLogout()}
       />
       <GestureLayer />
