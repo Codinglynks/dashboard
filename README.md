@@ -194,7 +194,7 @@ distincts des variables de _build_.)
    **logs du Worker API** : `pnpm exec wrangler tail panel-api` (puis rechargez /setup), ou dashboard Cloudflare →
    Workers → `panel-api` → **Logs** ; cherchez la ligne `[BOOTSTRAP] Code d'accès du premier administrateur : XXXX-XXXX-XXXX`.
    Seul son hash est stocké en base ; il n'est jamais écrit dans la table `logs`.
-3. Saisissez le code, un nom d'utilisateur et un mot de passe (12 caractères minimum) → vous êtes admin et connecté.
+3. Saisissez le code, un nom d'utilisateur et un mot de passe (8 caractères minimum) → vous êtes admin et connecté.
 4. Un **assistant de première connexion** s'ouvre : bienvenue, liaison École Directe, connexion Google (Calendar et
    Gmail), thème, densité et page d'accueil, double authentification TOTP (fortement recommandée), visite guidée de
    l'interface, récapitulatif. Chaque étape peut être passée ; l'étape atteinte est enregistrée côté serveur (on
