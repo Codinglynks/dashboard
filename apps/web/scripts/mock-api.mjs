@@ -2033,6 +2033,10 @@ route(
 createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://localhost');
   const body = req.method === 'GET' ? {} : await readBody(req);
+  // Comme lib/app-refresh.ts de l'API : chaque réponse dit au client s'il doit recharger la page.
+  res.setHeader('X-Panel-Refresh-Token', refreshToken);
+  const known = req.headers['x-panel-refresh-token'];
+  if (known && known !== refreshToken) res.setHeader('X-Panel-Need-Refresh', '1');
   for (const r of routes) {
     if (r.method !== req.method) continue;
     const match =

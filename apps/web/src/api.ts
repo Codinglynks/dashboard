@@ -1,4 +1,5 @@
 import { PRIVACY_CLIENT_HEADER, type ApiErrorBody } from '@panel/shared';
+import { appRefreshHeaders, checkAppRefresh } from './panel/appRefresh';
 import { reportNetworkError, reportResponse } from './panel/offline/status';
 
 /**
@@ -30,7 +31,11 @@ export function setCsrfToken(token: string | null): void {
 
 async function loadCsrf(): Promise<string> {
   if (csrfToken) return csrfToken;
-  const res = await fetch('/api/auth/csrf', { credentials: 'same-origin' });
+  const res = await fetch('/api/auth/csrf', {
+    credentials: 'same-origin',
+    headers: appRefreshHeaders(),
+  });
+  checkAppRefresh(res);
   const body = (await res.json()) as { csrfToken: string };
   csrfToken = body.csrfToken;
   return csrfToken;
@@ -70,6 +75,7 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
   const headers: Record<string, string> = {
     Accept: 'application/json',
     [PRIVACY_CLIENT_HEADER]: '1',
+    ...appRefreshHeaders(),
   };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (method !== 'GET') headers['X-CSRF-Token'] = await loadCsrf();
@@ -85,6 +91,7 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
     reportNetworkError();
     throw new ApiError(0, 'network', networkErrorMessage(method));
   }
+  checkAppRefresh(res);
   // Réponse servie par le service worker depuis son cache (sw/service-worker.ts) : `network` quand le
   // serveur n'a pas pu être joint ; `server` quand il a répondu par une erreur (rien à signaler).
   const fromCache = res.headers.get('X-Panel-From-Cache');
