@@ -88,6 +88,14 @@
   :root .window > .panel-window-body {
     overflow: visible;
   }
+
+  /* Pages bornées à la hauteur de l'écran (`height: 100%`, EDP et panel) : les fenêtres en débordaient, et le
+     `padding-bottom` de `main.content` (barre du bas) ne s'appliquait pas après la dernière, cachée sous la barre.
+     La page suit son contenu. */
+  :root main.content > :is(#dashboard, #homeworks, #grades, #messaging, .panel-page) {
+    height: auto;
+    min-height: 100%;
+  }
 }
 
 /* - - - Navigation : barre d'onglets du bas (étape 3) - - - */
