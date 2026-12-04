@@ -7,6 +7,7 @@ import type { ComponentType } from 'react';
 import { api, errorMessage } from '../../api';
 import { useSession } from '../../session';
 import { Button, CheckBox } from '../../edp/components';
+import { useAuthConfig } from './LoginPage';
 import VLogin from '../../vendor/edp/components/Login/Login';
 import './auth.css';
 
@@ -45,6 +46,7 @@ export function PrivacyCheckBox({
 /** Porte de l'application : bloque les comptes qui n'ont pas accepté la politique en vigueur. */
 export function PrivacyConsentPage() {
   const { logout, updateUser } = useSession();
+  const contact = useAuthConfig()?.contactEmail ?? null;
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -71,6 +73,12 @@ export function PrivacyConsentPage() {
         La politique de confidentialité de Panel a été ajoutée. Elle explique quelles données sont
         traitées et comment les contrôler. Vous devez l&apos;accepter pour accéder à votre compte.
       </p>
+      {contact && (
+        <p className="panel-auth-hint">
+          Une question ? Contactez l&apos;administrateur :{' '}
+          <a href={`mailto:${contact}`}>{contact}</a>
+        </p>
+      )}
       <PrivacyCheckBox id="privacy-consent" checked={accepted} onChange={setAccepted} />
       <p className="error-message" role={error ? 'alert' : undefined}>
         {error}

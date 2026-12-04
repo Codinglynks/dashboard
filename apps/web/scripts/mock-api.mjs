@@ -981,7 +981,11 @@ const routes = [];
 const route = (method, pattern, handler) => routes.push({ method, pattern, handler });
 
 // Authentification
-route('GET', '/api/auth/config', () => ({ googleEnabled: GOOGLE, edServerEnabled: ED_SERVER }));
+route('GET', '/api/auth/config', () => ({
+  googleEnabled: GOOGLE,
+  edServerEnabled: ED_SERVER,
+  contactEmail: process.env.MOCK_CONTACT_EMAIL || null,
+}));
 route('GET', '/api/auth/csrf', () => ({ csrfToken: 'mock-csrf' }));
 let refreshToken = '0';
 route('GET', '/api/app/refresh', () => ({ token: refreshToken }));

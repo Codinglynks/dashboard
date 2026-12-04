@@ -13,6 +13,8 @@ export type Bindings = {
   ED_PROTOCOL?: string;
   /** Secret optionnel : clé partagée avec le relais (en-tête x-relay-key). */
   ED_RELAY_KEY?: string;
+  /** Adresse de contact de l'administrateur, affichée dans la politique de confidentialité (secret ou variable). */
+  ADMIN_CONTACT_EMAIL?: string;
   SYNC_BATCH_SIZE?: string;
   LOG_RETENTION_DAYS?: string;
 };

@@ -38,14 +38,22 @@ import {
   markInvitationUsedBy,
   releaseInvitation,
 } from '../services/invitations';
+import type { Bindings } from '../env';
 import type { AppEnv } from '../types';
 
 export const authRoutes = new Hono<AppEnv>();
+
+function contactEmail(env: Bindings): string | null {
+  const value = env.ADMIN_CONTACT_EMAIL?.trim() ?? '';
+  return /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(value) && value.length <= 254 ? value : null;
+}
 
 /** Configuration publique : permet au frontend de masquer les intégrations non configurées. */
 authRoutes.get('/config', (c) =>
   c.json({
     googleEnabled: googleEnabled(c.env),
+    // Contact de l'administrateur (ADMIN_CONTACT_EMAIL) : null si absent ou invalide.
+    contactEmail: contactEmail(c.env),
     // Connexion / rattachement École Directe : possible seulement via un relais (ED_API_BASE).
     edServerEnabled: edServerReachable({ apiBase: c.env.ED_API_BASE }),
   }),
