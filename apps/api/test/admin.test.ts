@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:test';
+import { PRIVACY_POLICY_VERSION } from '@panel/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { currentStep, totpAt } from '../src/lib/totp';
 import { bootstrapAdmin, Client, connectGoogle, PASSWORD, registerUser, resetDb } from './helpers';
@@ -60,6 +61,16 @@ describe('contrôle d’accès', () => {
       200,
     );
     expect((await other.get('/api/admin/users')).status).toBe(403);
+  });
+
+  it('expose la dernière activité et l’acceptation de la politique de confidentialité', async () => {
+    const admin = await bootstrapAdmin('admin');
+    await registerUser('bob', '198.51.100.103');
+    const users = (await admin.get('/api/admin/users')).body.users;
+    const bob = users.find((u: any) => u.displayName === 'bob');
+    expect(Date.parse(bob.lastSeenAt)).not.toBeNaN();
+    expect(Date.parse(bob.privacyAcceptedAt)).not.toBeNaN();
+    expect(bob.privacyVersion).toBe(PRIVACY_POLICY_VERSION);
   });
 });
 

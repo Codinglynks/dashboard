@@ -82,7 +82,9 @@ adminRoutes.post('/refresh', async (c) => {
 
 adminRoutes.get('/users', async (c) => {
   const users = await c.env.DB.prepare(
-    'SELECT id, display_name, role, active, created_at, onboarding_status FROM users ORDER BY created_at',
+    `SELECT id, display_name, role, active, created_at, onboarding_status, last_seen_at,
+            privacy_accepted_at, privacy_version
+       FROM users ORDER BY created_at`,
   ).all<{
     id: string;
     display_name: string;
@@ -90,6 +92,9 @@ adminRoutes.get('/users', async (c) => {
     active: number;
     created_at: string;
     onboarding_status: string;
+    last_seen_at: string | null;
+    privacy_accepted_at: string | null;
+    privacy_version: string | null;
   }>();
   // Colonnes d'identité NON sensibles uniquement (jamais data_enc).
   const identities = await c.env.DB.prepare(
@@ -108,6 +113,9 @@ adminRoutes.get('/users', async (c) => {
     active: u.active === 1,
     createdAt: u.created_at,
     onboardingStatus: ONBOARDING_STATUSES.find((s) => s === u.onboarding_status) ?? 'idle',
+    lastSeenAt: u.last_seen_at,
+    privacyAcceptedAt: u.privacy_accepted_at,
+    privacyVersion: u.privacy_version,
     identities: identities.results
       .filter((i) => i.user_id === u.id)
       .map((i) => ({ id: i.id, provider: i.provider, label: i.label, createdAt: i.created_at })),

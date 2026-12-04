@@ -6,15 +6,16 @@
  *  - Journaux techniques (filtres, pagination), journal d'audit, état des synchronisations.
  */
 import { useState } from 'react';
-import type {
-  AdminInvitation,
-  AdminUser,
-  AuditEntryDto,
-  LinkResponse,
-  LogEntryDto,
-  OnboardingStatus,
-  Role,
-  SyncStatusDto,
+import {
+  PRIVACY_POLICY_VERSION,
+  type AdminInvitation,
+  type AdminUser,
+  type AuditEntryDto,
+  type LinkResponse,
+  type LogEntryDto,
+  type OnboardingStatus,
+  type Role,
+  type SyncStatusDto,
 } from '@panel/shared';
 import { api } from '../../api';
 import {
@@ -214,10 +215,25 @@ function UsersTab() {
                       >
                         {ONBOARDING_LABEL[u.onboardingStatus]}
                       </span>
+                      {u.privacyVersion !== PRIVACY_POLICY_VERSION && (
+                        <span className="panel-status ko">Confidentialité à accepter</span>
+                      )}
                       {u.id === me.id && <span className="panel-status ok">Vous</span>}
                     </div>
                   </div>
-                  <span className="add-date">Créé le {fmtDateTime(u.createdAt)}</span>
+                  <div className="panel-admin-dates">
+                    <span className="add-date">Créé le {fmtDateTime(u.createdAt)}</span>
+                    <span className="add-date">
+                      {u.lastSeenAt
+                        ? `Dernière activité le ${fmtDateTime(u.lastSeenAt)}`
+                        : 'Aucune activité enregistrée'}
+                    </span>
+                    <span className="add-date">
+                      {u.privacyAcceptedAt
+                        ? `Politique de confidentialité acceptée le ${fmtDateTime(u.privacyAcceptedAt)} (version ${u.privacyVersion ?? 'inconnue'})`
+                        : 'Politique de confidentialité jamais acceptée'}
+                    </span>
+                  </div>
                   <div className="panel-admin-identities">
                     {u.identities.length === 0 && (
                       <span className="add-date">Aucune méthode de connexion</span>

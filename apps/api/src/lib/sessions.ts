@@ -9,7 +9,7 @@ import {
 import type { AppEnv, AuthContext } from '../types';
 import { clearCookie, readCookie, writeCookie } from './cookies';
 import { randomToken, sha256Hex } from './crypto';
-import { getIp, nowSec } from './http';
+import { getIp, nowIso, nowSec } from './http';
 
 export const SESSION_TTL_SEC = 14 * 24 * 3600;
 
@@ -52,6 +52,9 @@ export async function createSession(
       (c.req.header('User-Agent') ?? '').slice(0, 200),
     )
     .run();
+  await c.env.DB.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?')
+    .bind(nowIso(), userId)
+    .run();
   writeCookie(c, 'session', token, SESSION_TTL_SEC);
   writeCookie(c, 'csrf', csrfToken, SESSION_TTL_SEC);
   return { csrfToken };
@@ -73,13 +76,16 @@ export async function resolveSession(c: Context<AppEnv>): Promise<AuthContext | 
     .bind(id)
     .first<SessionJoinRow>();
   if (!row || row.expires_at_ts <= now || row.active !== 1) return null;
-  // Évite une écriture D1 à chaque requête.
-  if (now - row.last_seen_ts > 600) {
+  // Évite une écriture D1 à chaque requête : l'activité est enregistrée à la minute près.
+  if (now - row.last_seen_ts >= 60) {
     c.executionCtx.waitUntil(
-      c.env.DB.prepare('UPDATE sessions SET last_seen_ts = ? WHERE id = ?')
-        .bind(now, id)
-        .run()
-        .then(() => undefined),
+      c.env.DB.batch([
+        c.env.DB.prepare('UPDATE sessions SET last_seen_ts = ? WHERE id = ?').bind(now, id),
+        c.env.DB.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').bind(
+          nowIso(),
+          row.user_id,
+        ),
+      ]).then(() => undefined),
     );
   }
   return {

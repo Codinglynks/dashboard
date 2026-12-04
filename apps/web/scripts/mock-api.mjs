@@ -115,6 +115,9 @@ if (flag('MOCK_LOGGED_IN')) sessions.set('mock-session', process.env.MOCK_USER ?
 const challenges = new Map();
 
 // --- État propre à chaque utilisateur (liaisons, TOTP, assistant de première connexion) ----------------
+/** Même valeur que `PRIVACY_POLICY_VERSION` (packages/shared/src/privacy.ts). */
+const PRIVACY_POLICY_VERSION = '2026-12-04';
+
 const IDLE_ONBOARDING = {
   status: 'idle',
   step: null,
@@ -1874,6 +1877,9 @@ route(
       ...u,
       identities: identities[u.id] ?? [],
       onboardingStatus: userStates[u.id]?.onboarding.status ?? 'idle',
+      lastSeenAt: u.id === 'u-old' ? null : new Date(Date.now() - 42 * 60_000).toISOString(),
+      privacyAcceptedAt: userStates[u.id]?.privacyAccepted ? u.createdAt : null,
+      privacyVersion: userStates[u.id]?.privacyAccepted ? PRIVACY_POLICY_VERSION : null,
     })),
   })),
 );
