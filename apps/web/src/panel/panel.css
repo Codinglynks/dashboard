@@ -854,6 +854,21 @@ label.panel-slot {
   gap: var(--edp-gap-s);
 }
 
+/* Nom et badges d'un compte : les badges passent sous le nom plutôt que de l'écraser. */
+.panel-task .task-header:has(> .panel-admin-badges) {
+  flex-wrap: wrap;
+  gap: var(--edp-gap-xs) var(--edp-gap-s);
+}
+
+.panel-task .task-header:has(> .panel-admin-badges) .panel-task-name {
+  min-width: 12rem;
+}
+
+.panel-admin-dates {
+  display: flex;
+  flex-direction: column;
+}
+
 .panel-admin-identities,
 .panel-admin-actions {
   margin-top: var(--edp-gap-xs);
