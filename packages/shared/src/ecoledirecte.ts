@@ -5,6 +5,14 @@ export const edLoginSchema = z.object({
   password: z.string().min(1).max(256),
 });
 
+/** Création de compte par invitation directement avec École Directe (sans identifiant Panel). */
+export const edRegisterSchema = edLoginSchema.extend({
+  token: z.string().min(10).max(200),
+  acceptPrivacy: z.literal(true, {
+    message: 'Vous devez accepter la politique de confidentialité',
+  }),
+});
+
 export const edMfaSchema = z.object({
   challengeId: z.string().min(10).max(200),
   /** Index de la proposition choisie dans le QCM. */

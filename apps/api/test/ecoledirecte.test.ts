@@ -172,6 +172,102 @@ describe('connexion avec École Directe', () => {
   });
 });
 
+describe('création de compte avec École Directe', () => {
+  async function invite() {
+    const { createInvitation } = await import('../src/services/invitations');
+    return (await createInvitation(env, { kind: 'invite', createdBy: null })).token;
+  }
+  const register = (client: Client, token: string) =>
+    client.post('/api/auth/ecoledirecte/register', { ...creds(), token, acceptPrivacy: true });
+
+  it('crée le compte, le rattache et connecte, sans identifiant Panel', async () => {
+    await bootstrapAdmin('admin');
+    const token = await invite();
+    const visitor = new Client('198.51.100.30');
+    const res = await register(visitor, token);
+    expect(res.status).toBe(201);
+    const session = (await visitor.get('/api/auth/session')).body;
+    expect(session.authenticated).toBe(true);
+    expect(session.user.displayName).toBe('Camille Dupont');
+    expect(session.user.role).toBe('user');
+    expect(session.user.onboarding.status).toBe('pending');
+    const account = (await visitor.get('/api/account')).body;
+    expect(account.hasPassword).toBe(false);
+    expect(account.identities.map((i: { provider: string }) => i.provider)).toEqual([
+      'ecoledirecte',
+    ]);
+    expect((await visitor.get('/api/ecoledirecte/status')).body.linked).toBe(true);
+    // Le lien est consommé ; la connexion par École Directe fonctionne ensuite.
+    expect((await register(new Client('198.51.100.31'), token)).status).toBe(404);
+    const again = new Client('198.51.100.32');
+    expect((await again.post('/api/auth/ecoledirecte/login', creds())).status).toBe(200);
+  });
+
+  it('gère le QCM et ne consomme le lien qu’une fois le compte créé', async () => {
+    await bootstrapAdmin('admin');
+    ed.requireMfa = true;
+    const token = await invite();
+    const visitor = new Client('198.51.100.33');
+    const start = await register(visitor, token);
+    expect(start.body.status).toBe('ecoledirecte_mfa');
+    const bad = await visitor.post('/api/auth/ecoledirecte/register/mfa', {
+      challengeId: start.body.challengeId,
+      choice: 0,
+      password: ed.password,
+    });
+    expect(bad.status).toBe(401);
+    // Un QCM d'inscription ne sert pas à se connecter.
+    const retry = await register(visitor, token);
+    const wrongRoute = await visitor.post('/api/auth/ecoledirecte/mfa', {
+      challengeId: retry.body.challengeId,
+      choice: 1,
+      password: ed.password,
+    });
+    expect(wrongRoute.status).toBe(401);
+    const again = await register(visitor, token);
+    const ok = await visitor.post('/api/auth/ecoledirecte/register/mfa', {
+      challengeId: again.body.challengeId,
+      choice: 1,
+      password: ed.password,
+    });
+    expect(ok.status).toBe(201);
+    expect((await visitor.get('/api/auth/session')).body.authenticated).toBe(true);
+  });
+
+  it('refuse un lien invalide avant d’appeler École Directe', async () => {
+    await bootstrapAdmin('admin');
+    const before = mock.calls.length;
+    const res = await register(new Client('198.51.100.34'), 'lien-inexistant-0000');
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe('invalid_invitation');
+    expect(mock.calls.length).toBe(before);
+  });
+
+  it('exige l’acceptation de la politique de confidentialité', async () => {
+    await bootstrapAdmin('admin');
+    const res = await new Client('198.51.100.35').post('/api/auth/ecoledirecte/register', {
+      ...creds(),
+      token: await invite(),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it('refuse un compte École Directe déjà rattaché sans consommer le lien', async () => {
+    const admin = await bootstrapAdmin('admin');
+    await linkEd(admin);
+    const token = await invite();
+    const res = await register(new Client('198.51.100.36'), token);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('ed_already_linked');
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first<{ n: number }>();
+    expect(n?.n).toBe(1);
+    const used = await env.DB.prepare('SELECT used_at_ts FROM invitations').first<{
+      used_at_ts: number | null;
+    }>();
+    expect(used?.used_at_ts).toBeNull();
+  });
+});
+
 describe('synchronisation des devoirs et notes', () => {
   it('ne copie plus les devoirs en tâches et stocke les notes', async () => {
     const admin = await bootstrapAdmin('admin');

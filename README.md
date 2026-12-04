@@ -201,7 +201,11 @@ distincts des variables de _build_.)
    l'interface, récapitulatif. Chaque étape peut être passée ; l'étape atteinte est enregistrée côté serveur (on
    reprend là où on s'était arrêté) et les liaisons déjà faites sont détectées. Réglages → « Présentation et
    préférences » permet de le relancer (ou la visite seule).
-5. Invitez les autres (Admin → Comptes → _Générer un lien d'invitation_). Ils créent leur compte et arrivent sur
+5. Invitez les autres (Admin → Comptes → _Générer un lien d'invitation_). Si le relais École Directe est configuré,
+   le lien propose d'abord de **créer le compte avec École Directe** : identifiant et mot de passe École Directe
+   (QCM compris), et le compte Panel est créé au nom de l'élève, déjà rattaché, sans identifiant Panel à retenir
+   (un mot de passe Panel peut être ajouté plus tard dans Réglages → « Méthodes de connexion »). Sinon, ou avec
+   l'onglet « Compte Panel », ils choisissent un nom d'utilisateur et un mot de passe. Ils arrivent ensuite sur
    l'assistant, qui leur fait rattacher Google et/ou École Directe (aussi possible plus tard dans Réglages →
    « Méthodes de connexion »). Une connexion Google ou École Directe n'est acceptée que si l'identité est déjà
    rattachée à un compte **actif** (pas d'inscription automatique). Admin → Comptes indique l'état de l'assistant de

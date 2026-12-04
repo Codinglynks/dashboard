@@ -2,13 +2,15 @@ import { decryptJson, encryptJson, randomToken, sha256Hex } from '../lib/crypto'
 import { nowSec } from '../lib/http';
 import type { Bindings } from '../env';
 
+export type ChallengePurpose = 'login' | 'link' | 'register';
+
 export const CHALLENGE_TTL_SEC = 300;
 export const CHALLENGE_MAX_ATTEMPTS = 5;
 
 interface ChallengeRow {
   id: string;
   kind: 'totp' | 'ecoledirecte';
-  purpose: 'login' | 'link';
+  purpose: ChallengePurpose;
   user_id: string | null;
   data_enc: string | null;
   attempts: number;
@@ -18,7 +20,7 @@ interface ChallengeRow {
 export interface Challenge<T> {
   id: string;
   kind: 'totp' | 'ecoledirecte';
-  purpose: 'login' | 'link';
+  purpose: ChallengePurpose;
   userId: string | null;
   data: T;
 }
@@ -28,7 +30,7 @@ export async function createChallenge(
   env: Bindings,
   input: {
     kind: 'totp' | 'ecoledirecte';
-    purpose: 'login' | 'link';
+    purpose: ChallengePurpose;
     userId?: string | null;
     data?: unknown;
   },

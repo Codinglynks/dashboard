@@ -28,6 +28,7 @@ import {
   pickKeys,
   derivedTaskSchema,
   edLoginSchema,
+  edRegisterSchema,
   homeworkRef,
   edMfaSchema,
   edStudentSchema,
@@ -85,7 +86,19 @@ import { zonedToUtcMs } from '../lib/time';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
 import { enforceRateLimit, POLICIES, resetRateLimit } from '../lib/ratelimit';
-import { createChallenge, deleteChallenge, getChallenge } from '../services/challenges';
+import { createEdAccount, ED_ALREADY_REGISTERED } from '../services/accounts';
+import {
+  createChallenge,
+  deleteChallenge,
+  getChallenge,
+  type ChallengePurpose,
+} from '../services/challenges';
+import {
+  claimInvitation,
+  findValidInvitation,
+  markInvitationUsedBy,
+  releaseInvitation,
+} from '../services/invitations';
 import {
   buildEdData,
   EdSyncError,
@@ -98,17 +111,19 @@ import {
 import type { AppEnv } from '../types';
 import { finishLogin, logLoginFailure } from './auth';
 
-type Purpose = 'login' | 'link';
+type Purpose = ChallengePurpose;
 type Ctx = Context<AppEnv>;
 
 interface EdChallengeData {
   identifiant: string;
   auth: EdMfaAuth;
   rawPropositions: string[];
+  /** Jeton d'invitation (création de compte), revérifié à la fin du QCM. */
+  invitationToken?: string;
 }
 
 function mapEdError(c: Ctx, err: EdError, purpose: Purpose): HttpError {
-  if (purpose === 'login')
+  if (purpose !== 'link')
     logLoginFailure(c, 'ecoledirecte', err.code, undefined, {
       edCode: err.edCode,
       protocol: getEdProtocol(),
@@ -146,7 +161,55 @@ function mapEdError(c: Ctx, err: EdError, purpose: Purpose): HttpError {
   }
 }
 
-/** Fin de connexion École Directe : whitelist (login) ou rattachement (link). */
+async function findInvite(c: Ctx, token: string) {
+  const inv = await findValidInvitation(c.env, token);
+  if (!inv || inv.kind !== 'invite')
+    throw notFound('Lien invalide ou expiré', 'invalid_invitation');
+  return inv;
+}
+
+/** Création du compte Panel à partir du compte École Directe : son nom, son identité, sans mot de passe Panel. */
+async function register(
+  c: Ctx,
+  invitationToken: string,
+  account: EdAccount,
+  token: string,
+  fa?: FaToken,
+): Promise<Response> {
+  const subject = String(account.id);
+  if (await getIdentityBySubject(c.env.DB, 'ecoledirecte', subject)) {
+    throw conflict(ED_ALREADY_REGISTERED, 'ed_already_linked');
+  }
+  const inv = await findInvite(c, invitationToken);
+  if (!(await claimInvitation(c.env, inv.id))) {
+    throw notFound('Lien invalide ou expiré', 'invalid_invitation');
+  }
+  let userId: string;
+  try {
+    userId = await createEdAccount(c.env, {
+      displayName: account.displayName.trim().slice(0, 60) || 'École Directe',
+      role: inv.role,
+      subject,
+      label: account.displayName,
+      data: buildEdData(account, token, fa),
+    });
+  } catch (err) {
+    await releaseInvitation(c.env, inv.id);
+    throw err;
+  }
+  await markInvitationUsedBy(c.env, inv.id, userId);
+  logEvent(c, {
+    level: 'info',
+    category: 'auth',
+    event: 'account_created',
+    userId,
+    method: 'ecoledirecte',
+  });
+  await finishLogin(c, userId, 'ecoledirecte');
+  return c.json({ status: 'ok' } satisfies LoginResult, 201);
+}
+
+/** Fin de connexion École Directe : whitelist (login), rattachement (link) ou création de compte (register). */
 async function complete(
   c: Ctx,
   purpose: Purpose,
@@ -154,8 +217,13 @@ async function complete(
   account: EdAccount,
   token: string,
   fa?: FaToken,
+  invitationToken?: string,
 ): Promise<Response> {
   const subject = String(account.id);
+  if (purpose === 'register') {
+    if (!invitationToken) throw notFound('Lien invalide ou expiré', 'invalid_invitation');
+    return register(c, invitationToken, account, token, fa);
+  }
   if (purpose === 'login') {
     const identity = await getIdentityBySubject(c.env.DB, 'ecoledirecte', subject);
     if (!identity) {
@@ -222,7 +290,24 @@ async function complete(
 
 async function startLogin(c: Ctx, purpose: Purpose): Promise<Response> {
   const ip = getIp(c);
-  const { identifiant, password } = await parseJson(c, edLoginSchema);
+  let invitationToken: string | undefined;
+  let credentials: { identifiant: string; password: string };
+  if (purpose === 'register') {
+    await enforceRateLimit(
+      c.env.DB,
+      `register:ip:${ip}`,
+      POLICIES.register.limit,
+      POLICIES.register.windowSec,
+    );
+    const input = await parseJson(c, edRegisterSchema);
+    // Lien vérifié avant d'appeler École Directe ; il n'est consommé qu'une fois le compte créé.
+    await findInvite(c, input.token);
+    invitationToken = input.token;
+    credentials = input;
+  } else {
+    credentials = await parseJson(c, edLoginSchema);
+  }
+  const { identifiant, password } = credentials;
   const idHash = (await sha256Hex(identifiant.toLowerCase())).slice(0, 24);
   await enforceRateLimit(
     c.env.DB,
@@ -247,7 +332,7 @@ async function startLogin(c: Ctx, purpose: Purpose): Promise<Response> {
     const result = await edLogin(identifiant, password, { fa: fa ? [fa] : [] });
     if (result.kind === 'ok') {
       await resetRateLimit(c.env.DB, `login:ed:id:${idHash}`);
-      return await complete(c, purpose, userId, result.account, result.token, fa);
+      return await complete(c, purpose, userId, result.account, result.token, fa, invitationToken);
     }
     const qcm = await edGetQcm({
       token: result.token,
@@ -262,6 +347,7 @@ async function startLogin(c: Ctx, purpose: Purpose): Promise<Response> {
         identifiant,
         auth: qcm.auth,
         rawPropositions: qcm.rawPropositions,
+        invitationToken,
       } satisfies EdChallengeData,
     });
     return c.json({
@@ -297,17 +383,27 @@ async function answerMfa(c: Ctx, purpose: Purpose): Promise<Response> {
     // Nouvelle étape GTK avant la reconnexion avec cn/cv (comme hacf-fr/ecoledirecte_api).
     const result = await edLogin(challenge.data.identifiant, password, { fa: [fa] });
     if (result.kind !== 'ok') throw new EdError('mfa_failed');
-    return await complete(c, purpose, challenge.userId, result.account, result.token, fa);
+    return await complete(
+      c,
+      purpose,
+      challenge.userId,
+      result.account,
+      result.token,
+      fa,
+      challenge.data.invitationToken,
+    );
   } catch (err) {
     if (err instanceof EdError) throw mapEdError(c, err, purpose);
     throw err;
   }
 }
 
-/** Connexion publique par École Directe. Montée sur /api/auth/ecoledirecte. */
+/** Connexion et création de compte publiques par École Directe. Montée sur /api/auth/ecoledirecte. */
 export const edAuthRoutes = new Hono<AppEnv>();
 edAuthRoutes.post('/login', (c) => startLogin(c, 'login'));
 edAuthRoutes.post('/mfa', (c) => answerMfa(c, 'login'));
+edAuthRoutes.post('/register', (c) => startLogin(c, 'register'));
+edAuthRoutes.post('/register/mfa', (c) => answerMfa(c, 'register'));
 
 /** Gestion du compte École Directe lié. Montée sur /api/ecoledirecte. */
 export const edRoutes = new Hono<AppEnv>();

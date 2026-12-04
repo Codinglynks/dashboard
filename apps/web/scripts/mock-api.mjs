@@ -14,7 +14,8 @@
  * Trois profils pour l'assistant de première connexion (état propre à chaque utilisateur) :
  *   - existant : `u-admin` (`demo`) : tout est lié, l'assistant n'est jamais proposé (`idle`) ;
  *   - neuf : `u-new` (identifiant `nouveau`) : rien n'est lié, assistant en cours (`pending`) ;
- *   - invité : `u-invite`, créé par `/invite/invitation-demo` : rien n'est lié, assistant en cours.
+ *   - invité : `u-invite`, créé par `/invite/invitation-demo` : rien n'est lié, assistant en cours
+ *     (créé avec École Directe : compte École Directe déjà rattaché).
  */
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
@@ -1102,6 +1103,33 @@ route('POST', '/api/auth/register', ({ body, res }) => {
   return send(res, 200, { status: 'ok' }, login(res, 'u-invite'));
 });
 route('POST', '/api/auth/reset-password', () => ({ ok: true }));
+function registerEd(res) {
+  if (!users.some((u) => u.id === 'u-invite')) {
+    users.push({
+      id: 'u-invite',
+      displayName: 'Camille Dupont',
+      role: 'user',
+      active: true,
+      createdAt: new Date().toISOString(),
+    });
+    identities['u-invite'] = [
+      { id: 'i-inv', provider: 'ecoledirecte', label: 'Camille Dupont', createdAt: nowIso() },
+    ];
+  }
+  userStates['u-invite'] = newUserState({
+    ed: { linked: true, selectedStudentId: 1201, needsReauth: false },
+    onboarding: freshOnboarding(),
+  });
+  return send(res, 201, { status: 'ok' }, login(res, 'u-invite'));
+}
+route('POST', '/api/auth/ecoledirecte/register', ({ body, res }) =>
+  body.acceptPrivacy !== true
+    ? err(res, 400, 'validation_error', 'Vous devez accepter la politique de confidentialité')
+    : edLoginStart(body, res, 'register', () => registerEd(res)),
+);
+route('POST', '/api/auth/ecoledirecte/register/mfa', ({ body, res }) =>
+  edLoginMfa(body, res, 'register', () => registerEd(res)),
+);
 
 // Compte
 const needUser = (handler) => (ctx) =>
