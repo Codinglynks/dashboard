@@ -1,18 +1,14 @@
 import { Hono } from 'hono';
+import { readRefreshToken } from '../lib/app-refresh';
 import type { AppEnv } from '../types';
 
-/** État public de l'application (sans session) : lu régulièrement par les clients ouverts. */
+/** État public de l'application (sans session). */
 export const appRoutes = new Hono<AppEnv>();
 
 /**
  * Jeton de rechargement. Il change quand un admin envoie un ordre de rechargement ; un client qui le voit
- * changer recharge la page. Il ne contient aucune donnée utilisateur.
+ * changer recharge la page. Il est aussi renvoyé dans l'en-tête de chaque réponse (lib/app-refresh.ts) ;
+ * cette route ne sert qu'à vérifier quand l'application n'a fait aucune requête depuis un moment.
+ * Il ne contient aucune donnée utilisateur.
  */
-appRoutes.get('/refresh', async (c) => {
-  const row = await c.env.DB.prepare(
-    "SELECT value FROM app_state WHERE key = 'refresh_token'",
-  ).first<{
-    value: string;
-  }>();
-  return c.json({ token: row?.value ?? '0' });
-});
+appRoutes.get('/refresh', async (c) => c.json({ token: await readRefreshToken(c.env.DB, true) }));
