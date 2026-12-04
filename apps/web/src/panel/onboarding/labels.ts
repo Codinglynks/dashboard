@@ -6,7 +6,6 @@ export const STEP_TITLE: Record<OnboardingStep, string> = {
   ed: 'École Directe',
   google: 'Google',
   preferences: 'Préférences',
-  security: 'Sécurité',
   tour: 'Visite guidée',
   done: 'Terminé',
 };

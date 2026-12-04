@@ -656,7 +656,7 @@ function PasswordForm({ account, onDone }: { account: AccountInfo; onDone: () =>
       )}
       <label className="panel-field">
         <span>
-          {account.hasPassword ? 'Nouveau mot de passe' : 'Mot de passe'} (12 caractères minimum)
+          {account.hasPassword ? 'Nouveau mot de passe' : 'Mot de passe'} (8 caractères minimum)
         </span>
         <TextInput
           textType="password"
@@ -677,7 +677,7 @@ function PasswordForm({ account, onDone }: { account: AccountInfo; onDone: () =>
   );
 }
 
-export function TotpPanel({ account, onDone }: { account: AccountInfo; onDone: () => void }) {
+function TotpPanel({ account, onDone }: { account: AccountInfo; onDone: () => void }) {
   const [setup, setSetup] = useState<{ secret: string; otpauthUri: string } | null>(null);
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
