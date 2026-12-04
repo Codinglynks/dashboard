@@ -8,9 +8,10 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import type { InvitationInfo } from '@panel/shared';
 import { api, errorMessage } from '../../api';
 import { useSession } from '../../session';
-import { AccountIcon, Button, KeyIcon, TextInput } from '../../edp/components';
+import { AccountIcon, Button, KeyIcon, SegmentedControl, TextInput } from '../../edp/components';
 import VLogin from '../../vendor/edp/components/Login/Login';
-import { AuthFooter, FullPageLoading } from './LoginPage';
+import { EdLinkForm } from '../EdLinkForm';
+import { AuthFooter, FullPageLoading, useAuthConfig } from './LoginPage';
 import { PrivacyCheckBox } from './PrivacyConsent';
 import './auth.css';
 
@@ -110,6 +111,8 @@ export function InvitePage() {
   const [form, setForm] = useState({ displayName: '', username: '', password: '' });
   const [acceptPrivacy, setAcceptPrivacy] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [method, setMethod] = useState<'ecoledirecte' | 'password'>('ecoledirecte');
+  const config = useAuthConfig();
   const { state, error, submit } = useSubmit();
 
   useEffect(() => {
@@ -119,7 +122,7 @@ export function InvitePage() {
       .catch(() => setInfo(null));
   }, [token]);
 
-  if (info === undefined) return <FullPageLoading />;
+  if (info === undefined || !config) return <FullPageLoading />;
   if (info === null) {
     return (
       <Login
@@ -154,6 +157,9 @@ export function InvitePage() {
     );
   }
   const set = (k: keyof typeof form) => (v: string) => setForm({ ...form, [k]: v });
+  // Création de compte : École Directe d'abord (pas d'identifiant de plus à retenir), si le relais est configuré.
+  const withEd = !reset && config.edServerEnabled;
+  const useEd = withEd && method === 'ecoledirecte';
 
   return (
     <Login
@@ -161,71 +167,96 @@ export function InvitePage() {
       info={
         reset
           ? 'Choisissez un nouveau mot de passe (8 caractères minimum).'
-          : 'Vous pourrez ensuite rattacher Google et École Directe dans les paramètres.'
+          : useEd
+            ? 'Connectez-vous avec École Directe : votre compte est créé et rattaché en une étape.'
+            : 'Vous pourrez ensuite rattacher Google et École Directe dans les paramètres.'
       }
       footer={<AuthFooter />}
     >
-      <form
-        id="login-form"
-        className="panel-auth-form"
-        onSubmit={submit(async () => {
-          if (reset) {
-            await api.post('/api/auth/reset-password', {
-              token,
-              password: form.password,
-              ...(info.needsUsername ? { username: form.username } : {}),
-            });
-            setFinished(true);
-          } else {
-            await api.post('/api/auth/register', { token, ...form, acceptPrivacy });
+      {withEd && (
+        <SegmentedControl
+          id="register-method"
+          className="panel-login-method"
+          segments={['ecoledirecte', 'password']}
+          displayedSegments={['École Directe', 'Compte Panel']}
+          selected={method}
+          fieldsetName="register-method"
+          onChange={(value: 'ecoledirecte' | 'password') => setMethod(value)}
+        />
+      )}
+      {useEd ? (
+        <EdLinkForm
+          mode="register"
+          id="login-form"
+          invitationToken={token}
+          onDone={async () => {
             await refresh();
-            // L'assistant de première connexion s'ouvre de lui-même (compte neuf en cours) : on passe par /app.
             navigate('/app', { replace: true });
-          }
-        })}
-      >
-        {!reset && (
-          <Field
-            label="Nom affiché"
-            value={form.displayName}
-            onChange={set('displayName')}
-            icon={<AccountIcon />}
-          />
-        )}
-        {(!reset || info.needsUsername) && (
-          <Field
-            label="Nom d'utilisateur"
-            value={form.username}
-            onChange={set('username')}
-            autoComplete="username"
-            icon={<AccountIcon />}
-          />
-        )}
-        <Field
-          label="Mot de passe"
-          type="password"
-          value={form.password}
-          onChange={set('password')}
-          autoComplete="new-password"
-          icon={<KeyIcon />}
-          hint="8 caractères minimum."
+          }}
         />
-        {!reset && (
-          <PrivacyCheckBox
-            id="register-privacy"
-            checked={acceptPrivacy}
-            onChange={setAcceptPrivacy}
+      ) : (
+        <form
+          id="login-form"
+          className="panel-auth-form"
+          onSubmit={submit(async () => {
+            if (reset) {
+              await api.post('/api/auth/reset-password', {
+                token,
+                password: form.password,
+                ...(info.needsUsername ? { username: form.username } : {}),
+              });
+              setFinished(true);
+            } else {
+              await api.post('/api/auth/register', { token, ...form, acceptPrivacy });
+              await refresh();
+              // L'assistant de première connexion s'ouvre de lui-même (compte neuf en cours) : on passe par /app.
+              navigate('/app', { replace: true });
+            }
+          })}
+        >
+          {!reset && (
+            <Field
+              label="Nom affiché"
+              value={form.displayName}
+              onChange={set('displayName')}
+              icon={<AccountIcon />}
+            />
+          )}
+          {(!reset || info.needsUsername) && (
+            <Field
+              label="Nom d'utilisateur"
+              value={form.username}
+              onChange={set('username')}
+              autoComplete="username"
+              icon={<AccountIcon />}
+            />
+          )}
+          <Field
+            label="Mot de passe"
+            type="password"
+            value={form.password}
+            onChange={set('password')}
+            autoComplete="new-password"
+            icon={<KeyIcon />}
+            hint="8 caractères minimum."
           />
-        )}
-        <p className="error-message" role={error ? 'alert' : undefined}>
-          {error}
-        </p>
-        <Submit
-          state={state}
-          label={reset ? 'Enregistrer' : 'Créer mon compte'}
-          disabled={!reset && !acceptPrivacy}
-        />
-      </form>
+          {!reset && (
+            <PrivacyCheckBox
+              id="register-privacy"
+              checked={acceptPrivacy}
+              onChange={setAcceptPrivacy}
+            />
+          )}
+          <p className="error-message" role={error ? 'alert' : undefined}>
+            {error}
+          </p>
+          <Submit
+            state={state}
+            label={reset ? 'Enregistrer' : 'Créer mon compte'}
+            disabled={!reset && !acceptPrivacy}
+          />
+        </form>
+      )}
     </Login>
   );
 }

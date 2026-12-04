@@ -31,6 +31,8 @@ const PUBLIC_POST = new Set([
   '/api/auth/reset-password',
   '/api/auth/ecoledirecte/login',
   '/api/auth/ecoledirecte/mfa',
+  '/api/auth/ecoledirecte/register',
+  '/api/auth/ecoledirecte/register/mfa',
   '/api/auth/logout',
 ]);
 
