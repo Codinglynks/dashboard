@@ -133,6 +133,9 @@
 }
 
 .panel-privacy-consent a {
+  /* Au-dessus du ::before qui agrandit la zone tactile de la case (mobile.css) : sinon il capte le toucher. */
+  position: relative;
+  z-index: 1;
   color: inherit;
   text-decoration: underline;
 }
