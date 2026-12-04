@@ -164,6 +164,7 @@ describe('connexion avec École Directe', () => {
       username: 'bob',
       password: 'correct-horse-battery',
       displayName: 'Bob',
+      acceptPrivacy: true,
     });
     const res = await bob.post('/api/ecoledirecte/link', creds());
     expect(res.status).toBe(409);

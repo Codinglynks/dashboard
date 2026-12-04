@@ -46,6 +46,9 @@ export const bootstrapSchema = z.object({
   username: usernameSchema,
   password: passwordSchema,
   displayName: displayNameSchema,
+  acceptPrivacy: z.literal(true, {
+    message: 'Vous devez accepter la politique de confidentialité',
+  }),
 });
 
 export const registerSchema = z.object({
@@ -53,6 +56,9 @@ export const registerSchema = z.object({
   username: usernameSchema,
   password: passwordSchema,
   displayName: displayNameSchema,
+  acceptPrivacy: z.literal(true, {
+    message: 'Vous devez accepter la politique de confidentialité',
+  }),
 });
 
 export const resetPasswordSchema = z.object({
@@ -104,6 +110,8 @@ export interface SessionUser {
   homePage: HomePage;
   /** Version de la photo de profil (date de dépôt), ou null sans photo : sert aussi à invalider le cache. */
   avatarVersion: string | null;
+  /** Politique de confidentialité en vigueur acceptée ; sinon l'application bloque l'accès jusqu'à l'acceptation. */
+  privacyAccepted: boolean;
 }
 
 /** Identité d'un compte sans les préférences de session (page Compte). */

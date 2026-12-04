@@ -161,6 +161,7 @@ const newUserState = (over = {}) => ({
   totp: false,
   onboarding: { ...IDLE_ONBOARDING },
   homePage: 'dashboard',
+  privacyAccepted: true,
   ...over,
 });
 const userStates = {
@@ -170,7 +171,7 @@ const userStates = {
   }),
   'u-sam': newUserState(),
   'u-new': newUserState({ onboarding: freshOnboarding() }),
-  'u-old': newUserState(),
+  'u-old': newUserState({ privacyAccepted: false }),
 };
 let current = userStates['u-admin'];
 
@@ -980,7 +981,11 @@ const routes = [];
 const route = (method, pattern, handler) => routes.push({ method, pattern, handler });
 
 // Authentification
-route('GET', '/api/auth/config', () => ({ googleEnabled: GOOGLE, edServerEnabled: ED_SERVER }));
+route('GET', '/api/auth/config', () => ({
+  googleEnabled: GOOGLE,
+  edServerEnabled: ED_SERVER,
+  contactEmail: process.env.MOCK_CONTACT_EMAIL || null,
+}));
 route('GET', '/api/auth/csrf', () => ({ csrfToken: 'mock-csrf' }));
 let refreshToken = '0';
 route('GET', '/api/app/refresh', () => ({ token: refreshToken }));
@@ -995,6 +1000,8 @@ route('GET', '/api/auth/session', ({ user }) =>
           role: user.role,
           onboarding: userStates[user.id]?.onboarding ?? IDLE_ONBOARDING,
           homePage: userStates[user.id]?.homePage ?? 'dashboard',
+          avatarVersion: null,
+          privacyAccepted: userStates[user.id]?.privacyAccepted ?? true,
         },
       }
     : { authenticated: false, csrfToken: 'mock-csrf' },
@@ -1132,6 +1139,14 @@ route(
     if (!types.includes(body.type)) return err(res, 400, 'validation_error', 'Action inconnue');
     current.onboarding = reduceOnboarding(current.onboarding, body);
     return current.onboarding;
+  }),
+);
+route(
+  'POST',
+  '/api/account/privacy/accept',
+  needUser(({ user }) => {
+    if (userStates[user.id]) userStates[user.id].privacyAccepted = true;
+    return { ok: true };
   }),
 );
 route(

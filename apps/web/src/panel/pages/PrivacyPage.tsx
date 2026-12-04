@@ -1,0 +1,151 @@
+/**
+ * Politique de confidentialité : page publique (accessible sans connexion), habillée comme la page de
+ * connexion d'EDP. Le texte décrit ce que le code de Panel fait réellement des données.
+ */
+import { Link } from 'react-router-dom';
+import { useAuthConfig } from '../auth/LoginPage';
+import PanelLogoFullWidth from '../../vendor/edp/components/graphics/PanelLogoFullWidth';
+import './privacy.css';
+
+export function PrivacyPage() {
+  const contact = useAuthConfig()?.contactEmail ?? null;
+  const contactLink = contact ? <a href={`mailto:${contact}`}>{contact}</a> : null;
+  return (
+    <div id="privacy">
+      <Link to="/">
+        <PanelLogoFullWidth className="privacy-logo" alt="Logo Panel" />
+      </Link>
+      <main className="privacy-box">
+        <h1>Politique de confidentialité</h1>
+        <p className="privacy-updated">Dernière mise à jour : 4 décembre 2026</p>
+
+        <p>
+          Panel est un tableau de bord personnel qui regroupe vos tâches, votre agenda Google, vos
+          mails Gmail et vos devoirs et notes École Directe. L&apos;accès se fait uniquement sur
+          invitation. Cette page explique quelles données sont traitées, pourquoi, et comment les
+          contrôler.
+        </p>
+
+        <h2>Qui est responsable de vos données ?</h2>
+        <p>
+          Panel est hébergé par la personne qui administre cette instance (« l&apos;administrateur
+          »). C&apos;est elle, et non l&apos;éditeur du logiciel, qui est responsable du traitement
+          de vos données. Pour toute question ou demande, adressez-vous à elle directement
+          {contactLink ? <> : {contactLink}</> : null}.
+        </p>
+
+        <h2>Données traitées</h2>
+        <ul>
+          <li>
+            <strong>Compte Panel</strong> : nom d&apos;utilisateur, nom affiché, mot de passe
+            (conservé uniquement sous forme de hash), secret de double authentification s&apos;il
+            est activé, photo de profil si vous en ajoutez une.
+          </li>
+          <li>
+            <strong>Tâches et réglages</strong> : vos tâches (titre, description, échéance, durée
+            estimée), vos préférences d&apos;affichage et l&apos;avancement de l&apos;assistant de
+            première connexion.
+          </li>
+          <li>
+            <strong>École Directe</strong> : après liaison, vos notes, devoirs, messages et emploi
+            du temps sont lus auprès d&apos;École Directe et mis en cache. Votre mot de passe École
+            Directe n&apos;est <em>jamais</em> enregistré : seuls des jetons de session sont
+            conservés, chiffrés.
+          </li>
+          <li>
+            <strong>Google</strong> : si vous le connectez, votre adresse e-mail et votre
+            identifiant Google, ainsi que des jetons d&apos;accès chiffrés. Pour Gmail, seuls
+            l&apos;expéditeur, l&apos;objet, la date et l&apos;état lu/non lu sont mémorisés ; le
+            contenu d&apos;un mail est chargé à l&apos;ouverture et n&apos;est jamais stocké. Votre
+            agenda est lu pour calculer vos créneaux libres, et modifié seulement quand vous
+            planifiez une tâche.
+          </li>
+          <li>
+            <strong>Sécurité</strong> : adresse IP et navigateur des sessions ouvertes, journal
+            technique et journal d&apos;audit des actions sensibles (connexion, invitation,
+            suppression de compte). Les mots de passe, jetons et contenus de mails sont exclus des
+            journaux.
+          </li>
+        </ul>
+
+        <h2>Finalités</h2>
+        <p>
+          Ces données servent uniquement à faire fonctionner Panel : vous authentifier, afficher et
+          synchroniser vos informations, proposer la planification de vos tâches et protéger le
+          service contre les abus. Elles ne sont ni vendues, ni utilisées à des fins publicitaires,
+          ni analysées pour établir des profils.
+        </p>
+
+        <h2>Cookies et stockage local</h2>
+        <p>
+          Panel utilise deux cookies strictement nécessaires, propres au site : un cookie de session
+          et un cookie de protection contre la falsification de requêtes (CSRF), valables 14 jours
+          au maximum. Aucun cookie publicitaire ou de mesure d&apos;audience n&apos;est déposé et
+          aucune police ou ressource externe n&apos;est chargée.
+        </p>
+        <p>
+          Pour fonctionner hors connexion, une copie de vos données récentes est enregistrée sur
+          l&apos;appareil. Elle est effacée à la déconnexion, y compris hors ligne, et quand la
+          session expire.
+        </p>
+
+        <h2>Prestataires et destinataires</h2>
+        <ul>
+          <li>
+            <strong>Cloudflare</strong> héberge l&apos;application et la base de données.
+          </li>
+          <li>
+            <strong>Google</strong> (Gmail, Agenda, connexion Google), uniquement si vous activez
+            ces fonctions.
+          </li>
+          <li>
+            <strong>École Directe</strong> (Aplim), uniquement si vous liez votre compte. Les
+            échanges passent par un relais hébergé par l&apos;administrateur, qui ne conserve ni
+            contenu, ni identifiant, ni jeton.
+          </li>
+        </ul>
+        <p>
+          Panel n&apos;est pas affilié à Aplim (École Directe) ni à Google. Aucune donnée n&apos;est
+          transmise à d&apos;autres tiers.
+        </p>
+
+        <h2>Sécurité</h2>
+        <p>
+          Les jetons Google et École Directe sont chiffrés (AES-256) avant d&apos;être enregistrés.
+          Les échanges sont protégés par HTTPS, les sessions sont limitées dans le temps et la
+          double authentification (TOTP) est disponible dans les paramètres du compte.
+        </p>
+
+        <h2>Durées de conservation</h2>
+        <ul>
+          <li>Données du compte : jusqu&apos;à la suppression du compte.</li>
+          <li>Sessions : 14 jours, puis suppression automatique.</li>
+          <li>Journaux techniques et d&apos;audit : 90 jours.</li>
+          <li>Invitations et états de connexion expirés : purgés automatiquement chaque nuit.</li>
+        </ul>
+
+        <h2>Vos droits</h2>
+        <p>
+          Conformément au RGPD, vous pouvez accéder à vos données, les rectifier, les effacer, vous
+          opposer à leur traitement ou en demander la portabilité. Vous pouvez déjà modifier votre
+          profil, retirer une méthode de connexion ou déconnecter Google et École Directe depuis
+          l&apos;application. La suppression complète de votre compte (tâches, notes mises en cache,
+          mails, photo, méthodes de connexion) est effectuée par l&apos;administrateur sur simple
+          demande. Vous pouvez aussi révoquer l&apos;accès de Panel à tout moment depuis les
+          paramètres de votre compte Google. En cas de désaccord, vous pouvez saisir la CNIL
+          (cnil.fr).
+        </p>
+
+        <h2>Modifications</h2>
+        <p>
+          Cette politique peut évoluer avec l&apos;application. La date de dernière mise à jour
+          figure en haut de la page.
+        </p>
+
+        <p className="privacy-back">
+          <Link to="/login">Retour à la connexion</Link>
+        </p>
+      </main>
+    </div>
+  );
+}

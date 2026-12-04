@@ -10,6 +10,7 @@ import { MessagingPage } from './panel/pages/MessagingPage';
 import { SettingsPage } from './panel/pages/SettingsPage';
 import { AccountPage } from './panel/pages/AccountPage';
 import { AdminPage } from './panel/pages/AdminPage';
+import { PrivacyPage } from './panel/pages/PrivacyPage';
 import { NotFoundPage } from './panel/pages/NotFoundPage';
 import { useAppRefresh } from './panel/appRefresh';
 
@@ -22,6 +23,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/setup" element={<SetupPage />} />
       <Route path="/invite/:token" element={<InvitePage />} />
       <Route path="/" element={<Navigate to="/app" replace />} />

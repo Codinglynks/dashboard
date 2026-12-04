@@ -124,3 +124,26 @@
 .A2F-login.totp-login #totp-login-form .login-input {
   margin: var(--edp-pad-section) 0;
 }
+
+.panel-privacy-consent {
+  display: flex;
+  justify-content: center;
+  margin-bottom: var(--edp-pad-section);
+  text-align: left;
+}
+
+.panel-privacy-consent a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.login-box .panel-auth-link {
+  display: block;
+  margin: var(--edp-gap-s) auto var(--edp-pad-section);
+  padding: 0;
+  border: none;
+  background: none;
+  color: rgb(var(--text-color-alt));
+  font-size: var(--font-size-14);
+  cursor: pointer;
+}

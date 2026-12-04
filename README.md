@@ -150,18 +150,19 @@ Taille du bundle API : ≈ 335 Kio (73 Kio gzip), très en dessous des 3 Mo du p
 
 **Worker `panel-api`**
 
-| Nom                    | Type       | Description                                                                                                                             |
-| ---------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `DB`                   | Binding D1 | Base `panel-db` (`wrangler.toml`)                                                                                                       |
-| `ENCRYPTION_KEY`       | **Secret** | Clé AES-256 en base64 (32 octets) : `openssl rand -base64 32`. **À sauvegarder : la perdre rend les jetons chiffrés illisibles.**       |
-| `GOOGLE_CLIENT_ID`     | **Secret** | ID client OAuth Google                                                                                                                  |
-| `GOOGLE_CLIENT_SECRET` | **Secret** | Code secret OAuth Google                                                                                                                |
-| `APP_URL`              | Variable   | Optionnel. Origine publique (`https://panel.tondomaine.fr`). Vide = origine de la requête                                               |
-| `ALLOWED_ORIGINS`      | Variable   | Optionnel. Origines supplémentaires acceptées pour le contrôle `Origin` (CSRF)                                                          |
-| `SYNC_BATCH_SIZE`      | Variable   | Utilisateurs synchronisés par exécution de cron (défaut `3`, limite de sous-requêtes du plan gratuit)                                   |
-| `LOG_RETENTION_DAYS`   | Variable   | Rétention des logs (défaut `90`)                                                                                                        |
-| `ED_API_BASE`          | Variable   | URL du **relais École Directe** sur votre VPS, ex. `https://relais.exemple.fr/v3` (§ « École Directe »). Vide = École Directe désactivé |
-| `ED_RELAY_KEY`         | **Secret** | Clé partagée avec le relais (valeur de `RELAY_KEY` sur le VPS)                                                                          |
+| Nom                    | Type       | Description                                                                                                                                                                |
+| ---------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DB`                   | Binding D1 | Base `panel-db` (`wrangler.toml`)                                                                                                                                          |
+| `ENCRYPTION_KEY`       | **Secret** | Clé AES-256 en base64 (32 octets) : `openssl rand -base64 32`. **À sauvegarder : la perdre rend les jetons chiffrés illisibles.**                                          |
+| `GOOGLE_CLIENT_ID`     | **Secret** | ID client OAuth Google                                                                                                                                                     |
+| `GOOGLE_CLIENT_SECRET` | **Secret** | Code secret OAuth Google                                                                                                                                                   |
+| `APP_URL`              | Variable   | Optionnel. Origine publique (`https://panel.tondomaine.fr`). Vide = origine de la requête                                                                                  |
+| `ALLOWED_ORIGINS`      | Variable   | Optionnel. Origines supplémentaires acceptées pour le contrôle `Origin` (CSRF)                                                                                             |
+| `SYNC_BATCH_SIZE`      | Variable   | Utilisateurs synchronisés par exécution de cron (défaut `3`, limite de sous-requêtes du plan gratuit)                                                                      |
+| `ADMIN_CONTACT_EMAIL`  | Variable   | Optionnel. Adresse de contact de l'administrateur, affichée dans la politique de confidentialité (`/privacy`) et à l'écran d'acceptation. Vide ou invalide = non affichée. |
+| `LOG_RETENTION_DAYS`   | Variable   | Rétention des logs (défaut `90`)                                                                                                                                           |
+| `ED_API_BASE`          | Variable   | URL du **relais École Directe** sur votre VPS, ex. `https://relais.exemple.fr/v3` (§ « École Directe »). Vide = École Directe désactivé                                    |
+| `ED_RELAY_KEY`         | **Secret** | Clé partagée avec le relais (valeur de `RELAY_KEY` sur le VPS)                                                                                                             |
 
 ```bash
 cd apps/api
