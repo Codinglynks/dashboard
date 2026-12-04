@@ -218,7 +218,7 @@ export function LoginPage() {
     <Login
       footer={
         <AuthFooter>
-          Accès sur invitation uniquement. <Link to="/setup">Première installation ?</Link>{' '}
+          Accès sur invitation uniquement.{' '}
           <Link className="policy-link" to="/privacy">
             Politique de confidentialité
           </Link>
