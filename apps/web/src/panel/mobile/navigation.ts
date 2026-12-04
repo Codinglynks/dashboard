@@ -15,7 +15,7 @@ export interface TabSpec {
 
 export interface MobileNavContext {
   edLinked: boolean;
-  googleEnabled: boolean;
+  gmailEnabled: boolean;
   isAdmin: boolean;
 }
 
@@ -34,7 +34,7 @@ export function mobileTabs(ctx: MobileNavContext): TabSpec[] {
   ];
   if (ctx.edLinked)
     tabs.push({ id: 'mail', title: 'Messagerie', label: 'Mail', page: 'messaging' });
-  else if (ctx.googleEnabled)
+  else if (ctx.gmailEnabled)
     tabs.push({ id: 'mail', title: 'Gmail', label: 'Mail', page: 'gmail' });
   tabs.push({ id: 'more', title: 'Plus', label: 'Plus' });
   return tabs;
@@ -45,7 +45,7 @@ export function moreEntries(ctx: MobileNavContext): MoreEntry[] {
   const entries: MoreEntry[] = [];
   if (ctx.edLinked) entries.push({ page: 'grades', title: 'Notes', icon: 'grades' });
   // Avec École Directe, l'onglet Mail est la Messagerie : Gmail passe dans « Plus ».
-  if (ctx.edLinked && ctx.googleEnabled)
+  if (ctx.edLinked && ctx.gmailEnabled)
     entries.push({ page: 'gmail', title: 'Gmail', icon: 'gmail' });
   if (ctx.isAdmin) entries.push({ page: 'admin', title: 'Administration', icon: 'admin' });
   entries.push({ page: 'settings', title: 'Paramètres', icon: 'settings' });

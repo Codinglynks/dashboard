@@ -32,6 +32,8 @@ export const googleConnectSchema = z.object({
 export interface GoogleStatus {
   /** Faux quand GOOGLE_CLIENT_ID/SECRET sont omis : l'intégration Google est ignorée. */
   enabled: boolean;
+  /** Faux quand Google est désactivé ou que `DISABLE_GMAIL` est défini sur l'instance. */
+  gmailEnabled: boolean;
   linked: boolean;
   email: string | null;
   features: Record<GoogleFeature, boolean>;

@@ -34,12 +34,13 @@ export function buildRecap(
       status: ctx.googleCalendar ? 'done' : 'todo',
       settingsHash: 'connexions',
     });
-    items.push({
-      step: 'google',
-      label: 'Gmail',
-      status: ctx.googleGmail ? 'done' : 'todo',
-      settingsHash: 'connexions',
-    });
+    if (ctx.googleGmailEnabled !== false)
+      items.push({
+        step: 'google',
+        label: 'Gmail',
+        status: ctx.googleGmail ? 'done' : 'todo',
+        settingsHash: 'connexions',
+      });
   }
   return items;
 }
