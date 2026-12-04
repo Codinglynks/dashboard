@@ -92,7 +92,7 @@ export async function buildToday(env: Bindings, userId: string): Promise<TodayVi
     freeSlots,
     tasks: priority.map(toTask),
     mails,
-    grades: ed.linked ? await listGrades(env.DB, userId, 5) : [],
+    grades: ed.linked ? await listGrades(env, userId, 5) : [],
   };
 }
 

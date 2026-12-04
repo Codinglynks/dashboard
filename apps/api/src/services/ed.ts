@@ -1,4 +1,4 @@
-import type { EdGradeInfo, EdSkill, EdStatus } from '@panel/shared';
+import type { EdGradeInfo, EdStatus } from '@panel/shared';
 import type { Bindings } from '../env';
 import { getSyncState, setSyncState } from '../db/sync';
 import { getIdentity, updateIdentityData, type IdentityRow } from '../db/users';
@@ -98,41 +98,42 @@ export async function persistEdImport(
 ): Promise<EdSyncResult> {
   // Les devoirs ne sont plus copiés en tâches : le Cahier de textes les affiche en direct, et une tâche
   // dérivée n'est créée qu'à la demande, pour planifier un devoir (POST /homework/:id/task).
+  // Le contenu des notes est chiffré : le tri et la purge se font donc ici, après déchiffrement.
   const statements: D1PreparedStatement[] = [];
   const updatedAt = new Date().toISOString();
   for (const g of grades.slice(0, MAX_GRADES)) {
+    const data: StoredGrade = {
+      subject: g.subject,
+      title: g.title,
+      date: g.date,
+      value: g.value,
+      outOf: g.outOf,
+      coef: g.coef,
+      classAvg: g.classAverage,
+      skills: g.skills,
+    };
     statements.push(
       env.DB.prepare(
-        `INSERT INTO ed_grades (user_id, ref, student_id, subject, title, date, value, out_of, coef, class_avg, skills, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (user_id, ref) DO UPDATE SET subject = excluded.subject, title = excluded.title,
-           date = excluded.date, value = excluded.value, out_of = excluded.out_of, coef = excluded.coef,
-           class_avg = excluded.class_avg, skills = excluded.skills, updated_at = excluded.updated_at`,
+        `INSERT INTO ed_grades (user_id, ref, student_id, data_enc, updated_at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (user_id, ref) DO UPDATE SET data_enc = excluded.data_enc, updated_at = excluded.updated_at`,
       ).bind(
         userId,
         `${studentId}:${g.id}`,
         String(studentId),
-        g.subject,
-        g.title,
-        g.date,
-        g.value,
-        g.outOf,
-        g.coef,
-        g.classAverage,
-        g.skills.length > 0 ? JSON.stringify(g.skills) : null,
+        await encryptJson(env.ENCRYPTION_KEY, data),
         updatedAt,
       ),
+    );
+  }
+  const stale = (await readGrades(env, userId)).slice(MAX_GRADES);
+  for (const g of stale) {
+    statements.push(
+      env.DB.prepare('DELETE FROM ed_grades WHERE user_id = ? AND ref = ?').bind(userId, g.ref),
     );
   }
   for (let i = 0; i < statements.length; i += 40) {
     await env.DB.batch(statements.slice(i, i + 40));
   }
-  await env.DB.prepare(
-    `DELETE FROM ed_grades WHERE user_id = ? AND ref NOT IN
-       (SELECT ref FROM ed_grades WHERE user_id = ? ORDER BY date DESC LIMIT ${MAX_GRADES})`,
-  )
-    .bind(userId, userId)
-    .run();
   await setSyncState(env.DB, userId, 'ecoledirecte', { status: 'ok' });
   await writeLog(env.DB, {
     level: 'info',
@@ -232,47 +233,27 @@ export async function getEdStatus(env: Bindings, userId: string): Promise<EdStat
   };
 }
 
-interface GradeRow {
-  ref: string;
-  subject: string;
-  title: string | null;
-  date: string | null;
-  value: string | null;
-  out_of: string | null;
-  coef: string | null;
-  class_avg: string | null;
-  skills: string | null;
-}
+/** Contenu chiffré d'une ligne `ed_grades`. */
+type StoredGrade = Omit<EdGradeInfo, 'ref'>;
 
-/** Compétences stockées en JSON ; une valeur illisible est ignorée plutôt que de casser la liste. */
-function parseSkills(raw: string | null): EdSkill[] {
-  if (!raw) return [];
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as EdSkill[]) : [];
-  } catch {
-    return [];
-  }
+/** Toutes les notes d'un utilisateur, déchiffrées, de la plus récente à la plus ancienne (sans date en dernier). */
+async function readGrades(env: Bindings, userId: string): Promise<EdGradeInfo[]> {
+  const rows = await env.DB.prepare('SELECT ref, data_enc FROM ed_grades WHERE user_id = ?')
+    .bind(userId)
+    .all<{ ref: string; data_enc: string }>();
+  const grades = await Promise.all(
+    rows.results.map(async (r) => {
+      const data = await decryptJson<StoredGrade>(env.ENCRYPTION_KEY, r.data_enc);
+      return { ...data, ref: r.ref, skills: data.skills ?? [] };
+    }),
+  );
+  return grades.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
 }
 
 export async function listGrades(
-  db: D1Database,
+  env: Bindings,
   userId: string,
   limit = 20,
 ): Promise<EdGradeInfo[]> {
-  const rows = await db
-    .prepare('SELECT * FROM ed_grades WHERE user_id = ? ORDER BY date DESC LIMIT ?')
-    .bind(userId, limit)
-    .all<GradeRow>();
-  return rows.results.map((r) => ({
-    ref: r.ref,
-    subject: r.subject,
-    title: r.title,
-    date: r.date,
-    value: r.value,
-    outOf: r.out_of,
-    coef: r.coef,
-    classAvg: r.class_avg,
-    skills: parseSkills(r.skills),
-  }));
+  return (await readGrades(env, userId)).slice(0, limit);
 }

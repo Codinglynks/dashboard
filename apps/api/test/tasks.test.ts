@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { encryptJson } from '../src/lib/crypto';
 import { bootstrapAdmin, connectGoogle, registerUser, resetDb, type Client } from './helpers';
 import {
   calendarHandler,
@@ -353,8 +354,10 @@ describe('isolation entre utilisateurs', () => {
       minSlotMinutes: 60,
     });
     await env.DB.prepare(
-      "INSERT INTO ed_grades (user_id, ref, student_id, subject, updated_at) SELECT id, 'x', '1', 'SECRET', '2026-01-01' FROM users WHERE display_name = 'alice'",
-    ).run();
+      "INSERT INTO ed_grades (user_id, ref, student_id, data_enc, updated_at) SELECT id, 'x', '1', ?, '2026-01-01' FROM users WHERE display_name = 'alice'",
+    )
+      .bind(await encryptJson(env.ENCRYPTION_KEY, { subject: 'SECRET' }))
+      .run();
 
     expect((await bob.get('/api/settings')).body.timezone).toBe('Europe/Paris');
     expect((await bob.get('/api/google/status')).body.linked).toBe(false);
