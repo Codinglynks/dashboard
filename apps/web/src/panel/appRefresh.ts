@@ -1,35 +1,34 @@
 import { useEffect } from 'react';
-import { PRIVACY_CLIENT_HEADER } from '@panel/shared';
+import {
+  APP_BUILD_HEADER,
+  APP_NEED_REFRESH_HEADER,
+  APP_REFRESH_TOKEN_HEADER,
+  PRIVACY_CLIENT_HEADER,
+} from '@panel/shared';
 
 declare const __BUILD_ID__: string;
 
-const INTERVAL = 60_000;
+// Filet de sécurité quand l'application ne fait aucune requête (onglet ouvert mais inactif).
+const INTERVAL = 5 * 60_000;
 const GUARD_KEY = 'panel-refresh-guard';
 const GUARD_DELAY = 30_000;
 
-async function readJson<T>(url: string): Promise<T | null> {
-  try {
-    const res = await fetch(url, {
-      cache: 'no-store',
-      credentials: 'same-origin',
-      headers: { [PRIVACY_CLIENT_HEADER]: '1' },
-    });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
-  }
+// Jeton de rechargement vu à la première réponse du serveur.
+let refreshToken: string | null = null;
+
+/** En-têtes à joindre à chaque requête /api/* : le serveur y répond en disant si la page est périmée. */
+export function appRefreshHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { [APP_BUILD_HEADER]: __BUILD_ID__ };
+  if (refreshToken) headers[APP_REFRESH_TOKEN_HEADER] = refreshToken;
+  return headers;
 }
 
 /** Recharge la page, sauf si on vient déjà de le faire (cache périmé : évite une boucle). */
-function reload(target: string): void {
+function reload(): void {
   try {
-    const last = JSON.parse(sessionStorage.getItem(GUARD_KEY) ?? 'null') as {
-      target: string;
-      at: number;
-    } | null;
-    if (last?.target === target && Date.now() - last.at < GUARD_DELAY) return;
-    sessionStorage.setItem(GUARD_KEY, JSON.stringify({ target, at: Date.now() }));
+    const last = Number(sessionStorage.getItem(GUARD_KEY));
+    if (Date.now() - last < GUARD_DELAY) return;
+    sessionStorage.setItem(GUARD_KEY, String(Date.now()));
   } catch {
     /* stockage indisponible : on recharge quand même */
   }
@@ -37,37 +36,47 @@ function reload(target: string): void {
 }
 
 /**
- * Recharge la page quand l'application est mise à jour (nouveau déploiement : /version.json change) ou quand
- * un admin envoie un ordre de rechargement (/api/app/refresh). Vérifié toutes les minutes, au retour sur
- * l'onglet et à la reconnexion, quelle que soit la page (connexion comprise).
+ * Lu sur chaque réponse de l'API : recharge aussitôt la page si le serveur le demande (nouveau déploiement
+ * ou ordre de rechargement d'un admin). Les réponses servies par le service worker sont ignorées.
+ */
+export function checkAppRefresh(res: Response): void {
+  if (res.headers.has('X-Panel-From-Cache')) return;
+  const token = res.headers.get(APP_REFRESH_TOKEN_HEADER);
+  if (token && refreshToken === null) refreshToken = token;
+  if (res.headers.get(APP_NEED_REFRESH_HEADER) === '1' || (token && token !== refreshToken)) {
+    reload();
+  }
+}
+
+/** Requête minimale, seulement quand l'application est restée sans échanger avec le serveur. */
+async function ping(): Promise<void> {
+  try {
+    const res = await fetch('/api/app/refresh', {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: { [PRIVACY_CLIENT_HEADER]: '1', ...appRefreshHeaders() },
+    });
+    checkAppRefresh(res);
+  } catch {
+    /* hors ligne : on réessaiera */
+  }
+}
+
+/**
+ * Chaque réponse de l'API dit déjà si la page doit être rechargée (`checkAppRefresh`, appelé par src/api.ts).
+ * Ce hook ne vérifie de lui-même qu'au démarrage, au retour sur l'onglet, à la reconnexion et toutes les
+ * 5 minutes, quelle que soit la page (connexion comprise).
  */
 export function useAppRefresh(): void {
   useEffect(() => {
-    if (import.meta.env.DEV) return;
-    let token: string | null = null;
-    let stopped = false;
-
-    const check = async () => {
-      const [version, refresh] = await Promise.all([
-        readJson<{ build: string }>('/version.json'),
-        readJson<{ token: string }>('/api/app/refresh'),
-      ]);
-      if (stopped) return;
-      if (version?.build && version.build !== __BUILD_ID__) return reload(`build:${version.build}`);
-      if (!refresh?.token) return;
-      if (token === null) token = refresh.token;
-      else if (refresh.token !== token) reload(`token:${refresh.token}`);
-    };
-
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void check();
+      if (document.visibilityState === 'visible') void ping();
     };
-    void check();
+    void ping();
     const timer = window.setInterval(onVisible, INTERVAL);
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('online', onVisible);
     return () => {
-      stopped = true;
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', onVisible);
