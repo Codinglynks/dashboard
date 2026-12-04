@@ -9,34 +9,24 @@ const ctx = (over: Partial<OnboardingContext> = {}): OnboardingContext => ({
   googleEnabled: true,
   googleCalendar: false,
   googleGmail: false,
-  hasPassword: true,
-  totpEnabled: false,
   ...over,
 });
-const recap = (c: OnboardingContext, skipped: ('ed' | 'google' | 'security')[] = []) =>
+const recap = (c: OnboardingContext, skipped: ('ed' | 'google')[] = []) =>
   buildRecap({ step: 'done', skipped }, c, visibleSteps(c));
 
 describe('récapitulatif de fin', () => {
   it('tout passé : rien n’est connecté, chaque ligne renvoie aux Paramètres', () => {
-    const items = recap(ctx(), ['ed', 'google', 'security']);
+    const items = recap(ctx(), ['ed', 'google']);
     expect(items.map((i) => [i.label, i.status])).toEqual([
       ['École Directe', 'skipped'],
       ['Google Agenda', 'todo'],
       ['Gmail', 'todo'],
-      ['Double authentification', 'skipped'],
     ]);
-    expect(items.map((i) => i.settingsHash)).toEqual([
-      'connexions',
-      'connexions',
-      'connexions',
-      'securite',
-    ]);
+    expect(items.map((i) => i.settingsHash)).toEqual(['connexions', 'connexions', 'connexions']);
   });
 
   it('tout connecté : chaque ligne est faite', () => {
-    const items = recap(
-      ctx({ edLinked: true, googleCalendar: true, googleGmail: true, totpEnabled: true }),
-    );
+    const items = recap(ctx({ edLinked: true, googleCalendar: true, googleGmail: true }));
     expect(items.every((i) => i.status === 'done')).toBe(true);
   });
 
@@ -47,9 +37,7 @@ describe('récapitulatif de fin', () => {
   });
 
   it('les étapes sans objet n’apparaissent pas', () => {
-    const labels = recap(
-      ctx({ googleEnabled: false, hasPassword: false, edServerEnabled: false }),
-    ).map((i) => i.label);
+    const labels = recap(ctx({ googleEnabled: false, edServerEnabled: false })).map((i) => i.label);
     expect(labels).toEqual([]);
   });
 });
