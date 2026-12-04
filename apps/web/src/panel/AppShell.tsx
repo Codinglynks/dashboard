@@ -14,7 +14,7 @@ import { edData, toEdpAccounts } from '../edp/data';
 import { taskRenderers } from '../edp/taskFooter';
 import VHeader from '../vendor/edp/components/app/Header/Header';
 import VLoginBottomSheet from '../vendor/edp/components/Login/LoginBottomSheet';
-import { HomeworksIcon } from '../edp/components';
+import { HomeworksIcon, PadlockIcon } from '../edp/components';
 import { useCreateNotification } from '../vendor/edp/components/generic/PopUps/Notification';
 import { EdLinkForm } from './EdLinkForm';
 import { avatarUrl } from './settings/avatar';
@@ -32,6 +32,7 @@ import { TourProvider } from './onboarding/Tour';
 import { FullPageLoading, useAuthConfig } from './auth/LoginPage';
 import type { AuthConfig } from './auth/LoginPage';
 import { PrivacyConsentPage } from './auth/PrivacyConsent';
+import { PRIVACY_PATH } from './PrivacyLink';
 import './panel.css';
 import './header.css';
 
@@ -133,6 +134,19 @@ function ShellContent() {
     [account, edEnabled, googleEnabled, user.role],
   );
 
+  // Liens du menu du compte, après « Paramètres » et « Compte ».
+  const accountMenuLinks = useMemo(
+    () => [
+      {
+        id: 'privacy-page',
+        to: PRIVACY_PATH,
+        title: 'Confidentialité',
+        icon: <PadlockIcon />,
+      },
+    ],
+    [],
+  );
+
   // Raccourcis clavier d'EDP (Ctrl + Alt + …), sur les pages réellement disponibles.
   const shortcutPages = useMemo(
     () => [
@@ -171,6 +185,7 @@ function ShellContent() {
         logout={() => void doLogout()}
         edEnabled={edEnabled}
         extraNavigationButtons={extraNavigationButtons}
+        accountMenuLinks={accountMenuLinks}
       />
       <MobileNav
         ctx={{ edLinked: edEnabled, googleEnabled, isAdmin: user.role === 'admin' }}

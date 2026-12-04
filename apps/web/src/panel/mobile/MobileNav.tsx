@@ -8,7 +8,8 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useEdp } from '../../edp/EdpProvider';
-import { AccountIcon, SettingsIcon } from '../../edp/components';
+import { AccountIcon, PadlockIcon, SettingsIcon } from '../../edp/components';
+import { PRIVACY_PATH } from '../PrivacyLink';
 import DashboardIcon from '../../vendor/edp/components/graphics/DashboardIcon';
 import GradesIcon from '../../vendor/edp/components/graphics/GradesIcon';
 import MessagingIcon from '../../vendor/edp/components/graphics/MessagingIcon';
@@ -193,6 +194,14 @@ export function MobileNav({ ctx, onLogout }: { ctx: MobileNavContext; onLogout: 
                 </Link>
               </li>
             ))}
+            <li>
+              <Link to={PRIVACY_PATH} className="panel-more-link">
+                <span className="panel-more-icon">
+                  <PadlockIcon />
+                </span>
+                <span>Politique de confidentialité</span>
+              </Link>
+            </li>
             <li>
               <button type="button" className="panel-more-link" onClick={onLogout}>
                 <span className="panel-more-icon">

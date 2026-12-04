@@ -20,6 +20,7 @@ import { EdLinkForm } from '../EdLinkForm';
 import { useIntegrations } from '../AppShell';
 import { HOME_PAGE_LABEL, effectiveHomePage, homePageContext } from '../homePage';
 import { useAction } from '../ui';
+import { PrivacyLink } from '../PrivacyLink';
 import type { RecapItem } from './recap';
 
 function Callout({ kind, children }: { kind: 'ok' | 'warn' | 'info'; children: ReactNode }) {
@@ -56,6 +57,10 @@ export function WelcomeStep() {
       <p className="panel-muted">
         Quelques étapes pour tout configurer. Chacune peut être passée, et la présentation se
         relance à tout moment depuis les Paramètres.
+      </p>
+      <p className="panel-muted">
+        Ce que Panel fait de vos données est expliqué dans la{' '}
+        <PrivacyLink>politique de confidentialité</PrivacyLink>.
       </p>
     </div>
   );
