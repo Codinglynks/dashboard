@@ -188,6 +188,12 @@ describe('synchronisation des devoirs et notes', () => {
     expect(grades.body.grades).toHaveLength(2); // la note vide est ignorée
     expect(grades.body.grades[0]).toMatchObject({ subject: 'ANGLAIS', value: '17' });
 
+    // Le contenu des notes n'est jamais stocké en clair.
+    const rows = await env.DB.prepare('SELECT * FROM ed_grades').all();
+    const dump = JSON.stringify(rows.results);
+    expect(dump).not.toContain('ANGLAIS');
+    expect(dump).not.toContain('"17"');
+
     const status = await admin.get('/api/ecoledirecte/status');
     expect(status.body.lastStatus).toBe('ok');
   });

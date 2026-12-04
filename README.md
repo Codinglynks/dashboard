@@ -447,7 +447,8 @@ aussi l'IP de votre VPS (essayez un autre hébergeur/une IP résidentielle).
 - **Rate limiting** (D1) sur toutes les routes de connexion : par IP et par identifiant (login, TOTP, École Directe,
   amorçage, invitations, OAuth).
 - **Mots de passe** : PBKDF2-SHA256, sel aléatoire, **100 000 itérations** (maximum accepté par Workers) ;
-  **secrets** (jetons Google, jeton École Directe, secret TOTP) chiffrés en **AES-256-GCM** (`ENCRYPTION_KEY`).
+  **secrets** (jetons Google, jeton École Directe, secret TOTP) et **notes École Directe** mises en cache chiffrés en
+  **AES-256-GCM** (`ENCRYPTION_KEY`).
 - **OAuth Google** : flux code côté serveur, `state` à usage unique lié au navigateur, **PKCE (S256)**, vérification de
   l'`aud`/`iss`/`exp` de l'id_token, identification par le claim **`sub`** (jamais par l'e-mail).
 - **Isolation** : toutes les tables métier portent `user_id` et chaque requête filtre dessus ; tests dédiés.

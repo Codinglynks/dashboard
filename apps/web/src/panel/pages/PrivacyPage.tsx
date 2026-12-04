@@ -26,6 +26,38 @@ export function PrivacyPage() {
           contrôler.
         </p>
 
+        <h2>L&apos;essentiel</h2>
+        <ul>
+          <li>
+            <strong>Aucune donnée sensible n&apos;est journalisée.</strong> Vos notes, devoirs,
+            messages, emploi du temps, mails, mots de passe et jetons n&apos;apparaissent dans aucun
+            journal, ni sur Panel, ni sur le relais École Directe.
+          </li>
+          <li>
+            <strong>Vos données sont chiffrées sur le stockage.</strong> Vos données scolaires, vos
+            identifiants et vos jetons de connexion sont chiffrés par Panel lui-même (AES-256) avant
+            d&apos;être enregistrés ; la base de données est en plus chiffrée sur les disques de
+            l&apos;hébergeur.
+          </li>
+          <li>
+            <strong>Personne ne consulte vos informations.</strong> L&apos;administrateur
+            n&apos;accède en aucun cas à vos informations personnelles ni à vos données scolaires :
+            l&apos;interface d&apos;administration ne permet d&apos;ailleurs pas de les afficher.
+          </li>
+          <li>
+            <strong>Votre mot de passe vous appartient.</strong> Il n&apos;est conservé que sous
+            forme de hash : personne, pas même l&apos;administrateur, ne peut le lire. Si vous
+            l&apos;oubliez, l&apos;administrateur peut générer un lien de réinitialisation, mais
+            uniquement à votre demande ; il ne choisit ni ne voit jamais votre nouveau mot de passe.
+          </li>
+          <li>
+            <strong>Un relais privé pour École Directe.</strong> Les échanges avec École Directe
+            passent par un serveur hébergé par l&apos;administrateur lui-même, sur un serveur privé
+            (VPS) protégé auquel personne d&apos;autre n&apos;a accès, et qui ne journalise aucune
+            information vous concernant.
+          </li>
+        </ul>
+
         <h2>Qui est responsable de vos données ?</h2>
         <p>
           Panel est hébergé par la personne qui administre cette instance (« l&apos;administrateur
@@ -47,8 +79,9 @@ export function PrivacyPage() {
             première connexion.
           </li>
           <li>
-            <strong>École Directe</strong> : après liaison, vos notes, devoirs, messages et emploi
-            du temps sont lus auprès d&apos;École Directe et mis en cache. Votre mot de passe École
+            <strong>École Directe</strong> : après liaison, vos devoirs, messages et emploi du temps
+            sont lus en direct auprès d&apos;École Directe et ne sont pas conservés sur le serveur.
+            Seules vos dernières notes y sont mises en cache, chiffrées. Votre mot de passe École
             Directe n&apos;est <em>jamais</em> enregistré : seuls des jetons de session sont
             conservés, chiffrés.
           </li>
@@ -63,8 +96,8 @@ export function PrivacyPage() {
           <li>
             <strong>Sécurité</strong> : adresse IP et navigateur des sessions ouvertes, journal
             technique et journal d&apos;audit des actions sensibles (connexion, invitation,
-            suppression de compte). Les mots de passe, jetons et contenus de mails sont exclus des
-            journaux.
+            suppression de compte). Ces journaux ne contiennent strictement aucune donnée sensible :
+            ni mot de passe, ni jeton, ni contenu de mail, ni note, devoir ou message École Directe.
           </li>
         </ul>
 
@@ -100,8 +133,10 @@ export function PrivacyPage() {
           </li>
           <li>
             <strong>École Directe</strong> (Aplim), uniquement si vous liez votre compte. Les
-            échanges passent par un relais hébergé par l&apos;administrateur, qui ne conserve ni
-            contenu, ni identifiant, ni jeton.
+            échanges passent par un relais hébergé par l&apos;administrateur lui-même sur un serveur
+            privé (VPS) protégé, auquel personne d&apos;autre n&apos;a accès. Ce relais ne conserve
+            ni contenu, ni identifiant, ni jeton, et ne journalise aucune information personnelle
+            (ni adresse IP, ni identifiant, ni contenu).
           </li>
         </ul>
         <p>
@@ -111,9 +146,14 @@ export function PrivacyPage() {
 
         <h2>Sécurité</h2>
         <p>
-          Les jetons Google et École Directe sont chiffrés (AES-256) avant d&apos;être enregistrés.
-          Les échanges sont protégés par HTTPS, les sessions sont limitées dans le temps et la
-          double authentification (TOTP) est disponible dans les paramètres du compte.
+          Vos notes École Directe, les jetons Google et École Directe et les données de connexion
+          sont chiffrés (AES-256) par Panel avant d&apos;être enregistrés : même en lisant la base
+          de données, on ne peut pas les consulter sans la clé. La base de données, qui contient
+          aussi vos tâches et les en-têtes de vos mails, est en outre chiffrée au repos par
+          l&apos;hébergeur. Aucun accès à vos données n&apos;est fait en dehors du fonctionnement
+          normal de l&apos;application. Les échanges sont protégés par HTTPS, les sessions sont
+          limitées dans le temps et la double authentification (TOTP) est disponible dans les
+          paramètres du compte.
         </p>
 
         <h2>Durées de conservation</h2>
