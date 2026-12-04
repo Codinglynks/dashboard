@@ -1897,6 +1897,29 @@ route(
 );
 route(
   'POST',
+  /^\/api\/admin\/users\/([^/]+)\/privacy\/reset$/,
+  adminOnly(({ match, res }) => {
+    const u = users.find((x) => x.id === match[1]);
+    if (!u) return err(res, 404, 'not_found', 'Utilisateur introuvable');
+    if (!u.active) return err(res, 409, 'user_inactive', 'Ce compte est désactivé');
+    userStates[u.id] ??= newUserState();
+    userStates[u.id].privacyAccepted = false;
+    return { ok: true };
+  }),
+);
+route(
+  'POST',
+  '/api/admin/privacy/reset',
+  adminOnly(() => {
+    for (const u of users) {
+      userStates[u.id] ??= newUserState();
+      userStates[u.id].privacyAccepted = false;
+    }
+    return { ok: true };
+  }),
+);
+route(
+  'POST',
   /^\/api\/admin\/users\/([^/]+)\/(deactivate|reactivate)$/,
   adminOnly(({ match }) => {
     const u = users.find((x) => x.id === match[1]);

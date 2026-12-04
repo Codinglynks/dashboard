@@ -190,6 +190,27 @@ function UsersTab() {
             )}
           </PanelWindowBody>
         </Window>
+        <Window className="panel-window">
+          <WindowHeader>
+            <h2>Politique de confidentialité</h2>
+          </WindowHeader>
+          <PanelWindowBody>
+            <p className="panel-muted">
+              Tous les comptes, y compris le vôtre, devront accepter de nouveau la politique de
+              confidentialité, dès leur prochaine action.
+            </p>
+            <Button
+              state={action.busy ? 'submitting' : ''}
+              onClick={() =>
+                window.confirm(
+                  'Réafficher la politique de confidentialité à tous les comptes ? Chacun devra l’accepter de nouveau.',
+                ) && void act(() => api.post('/api/admin/privacy/reset'))
+              }
+            >
+              Réafficher à tous
+            </Button>
+          </PanelWindowBody>
+        </Window>
       </WindowsLayout>
       <Window className="panel-window" growthFactor={2}>
         <WindowHeader>
@@ -294,6 +315,17 @@ function UsersTab() {
                           }
                         >
                           Réinitialiser la présentation
+                        </Button>
+                      )}
+                      {u.active && u.privacyVersion !== null && (
+                        <Button
+                          onClick={() =>
+                            window.confirm(
+                              `Réafficher la politique de confidentialité à ${u.displayName} ? Il faudra l’accepter de nouveau pour continuer.`,
+                            ) && void act(() => api.post(`/api/admin/users/${u.id}/privacy/reset`))
+                          }
+                        >
+                          Réafficher la confidentialité
                         </Button>
                       )}
                       {u.active ? (

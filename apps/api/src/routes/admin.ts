@@ -234,6 +234,34 @@ adminRoutes.post('/users/:id/onboarding/reset', async (c) => {
   return c.json({ ok: true });
 });
 
+/**
+ * Redemande l'acceptation de la politique de confidentialité. Effet immédiat : l'acceptation est relue sur
+ * `users` à chaque requête, la page d'acceptation s'affiche donc à la prochaine requête du client. La date
+ * de l'ancienne acceptation reste dans les journaux (`privacy_accepted`).
+ */
+adminRoutes.post('/users/:id/privacy/reset', async (c) => {
+  const user = await targetUser(c);
+  if (user.active !== 1) throw conflict('Ce compte est désactivé', 'user_inactive');
+  await c.env.DB.prepare(
+    'UPDATE users SET privacy_accepted_at = NULL, privacy_version = NULL, updated_at = ? WHERE id = ?',
+  )
+    .bind(nowIso(), user.id)
+    .run();
+  await audit(c, 'privacy_reset', user.id);
+  return c.json({ ok: true });
+});
+
+/** Même chose pour tous les comptes, administrateur courant compris. */
+adminRoutes.post('/privacy/reset', async (c) => {
+  await c.env.DB.prepare(
+    'UPDATE users SET privacy_accepted_at = NULL, privacy_version = NULL, updated_at = ?',
+  )
+    .bind(nowIso())
+    .run();
+  await audit(c, 'privacy_reset_all', null);
+  return c.json({ ok: true });
+});
+
 adminRoutes.delete('/users/:id/identities/:identityId', async (c) => {
   const user = await targetUser(c);
   const identities = await listIdentities(c.env.DB, user.id);
