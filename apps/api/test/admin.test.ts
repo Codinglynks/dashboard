@@ -1,5 +1,9 @@
 import { env } from 'cloudflare:test';
-import { PRIVACY_POLICY_VERSION } from '@panel/shared';
+import {
+  APP_NEED_REFRESH_HEADER,
+  APP_REFRESH_TOKEN_HEADER,
+  PRIVACY_POLICY_VERSION,
+} from '@panel/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { currentStep, totpAt } from '../src/lib/totp';
 import { bootstrapAdmin, Client, connectGoogle, PASSWORD, registerUser, resetDb } from './helpers';
@@ -520,5 +524,22 @@ describe('ordre de rechargement', () => {
     expect((await anon.get('/api/app/refresh')).body.token).not.toBe(second);
     const audit = (await admin.get('/api/admin/audit')).body.entries;
     expect(audit.filter((a: any) => a.action === 'app_refresh')).toHaveLength(2);
+  });
+
+  it('chaque réponse donne le jeton et demande le rechargement aux clients en retard', async () => {
+    const admin = await bootstrapAdmin('admin');
+    const anon = new Client('198.51.100.112');
+    const token = (await anon.raw('GET', '/api/auth/config')).headers.get(APP_REFRESH_TOKEN_HEADER);
+    expect(token).toBeTruthy();
+    const withToken = { headers: { [APP_REFRESH_TOKEN_HEADER]: token as string } };
+    const before = await anon.raw('GET', '/api/auth/config', withToken);
+    expect(before.headers.get(APP_NEED_REFRESH_HEADER)).toBeNull();
+
+    await admin.post('/api/admin/refresh', {});
+    // Toute réponse, même une erreur, porte l'information.
+    const after = await anon.raw('GET', '/api/introuvable', withToken);
+    expect(after.status).toBe(404);
+    expect(after.headers.get(APP_NEED_REFRESH_HEADER)).toBe('1');
+    expect(after.headers.get(APP_REFRESH_TOKEN_HEADER)).not.toBe(token);
   });
 });
