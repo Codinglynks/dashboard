@@ -1,4 +1,4 @@
-import type { Provider, Role } from '@panel/shared';
+import { PRIVACY_POLICY_VERSION, type Provider, type Role } from '@panel/shared';
 import { nowIso, randomId } from './util';
 
 export interface UserRow {
@@ -68,10 +68,10 @@ export function insertUserStatement(
   const now = nowIso();
   return db
     .prepare(
-      `INSERT INTO users (id, display_name, role, active, created_at, updated_at, onboarding_status, onboarding_started_at)
-       VALUES (?, ?, ?, 1, ?, ?, 'pending', ?)`,
+      `INSERT INTO users (id, display_name, role, active, created_at, updated_at, onboarding_status, onboarding_started_at, privacy_accepted_at, privacy_version)
+       VALUES (?, ?, ?, 1, ?, ?, 'pending', ?, ?, ?)`,
     )
-    .bind(u.id, u.displayName, u.role, now, now, now);
+    .bind(u.id, u.displayName, u.role, now, now, now, now, PRIVACY_POLICY_VERSION);
 }
 
 export function insertIdentityStatement(

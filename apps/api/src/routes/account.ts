@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import {
   avatarSchema,
+  PRIVACY_POLICY_VERSION,
   changePasswordSchema,
   preferencesSchema,
   profileSchema,
@@ -49,6 +50,25 @@ accountRoutes.get('/', async (c) => {
     avatarVersion: avatar?.updated_at ?? null,
   };
   return c.json(body);
+});
+
+/** Acceptation de la politique de confidentialité en vigueur (comptes créés avant son ajout ou nouvelle version). */
+accountRoutes.post('/privacy/accept', async (c) => {
+  const a = auth(c);
+  const now = nowIso();
+  await c.env.DB.prepare(
+    'UPDATE users SET privacy_accepted_at = ?, privacy_version = ?, updated_at = ? WHERE id = ?',
+  )
+    .bind(now, PRIVACY_POLICY_VERSION, now, a.userId)
+    .run();
+  logEvent(c, {
+    level: 'info',
+    category: 'auth',
+    event: 'privacy_accepted',
+    userId: a.userId,
+    detail: { version: PRIVACY_POLICY_VERSION },
+  });
+  return c.json({ ok: true });
 });
 
 accountRoutes.patch('/profile', async (c) => {

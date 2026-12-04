@@ -1,3 +1,4 @@
+import { PRIVACY_POLICY_VERSION } from '@panel/shared';
 import type { Bindings } from '../env';
 import { countUsers, insertIdentityStatement, isUniqueViolation } from '../db/users';
 import {
@@ -84,10 +85,10 @@ export async function claimBootstrap(
   const stamp = nowIso();
   // Insertion conditionnelle : ne réussit que si aucun utilisateur n'existe encore.
   const inserted = await env.DB.prepare(
-    `INSERT INTO users (id, display_name, role, active, created_at, updated_at, onboarding_status, onboarding_started_at)
-     SELECT ?, ?, 'admin', 1, ?, ?, 'pending', ? WHERE NOT EXISTS (SELECT 1 FROM users)`,
+    `INSERT INTO users (id, display_name, role, active, created_at, updated_at, onboarding_status, onboarding_started_at, privacy_accepted_at, privacy_version)
+     SELECT ?, ?, 'admin', 1, ?, ?, 'pending', ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM users)`,
   )
-    .bind(userId, input.displayName, stamp, stamp, stamp)
+    .bind(userId, input.displayName, stamp, stamp, stamp, stamp, PRIVACY_POLICY_VERSION)
     .run();
   if ((inserted.meta.changes ?? 0) !== 1) {
     throw conflict("L'instance est déjà initialisée", 'already_initialized');

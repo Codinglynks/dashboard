@@ -84,6 +84,7 @@ describe('invitations', () => {
       username: 'camille',
       password: PASSWORD,
       displayName: 'Camille',
+      acceptPrivacy: true,
     });
     expect(reg.status).toBe(201);
     expect((await c.get('/api/auth/session')).body.user.role).toBe('user');
@@ -101,6 +102,7 @@ describe('invitations', () => {
       username: 'zoe',
       password: PASSWORD,
       displayName: 'Zoé',
+      acceptPrivacy: true,
     });
     expect(reg.status).toBe(404);
   });

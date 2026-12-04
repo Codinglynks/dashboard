@@ -11,6 +11,7 @@ import { useSession } from '../../session';
 import { AccountIcon, Button, KeyIcon, TextInput } from '../../edp/components';
 import VLogin from '../../vendor/edp/components/Login/Login';
 import { FullPageLoading } from './LoginPage';
+import { PrivacyCheckBox } from './PrivacyConsent';
 import './auth.css';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -83,11 +84,12 @@ const BUTTON_STATES: Record<string, string> = {
   'Échec de la connexion': 'invalid',
 };
 
-function Submit({ state, label }: { state: string; label: string }) {
+function Submit({ state, label, disabled }: { state: string; label: string; disabled?: boolean }) {
   return (
     <Button
       id="submit-login"
       buttonType="submit"
+      disabled={disabled}
       state={BUTTON_STATES[state] ?? ''}
       value={
         state === 'Connexion...'
@@ -106,6 +108,7 @@ export function InvitePage() {
   const navigate = useNavigate();
   const [info, setInfo] = useState<InvitationInfo | null | undefined>(undefined);
   const [form, setForm] = useState({ displayName: '', username: '', password: '' });
+  const [acceptPrivacy, setAcceptPrivacy] = useState(false);
   const [finished, setFinished] = useState(false);
   const { state, error, submit } = useSubmit();
 
@@ -166,7 +169,7 @@ export function InvitePage() {
             });
             setFinished(true);
           } else {
-            await api.post('/api/auth/register', { token, ...form });
+            await api.post('/api/auth/register', { token, ...form, acceptPrivacy });
             await refresh();
             // L'assistant de première connexion s'ouvre de lui-même (compte neuf en cours) : on passe par /app.
             navigate('/app', { replace: true });
@@ -199,10 +202,21 @@ export function InvitePage() {
           icon={<KeyIcon />}
           hint="12 caractères minimum."
         />
+        {!reset && (
+          <PrivacyCheckBox
+            id="register-privacy"
+            checked={acceptPrivacy}
+            onChange={setAcceptPrivacy}
+          />
+        )}
         <p className="error-message" role={error ? 'alert' : undefined}>
           {error}
         </p>
-        <Submit state={state} label={reset ? 'Enregistrer' : 'Créer mon compte'} />
+        <Submit
+          state={state}
+          label={reset ? 'Enregistrer' : 'Créer mon compte'}
+          disabled={!reset && !acceptPrivacy}
+        />
       </form>
     </Login>
   );
@@ -213,6 +227,7 @@ export function SetupPage() {
   const navigate = useNavigate();
   const [needs, setNeeds] = useState<boolean | null>(null);
   const [form, setForm] = useState({ code: '', displayName: '', username: '', password: '' });
+  const [acceptPrivacy, setAcceptPrivacy] = useState(false);
   const { state, error, submit } = useSubmit();
 
   useEffect(() => {
@@ -253,7 +268,7 @@ export function SetupPage() {
         id="login-form"
         className="panel-auth-form"
         onSubmit={submit(async () => {
-          await api.post('/api/auth/bootstrap', form);
+          await api.post('/api/auth/bootstrap', { ...form, acceptPrivacy });
           await refresh();
           navigate('/app', { replace: true });
         })}
@@ -286,10 +301,11 @@ export function SetupPage() {
           icon={<KeyIcon />}
           hint="12 caractères minimum."
         />
+        <PrivacyCheckBox id="setup-privacy" checked={acceptPrivacy} onChange={setAcceptPrivacy} />
         <p className="error-message" role={error ? 'alert' : undefined}>
           {error}
         </p>
-        <Submit state={state} label="Créer le compte administrateur" />
+        <Submit state={state} label="Créer le compte administrateur" disabled={!acceptPrivacy} />
       </form>
     </Login>
   );
