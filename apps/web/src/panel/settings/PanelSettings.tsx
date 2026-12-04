@@ -656,7 +656,7 @@ function PasswordForm({ account, onDone }: { account: AccountInfo; onDone: () =>
       )}
       <label className="panel-field">
         <span>
-          {account.hasPassword ? 'Nouveau mot de passe' : 'Mot de passe'} (12 caractères minimum)
+          {account.hasPassword ? 'Nouveau mot de passe' : 'Mot de passe'} (8 caractères minimum)
         </span>
         <TextInput
           textType="password"
