@@ -5,6 +5,8 @@ export type Bindings = {
   /** Optionnels : sans eux, l'intégration Google est simplement désactivée (ignorée). */
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** `true` : désactive uniquement Gmail (Calendar et la connexion Google restent actifs). */
+  DISABLE_GMAIL?: string;
   APP_URL?: string;
   ALLOWED_ORIGINS?: string;
   /** Base d'URL du relais École Directe (`https://relais.exemple.fr/v3`, voir deploy/ed-proxy). */

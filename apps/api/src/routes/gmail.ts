@@ -4,8 +4,9 @@ import { getSyncState } from '../db/sync';
 import { createTask, toTask } from '../db/tasks';
 import { withGoogle } from '../integrations/google/api';
 import { getFull, getMetadata, sendMail } from '../integrations/google/gmail';
+import { gmailDisabled } from '../lib/google-config';
 import { guardGoogle } from '../lib/google-errors';
-import { badRequest, notFound, parseJson } from '../lib/http';
+import { badRequest, conflict, notFound, parseJson } from '../lib/http';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
 import { enforceRateLimit } from '../lib/ratelimit';
@@ -14,6 +15,11 @@ import type { AppEnv } from '../types';
 
 export const gmailRoutes = new Hono<AppEnv>();
 gmailRoutes.use('*', requireAuth);
+gmailRoutes.use('*', async (c, next) => {
+  if (gmailDisabled(c.env))
+    throw conflict('Gmail est désactivé sur cette instance', 'gmail_disabled');
+  await next();
+});
 
 const MESSAGE_ID = /^[A-Za-z0-9_-]{6,64}$/;
 const STALE_AFTER_MS = 5 * 60_000;
