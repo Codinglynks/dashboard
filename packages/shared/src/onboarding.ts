@@ -6,15 +6,7 @@ import { z } from 'zod';
  */
 
 /** Ordre canonique des étapes. */
-export const ONBOARDING_STEPS = [
-  'welcome',
-  'ed',
-  'google',
-  'preferences',
-  'security',
-  'tour',
-  'done',
-] as const;
+export const ONBOARDING_STEPS = ['welcome', 'ed', 'google', 'preferences', 'tour', 'done'] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 /**
@@ -121,14 +113,11 @@ export interface OnboardingContext {
   googleEnabled: boolean;
   googleCalendar: boolean;
   googleGmail: boolean;
-  /** `/api/account` : un mot de passe existe (condition du TOTP) et le TOTP est actif. */
-  hasPassword: boolean;
-  totpEnabled: boolean;
 }
 
 /**
  * Étapes affichées pour ce contexte. Une étape sans objet est retirée : École Directe si le serveur ne
- * la propose pas (et qu'aucune liaison n'existe), Google s'il n'est pas configuré, Sécurité sans mot de passe.
+ * la propose pas (et qu'aucune liaison n'existe), Google s'il n'est pas configuré.
  */
 export function visibleSteps(ctx: OnboardingContext): OnboardingStep[] {
   return ONBOARDING_STEPS.filter((step) => {
@@ -137,8 +126,6 @@ export function visibleSteps(ctx: OnboardingContext): OnboardingStep[] {
         return ctx.edServerEnabled || ctx.edLinked;
       case 'google':
         return ctx.googleEnabled;
-      case 'security':
-        return ctx.hasPassword;
       default:
         return true;
     }
@@ -182,7 +169,7 @@ export function prevStep(
 export type StepStatus = 'done' | 'partial' | 'skipped' | 'todo';
 
 /**
- * Détection automatique des étapes déjà faites (liaison ED, Google, TOTP). Pour les autres étapes
+ * Détection automatique des étapes déjà faites (liaison ED, Google). Pour les autres étapes
  * (bienvenue, préférences, tour), elles sont faites quand on les a dépassées sans les passer.
  */
 export function stepStatus(
@@ -198,9 +185,6 @@ export function stepStatus(
     case 'google':
       if (ctx.googleCalendar && ctx.googleGmail) return 'done';
       if (ctx.googleCalendar || ctx.googleGmail) return 'partial';
-      break;
-    case 'security':
-      if (ctx.totpEnabled) return 'done';
       break;
   }
   if (state.skipped.includes(step)) return 'skipped';
