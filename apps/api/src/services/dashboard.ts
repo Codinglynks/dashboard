@@ -4,7 +4,7 @@ import { getSettings } from '../db/settings';
 import { getSyncState } from '../db/sync';
 import { listTasks, toTask } from '../db/tasks';
 import { getIdentity } from '../db/users';
-import { googleEnabled } from '../lib/google-config';
+import { effectiveFeatures, googleEnabled } from '../lib/google-config';
 import { featuresOf, readGoogleData } from '../integrations/google/tokens';
 import { HttpError } from '../lib/http';
 import { mapGoogleError } from '../lib/google-errors';
@@ -34,7 +34,9 @@ export async function buildToday(env: Bindings, userId: string): Promise<TodayVi
   const googleIdentity = await getIdentity(env.DB, userId, 'google');
   const gdata =
     googleIdentity && googleEnabled(env) ? await readGoogleData(env, googleIdentity) : null;
-  const features = gdata ? featuresOf(gdata) : { calendar: false, gmail: false, gmail_send: false };
+  const features = gdata
+    ? effectiveFeatures(env, featuresOf(gdata))
+    : { calendar: false, gmail: false, gmail_send: false };
   const ed = await getEdStatus(env, userId);
 
   const notConnected = { ok: false, error: 'google_not_connected' } as const;

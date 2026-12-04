@@ -156,6 +156,7 @@ Taille du bundle API : ≈ 335 Kio (73 Kio gzip), très en dessous des 3 Mo du p
 | `ENCRYPTION_KEY`       | **Secret** | Clé AES-256 en base64 (32 octets) : `openssl rand -base64 32`. **À sauvegarder : la perdre rend les jetons chiffrés illisibles.**                                          |
 | `GOOGLE_CLIENT_ID`     | **Secret** | ID client OAuth Google                                                                                                                                                     |
 | `GOOGLE_CLIENT_SECRET` | **Secret** | Code secret OAuth Google                                                                                                                                                   |
+| `DISABLE_GMAIL`        | Variable   | Optionnel. `true` désactive **uniquement Gmail** (menu, tableau de bord, routes `/api/gmail`, cron) ; Calendar et la connexion Google restent actifs                       |
 | `APP_URL`              | Variable   | Optionnel. Origine publique (`https://panel.tondomaine.fr`). Vide = origine de la requête                                                                                  |
 | `ALLOWED_ORIGINS`      | Variable   | Optionnel. Origines supplémentaires acceptées pour le contrôle `Origin` (CSRF)                                                                                             |
 | `SYNC_BATCH_SIZE`      | Variable   | Utilisateurs synchronisés par exécution de cron (défaut `3`, limite de sous-requêtes du plan gratuit)                                                                      |

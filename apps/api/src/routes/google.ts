@@ -36,7 +36,7 @@ import {
   scopesFromResponse,
   type GoogleData,
 } from '../integrations/google/tokens';
-import { googleCreds } from '../lib/google-config';
+import { effectiveFeatures, gmailDisabled, gmailEnabled, googleCreds } from '../lib/google-config';
 import { appOrigin } from '../lib/origin';
 import { consumeOAuthState, createOAuthState } from '../services/oauth-state';
 import type { AppEnv } from '../types';
@@ -214,6 +214,7 @@ googleRoutes.get('/status', async (c) => {
   if (!googleCreds(c.env)) {
     return c.json({
       enabled: false,
+      gmailEnabled: false,
       linked: false,
       email: null,
       features: { calendar: false, gmail: false, gmail_send: false },
@@ -224,6 +225,7 @@ googleRoutes.get('/status', async (c) => {
   if (!identity) {
     return c.json({
       enabled: true,
+      gmailEnabled: gmailEnabled(c.env),
       linked: false,
       email: null,
       features: { calendar: false, gmail: false, gmail_send: false },
@@ -233,9 +235,10 @@ googleRoutes.get('/status', async (c) => {
   const data = await readGoogleData(c.env, identity);
   return c.json({
     enabled: true,
+    gmailEnabled: gmailEnabled(c.env),
     linked: true,
     email: identity.label,
-    features: featuresOf(data),
+    features: effectiveFeatures(c.env, featuresOf(data)),
     needsReauth: data.needsReauth === true || (data.scopes.length > 0 && !data.refreshToken),
   } satisfies GoogleStatus);
 });
@@ -250,6 +253,9 @@ googleRoutes.post('/connect', async (c) => {
   const a = auth(c);
   await enforceRateLimit(c.env.DB, `oauth:user:${a.userId}`, 20, 600);
   const { feature } = await parseJson(c, googleConnectSchema);
+  if ((feature === 'gmail' || feature === 'gmail_send') && gmailDisabled(c.env)) {
+    throw conflict('Gmail est désactivé sur cette instance', 'gmail_disabled');
+  }
   const existing = await getIdentity(c.env.DB, a.userId, 'google');
 
   const pkce = newPkce();
