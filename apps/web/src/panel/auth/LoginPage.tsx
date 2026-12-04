@@ -36,6 +36,8 @@ const LOGIN_ERRORS: Record<string, string> = {
   google_error: 'Erreur lors de la connexion Google, réessayez.',
   google_disabled: "La connexion Google n'est pas configurée sur cette instance.",
   session_expired: 'Votre session a expiré, reconnectez-vous.',
+  privacy_not_accepted:
+    "La politique de confidentialité a été mise à jour, vous avez été déconnecté. Reconnectez-vous pour l'accepter.",
 };
 
 export interface AuthConfig {
@@ -190,7 +192,7 @@ export function AuthFooter({ children }: { children?: ReactNode }) {
 }
 
 export function LoginPage() {
-  const { user, loading, refresh } = useSession();
+  const { user, loading, refresh, logoutReason } = useSession();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const config = useAuthConfig();
@@ -212,7 +214,7 @@ export function LoginPage() {
     await refresh();
     navigate('/app', { replace: true });
   };
-  const urlError = params.get('error');
+  const urlError = params.get('error') ?? logoutReason;
 
   return (
     <Login

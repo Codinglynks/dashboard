@@ -17,6 +17,12 @@ export class ApiError extends Error {
 }
 
 let csrfToken: string | null = null;
+let privacyRefusedListener: (() => void) | null = null;
+
+/** Appelé quand l'API refuse une requête faute d'acceptation de la politique de confidentialité. */
+export function onPrivacyRefused(listener: (() => void) | null): void {
+  privacyRefusedListener = listener;
+}
 
 export function setCsrfToken(token: string | null): void {
   csrfToken = token;
@@ -88,6 +94,9 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
     if (retry && err instanceof ApiError && err.status === 403 && err.code === 'csrf') {
       csrfToken = null;
       return request<T>(method, path, body, false);
+    }
+    if (err instanceof ApiError && err.status === 403 && err.code === 'privacy_not_accepted') {
+      privacyRefusedListener?.();
     }
     throw err;
   }
