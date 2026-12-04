@@ -13,7 +13,6 @@ import type { OnboardingStep } from '@panel/shared';
 import { Button } from '../../edp/components';
 import { useEdp } from '../../edp/EdpProvider';
 import { useIntegrations } from '../AppShell';
-import { FullPageLoading } from '../auth/LoginPage';
 import { effectiveHomePage } from '../homePage';
 import { useSession } from '../../session';
 import { useAction } from '../ui';
@@ -24,7 +23,6 @@ import {
   EdStep,
   GoogleStep,
   PreferencesStep,
-  SecurityStep,
   TourStep,
   WelcomeStep,
 } from './OnboardingSteps';
@@ -34,7 +32,7 @@ import { useOnboardingActions } from './useOnboardingActions';
 import { useOnboardingContext } from './useOnboardingContext';
 
 /** Étapes qu'on peut passer sans rien faire (les autres : « Suivant » suffit, il n'y a rien d'obligatoire). */
-const SKIPPABLE: OnboardingStep[] = ['ed', 'google', 'security', 'tour'];
+const SKIPPABLE: OnboardingStep[] = ['ed', 'google', 'tour'];
 
 export function OnboardingWizard() {
   const { user, ed, google } = useIntegrations();
@@ -43,7 +41,7 @@ export function OnboardingWizard() {
   const edp = useEdp();
   const send = useOnboardingActions();
   const tour = useTour();
-  const { ctx, account, loading, reloadAccount } = useOnboardingContext();
+  const ctx = useOnboardingContext();
   const action = useAction();
   const frameRef = useRef<HTMLDivElement>(null);
 
@@ -59,11 +57,8 @@ export function OnboardingWizard() {
 
   // Focus sur le titre de l'étape, à l'arrivée et à chaque changement.
   useEffect(() => {
-    if (loading) return;
     frameRef.current?.querySelector<HTMLElement>('#onboarding-title')?.focus();
-  }, [current, loading]);
-
-  if (loading) return <FullPageLoading />;
+  }, [current]);
 
   const finish = async (path: string) => {
     await send({ type: 'complete' });
@@ -105,7 +100,7 @@ export function OnboardingWizard() {
         ? 'Faire le tour'
         : 'Suivant';
   const showSkip = SKIPPABLE.includes(current) && status !== 'done' && status !== 'partial';
-  // Étapes à détecter (ED, Google, TOTP) : sans l'avoir faite, « Passer » remplace « Suivant ».
+  // Étapes à détecter (ED, Google) : sans l'avoir faite, « Passer » remplace « Suivant ».
   const showNext = !showSkip || (current === 'tour' && Boolean(tour.start));
 
   return (
@@ -145,7 +140,6 @@ export function OnboardingWizard() {
         {current === 'ed' && <EdStep />}
         {current === 'google' && <GoogleStep />}
         {current === 'preferences' && <PreferencesStep />}
-        {current === 'security' && <SecurityStep account={account} onChange={reloadAccount} />}
         {current === 'tour' && <TourStep available={Boolean(tour.start)} />}
         {current === 'done' && (
           <DoneStep

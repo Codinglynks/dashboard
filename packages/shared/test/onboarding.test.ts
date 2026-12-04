@@ -24,8 +24,6 @@ const ctx = (over: Partial<OnboardingContext> = {}): OnboardingContext => ({
   googleEnabled: true,
   googleCalendar: false,
   googleGmail: false,
-  hasPassword: true,
-  totpEnabled: false,
   ...over,
 });
 
@@ -54,12 +52,12 @@ describe('reduceOnboarding', () => {
   });
 
   it('skip ajoute l’étape sans doublon, dans l’ordre canonique, et avance', () => {
-    let s = pending({ step: 'google', skipped: ['security'] });
+    let s = pending({ step: 'google', skipped: ['tour'] });
     s = reduceOnboarding(s, { type: 'skip', from: 'google', to: 'preferences' }, T1);
     expect(s.step).toBe('preferences');
-    expect(s.skipped).toEqual(['google', 'security']);
+    expect(s.skipped).toEqual(['google', 'tour']);
     s = reduceOnboarding(s, { type: 'skip', from: 'google', to: 'preferences' }, T1);
-    expect(s.skipped).toEqual(['google', 'security']);
+    expect(s.skipped).toEqual(['google', 'tour']);
   });
 
   it('advance retire l’étape faite des étapes passées', () => {
@@ -125,26 +123,17 @@ describe('onboardingActionSchema', () => {
 
 describe('étapes visibles', () => {
   it('toutes les étapes quand tout est disponible', () => {
-    expect(visibleSteps(ctx())).toEqual([
-      'welcome',
-      'ed',
-      'google',
-      'preferences',
-      'security',
-      'tour',
-      'done',
-    ]);
+    expect(visibleSteps(ctx())).toEqual(['welcome', 'ed', 'google', 'preferences', 'tour', 'done']);
   });
 
-  it('retire ED sans serveur (sauf déjà lié), Google non configuré et Sécurité sans mot de passe', () => {
+  it('retire ED sans serveur (sauf déjà lié), Google non configuré', () => {
     expect(visibleSteps(ctx({ edServerEnabled: false }))).not.toContain('ed');
     expect(visibleSteps(ctx({ edServerEnabled: false, edLinked: true }))).toContain('ed');
     expect(visibleSteps(ctx({ googleEnabled: false }))).not.toContain('google');
-    expect(visibleSteps(ctx({ hasPassword: false }))).not.toContain('security');
   });
 
   it('suivant et précédent sautent les étapes retirées', () => {
-    const v = visibleSteps(ctx({ googleEnabled: false, hasPassword: false }));
+    const v = visibleSteps(ctx({ googleEnabled: false }));
     expect(nextStep(v, 'ed')).toBe('preferences');
     expect(nextStep(v, 'preferences')).toBe('tour');
     expect(nextStep(v, 'done')).toBeNull();
@@ -170,16 +159,14 @@ describe('détection des étapes faites', () => {
     skipped,
   });
 
-  it('ED lié, Google connecté et TOTP actif sont faits sans avoir été visités', () => {
+  it('ED lié, Google connecté sont faits sans avoir été visités', () => {
     const c = ctx({
       edLinked: true,
       googleCalendar: true,
       googleGmail: true,
-      totpEnabled: true,
     });
     expect(stepStatus('ed', at(null), c)).toBe('done');
     expect(stepStatus('google', at(null), c)).toBe('done');
-    expect(stepStatus('security', at(null), c)).toBe('done');
     expect(stepStatus('preferences', at(null), c)).toBe('todo');
   });
 
