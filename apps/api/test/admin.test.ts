@@ -5,6 +5,7 @@ import {
   PRIVACY_POLICY_VERSION,
 } from '@panel/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { encryptJson } from '../src/lib/crypto';
 import { currentStep, totpAt } from '../src/lib/totp';
 import { bootstrapAdmin, Client, connectGoogle, PASSWORD, registerUser, resetDb } from './helpers';
 import {
@@ -481,8 +482,10 @@ describe('confidentialité', () => {
     });
     await connectGoogle(bob, 'calendar');
     await env.DB.prepare(
-      "INSERT INTO ed_grades (user_id, ref, student_id, subject, value, updated_at) SELECT id, 'g1', '1', 'MATIERE-PRIVEE', '19', '2026-01-01' FROM users WHERE display_name = 'bob'",
-    ).run();
+      "INSERT INTO ed_grades (user_id, ref, student_id, data_enc, updated_at) SELECT id, 'g1', '1', ?, '2026-01-01' FROM users WHERE display_name = 'bob'",
+    )
+      .bind(await encryptJson(env.ENCRYPTION_KEY, { subject: 'MATIERE-PRIVEE', value: '19' }))
+      .run();
 
     const dumps: string[] = [];
     for (const path of [

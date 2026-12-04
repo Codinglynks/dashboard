@@ -352,7 +352,7 @@ edRoutes.post('/sync', async (c) => {
 });
 
 edRoutes.get('/grades', async (c) =>
-  c.json({ grades: await listGrades(c.env.DB, auth(c).userId, 80) }),
+  c.json({ grades: await listGrades(c.env, auth(c).userId, 80) }),
 );
 
 const MAX_TIMETABLE_DAYS = 14;
