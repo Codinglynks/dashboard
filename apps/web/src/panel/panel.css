@@ -810,6 +810,28 @@ label.panel-slot {
   font-weight: var(--font-weight-semi-bold);
 }
 
+/* Licence d'EDP : sous-catégorie du cadre « À propos », titre comme les catégories de documents d'EDP */
+.panel-license {
+  display: flex;
+  flex-direction: column;
+  gap: var(--edp-gap-s);
+}
+
+.panel-license-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--edp-gap-s);
+  padding: var(--edp-pad-card);
+  border: var(--edp-border-card);
+  border-radius: var(--edp-radius-card);
+  background-color: rgb(var(--background-color-2));
+  font-size: var(--text-small);
+}
+
+.panel-frame .panel-license-text p {
+  color: rgb(var(--text-color-alt));
+}
+
 /* Administration */
 
 .panel-page {
