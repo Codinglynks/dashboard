@@ -2,6 +2,7 @@
  * Compte : page Compte d'EDP (profil, documents administratifs, vie scolaire) et cadres du panel :
  * méthodes de connexion rattachées au compte Panel, et « À propos » (licence de l'interface).
  */
+import edpLicense from '../../vendor/edp/LICENSE.md?raw';
 import type { ComponentType } from 'react';
 import { Link } from 'react-router-dom';
 import type { AccountInfo, IdentityInfo } from '@panel/shared';
@@ -24,6 +25,12 @@ const PROVIDER_LABEL: Record<IdentityInfo['provider'], string> = {
 
 /** Dépôt de l'interface d'origine (lien de crédit, ouvert seulement au clic). */
 const EDP_REPOSITORY = 'https://github.com/Magic-Fish-Labs/Ecole-Directe-Plus';
+
+/** Paragraphes de la licence d'EDP, sans les retours à la ligne du fichier (lisible sur mobile). */
+const EDP_LICENSE = edpLicense
+  .trim()
+  .split(/\n\s*\n/)
+  .map((paragraph) => paragraph.replace(/\s*\n\s*/g, ' '));
 
 function LoginMethods() {
   const { config } = useIntegrations();
@@ -127,6 +134,15 @@ function About() {
         Polices : Inter (SIL Open Font License) et Luciole (CC BY 4.0, Laurent Bourcellier et
         Jonathan Perez).
       </p>
+      <div className="document-category panel-license">
+        <h3>Licence</h3>
+        <p>Licence de l’interface d’Ecole Directe Plus, reprise dans Panel :</p>
+        <div className="panel-license-text">
+          {EDP_LICENSE.map((paragraph, i) => (
+            <p key={i}>{paragraph}</p>
+          ))}
+        </div>
+      </div>
     </section>
   );
 }
