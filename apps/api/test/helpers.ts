@@ -1,5 +1,6 @@
 import { env, SELF } from 'cloudflare:test';
 import { vi } from 'vitest';
+import { PRIVACY_CLIENT_HEADER } from '@panel/shared';
 
 export const ORIGIN = 'https://panel.test';
 
@@ -39,6 +40,8 @@ export class Client {
   cookies = new Map<string, string>();
   csrf: string | null = null;
   ip: string;
+  /** Client à jour : sait afficher la page d'acceptation de la politique de confidentialité. */
+  privacyClient = true;
 
   constructor(ip = '203.0.113.10') {
     this.ip = ip;
@@ -67,6 +70,7 @@ export class Client {
   ) {
     const headers: Record<string, string> = {
       'CF-Connecting-IP': this.ip,
+      ...(this.privacyClient ? { [PRIVACY_CLIENT_HEADER]: '1' } : {}),
       ...(init.headers ?? {}),
     };
     const cookie = this.cookieHeader();

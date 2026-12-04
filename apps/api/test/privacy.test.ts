@@ -71,6 +71,29 @@ describe('politique de confidentialité', () => {
     expect((await admin.get('/api/tasks')).status).toBe(200);
   });
 
+  it("déconnecte un client qui ne sait pas afficher la page d'acceptation", async () => {
+    const admin = await bootstrapAdmin();
+    await env.DB.prepare("UPDATE users SET privacy_version = '2000-01-01'").run();
+    admin.privacyClient = false;
+
+    const session = await admin.get('/api/auth/session');
+    expect(session.status).toBe(200);
+    expect(session.body.authenticated).toBe(false);
+    expect([...admin.cookies.keys()].some((k) => k.endsWith('session'))).toBe(false);
+
+    admin.privacyClient = true;
+    expect((await admin.get('/api/auth/session')).body.authenticated).toBe(false);
+  });
+
+  it("déconnecte un ancien client qui appelle l'API", async () => {
+    const admin = await bootstrapAdmin();
+    await env.DB.prepare("UPDATE users SET privacy_version = '2000-01-01'").run();
+    admin.privacyClient = false;
+    expect((await admin.get('/api/tasks')).status).toBe(401);
+    admin.privacyClient = true;
+    expect((await admin.get('/api/tasks')).status).toBe(401);
+  });
+
   it('est redemandée quand la version change', async () => {
     const admin = await bootstrapAdmin();
     await env.DB.prepare("UPDATE users SET privacy_version = '2000-01-01'").run();

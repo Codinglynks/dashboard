@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { SessionInfo, SessionUser } from '@panel/shared';
-import { api, isOfflineError, setCsrfToken } from './api';
+import { api, isOfflineError, onPrivacyRefused, setCsrfToken } from './api';
 import { setOutboxUser } from './edp/outbox';
 import { clearOfflineData } from './panel/offline/register';
 
@@ -48,6 +48,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await refresh();
     }
   }, [refresh]);
+
+  // Nouvelle version de la politique publiée pendant que l'application est ouverte : page d'acceptation.
+  useEffect(() => {
+    onPrivacyRefused(() => updateUser({ privacyAccepted: false }));
+    return () => onPrivacyRefused(null);
+  }, [updateUser]);
 
   // File des actions hors ligne (cahier de textes) : propre à chaque compte.
   useEffect(() => setOutboxUser(user?.id ?? null), [user?.id]);

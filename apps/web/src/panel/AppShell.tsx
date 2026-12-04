@@ -286,7 +286,8 @@ export function AppShell() {
 
   if (loading) return <FullPageLoading />;
   if (!user) return <Navigate to="/login" replace />;
-  if (privacyPending) return <PrivacyConsentPage />;
+  // Sur /app (sans page enfant) : la mise en page de connexion d'EDP rend un <Outlet />.
+  if (privacyPending) return userId ? <Navigate to="/app" replace /> : <PrivacyConsentPage />;
   if (!integrations) return <FullPageLoading />;
   // Page d'accueil choisie (Paramètres, assistant de première connexion), si elle est disponible.
   const home = effectiveHomePage(user.homePage, ed ?? null, google ?? null);
