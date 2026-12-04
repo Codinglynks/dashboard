@@ -1,4 +1,4 @@
-import type { ApiErrorBody } from '@panel/shared';
+import { PRIVACY_CLIENT_HEADER, type ApiErrorBody } from '@panel/shared';
 import { reportNetworkError, reportResponse } from './panel/offline/status';
 
 /**
@@ -66,7 +66,11 @@ function networkErrorMessage(method: string): string {
 }
 
 async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  // Ce client sait afficher la page d'acceptation de la politique de confidentialité.
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    [PRIVACY_CLIENT_HEADER]: '1',
+  };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (method !== 'GET') headers['X-CSRF-Token'] = await loadCsrf();
   let res: Response;

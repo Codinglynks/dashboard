@@ -1,11 +1,15 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import { PRIVACY_CLIENT_HEADER, type SessionInfo } from '@panel/shared';
 import type { Bindings } from './env';
 import { configureEd } from './integrations/ecoledirecte';
 import { googleEnabled } from './lib/google-config';
-import { HttpError } from './lib/http';
+import { HttpError, unauthorized } from './lib/http';
 import { errorSummary, logEvent } from './lib/logger';
+import { writeCookie } from './lib/cookies';
+import { randomToken } from './lib/crypto';
 import { baseMiddleware, csrfProtection } from './lib/middleware';
+import { destroySession } from './lib/sessions';
 import { accountRoutes } from './routes/account';
 import { onboardingRoutes } from './routes/onboarding';
 import { authRoutes } from './routes/auth';
@@ -50,19 +54,30 @@ app.use('/api/*', async (c, next) => {
 app.use('/api/*', baseMiddleware);
 app.use('/api/*', csrfProtection);
 // Tant que la politique de confidentialité en vigueur n'est pas acceptée, seules l'authentification, la
-// session et l'acceptation elle-même sont accessibles.
+// session et l'acceptation elle-même sont accessibles. Un client qui ne sait pas afficher la page
+// d'acceptation (pas d'en-tête PRIVACY_CLIENT_HEADER) est déconnecté plutôt que bloqué.
 app.use('/api/*', async (c, next) => {
   const a = c.get('auth');
   const path = c.req.path;
-  if (
-    !a ||
-    a.privacyAccepted ||
-    path === '/api/health' ||
-    path.startsWith('/api/auth/') ||
-    path === '/api/account/privacy/accept'
-  ) {
+  if (!a || a.privacyAccepted || path === '/api/health' || path === '/api/account/privacy/accept') {
     return next();
   }
+  const blocked = !path.startsWith('/api/auth/');
+  if (!c.req.header(PRIVACY_CLIENT_HEADER)) {
+    if (!blocked && path !== '/api/auth/session') return next();
+    await destroySession(c);
+    logEvent(c, {
+      level: 'info',
+      category: 'auth',
+      event: 'logout_privacy_not_accepted',
+      userId: a.userId,
+    });
+    if (blocked) throw unauthorized();
+    const csrfToken = randomToken(24);
+    writeCookie(c, 'csrf', csrfToken, 24 * 3600);
+    return c.json({ authenticated: false, csrfToken } satisfies SessionInfo);
+  }
+  if (!blocked) return next();
   return c.json(
     {
       error: {

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { PRIVACY_CLIENT_HEADER } from '@panel/shared';
 
 declare const __BUILD_ID__: string;
 
@@ -8,7 +9,11 @@ const GUARD_DELAY = 30_000;
 
 async function readJson<T>(url: string): Promise<T | null> {
   try {
-    const res = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
+    const res = await fetch(url, {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: { [PRIVACY_CLIENT_HEADER]: '1' },
+    });
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {
