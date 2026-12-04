@@ -17,6 +17,7 @@ async function inviteAndRegister(username: string, ip?: string): Promise<Client>
     username,
     password: PASSWORD,
     displayName: username,
+    acceptPrivacy: true,
   });
   expect(res.status).toBe(201);
   return c;
@@ -32,6 +33,7 @@ describe('amorçage du premier admin', () => {
       username: 'admin',
       password: PASSWORD,
       displayName: 'Admin',
+      acceptPrivacy: true,
     });
     expect(bad.status).toBe(403);
 
@@ -40,6 +42,7 @@ describe('amorçage du premier admin', () => {
       username: 'admin',
       password: PASSWORD,
       displayName: 'Admin',
+      acceptPrivacy: true,
     });
     expect(ok.status).toBe(201);
     const session = await c.get('/api/auth/session');
@@ -55,6 +58,7 @@ describe('amorçage du premier admin', () => {
       username: 'admin2',
       password: PASSWORD,
       displayName: 'Admin 2',
+      acceptPrivacy: true,
     });
     expect(again.status).toBeGreaterThanOrEqual(400);
     const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first<{ n: number }>();
@@ -285,7 +289,13 @@ describe('invitations', () => {
     expect(info.status).toBe(200);
     expect(info.body.kind).toBe('invite');
 
-    const body = { token: inv.token, username: 'alice', password: PASSWORD, displayName: 'Alice' };
+    const body = {
+      token: inv.token,
+      username: 'alice',
+      password: PASSWORD,
+      displayName: 'Alice',
+      acceptPrivacy: true,
+    };
     const first = await new Client('198.51.100.60').post('/api/auth/register', body);
     expect(first.status).toBe(201);
     const second = await new Client('198.51.100.61').post('/api/auth/register', {
@@ -315,6 +325,7 @@ describe('invitations', () => {
       username: 'admin',
       password: PASSWORD,
       displayName: 'X',
+      acceptPrivacy: true,
     });
     expect(dup.status).toBe(409);
     const ok = await new Client('198.51.100.71').post('/api/auth/register', {
@@ -322,6 +333,7 @@ describe('invitations', () => {
       username: 'nouveau',
       password: PASSWORD,
       displayName: 'Nouveau',
+      acceptPrivacy: true,
     });
     expect(ok.status).toBe(201);
   });

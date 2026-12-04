@@ -8,6 +8,7 @@ export interface AuthContext {
   onboarding: OnboardingState;
   homePage: HomePage;
   avatarVersion: string | null;
+  privacyAccepted: boolean;
   sessionId: string;
   csrfToken: string;
 }

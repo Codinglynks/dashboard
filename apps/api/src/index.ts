@@ -49,6 +49,30 @@ app.use('/api/*', async (c, next) => {
 });
 app.use('/api/*', baseMiddleware);
 app.use('/api/*', csrfProtection);
+// Tant que la politique de confidentialité en vigueur n'est pas acceptée, seules l'authentification, la
+// session et l'acceptation elle-même sont accessibles.
+app.use('/api/*', async (c, next) => {
+  const a = c.get('auth');
+  const path = c.req.path;
+  if (
+    !a ||
+    a.privacyAccepted ||
+    path === '/api/health' ||
+    path.startsWith('/api/auth/') ||
+    path === '/api/account/privacy/accept'
+  ) {
+    return next();
+  }
+  return c.json(
+    {
+      error: {
+        code: 'privacy_not_accepted',
+        message: 'Vous devez accepter la politique de confidentialité pour continuer.',
+      },
+    },
+    403,
+  );
+});
 
 /** Santé + état de configuration (booléens uniquement, jamais de valeur). */
 app.get('/api/health', (c) =>

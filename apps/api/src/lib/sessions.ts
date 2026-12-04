@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import type { Role } from '@panel/shared';
+import { PRIVACY_POLICY_VERSION, type Role } from '@panel/shared';
 import {
   ONBOARDING_SELECT,
   rowToHomePage,
@@ -23,6 +23,7 @@ interface SessionJoinRow extends OnboardingColumns {
   role: Role;
   active: number;
   avatar_updated_at: string | null;
+  privacy_version: string | null;
 }
 
 /** Crée une session, pose les cookies `session` (HttpOnly) et `csrf` (HttpOnly, double-submit). */
@@ -64,7 +65,7 @@ export async function resolveSession(c: Context<AppEnv>): Promise<AuthContext | 
   const now = nowSec();
   const row = await c.env.DB.prepare(
     `SELECT s.id, s.user_id, s.csrf_token, s.expires_at_ts, s.last_seen_ts,
-            u.display_name, u.role, u.active, ${ONBOARDING_SELECT},
+            u.display_name, u.role, u.active, u.privacy_version, ${ONBOARDING_SELECT},
             (SELECT updated_at FROM user_avatars WHERE user_id = u.id) AS avatar_updated_at
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.id = ?`,
@@ -88,6 +89,7 @@ export async function resolveSession(c: Context<AppEnv>): Promise<AuthContext | 
     onboarding: rowToOnboarding(row),
     homePage: rowToHomePage(row),
     avatarVersion: row.avatar_updated_at,
+    privacyAccepted: row.privacy_version === PRIVACY_POLICY_VERSION,
     sessionId: row.id,
     csrfToken: row.csrf_token,
   };
