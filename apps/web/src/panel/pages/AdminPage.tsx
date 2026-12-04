@@ -33,6 +33,7 @@ import {
 } from '../../edp/components';
 import { fmtDateTime } from '../../format';
 import { useIntegrations } from '../AppShell';
+import { PrivacyLink } from '../PrivacyLink';
 import {
   PanelEmpty,
   PanelError,
@@ -198,6 +199,9 @@ function UsersTab() {
             <p className="panel-muted">
               Tous les comptes, y compris le vôtre, devront accepter de nouveau la politique de
               confidentialité, dès leur prochaine action.
+            </p>
+            <p className="panel-muted">
+              <PrivacyLink>Lire la politique de confidentialité</PrivacyLink>
             </p>
             <Button
               state={action.busy ? 'submitting' : ''}

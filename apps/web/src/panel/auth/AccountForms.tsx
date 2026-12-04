@@ -10,7 +10,7 @@ import { api, errorMessage } from '../../api';
 import { useSession } from '../../session';
 import { AccountIcon, Button, KeyIcon, TextInput } from '../../edp/components';
 import VLogin from '../../vendor/edp/components/Login/Login';
-import { FullPageLoading } from './LoginPage';
+import { AuthFooter, FullPageLoading } from './LoginPage';
 import { PrivacyCheckBox } from './PrivacyConsent';
 import './auth.css';
 
@@ -122,7 +122,11 @@ export function InvitePage() {
   if (info === undefined) return <FullPageLoading />;
   if (info === null) {
     return (
-      <Login title="Lien invalide" info="Les liens d'invitation sont à usage unique et expirent.">
+      <Login
+        title="Lien invalide"
+        info="Les liens d'invitation sont à usage unique et expirent."
+        footer={<AuthFooter />}
+      >
         <p className="panel-auth-alert" role="alert">
           Ce lien est invalide, expiré ou déjà utilisé.
         </p>
@@ -135,7 +139,11 @@ export function InvitePage() {
   const reset = info.kind === 'reset';
   if (finished) {
     return (
-      <Login title="Mot de passe modifié" info="Vous pouvez maintenant vous connecter.">
+      <Login
+        title="Mot de passe modifié"
+        info="Vous pouvez maintenant vous connecter."
+        footer={<AuthFooter />}
+      >
         <p className="panel-auth-success" role="status">
           Mot de passe modifié. Vous pouvez vous connecter.
         </p>
@@ -155,7 +163,7 @@ export function InvitePage() {
           ? 'Choisissez un nouveau mot de passe (8 caractères minimum).'
           : 'Vous pourrez ensuite rattacher Google et École Directe dans les paramètres.'
       }
-      footer="Accès sur invitation uniquement."
+      footer={<AuthFooter />}
     >
       <form
         id="login-form"
@@ -241,7 +249,11 @@ export function SetupPage() {
   if (needs === null) return <FullPageLoading />;
   if (!needs) {
     return (
-      <Login title="Déjà installé" info="Le premier compte administrateur existe déjà.">
+      <Login
+        title="Déjà installé"
+        info="Le premier compte administrateur existe déjà."
+        footer={<AuthFooter />}
+      >
         <p className="panel-auth-success" role="status">
           L&apos;instance est déjà initialisée.
         </p>
@@ -257,7 +269,7 @@ export function SetupPage() {
     <Login
       title="Première installation"
       info="Le code d'accès a été généré aléatoirement et écrit dans les logs du Worker API (wrangler tail, ligne « [BOOTSTRAP] »)."
-      footer="Ce compte sera administrateur."
+      footer={<AuthFooter>Ce compte sera administrateur.</AuthFooter>}
     >
       <p className="panel-auth-info">
         Le code d&apos;accès est écrit dans les <strong>logs du Worker API</strong> (
