@@ -137,15 +137,16 @@ export function GoogleStep() {
   return (
     <div className="panel-onboarding-step">
       <p>
-        Connectez Google pour planifier vos tâches dans vos créneaux libres (Agenda) et transformer
-        un mail en tâche (Gmail).
+        {google.gmailEnabled
+          ? 'Connectez Google pour planifier vos tâches dans vos créneaux libres (Agenda) et transformer un mail en tâche (Gmail).'
+          : 'Connectez Google pour planifier vos tâches dans vos créneaux libres (Agenda).'}
       </p>
       {google.needsReauth && (
         <Callout kind="warn">
           L’accès Google a expiré ou a été révoqué : reconnectez les fonctionnalités ci-dessous.
         </Callout>
       )}
-      {GOOGLE_ROWS.map((row) => {
+      {GOOGLE_ROWS.filter((row) => google.gmailEnabled || row.feature === 'calendar').map((row) => {
         const on = google.features[row.feature];
         return (
           <div className="setting panel-connection" key={row.feature}>
@@ -167,8 +168,8 @@ export function GoogleStep() {
       })}
       {action.error && <p className="panel-form-error">{action.error}</p>}
       <p className="panel-muted">
-        Vous serez redirigé vers Google, puis ramené ici. L’envoi de mails (optionnel) se règle dans
-        les Paramètres.
+        Vous serez redirigé vers Google, puis ramené ici.
+        {google.gmailEnabled && ' L’envoi de mails (optionnel) se règle dans les Paramètres.'}
       </p>
     </div>
   );

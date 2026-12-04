@@ -15,6 +15,7 @@ export function useOnboardingContext() {
       googleEnabled: Boolean(google?.enabled),
       googleCalendar: Boolean(google?.enabled && google.features.calendar),
       googleGmail: Boolean(google?.enabled && google.features.gmail),
+      googleGmailEnabled: Boolean(google?.enabled && google.gmailEnabled),
     }),
     [config.edServerEnabled, ed?.linked, google],
   );

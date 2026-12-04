@@ -452,7 +452,10 @@ function GoogleConnections() {
           La connexion a expiré ou a été révoquée côté Google : reconnectez les fonctionnalités.
         </p>
       )}
-      {GOOGLE_FEATURES.map((f) => {
+      {!google.gmailEnabled && (
+        <p className="panel-muted">Gmail est désactivé sur cette instance (DISABLE_GMAIL).</p>
+      )}
+      {GOOGLE_FEATURES.filter((f) => google.gmailEnabled || f.feature === 'calendar').map((f) => {
         const on = google.features[f.feature];
         const blocked = f.requires ? !google.features[f.requires] : false;
         return (

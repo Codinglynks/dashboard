@@ -9,6 +9,7 @@ const ed = (linked: boolean) => ({ linked }) as EdStatus;
 const google = (gmail: boolean): GoogleStatus =>
   ({
     enabled: true,
+    gmailEnabled: true,
     linked: true,
     email: 'a@b.c',
     needsReauth: false,
