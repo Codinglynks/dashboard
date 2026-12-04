@@ -1,11 +1,11 @@
 /**
  * Contenu de chaque étape de l'assistant. Chaque étape réutilise un composant existant du panel
- * (EdLinkForm, TotpPanel, DisplayThemeController…) et lit l'état réel (ED lié, Google connecté, TOTP actif).
+ * (EdLinkForm, DisplayThemeController…) et lit l'état réel (ED lié, Google connecté).
  */
 import { useEffect, useId } from 'react';
 import type { ReactNode } from 'react';
 import { availableHomePages } from '@panel/shared';
-import type { AccountInfo, GoogleFeature, HomePage, StepStatus } from '@panel/shared';
+import type { GoogleFeature, HomePage, StepStatus } from '@panel/shared';
 import { api } from '../../api';
 import {
   Button,
@@ -19,7 +19,6 @@ import { useSession } from '../../session';
 import { EdLinkForm } from '../EdLinkForm';
 import { useIntegrations } from '../AppShell';
 import { HOME_PAGE_LABEL, effectiveHomePage, homePageContext } from '../homePage';
-import { TotpPanel } from '../settings/PanelSettings';
 import { useAction } from '../ui';
 import type { RecapItem } from './recap';
 
@@ -242,37 +241,7 @@ export function PreferencesStep() {
   );
 }
 
-/* -------------------------------- 5. Sécurité -------------------------------- */
-
-export function SecurityStep({
-  account,
-  onChange,
-}: {
-  account: AccountInfo | undefined;
-  onChange: () => void;
-}) {
-  if (!account?.hasPassword) return null;
-  if (account.totpEnabled) {
-    return (
-      <div className="panel-onboarding-step">
-        <Callout kind="ok">
-          La double authentification (TOTP) est déjà active sur ce compte.
-        </Callout>
-      </div>
-    );
-  }
-  return (
-    <div className="panel-onboarding-step">
-      <p>
-        Protégez votre connexion : un code temporaire, généré par une application
-        d’authentification, s’ajoute à votre mot de passe. C’est facultatif, mais recommandé.
-      </p>
-      <TotpPanel account={account} onDone={onChange} />
-    </div>
-  );
-}
-
-/* ------------------------------ 6. Visite guidée ------------------------------ */
+/* ------------------------------ 5. Visite guidée ------------------------------ */
 
 export function TourStep({ available }: { available: boolean }) {
   return (
@@ -291,7 +260,7 @@ export function TourStep({ available }: { available: boolean }) {
   );
 }
 
-/* --------------------------------- 7. Fin --------------------------------- */
+/* --------------------------------- 6. Fin --------------------------------- */
 
 const RECAP_PILL: Record<StepStatus, { ok: boolean | null; text: string }> = {
   done: { ok: true, text: 'Connecté' },
@@ -317,9 +286,7 @@ export function DoneStep({
           return (
             <li key={item.label}>
               <span className="panel-onboarding-recap-label">{item.label}</span>
-              <Pill ok={pill.ok}>
-                {item.step === 'security' ? (done ? 'Activée' : 'Non activée') : pill.text}
-              </Pill>
+              <Pill ok={pill.ok}>{pill.text}</Pill>
               {!done && item.settingsHash && (
                 <a
                   className="panel-link"

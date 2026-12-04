@@ -16,7 +16,7 @@ export const usernameSchema = z
   .max(32, 'Au plus 32 caractères')
   .regex(/^[a-z0-9._-]+$/, 'Lettres minuscules, chiffres, « . », « _ » et « - » uniquement');
 
-export const PASSWORD_MIN_LENGTH = 12;
+export const PASSWORD_MIN_LENGTH = 8;
 
 export const passwordSchema = z
   .string()

@@ -41,13 +41,5 @@ export function buildRecap(
       settingsHash: 'connexions',
     });
   }
-  if (visible.includes('security')) {
-    items.push({
-      step: 'security',
-      label: 'Double authentification',
-      status: status('security'),
-      settingsHash: 'securite',
-    });
-  }
   return items;
 }
