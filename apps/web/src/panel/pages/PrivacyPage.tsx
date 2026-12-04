@@ -3,10 +3,13 @@
  * connexion d'EDP. Le texte décrit ce que le code de Panel fait réellement des données.
  */
 import { Link } from 'react-router-dom';
+import { useAuthConfig } from '../auth/LoginPage';
 import PanelLogoFullWidth from '../../vendor/edp/components/graphics/PanelLogoFullWidth';
 import './privacy.css';
 
 export function PrivacyPage() {
+  const contact = useAuthConfig()?.contactEmail ?? null;
+  const contactLink = contact ? <a href={`mailto:${contact}`}>{contact}</a> : null;
   return (
     <div id="privacy">
       <Link to="/">
@@ -27,7 +30,8 @@ export function PrivacyPage() {
         <p>
           Panel est hébergé par la personne qui administre cette instance (« l&apos;administrateur
           »). C&apos;est elle, et non l&apos;éditeur du logiciel, qui est responsable du traitement
-          de vos données. Pour toute question ou demande, adressez-vous à elle directement.
+          de vos données. Pour toute question ou demande, adressez-vous à elle directement
+          {contactLink ? <> : {contactLink}</> : null}.
         </p>
 
         <h2>Données traitées</h2>

@@ -1,9 +1,11 @@
-import { env } from 'cloudflare:test';
+import { createExecutionContext, env } from 'cloudflare:test';
+import { app } from '../src/index';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PRIVACY_POLICY_VERSION } from '@panel/shared';
 import { createInvitation } from '../src/services/invitations';
 import {
   Client,
+  ORIGIN,
   PASSWORD,
   bootstrapAdmin,
   getBootstrapCode,
@@ -73,5 +75,25 @@ describe('politique de confidentialité', () => {
     const admin = await bootstrapAdmin();
     await env.DB.prepare("UPDATE users SET privacy_version = '2000-01-01'").run();
     expect((await admin.get('/api/tasks')).status).toBe(403);
+  });
+});
+
+describe('contact de l’administrateur', () => {
+  const config = async (email?: string) => {
+    const res = await app.fetch(
+      new Request(`${ORIGIN}/api/auth/config`),
+      { ...env, ADMIN_CONTACT_EMAIL: email } as typeof env,
+      createExecutionContext(),
+    );
+    return (await res.json()) as { contactEmail: string | null };
+  };
+
+  it('est exposé dans la configuration publique', async () => {
+    expect((await config(' admin@example.org ')).contactEmail).toBe('admin@example.org');
+  });
+
+  it('est null si absent ou invalide', async () => {
+    expect((await config()).contactEmail).toBeNull();
+    expect((await config('pas un email')).contactEmail).toBeNull();
   });
 });
