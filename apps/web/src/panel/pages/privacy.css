@@ -1,0 +1,67 @@
+/* Panel : page Politique de confidentialité (même fond et même carte que la page de connexion d'EDP). */
+
+#privacy {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--edp-pad-section);
+  padding: var(--edp-pad-page) var(--edp-gap-s);
+  background-color: rgb(var(--background-color-0));
+  color: rgb(var(--text-color-main));
+}
+
+#privacy .privacy-logo {
+  height: 4rem;
+  width: auto;
+}
+
+#privacy .privacy-box {
+  width: 100%;
+  max-width: 76rem;
+  padding: var(--edp-pad-section) 2.8rem;
+  border-radius: 2rem;
+  background-color: rgb(var(--background-color-1));
+  box-shadow: var(--box-shadow-window);
+  line-height: 1.5;
+}
+
+#privacy h1 {
+  margin: 0 0 var(--edp-gap-xs);
+  text-align: center;
+}
+
+#privacy h2 {
+  margin: var(--edp-pad-section) 0 var(--edp-gap-xs);
+  font-size: var(--font-size-20);
+}
+
+#privacy p,
+#privacy ul {
+  margin: 0 0 var(--edp-gap-s);
+}
+
+#privacy ul {
+  padding-left: 2rem;
+}
+
+#privacy li + li {
+  margin-top: var(--edp-gap-xs);
+}
+
+#privacy .privacy-updated {
+  text-align: center;
+  color: rgb(var(--text-color-alt));
+  font-size: var(--font-size-14);
+}
+
+#privacy .privacy-back {
+  margin: var(--edp-pad-section) 0 0;
+  text-align: center;
+}
+
+#privacy a {
+  color: rgb(var(--text-color-main));
+}
