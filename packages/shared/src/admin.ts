@@ -38,6 +38,11 @@ export interface AdminUser {
   identities: AdminIdentity[];
   /** État de l'assistant de première connexion (`idle` = jamais proposé). */
   onboardingStatus: OnboardingStatus;
+  /** Dernière requête authentifiée (précise à la minute) ; null si jamais connecté depuis le suivi. */
+  lastSeenAt: string | null;
+  /** Acceptation de la politique de confidentialité : date et version (`PRIVACY_POLICY_VERSION`). */
+  privacyAcceptedAt: string | null;
+  privacyVersion: string | null;
 }
 
 export interface AdminInvitation {
