@@ -67,6 +67,33 @@ export async function createPasswordAccount(
   return userId;
 }
 
+/** Crée un compte dont la seule méthode de connexion est École Directe, atomiquement (batch). */
+export async function createEdAccount(
+  env: Bindings,
+  input: { displayName: string; role: Role; subject: string; label: string; data: unknown },
+): Promise<string> {
+  const userId = randomId();
+  try {
+    await env.DB.batch([
+      insertUserStatement(env.DB, { id: userId, displayName: input.displayName, role: input.role }),
+      insertIdentityStatement(env.DB, {
+        userId,
+        provider: 'ecoledirecte',
+        subject: input.subject,
+        label: input.label,
+        dataEnc: await encryptJson(env.ENCRYPTION_KEY, input.data),
+      }),
+    ]);
+  } catch (err) {
+    if (isUniqueViolation(err)) throw conflict(ED_ALREADY_REGISTERED, 'ed_already_linked');
+    throw err;
+  }
+  return userId;
+}
+
+export const ED_ALREADY_REGISTERED =
+  'Ce compte École Directe est déjà rattaché à un compte Panel : connectez-vous avec École Directe.';
+
 export interface PasswordAuthResult {
   userId: string;
   identity: IdentityRow;

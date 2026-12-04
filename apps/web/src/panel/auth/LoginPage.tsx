@@ -1,7 +1,7 @@
 /**
  * Page de connexion : mise en page de la page Login d'EDP, avec les trois méthodes du panel.
+ *  - École Directe (QCM compris), par défaut si le relais École Directe est configuré ;
  *  - identifiant Panel + mot de passe, puis code TOTP si la double authentification est activée ;
- *  - École Directe (QCM compris), si le relais École Directe est configuré ;
  *  - Google (bouton masqué si Google n'est pas configuré).
  */
 import { useEffect, useState } from 'react';
@@ -200,7 +200,7 @@ export function LoginPage() {
   const [params] = useSearchParams();
   const config = useAuthConfig();
   const [needsSetup, setNeedsSetup] = useState<boolean | null>(null);
-  const [method, setMethod] = useState<'password' | 'ecoledirecte'>('password');
+  const [method, setMethod] = useState<'password' | 'ecoledirecte'>('ecoledirecte');
 
   useEffect(() => {
     api
@@ -230,8 +230,8 @@ export function LoginPage() {
         <SegmentedControl
           id="login-method"
           className="panel-login-method"
-          segments={['password', 'ecoledirecte']}
-          displayedSegments={['Compte Panel', 'École Directe']}
+          segments={['ecoledirecte', 'password']}
+          displayedSegments={['École Directe', 'Compte Panel']}
           selected={method}
           fieldsetName="login-method"
           onChange={(value: 'password' | 'ecoledirecte') => setMethod(value)}

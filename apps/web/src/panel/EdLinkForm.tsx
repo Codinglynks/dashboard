@@ -1,6 +1,6 @@
 /**
- * Connexion / rattachement École Directe dans le style d'EDP : formulaire LoginForm d'EDP, puis
- * fenêtre A2FLogin d'EDP pour le QCM de double authentification.
+ * Connexion, rattachement ou création de compte (invitation) École Directe dans le style d'EDP :
+ * formulaire LoginForm d'EDP, puis fenêtre A2FLogin d'EDP pour le QCM de double authentification.
  *
  * Tout passe par notre backend : le mot de passe reste en mémoire le temps de la saisie, il est renvoyé
  * avec la réponse au QCM et n'est jamais enregistré (ni côté serveur, ni dans le navigateur).
@@ -11,6 +11,7 @@ import type { LoginResult } from '@panel/shared';
 import { api, errorMessage } from '../api';
 import VLoginForm from '../vendor/edp/components/Login/LoginForm';
 import VA2FLogin from '../vendor/edp/components/Login/A2FLogin';
+import { PrivacyCheckBox } from './auth/PrivacyConsent';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const LoginForm = VLoginForm as ComponentType<any>;
@@ -23,20 +24,34 @@ interface Qcm {
   propositions: string[];
 }
 
+const PATHS = {
+  login: ['/api/auth/ecoledirecte/login', '/api/auth/ecoledirecte/mfa'],
+  link: ['/api/ecoledirecte/link', '/api/ecoledirecte/link/mfa'],
+  register: ['/api/auth/ecoledirecte/register', '/api/auth/ecoledirecte/register/mfa'],
+} as const;
+
+const SUBMIT_LABELS = {
+  login: 'Se connecter',
+  link: 'Rattacher École Directe',
+  register: 'Créer mon compte',
+} as const;
+
 export function EdLinkForm({
   mode,
   onDone,
   id,
+  invitationToken,
 }: {
-  mode: 'login' | 'link';
+  mode: 'login' | 'link' | 'register';
   onDone: () => void | Promise<void>;
   id?: string;
+  /** Lien d'invitation, pour la création de compte. */
+  invitationToken?: string;
 }) {
-  const base = mode === 'login' ? '/api/auth/ecoledirecte' : '/api/ecoledirecte';
-  const loginPath = mode === 'login' ? `${base}/login` : `${base}/link`;
-  const mfaPath = mode === 'login' ? `${base}/mfa` : `${base}/link/mfa`;
+  const [loginPath, mfaPath] = PATHS[mode];
   const [identifiant, setIdentifiant] = useState('');
   const [password, setPassword] = useState('');
+  const [acceptPrivacy, setAcceptPrivacy] = useState(false);
   const [state, setState] = useState('');
   const [error, setError] = useState('');
   const [qcm, setQcm] = useState<Qcm | null>(null);
@@ -57,10 +72,19 @@ export function EdLinkForm({
   };
 
   const submit = async () => {
+    if (mode === 'register' && !acceptPrivacy) {
+      setState('Échec de la connexion');
+      setError('Vous devez accepter la politique de confidentialité');
+      return;
+    }
     setState('Connexion...');
     setError('');
     try {
-      await finish(await api.post<LoginResult>(loginPath, { identifiant, password }));
+      const body =
+        mode === 'register'
+          ? { identifiant, password, token: invitationToken, acceptPrivacy }
+          : { identifiant, password };
+      await finish(await api.post<LoginResult>(loginPath, body));
     } catch (err) {
       setState('Échec de la connexion');
       setError(errorMessage(err));
@@ -101,12 +125,25 @@ export function EdLinkForm({
           if (state === 'Échec de la connexion') setState('');
         }}
         onSubmit={() => void submit()}
-        submitButtonText={state || (mode === 'login' ? 'Se connecter' : 'Rattacher École Directe')}
+        submitButtonText={state || SUBMIT_LABELS[mode]}
         errorMessage={error}
         usernamePlaceholder="Identifiant École Directe"
         passwordPlaceholder="Mot de passe École Directe"
       >
         <span className="login-hint">Transmis à École Directe uniquement, jamais enregistré.</span>
+        {mode === 'register' && (
+          <PrivacyCheckBox
+            id="ed-register-privacy"
+            checked={acceptPrivacy}
+            onChange={(checked) => {
+              setAcceptPrivacy(checked);
+              if (checked && state === 'Échec de la connexion') {
+                setState('');
+                setError('');
+              }
+            }}
+          />
+        )}
       </LoginForm>
       {qcm && (
         <A2FLogin
