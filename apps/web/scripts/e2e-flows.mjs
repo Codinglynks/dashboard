@@ -134,7 +134,7 @@ const loginWith = async (page, user) => {
   const nina = await fresh(browser);
 
   await step(
-    'assistant : parcours complet (compte neuf, ED avec QCM, Google, préférences, TOTP, tour)',
+    'assistant : parcours complet (compte neuf, ED avec QCM, Google, préférences, tour)',
     async () => {
       const { page } = nina;
       await loginWith(page, 'nouveau');
@@ -142,7 +142,7 @@ const loginWith = async (page, user) => {
       const focus = await page.evaluate(() => document.activeElement?.id);
       if (focus !== 'onboarding-title') throw new Error(`focus sur « ${focus} », pas sur le titre`);
       const live = await page.textContent('[aria-live="polite"]');
-      if (!live.includes('Étape 1 sur 7 : Bienvenue')) throw new Error(`aria-live : ${live}`);
+      if (!live.includes('Étape 1 sur 6 : Bienvenue')) throw new Error(`aria-live : ${live}`);
 
       await page.getByRole('button', { name: 'Commencer' }).click();
       await waitTitle(page, 'École Directe');
@@ -182,14 +182,6 @@ const loginWith = async (page, user) => {
         undefined,
         { timeout: 5000 },
       );
-      await page.getByRole('button', { name: 'Suivant' }).click();
-
-      // Sécurité : TOTP.
-      await waitTitle(page, 'Sécurité');
-      await page.getByRole('button', { name: 'Activer la double authentification' }).click();
-      await page.fill('input[autocomplete="one-time-code"]', '123456');
-      await page.getByRole('button', { name: 'Valider' }).click();
-      await page.waitForSelector('text=déjà active', { timeout: 8000 });
       await page.getByRole('button', { name: 'Suivant' }).click();
 
       // Visite guidée : cinq bulles, puis retour à l'assistant.
@@ -262,6 +254,7 @@ const loginWith = async (page, user) => {
       await page.fill('input[placeholder="Nom affiché"]', 'Jordan');
       await page.fill('input[placeholder="Nom d\'utilisateur"]', 'jordan');
       await page.fill('input[placeholder="Mot de passe"]', 'un-mot-de-passe-long');
+      await page.check('#register-privacy-input', { force: true });
       await page.click('#submit-login');
       // Un compte créé par invitation arrive sur l'assistant de première connexion.
       await waitTitle(page, 'Bienvenue');
@@ -276,13 +269,11 @@ const loginWith = async (page, user) => {
       const mid = await stateOf(page);
       if (mid.skipped.join() !== 'ed,google') throw new Error(`passées : ${mid.skipped}`);
       await page.getByRole('button', { name: 'Suivant' }).click();
-      await waitTitle(page, 'Sécurité');
-      await page.getByRole('button', { name: 'Passer' }).click();
       await waitTitle(page, 'Visite guidée');
       await page.getByRole('button', { name: 'Passer' }).click();
       await waitTitle(page, 'Terminé');
       const links = await page.locator('text=Terminer dans les Paramètres').count();
-      if (links !== 4) throw new Error(`${links} lien(s) vers les Paramètres, 4 attendus`);
+      if (links !== 3) throw new Error(`${links} lien(s) vers les Paramètres, 3 attendus`);
       await page.locator('text=Terminer dans les Paramètres').first().click();
       await page.waitForURL(/\/app\/0\/settings#connexions/, { timeout: 8000 });
       await page.waitForSelector('#onboarding-title', { state: 'detached' });
@@ -406,6 +397,8 @@ const loginWith = async (page, user) => {
         .getAttribute('id');
       await page.goto(`${BASE}/app/0/homeworks#${day};`);
       await card('Réviser le contrôle de physique').waitFor({ timeout: 8000 });
+      // Les devoirs École Directe arrivent après les tâches : on attend leur contenu avant de lire l'ordre.
+      await card('PHYSIQUE-CHIMIE').waitFor({ timeout: 8000 });
       let titles = await selectedTitles();
       if (titles[titles.indexOf('PHYSIQUE-CHIMIE') + 1] !== 'Réviser le contrôle de physique')
         throw new Error(`ordre inattendu : ${titles.join(', ')}`);
@@ -424,11 +417,17 @@ const loginWith = async (page, user) => {
 
   await step('devoir → planification → événement Calendar', async () => {
     await page.goto(BASE + '/app/0/homeworks');
-    await page.waitForSelector('.plan-homework-button', { timeout: 10000 });
-    await page
-      .locator('.detailed-task:not(:has(.panel-task-delete)) .plan-homework-button:not(.disabled)')
-      .first()
-      .click();
+    await page.waitForSelector('.detailed-task', { timeout: 10000 });
+    // Le cahier s'ouvre sur le premier jour qui a du travail, qui dépend de la date du jour : on avance
+    // jusqu'à un devoir École Directe à planifier.
+    const plannable = page.locator(
+      '.detailed-task:not(:has(.panel-task-delete)) .plan-homework-button:not(.disabled)',
+    );
+    for (let i = 0; i < 14 && !(await plannable.count()); i++) {
+      await page.locator('.change-date-arrow').last().click();
+      await page.waitForTimeout(300);
+    }
+    await plannable.first().click();
     await page.waitForSelector('.panel-plan-pop-up', { timeout: 8000 });
     await page.locator('.panel-plan-pop-up .panel-slot').first().click();
 
