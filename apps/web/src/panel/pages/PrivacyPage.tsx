@@ -34,9 +34,10 @@ export function PrivacyPage() {
             journal, ni sur Panel, ni sur le relais École Directe.
           </li>
           <li>
-            <strong>Vos données sont chiffrées sur le stockage.</strong> Les identifiants et jetons
-            de connexion sont chiffrés par Panel lui-même (AES-256) ; la base de données qui
-            contient le reste est elle aussi chiffrée sur les disques de l&apos;hébergeur.
+            <strong>Vos données sont chiffrées sur le stockage.</strong> Vos données scolaires, vos
+            identifiants et vos jetons de connexion sont chiffrés par Panel lui-même (AES-256) avant
+            d&apos;être enregistrés ; la base de données est en plus chiffrée sur les disques de
+            l&apos;hébergeur.
           </li>
           <li>
             <strong>Personne ne consulte vos informations.</strong> L&apos;administrateur
@@ -78,8 +79,9 @@ export function PrivacyPage() {
             première connexion.
           </li>
           <li>
-            <strong>École Directe</strong> : après liaison, vos notes, devoirs, messages et emploi
-            du temps sont lus auprès d&apos;École Directe et mis en cache. Votre mot de passe École
+            <strong>École Directe</strong> : après liaison, vos devoirs, messages et emploi du temps
+            sont lus en direct auprès d&apos;École Directe et ne sont pas conservés sur le serveur.
+            Seules vos dernières notes y sont mises en cache, chiffrées. Votre mot de passe École
             Directe n&apos;est <em>jamais</em> enregistré : seuls des jetons de session sont
             conservés, chiffrés.
           </li>
@@ -144,13 +146,14 @@ export function PrivacyPage() {
 
         <h2>Sécurité</h2>
         <p>
-          Les jetons Google et École Directe et les données de connexion sont chiffrés (AES-256) par
-          Panel avant d&apos;être enregistrés. La base de données, qui contient vos tâches et le
-          cache de vos données École Directe et Gmail, est chiffrée au repos par l&apos;hébergeur.
-          Aucun accès à vos données n&apos;est fait en dehors du fonctionnement normal de
-          l&apos;application. Les échanges sont protégés par HTTPS, les sessions sont limitées dans
-          le temps et la double authentification (TOTP) est disponible dans les paramètres du
-          compte.
+          Vos notes École Directe, les jetons Google et École Directe et les données de connexion
+          sont chiffrés (AES-256) par Panel avant d&apos;être enregistrés : même en lisant la base
+          de données, on ne peut pas les consulter sans la clé. La base de données, qui contient
+          aussi vos tâches et les en-têtes de vos mails, est en outre chiffrée au repos par
+          l&apos;hébergeur. Aucun accès à vos données n&apos;est fait en dehors du fonctionnement
+          normal de l&apos;application. Les échanges sont protégés par HTTPS, les sessions sont
+          limitées dans le temps et la double authentification (TOTP) est disponible dans les
+          paramètres du compte.
         </p>
 
         <h2>Durées de conservation</h2>
