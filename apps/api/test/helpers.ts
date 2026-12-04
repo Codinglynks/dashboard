@@ -157,6 +157,7 @@ export async function bootstrapAdmin(username = 'admin', ip?: string): Promise<C
     username,
     password: PASSWORD,
     displayName: 'Admin',
+    acceptPrivacy: true,
   });
   if (res.status !== 201)
     throw new Error(`bootstrap failed ${res.status} ${JSON.stringify(res.body)}`);
@@ -187,6 +188,7 @@ export async function registerUser(username: string, ip = '198.51.100.200'): Pro
     username,
     password: PASSWORD,
     displayName: username,
+    acceptPrivacy: true,
   });
   if (res.status !== 201) throw new Error(`register failed ${res.status}`);
   return c;

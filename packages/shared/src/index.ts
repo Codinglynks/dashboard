@@ -12,3 +12,4 @@ export * from './time';
 export interface ApiErrorBody {
   error: { code: string; message: string; issues?: { path: string; message: string }[] };
 }
+export * from './privacy';

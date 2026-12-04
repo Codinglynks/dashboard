@@ -31,6 +31,7 @@ import { OfflineIndicator } from './offline/OfflineIndicator';
 import { TourProvider } from './onboarding/Tour';
 import { FullPageLoading, useAuthConfig } from './auth/LoginPage';
 import type { AuthConfig } from './auth/LoginPage';
+import { PrivacyConsentPage } from './auth/PrivacyConsent';
 import './panel.css';
 import './header.css';
 
@@ -227,11 +228,13 @@ export function AppShell() {
     }
   }, []);
 
+  // Tant que la politique de confidentialité n'est pas acceptée, l'API refuse tout sauf l'acceptation.
+  const privacyPending = user?.privacyAccepted === false;
   useEffect(() => {
-    if (!user) return;
+    if (!user || privacyPending) return;
     void reloadEd();
     void reloadGoogle();
-  }, [user, reloadEd, reloadGoogle]);
+  }, [user, privacyPending, reloadEd, reloadGoogle]);
 
   // Photo de profil déposée sur le panel : elle remplace l'image d'EDP (absente) dans le header et la page Compte.
   const accounts = useMemo(() => {
@@ -283,6 +286,7 @@ export function AppShell() {
 
   if (loading) return <FullPageLoading />;
   if (!user) return <Navigate to="/login" replace />;
+  if (privacyPending) return <PrivacyConsentPage />;
   if (!integrations) return <FullPageLoading />;
   // Page d'accueil choisie (Paramètres, assistant de première connexion), si elle est disponible.
   const home = effectiveHomePage(user.homePage, ed ?? null, google ?? null);

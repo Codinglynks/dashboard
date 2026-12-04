@@ -264,6 +264,7 @@ describe('connexion avec Google', () => {
       username: 'bob',
       password: PASSWORD,
       displayName: 'Bob',
+      acceptPrivacy: true,
     });
     const url = await connect(bob, null);
     const res = await callback(bob, url.searchParams.get('state')!);

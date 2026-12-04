@@ -41,6 +41,8 @@ const LOGIN_ERRORS: Record<string, string> = {
 export interface AuthConfig {
   googleEnabled: boolean;
   edServerEnabled: boolean;
+  /** Contact de l'administrateur (variable ADMIN_CONTACT_EMAIL de l'API), ou null. */
+  contactEmail: string | null;
 }
 
 export function useAuthConfig(): AuthConfig | null {
@@ -49,7 +51,7 @@ export function useAuthConfig(): AuthConfig | null {
     api
       .get<AuthConfig>('/api/auth/config')
       .then(setConfig)
-      .catch(() => setConfig({ googleEnabled: false, edServerEnabled: false }));
+      .catch(() => setConfig({ googleEnabled: false, edServerEnabled: false, contactEmail: null }));
   }, []);
   return config;
 }
@@ -216,7 +218,10 @@ export function LoginPage() {
     <Login
       footer={
         <AuthFooter>
-          Accès sur invitation uniquement. <Link to="/setup">Première installation ?</Link>
+          Accès sur invitation uniquement. <Link to="/setup">Première installation ?</Link>{' '}
+          <Link className="policy-link" to="/privacy">
+            Politique de confidentialité
+          </Link>
         </AuthFooter>
       }
     >
