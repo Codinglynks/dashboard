@@ -1089,3 +1089,27 @@ label.panel-slot {
 .subject-row.excluded .subject-exclusion-trigger {
   opacity: 1;
 }
+
+/* Streak perdue (`.maybe-streak`) : EDP grise toute la note avec `filter: grayscale(1)`, pastilles de
+   compétences comprises. Mêmes gris sans filtre, pour que les pastilles gardent leur couleur. `:root` passe
+   devant Grade.css, chargé après ce fichier. */
+:root a.grade.streak-grade.maybe-streak {
+  border-color: #ececec3f;
+  filter: none;
+}
+
+:root a.grade.streak-grade.maybe-streak.selectable:is(.selected, :active) {
+  border-color: #a2a2a2;
+}
+
+:root a.grade.streak-grade.maybe-streak .grade-container {
+  background-color: #a2a2a23f;
+}
+
+:root a.grade.streak-grade.maybe-streak.before-line-break .grade-container {
+  background: linear-gradient(to right, #a2a2a2, transparent 90%);
+}
+
+:root a.grade.streak-grade.maybe-streak.after-line-break .grade-container {
+  background: linear-gradient(to left, #a2a2a2, transparent 90%);
+}
