@@ -18,6 +18,7 @@ import {
 } from '@panel/shared';
 import { saveOnboarding } from '../db/onboarding';
 import { getUser, listIdentities } from '../db/users';
+import { rememberRefreshToken } from '../lib/app-refresh';
 import { conflict, getIp, nowIso, notFound, parseJson, validate } from '../lib/http';
 import { requireAdmin, auth } from '../lib/middleware';
 import { appOrigin } from '../lib/origin';
@@ -65,7 +66,7 @@ async function activeAdminCount(db: D1Database, excludingUserId?: string): Promi
 
 // --- Rechargement des clients ----------------------------------------------------------------
 
-/** Ordre de rechargement : tous les clients ouverts rechargent la page à leur prochaine vérification. */
+/** Ordre de rechargement : tous les clients ouverts rechargent la page à leur prochaine requête. */
 adminRoutes.post('/refresh', async (c) => {
   const token = crypto.randomUUID();
   await c.env.DB.prepare(
@@ -74,6 +75,7 @@ adminRoutes.post('/refresh', async (c) => {
   )
     .bind(token, nowIso())
     .run();
+  rememberRefreshToken(token);
   await audit(c, 'app_refresh', null);
   return c.json({ ok: true });
 });
