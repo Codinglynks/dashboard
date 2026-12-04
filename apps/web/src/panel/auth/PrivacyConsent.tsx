@@ -7,7 +7,8 @@ import type { ComponentType } from 'react';
 import { api, errorMessage } from '../../api';
 import { useSession } from '../../session';
 import { Button, CheckBox } from '../../edp/components';
-import { useAuthConfig } from './LoginPage';
+import { PrivacyLink } from '../PrivacyLink';
+import { AuthFooter, useAuthConfig } from './LoginPage';
 import VLogin from '../../vendor/edp/components/Login/Login';
 import './auth.css';
 
@@ -33,9 +34,7 @@ export function PrivacyCheckBox({
         label={
           <>
             J&apos;ai lu et j&apos;accepte la{' '}
-            <a href="/privacy" target="_blank" rel="noopener noreferrer">
-              politique de confidentialité
-            </a>
+            <PrivacyLink>politique de confidentialité</PrivacyLink>
           </>
         }
       />
@@ -68,6 +67,7 @@ export function PrivacyConsentPage() {
     <Login
       title="Politique de confidentialité"
       info="Pour continuer à utiliser Panel, vous devez accepter la politique de confidentialité."
+      footer={<AuthFooter />}
     >
       <p className="panel-auth-info">
         La politique de confidentialité de Panel a été ajoutée. Elle explique quelles données sont

@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import type { LoginResult } from '@panel/shared';
 import { api, errorMessage } from '../../api';
 import { useSession } from '../../session';
@@ -21,6 +21,7 @@ import { PanelModal } from '../ui';
 import VLogin from '../../vendor/edp/components/Login/Login';
 import VLoginForm from '../../vendor/edp/components/Login/LoginForm';
 import { EdLinkForm } from '../EdLinkForm';
+import { PrivacyLink } from '../PrivacyLink';
 import './auth.css';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -184,9 +185,13 @@ function PasswordLogin({ onDone }: { onDone: () => Promise<void> }) {
   );
 }
 
-/** Pied de page commun aux pages d'authentification. */
+/** Pied de page commun aux pages d'authentification, toujours suivi du lien vers la politique de confidentialité. */
 export function AuthFooter({ children }: { children?: ReactNode }) {
-  return <>{children ?? 'Accès sur invitation uniquement.'}</>;
+  return (
+    <>
+      {children ?? 'Accès sur invitation uniquement.'} <PrivacyLink className="policy-link" />
+    </>
+  );
 }
 
 export function LoginPage() {
@@ -215,16 +220,7 @@ export function LoginPage() {
   const urlError = params.get('error');
 
   return (
-    <Login
-      footer={
-        <AuthFooter>
-          Accès sur invitation uniquement.{' '}
-          <Link className="policy-link" to="/privacy">
-            Politique de confidentialité
-          </Link>
-        </AuthFooter>
-      }
-    >
+    <Login footer={<AuthFooter />}>
       {urlError && (
         <p className="panel-auth-alert" role="alert">
           {LOGIN_ERRORS[urlError] ?? 'Connexion impossible.'}

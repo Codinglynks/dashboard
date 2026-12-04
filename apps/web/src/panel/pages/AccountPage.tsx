@@ -13,6 +13,7 @@ import VAccount from '../../vendor/edp/components/app/Account/Account';
 import { fmtDateTime } from '../../format';
 import { useIntegrations } from '../AppShell';
 import { PanelError, PanelLoading, useAction, useLoad } from '../ui';
+import { PrivacyLink } from '../PrivacyLink';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Account = VAccount as ComponentType<any>;
@@ -129,6 +130,10 @@ function About() {
         </a>{' '}
         (licence MIT, Copyright (c) 2024 Magic-Fish), adaptée pour Panel. Panel n’est ni Ecole
         Directe Plus, ni affilié à ses auteurs.
+      </p>
+      <p>
+        Pour savoir quelles données sont traitées et comment les contrôler, consultez la{' '}
+        <PrivacyLink>politique de confidentialité</PrivacyLink>.
       </p>
       <p className="panel-muted">
         Polices : Inter (SIL Open Font License) et Luciole (CC BY 4.0, Laurent Bourcellier et
