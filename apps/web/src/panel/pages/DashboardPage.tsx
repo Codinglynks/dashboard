@@ -203,6 +203,7 @@ export function DashboardPage() {
   const tz = today.data?.timezone ?? 'Europe/Paris';
   const edEnabled = Boolean(ed?.linked);
   const googleEnabled = Boolean(google?.enabled);
+  const gmailEnabled = Boolean(google?.enabled && google.gmailEnabled);
 
   const panelWindows = (
     <>
@@ -216,7 +217,7 @@ export function DashboardPage() {
       {googleEnabled && <AgendaWindow today={today.data} tz={tz} />}
       <SlotsWindow today={today.data} tz={tz} />
       <TasksWindow today={today.data} tz={tz} />
-      {googleEnabled && <MailWindow today={today.data} tz={tz} />}
+      {gmailEnabled && <MailWindow today={today.data} tz={tz} />}
     </>
   );
 

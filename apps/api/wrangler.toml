@@ -48,3 +48,5 @@ ED_PROTOCOL = "web"
 SYNC_BATCH_SIZE = "3"
 # Durée de rétention des logs, en jours.
 LOG_RETENTION_DAYS = "90"
+# Pour désactiver uniquement Gmail : DISABLE_GMAIL = "true" dans le dashboard Cloudflare (conservé grâce à
+# keep_vars ; ne pas l'ajouter ici, sinon chaque déploiement écraserait la valeur du dashboard).

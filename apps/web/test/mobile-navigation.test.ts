@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { activeTab, mobileTabs, moreEntries, pageOf } from '../src/panel/mobile/navigation';
 
-const ed = { edLinked: true, googleEnabled: true, isAdmin: true };
+const ed = { edLinked: true, gmailEnabled: true, isAdmin: true };
 
 describe('barre d’onglets mobile', () => {
   it('cinq onglets avec École Directe : Mail = Messagerie', () => {
@@ -11,9 +11,9 @@ describe('barre d’onglets mobile', () => {
   });
 
   it('sans École Directe : Mail = Gmail ; sans Google non plus, pas d’onglet Mail', () => {
-    const g = mobileTabs({ edLinked: false, googleEnabled: true, isAdmin: false });
+    const g = mobileTabs({ edLinked: false, gmailEnabled: true, isAdmin: false });
     expect(g.find((t) => t.id === 'mail')?.page).toBe('gmail');
-    const none = mobileTabs({ edLinked: false, googleEnabled: false, isAdmin: false });
+    const none = mobileTabs({ edLinked: false, gmailEnabled: false, isAdmin: false });
     expect(none.map((t) => t.id)).toEqual(['dashboard', 'homeworks', 'agenda', 'more']);
   });
 
@@ -26,7 +26,7 @@ describe('barre d’onglets mobile', () => {
       'account',
     ]);
     expect(
-      moreEntries({ edLinked: false, googleEnabled: true, isAdmin: false }).map((e) => e.page),
+      moreEntries({ edLinked: false, gmailEnabled: true, isAdmin: false }).map((e) => e.page),
     ).toEqual(['settings', 'account']);
   });
 

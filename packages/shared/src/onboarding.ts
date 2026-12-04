@@ -113,6 +113,8 @@ export interface OnboardingContext {
   googleEnabled: boolean;
   googleCalendar: boolean;
   googleGmail: boolean;
+  /** Faux quand `DISABLE_GMAIL` est défini : l'étape Google ne demande alors que l'Agenda. */
+  googleGmailEnabled?: boolean;
 }
 
 /**
@@ -183,7 +185,8 @@ export function stepStatus(
       if (ctx.edLinked) return 'done';
       break;
     case 'google':
-      if (ctx.googleCalendar && ctx.googleGmail) return 'done';
+      if (ctx.googleCalendar && (ctx.googleGmail || ctx.googleGmailEnabled === false))
+        return 'done';
       if (ctx.googleCalendar || ctx.googleGmail) return 'partial';
       break;
   }
