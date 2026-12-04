@@ -99,6 +99,23 @@ describe('politique de confidentialité', () => {
     await env.DB.prepare("UPDATE users SET privacy_version = '2000-01-01'").run();
     expect((await admin.get('/api/tasks')).status).toBe(403);
   });
+
+  it('peut être réaffichée par un administrateur, à un compte ou à tous', async () => {
+    const admin = await bootstrapAdmin('admin');
+    const bob = await registerUser('bob', '198.51.100.90');
+    const bobId = await userIdOf('bob');
+    expect((await bob.post('/api/admin/privacy/reset')).status).toBe(403);
+
+    expect((await admin.post(`/api/admin/users/${bobId}/privacy/reset`)).status).toBe(200);
+    expect((await bob.get('/api/auth/session')).body.user.privacyAccepted).toBe(false);
+    expect((await bob.get('/api/dashboard/today')).body.error.code).toBe('privacy_not_accepted');
+    expect((await admin.get('/api/auth/session')).body.user.privacyAccepted).toBe(true);
+
+    expect((await bob.post('/api/account/privacy/accept')).status).toBe(200);
+    expect((await admin.post('/api/admin/privacy/reset')).status).toBe(200);
+    expect((await bob.get('/api/auth/session')).body.user.privacyAccepted).toBe(false);
+    expect((await admin.get('/api/auth/session')).body.user.privacyAccepted).toBe(false);
+  });
 });
 
 describe('contact de l’administrateur', () => {

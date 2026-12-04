@@ -84,7 +84,9 @@ adminRoutes.post('/refresh', async (c) => {
 
 adminRoutes.get('/users', async (c) => {
   const users = await c.env.DB.prepare(
-    'SELECT id, display_name, role, active, created_at, onboarding_status FROM users ORDER BY created_at',
+    `SELECT id, display_name, role, active, created_at, onboarding_status, last_seen_at,
+            privacy_accepted_at, privacy_version
+       FROM users ORDER BY created_at`,
   ).all<{
     id: string;
     display_name: string;
@@ -92,6 +94,9 @@ adminRoutes.get('/users', async (c) => {
     active: number;
     created_at: string;
     onboarding_status: string;
+    last_seen_at: string | null;
+    privacy_accepted_at: string | null;
+    privacy_version: string | null;
   }>();
   // Colonnes d'identité NON sensibles uniquement (jamais data_enc).
   const identities = await c.env.DB.prepare(
@@ -110,6 +115,9 @@ adminRoutes.get('/users', async (c) => {
     active: u.active === 1,
     createdAt: u.created_at,
     onboardingStatus: ONBOARDING_STATUSES.find((s) => s === u.onboarding_status) ?? 'idle',
+    lastSeenAt: u.last_seen_at,
+    privacyAcceptedAt: u.privacy_accepted_at,
+    privacyVersion: u.privacy_version,
     identities: identities.results
       .filter((i) => i.user_id === u.id)
       .map((i) => ({ id: i.id, provider: i.provider, label: i.label, createdAt: i.created_at })),
@@ -223,6 +231,34 @@ adminRoutes.post('/users/:id/onboarding/reset', async (c) => {
     reduceOnboarding(IDLE_ONBOARDING, { type: 'restart' }, now),
   );
   await audit(c, 'onboarding_reset', user.id);
+  return c.json({ ok: true });
+});
+
+/**
+ * Redemande l'acceptation de la politique de confidentialité. Effet immédiat : l'acceptation est relue sur
+ * `users` à chaque requête, la page d'acceptation s'affiche donc à la prochaine requête du client. La date
+ * de l'ancienne acceptation reste dans les journaux (`privacy_accepted`).
+ */
+adminRoutes.post('/users/:id/privacy/reset', async (c) => {
+  const user = await targetUser(c);
+  if (user.active !== 1) throw conflict('Ce compte est désactivé', 'user_inactive');
+  await c.env.DB.prepare(
+    'UPDATE users SET privacy_accepted_at = NULL, privacy_version = NULL, updated_at = ? WHERE id = ?',
+  )
+    .bind(nowIso(), user.id)
+    .run();
+  await audit(c, 'privacy_reset', user.id);
+  return c.json({ ok: true });
+});
+
+/** Même chose pour tous les comptes, administrateur courant compris. */
+adminRoutes.post('/privacy/reset', async (c) => {
+  await c.env.DB.prepare(
+    'UPDATE users SET privacy_accepted_at = NULL, privacy_version = NULL, updated_at = ?',
+  )
+    .bind(nowIso())
+    .run();
+  await audit(c, 'privacy_reset_all', null);
   return c.json({ ok: true });
 });
 
