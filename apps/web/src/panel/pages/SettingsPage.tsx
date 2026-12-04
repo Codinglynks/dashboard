@@ -9,6 +9,7 @@ import { useEdp } from '../../edp/EdpProvider';
 import VSettings from '../../vendor/edp/components/app/Settings/Settings';
 import { getCurrentSchoolYear } from '../../vendor/edp/utils/date';
 import { PanelSettingsSections } from '../settings/PanelSettings';
+import { PrivacyLink } from '../PrivacyLink';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Settings = VSettings as ComponentType<any>;
@@ -34,7 +35,7 @@ export function SettingsPage() {
       footerLinks={
         <>
           <Link to="../account">Compte et méthodes de connexion</Link> •{' '}
-          <Link to="../account#a-propos">À propos de Panel</Link>
+          <Link to="../account#a-propos">À propos de Panel</Link> • <PrivacyLink />
         </>
       }
     />

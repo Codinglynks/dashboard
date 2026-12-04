@@ -12,6 +12,7 @@ import { fmtDateTime, WEEKDAYS } from '../../format';
 import { useSession } from '../../session';
 import { useIntegrations } from '../AppShell';
 import { EdLinkForm } from '../EdLinkForm';
+import { PrivacyLink } from '../PrivacyLink';
 import { PanelError, PanelLoading, useAction, useLoad } from '../ui';
 import { AVATAR_ACCEPT, avatarUrl, fileToAvatarDataUrl } from './avatar';
 import { PresentationSection } from './PresentationSection';
@@ -821,6 +822,10 @@ export function PanelSettingsSections() {
       <PresentationSection />
 
       <Heading id="connexions">Connexions</Heading>
+      <p className="panel-muted">
+        Vos identifiants et jetons sont chiffrés avant d’être enregistrés. Voir la{' '}
+        <PrivacyLink>politique de confidentialité</PrivacyLink>.
+      </p>
       <SubHeading>Google (Calendar et Gmail)</SubHeading>
       <GoogleConnections />
       <SubHeading>École Directe</SubHeading>
@@ -841,6 +846,11 @@ export function PanelSettingsSections() {
           <PasswordForm account={account.data} onDone={() => void account.reload()} />
           <SubHeading>Double authentification (TOTP)</SubHeading>
           <TotpPanel account={account.data} onDone={() => void account.reload()} />
+          <SubHeading>Données personnelles</SubHeading>
+          <p className="panel-muted">
+            Les données traitées par Panel, leur durée de conservation et vos droits sont détaillés
+            dans la <PrivacyLink>politique de confidentialité</PrivacyLink>.
+          </p>
         </>
       )}
     </div>
