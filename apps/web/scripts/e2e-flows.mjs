@@ -45,6 +45,10 @@ async function fresh(browser) {
 }
 const loginWith = async (page, user) => {
   await page.goto(BASE + '/login');
+  // École Directe est la méthode par défaut (si le relais est configuré).
+  await page.waitForSelector('#login-form');
+  const panel = page.locator('#login-method label:has-text("Compte Panel")');
+  if (await panel.count()) await panel.click();
   await page.fill('#login-form input[autocomplete="username"]', user);
   await page.fill('#login-form input[autocomplete="current-password"]', 'motdepasse');
   await page.click('#submit-login');
@@ -253,6 +257,8 @@ const loginWith = async (page, user) => {
       const { ctx, page } = await fresh(browser);
       await page.goto(BASE + '/invite/invitation-demo');
       await page.waitForSelector('h1:has-text("Créer votre compte")');
+      // École Directe est proposé d'abord : ce parcours crée un compte Panel classique.
+      await page.click('#register-method label:has-text("Compte Panel")');
       await page.fill('input[placeholder="Nom affiché"]', 'Jordan');
       await page.fill('input[placeholder="Nom d\'utilisateur"]', 'jordan');
       await page.fill('input[placeholder="Mot de passe"]', 'un-mot-de-passe-long');
