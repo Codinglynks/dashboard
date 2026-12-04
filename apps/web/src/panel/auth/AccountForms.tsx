@@ -149,7 +149,7 @@ export function InvitePage() {
       title={reset ? 'Nouveau mot de passe' : 'Créer votre compte'}
       info={
         reset
-          ? 'Choisissez un nouveau mot de passe (12 caractères minimum).'
+          ? 'Choisissez un nouveau mot de passe (8 caractères minimum).'
           : 'Vous pourrez ensuite rattacher Google et École Directe dans les paramètres.'
       }
       footer="Accès sur invitation uniquement."
@@ -197,7 +197,7 @@ export function InvitePage() {
           onChange={set('password')}
           autoComplete="new-password"
           icon={<KeyIcon />}
-          hint="12 caractères minimum."
+          hint="8 caractères minimum."
         />
         <p className="error-message" role={error ? 'alert' : undefined}>
           {error}
@@ -284,7 +284,7 @@ export function SetupPage() {
           onChange={set('password')}
           autoComplete="new-password"
           icon={<KeyIcon />}
-          hint="12 caractères minimum."
+          hint="8 caractères minimum."
         />
         <p className="error-message" role={error ? 'alert' : undefined}>
           {error}
