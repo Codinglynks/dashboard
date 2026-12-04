@@ -36,6 +36,10 @@ mkdirSync(OUT, { recursive: true });
 
 async function login(page, user) {
   await page.goto(BASE + '/login');
+  // École Directe est la méthode par défaut (si le relais est configuré).
+  await page.waitForSelector('#login-form');
+  const panel = page.locator('#login-method label:has-text("Compte Panel")');
+  if (await panel.count()) await panel.click();
   await page.fill('#login-form input[autocomplete="username"]', user);
   await page.fill('#login-form input[autocomplete="current-password"]', 'motdepasse');
   await page.click('#submit-login');
