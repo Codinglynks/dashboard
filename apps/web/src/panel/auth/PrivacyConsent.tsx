@@ -70,8 +70,9 @@ export function PrivacyConsentPage() {
       footer={<AuthFooter />}
     >
       <p className="panel-auth-info">
-        La politique de confidentialité de Panel a été mise à jour. Elle explique quelles données sont
-        traitées et comment les contrôler. Vous devez l&apos;accepter pour accéder à votre compte.
+        La politique de confidentialité de Panel a été mise à jour. Elle explique quelles données
+        sont traitées et comment les contrôler. Vous devez l&apos;accepter pour accéder à votre
+        compte.
       </p>
       {contact && (
         <p className="panel-auth-hint">
