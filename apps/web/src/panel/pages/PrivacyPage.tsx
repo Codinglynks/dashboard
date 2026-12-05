@@ -103,10 +103,17 @@ export function PrivacyPage() {
 
         <h2>Finalités</h2>
         <p>
-          Ces données servent uniquement à faire fonctionner Panel : vous authentifier, afficher et
-          synchroniser vos informations, proposer la planification de vos tâches et protéger le
-          service contre les abus. Elles ne sont ni vendues, ni utilisées à des fins publicitaires,
-          ni analysées pour établir des profils.
+          Vos données ne servent qu&apos;à vous, et uniquement quand vous utilisez Panel : vous
+          authentifier, afficher et synchroniser vos informations, proposer la planification de vos
+          tâches et protéger le service contre les abus. La synchronisation automatique ne concerne
+          que les services que vous avez vous-même liés (École Directe, Gmail), afin que vos
+          informations soient à jour quand vous ouvrez l&apos;application.
+        </p>
+        <p>
+          <strong>L&apos;administrateur n&apos;accède jamais à vos données</strong>, pour aucune de
+          ces finalités : il ne les consulte pas, ne les exporte pas et ne les utilise pas à
+          d&apos;autres fins. Elles ne sont ni vendues, ni partagées, ni utilisées à des fins
+          publicitaires, ni analysées pour établir des profils.
         </p>
 
         <h2>Cookies et stockage local</h2>
