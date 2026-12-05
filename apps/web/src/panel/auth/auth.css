@@ -140,6 +140,18 @@
   text-decoration: underline;
 }
 
+.login-box .panel-login-consent {
+  margin: 0 0 var(--edp-pad-section);
+  color: rgb(var(--text-color-alt));
+  font-size: var(--font-size-13);
+  text-align: center;
+}
+
+.login-box .panel-login-consent a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .login-box .panel-auth-link {
   display: block;
   margin: var(--edp-gap-s) auto var(--edp-pad-section);

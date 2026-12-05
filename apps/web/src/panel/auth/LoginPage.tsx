@@ -253,6 +253,10 @@ export function LoginPage() {
           </a>
         </>
       )}
+      <p className="panel-login-consent">
+        En vous connectant, vous acceptez la <PrivacyLink>politique de confidentialité</PrivacyLink>
+        .
+      </p>
     </Login>
   );
 }
