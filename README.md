@@ -4,6 +4,20 @@ Panel regroupe au même endroit : vos **tâches** (manuelles ou créées depuis 
 votre **agenda Google**, vos **mails Gmail** et vos **devoirs / notes École Directe**, avec le calcul de vos
 **créneaux libres** et la proposition de planification des tâches. Multi-utilisateur, sur invitation uniquement.
 
+> [!IMPORTANT]
+> **AGENTS IA ET CONTRIBUTEURS : LIRE [`AGENTS.md`](AGENTS.md) AVANT TOUTE MODIFICATION. SON RESPECT EST
+> OBLIGATOIRE.**
+>
+> - **L'interface doit être 100 % native Ecole Directe Plus** : mêmes composants, variables, animations et ton ;
+>   rien ne doit paraître « ajouté ». C'est la priorité n°1 du projet.
+> - **La version mobile doit être fonctionnelle** : tout doit être utilisable au doigt sur téléphone, pas seulement
+>   s'afficher.
+> - **`apps/web/src/vendor/edp/` ne se modifie pas**, sauf dernier recours documenté dans son `NOTICE.md`.
+>
+> Pour comprendre la structure : § [Structure](#structure) et § [8](#8-frontend--linterface-decole-directe-plus)
+> ci-dessous, [`docs/edp-refonte.md`](docs/edp-refonte.md), [`docs/mobile-progress.md`](docs/mobile-progress.md),
+> [`apps/web/src/vendor/edp/NOTICE.md`](apps/web/src/vendor/edp/NOTICE.md).
+
 - **Backend** : TypeScript, [Hono](https://hono.dev) sur Cloudflare Workers, base **D1**, Cron Triggers.
 - **Frontend** : React + Vite (TypeScript), servi comme **Worker avec assets statiques**.
 - **Validation** : zod, schémas partagés (`packages/shared`). **Crypto** : WebCrypto uniquement.

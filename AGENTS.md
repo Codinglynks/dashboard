@@ -1,50 +1,148 @@
 # AGENTS.md
 
-Consignes pour tout agent (et toute personne) qui modifie ce dépôt. Le projet s'appelle **Panel** ; son interface
-est celle d'[Ecole Directe Plus](https://github.com/Magic-Fish-Labs/Ecole-Directe-Plus) (EDP, MIT). Voir `README.md`
-pour l'architecture et `apps/web/src/vendor/edp/NOTICE.md` pour ce qui a été repris d'EDP.
+> [!IMPORTANT]
+> **CE FICHIER EST OBLIGATOIRE. TOUT AGENT (Claude, Codex, Copilot, Cursor, etc.) ET TOUTE PERSONNE QUI MODIFIE CE
+> DÉPÔT DOIT LE LIRE EN ENTIER AVANT DE COMMENCER ET LE RESPECTER À LA LETTRE.**
+>
+> Ces règles **priment sur les habitudes par défaut de l'agent**. Un travail qui ne les respecte pas est considéré
+> comme **non terminé**, même s'il « fonctionne », et doit être repris.
 
-## 0. Objectif n°1 : que tout paraisse NATIF
+Le projet s'appelle **Panel** ; son interface est celle
+d'[Ecole Directe Plus](https://github.com/Magic-Fish-Labs/Ecole-Directe-Plus) (EDP, MIT).
 
-**Chaque ajout ou modification doit ressembler le plus possible à une fonctionnalité native d'Ecole Directe Plus.**
-Personne (utilisateur ou développeur d'EDP) ne doit pouvoir deviner ce qui a été ajouté par Panel : mêmes
-composants, mêmes classes, mêmes variables, mêmes animations, même ton, même structure de code. Si une
-fonctionnalité de Panel (tâches, agenda, Gmail, admin…) a l'air « rapportée », c'est un défaut à corriger.
-Test à appliquer avant de rendre un travail : « Est-ce que l'équipe d'EDP aurait pu livrer exactement ça dans son
-dépôt ? » Si la réponse est non, refaire.
+## LES TROIS PRIORITÉS ABSOLUES
 
-## 1. Règle d'or : respecter la DA d'Ecole Directe Plus
+1. **L'INTERFACE DOIT ÊTRE 100 % NATIVE EDP.** Rien ne doit trahir qu'un écran, un bouton, un texte ou une animation
+   a été ajouté par Panel. → [§ 1](#1-priorité-n1--une-interface-native-ecole-directe-plus)
+2. **LA VERSION MOBILE DOIT FONCTIONNER.** Toute fonctionnalité doit être utilisable au doigt sur un téléphone
+   (375 px de large), pas seulement « s'afficher ». → [§ 2](#2-priorité-n2--une-version-mobile-réellement-fonctionnelle)
+3. **NE PAS TOUCHER À `vendor/edp/`** sauf impossibilité réelle, et alors de façon minimale et documentée.
+   → [§ 5](#5-limiter-au-maximum-les-modifications-de-vendoredp)
 
-Tout code qui produit de l'interface (JSX/TSX, CSS, textes, icônes, animations) **doit respecter la direction
-artistique d'Ecole Directe Plus** et avoir un rendu **natif** : un visiteur ne doit pas pouvoir distinguer un écran
-de Panel d'un écran d'EDP.
+---
 
-- **Référence** : le dépôt <https://github.com/Magic-Fish-Labs/Ecole-Directe-Plus> et le code déjà présent dans
-  `apps/web/src/vendor/edp/`. Avant de créer un écran ou un composant, regarder comment EDP fait la même chose
-  (ou la chose la plus proche) et le reproduire.
-- **Couleurs, ombres, rayons, espacements, typographie** : n'utiliser que les variables CSS d'EDP
-  (`vendor/edp/App.css`) et les tokens de `apps/web/src/panel/tokens.css`. Pas de couleur, de `box-shadow`, de
-  `border-radius` ou de `font-size` écrits en dur si une variable existe. Thèmes clair **et** sombre obligatoires :
-  tout nouvel élément doit être vérifié dans les deux.
-- **Polices** : Inter et Luciole uniquement (déjà chargées). Aucune autre police, aucune ressource externe.
-- **Composants** : réutiliser ceux d'EDP (`Button`, `Window`, `PopUp`, `BottomSheet`, `Tabs`, `Tooltip`,
-  `TextInput`, `ToggleSwitch`, `DropDownMenu`, etc.), via `apps/web/src/edp/components.ts`. Ne pas réinventer un
-  bouton, une fenêtre ou une pop-up.
-- **Icônes** : celles d'EDP (`vendor/edp/components/graphics/`) ou, à défaut, `panel/icons.tsx` dans le même style
-  (trait, tailles et `currentColor` comme EDP).
-- **Comportement** : mêmes animations, mêmes transitions, mêmes états (survol, focus, désactivé, chargement, vide,
-  erreur) qu'EDP. Les styles `:hover` passent par le plugin `postcss-hover-media` du projet (pas de survol sur
-  tactile).
-- **Responsive** : version mobile (bottom sheets, navigation mobile) construite comme celle d'EDP ; vérifier
-  desktop et mobile.
-- **Textes** : français, ton et vocabulaire d'EDP/École Directe (« Cahier de textes », « Devoirs », « Notes »…),
-  tutoiement/vouvoiement comme dans EDP. Pas d'emoji décoratif ajouté de notre propre chef.
-- **Échelle** : les `px` du CSS d'EDP sont convertis en rem au build ; en CSS du panel, suivre la même convention
+## 0. Avant de commencer : lire la carte du dépôt
+
+**Ne pas coder à l'aveugle.** Avant toute modification, lire les fichiers qui expliquent comment le projet est
+structuré :
+
+| Fichier                                                                      | Ce qu'il explique                                                                                                                   |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| [`README.md`](README.md) (§ « Structure » et § 8)                            | Architecture générale (API Hono / D1, frontend React + Vite, relais École Directe), routes du frontend, développement local         |
+| [`docs/edp-refonte.md`](docs/edp-refonte.md)                                 | **Comment le frontend est bâti sur EDP** : plan de la refonte, rôle de `vendor/edp`, `edp/` et `panel/`                             |
+| [`apps/web/src/vendor/edp/NOTICE.md`](apps/web/src/vendor/edp/NOTICE.md)     | Ce qui a été repris d'EDP, ce qui ne l'a pas été, **liste des modifications et points d'extension** déjà présents dans `vendor/edp` |
+| [`docs/edp-native-progress.md`](docs/edp-native-progress.md)                 | Comment les pages du panel ont été rendues « natives EDP » et les écarts volontaires                                                |
+| [`docs/mobile-progress.md`](docs/mobile-progress.md)                         | **Décisions de la version mobile** : seuils, barre du bas, gestes, zones tactiles, clavier                                          |
+| [`docs/travail-progress.md`](docs/travail-progress.md)                       | Intégration des tâches dans le Cahier de textes natif d'EDP                                                                         |
+| [`docs/onboarding-progress.md`](docs/onboarding-progress.md)                 | Onboarding au premier login (style natif EDP)                                                                                       |
+| [`docs/scaling-progress.md`](docs/scaling-progress.md) et `panel/tokens.css` | Échelle de l'interface (rem, `--ui-scale`, densité) et tokens de design                                                             |
+
+Repères dans le code :
+
+```
+apps/web/src/
+  vendor/edp/            code d'EDP repris tel quel (NE PAS MODIFIER, voir § 5)
+    App.css                thèmes clair/sombre, variables CSS, styles globaux : LA référence visuelle
+    components/app/        pages d'EDP : Header, Dashboard, Grades, Homeworks, Timetable, Messaging, Settings, Account
+    components/generic/    composants génériques : Window, Button, PopUp, BottomSheet, Tabs, Tooltip, TextInput…
+    components/graphics/   icônes d'EDP
+  edp/                   couche qui fait tourner EDP avec les données de Panel
+    components.ts          ré-export typé des composants d'EDP : TOUJOURS importer depuis ici
+    EdpProvider.tsx        valeurs du contexte d'EDP (AppContext) fournies par le panel
+    data.ts                seul module qui parle à /api/ecoledirecte/*
+    adapter.ts, tasks-adapter.ts, taskFooter.tsx   adaptateurs et points d'extension
+  panel/                 code propre à Panel, écrit « à la manière d'EDP »
+    tokens.css             échelle et tokens de design (complète App.css)
+    mobile.css             surcharges tactiles et mise en page mobile
+    mobile/                barre de navigation mobile, gestes, clavier, tirer pour rafraîchir
+    pages/                 pages du panel (agenda, admin, réglages…)
+    tasks/, mail/, settings/, onboarding/, auth/, offline/   fonctionnalités du panel
+    icons.tsx              icônes complémentaires, dans le style d'EDP
+apps/web/scripts/mock-api.mjs   API factice pour développer et vérifier l'interface sans backend
+apps/api/                backend Hono + D1 (ses propres conventions)
+packages/shared/         schémas zod et types partagés
+```
+
+---
+
+## 1. PRIORITÉ N°1 : UNE INTERFACE NATIVE ECOLE DIRECTE PLUS
+
+> [!CAUTION]
+> **C'EST LA RÈGLE LA PLUS IMPORTANTE DU DÉPÔT.** Chaque ajout ou modification doit ressembler **à l'identique** à
+> une fonctionnalité native d'Ecole Directe Plus. Personne (utilisateur ou développeur d'EDP) ne doit pouvoir
+> deviner ce qui a été ajouté par Panel : **mêmes composants, mêmes classes, mêmes variables, mêmes animations, même
+> ton, même structure de code.**
+
+**Test obligatoire avant de rendre un travail :** _« Est-ce que l'équipe d'EDP aurait pu livrer exactement ça dans
+son dépôt ? »_ **Si la réponse est non, REFAIRE.** Une fonctionnalité de Panel (tâches, agenda, Gmail, admin…) qui a
+l'air « rapportée », « collée » ou « d'un autre site » est un **défaut bloquant**, au même titre qu'un bug.
+
+### Ce qui est INTERDIT
+
+- ❌ Créer son propre bouton, sa propre fenêtre, sa propre pop-up, sa propre carte ou son propre champ alors qu'EDP
+  en a un.
+- ❌ Écrire en dur une couleur, une ombre, un `border-radius`, une `font-size` ou un espacement si une variable
+  existe dans `vendor/edp/App.css` ou `panel/tokens.css`.
+- ❌ Utiliser une autre police qu'Inter ou Luciole, une bibliothèque d'UI, un framework CSS, du CSS-in-JS, une
+  ressource externe (CDN, Google Fonts, images distantes…).
+- ❌ Inventer un style « moderne » ou « à soi » : dégradés, glassmorphism, ombres, arrondis ou animations qu'EDP
+  n'utilise pas.
+- ❌ Livrer un élément qui n'a été vu que dans un seul thème ou une seule taille d'écran.
+- ❌ Ajouter des emoji décoratifs dans l'interface, ou un ton différent de celui d'EDP.
+
+### Ce qui est OBLIGATOIRE
+
+- ✅ **Partir d'EDP** : avant de créer un écran ou un composant, **regarder comment EDP fait la même chose** (ou la
+  chose la plus proche) dans `apps/web/src/vendor/edp/` ou dans
+  <https://github.com/Magic-Fish-Labs/Ecole-Directe-Plus>, et **le reproduire**.
+- ✅ **Composants d'EDP** (`Button`, `Window`, `PopUp`, `BottomSheet`, `Tabs`, `Tooltip`, `TextInput`,
+  `ToggleSwitch`, `DropDownMenu`, etc.), importés via **`apps/web/src/edp/components.ts`**.
+- ✅ **Couleurs, ombres, rayons, espacements, typographie** : uniquement les variables CSS d'EDP
+  (`vendor/edp/App.css`) et les tokens de `panel/tokens.css`.
+- ✅ **Thèmes clair ET sombre** : tout nouvel élément est vérifié dans les deux.
+- ✅ **Icônes** : celles d'EDP (`vendor/edp/components/graphics/`) ou, à défaut, `panel/icons.tsx` dans le même
+  style (trait, tailles, `currentColor`).
+- ✅ **Comportement** : mêmes animations, transitions et états qu'EDP (survol, focus, désactivé, chargement, vide,
+  erreur). Les `:hover` passent par le plugin `postcss-hover-media` du projet (pas de survol sur tactile).
+- ✅ **Données** : une note, un devoir, un message ou une tâche s'affichent avec les mêmes composants et classes que
+  les éléments équivalents d'EDP. Les éléments propres à Panel (tâches, agenda, Gmail) **réutilisent les cartes,
+  badges et fenêtres d'EDP** au lieu de créer les leurs.
+- ✅ **Textes** : français, ton et vocabulaire d'EDP/École Directe (« Cahier de textes », « Devoirs », « Notes »…),
+  tutoiement/vouvoiement comme dans EDP.
+- ✅ **Échelle** : les `px` du CSS d'EDP sont convertis en rem au build ; en CSS du panel, suivre la même convention
   (voir l'en-tête de `panel/tokens.css`).
-- **Identité** : on garde le nom, le logo et la mascotte de Panel (ni logo, ni mascotte, ni lien d'EDP). Aucune
+- ✅ **Identité** : on garde le nom, le logo et la mascotte de Panel (ni logo, ni mascotte, ni lien d'EDP). Aucune
   requête vers les serveurs d'EDP ou vers un service externe.
 
-## 2. Écrire comme si le code venait de l'équipe d'Ecole Directe Plus
+---
+
+## 2. PRIORITÉ N°2 : UNE VERSION MOBILE RÉELLEMENT FONCTIONNELLE
+
+> [!IMPORTANT]
+> **TOUTE FONCTIONNALITÉ DOIT MARCHER SUR MOBILE.** Il ne suffit pas que la page « s'affiche » sur un petit écran :
+> on doit pouvoir **tout faire au doigt** (lire, créer, modifier, supprimer, naviguer, fermer) sur un téléphone.
+> Une fonctionnalité utilisable seulement sur desktop est **incomplète**.
+
+Les décisions déjà prises sont décrites dans [`docs/mobile-progress.md`](docs/mobile-progress.md) ; les suivre.
+
+- **Construire le mobile comme EDP** : bottom sheets (`BottomSheet`) à la place des pop-ups quand EDP le fait,
+  navigation mobile existante (`panel/mobile/MobileNav.tsx`), carrousel du Cahier de textes, etc.
+- **Seuils** (ne pas en inventer d'autres) :
+  - `max-width: 767.98px` pour la mise en page mobile (colonne unique, barre du bas à libellés) ;
+  - `max-width: 869px` : seuil d'EDP pour sa barre du bas à icônes ;
+  - `pointer: coarse` pour ce qui concerne le doigt, `hover: hover` pour le survol.
+- **Tactile** : zones de toucher d'au moins **44 px**, pas d'action accessible uniquement au survol, pas de
+  raccourci clavier comme seul moyen d'agir, champs en 16 px (pas de zoom iOS), `inputmode`/`enterkeyhint` adaptés.
+- **Aucun débordement horizontal**, aucun texte coupé ou chevauché, aucun bouton hors de l'écran ou caché par la
+  barre du bas, le clavier virtuel ou les zones de sécurité (`safe-area-inset-*`).
+- **Surcharges tactiles** dans `panel/mobile.css` (ou le CSS du composant), **jamais** dans `vendor/edp/`.
+- **Le desktop ne doit pas régresser** : une adaptation mobile ne change pas le rendu desktop.
+- **Vérifier** à **375, 390 et 768 px** de large (et en 1440 px pour le desktop), en thème clair et sombre, avec
+  l'API factice (`apps/web/scripts/mock-api.mjs`) ou les scénarios de `apps/web/scripts/e2e-flows.mjs`.
+
+---
+
+## 3. Écrire comme si le code venait de l'équipe d'Ecole Directe Plus
 
 Chaque modification doit se lire comme si elle avait été écrite par l'équipe d'EDP.
 
@@ -55,18 +153,10 @@ Chaque modification doit se lire comme si elle avait été écrite par l'équipe
   commentaire superflu. Commentaires courts, en français, seulement quand le « pourquoi » n'est pas évident.
 - **Mêmes patterns** : ne pas introduire de nouvelle bibliothèque, de nouveau gestionnaire d'état, de CSS-in-JS ou
   de framework CSS. Utiliser ce que EDP utilise déjà (React, React Router, Chart.js, etc.).
-- **Cohérence visuelle des données** : une note, un devoir, un message ou une tâche s'affichent avec les mêmes
-  composants et classes que les éléments équivalents d'EDP. Les éléments propres à Panel (tâches, agenda, Gmail)
-  doivent paraître natifs : réutiliser les cartes, badges et fenêtres d'EDP plutôt que créer les leurs.
 - **Qualité** : code accessible (rôles, labels, focus clavier), pas d'`any` gratuit côté TypeScript du panel, pas de
   `console.log` oublié.
 
-## 3. Limiter au maximum les modifications de `vendor/edp`
-
-`apps/web/src/vendor/edp/` est du code d'EDP repris tel quel. **Ne pas le modifier sauf si c'est vraiment
-impossible autrement**, afin de pouvoir resynchroniser avec EDP sans conflit.
-
-Ordre de préférence pour un changement :
+## 4. Où mettre un changement
 
 1. **Créer un fichier dans `apps/web/src/panel/` ou `apps/web/src/edp/`** (nouvelle page, nouveau composant,
    adaptateur) qui compose les composants d'EDP.
@@ -75,19 +165,25 @@ Ordre de préférence pour un changement :
    (`edp/adapter.ts`, `edp/tasks-adapter.ts`).
 3. **Utiliser les points d'extension déjà ajoutés** (listés dans `NOTICE.md` : `renderPanelTaskFooter`,
    `notebookHeaderActions`, `task.panelBadge`, etc.) avant d'en créer de nouveaux.
-4. **En dernier recours seulement**, modifier un fichier de `vendor/edp/` :
-   - le changement doit être **minimal** (quelques lignes, idéalement un simple point d'extension : une prop,
-     un appel au contexte) et jamais une réécriture de composant ;
-   - le marquer par un commentaire `Panel : …` ;
-   - le **documenter dans `vendor/edp/NOTICE.md`** (fichier, raison, ce qu'il faut réappliquer lors d'une mise à
-     jour d'EDP) ;
-   - si possible, mettre la logique dans un nouveau fichier du panel et ne laisser dans `vendor/` que l'appel.
+4. **En dernier recours seulement**, modifier `vendor/edp/` (voir § 5).
 
-Ne jamais : reformater ou « nettoyer » du code de `vendor/edp/`, renommer ou déplacer ses fichiers, y ajouter des
+## 5. Limiter au maximum les modifications de `vendor/edp`
+
+`apps/web/src/vendor/edp/` est du code d'EDP repris tel quel. **Ne pas le modifier sauf si c'est vraiment
+impossible autrement**, afin de pouvoir resynchroniser avec EDP sans conflit. Si c'est inévitable :
+
+- le changement doit être **minimal** (quelques lignes, idéalement un simple point d'extension : une prop, un appel
+  au contexte) et jamais une réécriture de composant ;
+- le marquer par un commentaire `Panel : …` ;
+- le **documenter dans `vendor/edp/NOTICE.md`** (fichier, raison, ce qu'il faut réappliquer lors d'une mise à jour
+  d'EDP) ;
+- si possible, mettre la logique dans un nouveau fichier du panel et ne laisser dans `vendor/` que l'appel.
+
+**Ne jamais** : reformater ou « nettoyer » du code de `vendor/edp/`, renommer ou déplacer ses fichiers, y ajouter des
 types, y corriger du style. `vendor/edp/` est exclu de Prettier et d'ESLint volontairement. Ne pas supprimer
 `LICENSE.md` ni `NOTICE.md` ; la licence MIT d'EDP et la mention d'origine doivent rester intactes.
 
-## 4. Commandes et vérifications
+## 6. Commandes et vérifications
 
 ```bash
 pnpm install
@@ -95,13 +191,22 @@ pnpm run check      # format:check + lint + typecheck + tests
 pnpm run format     # Prettier (singleQuote, semi, printWidth 100, trailingComma all)
 ```
 
-- Avant de rendre un travail : `pnpm run check` doit passer.
-- Toute modification d'interface est vérifiée visuellement (thèmes clair et sombre, desktop et mobile), avec l'API
-  factice `apps/web/scripts/mock-api.mjs` si besoin.
 - Le backend (`apps/api`) suit ses propres conventions (Hono, zod, D1) ; les schémas partagés vont dans
   `packages/shared`.
 
-## 5. Git
+### CHECK-LIST OBLIGATOIRE AVANT DE RENDRE UN TRAVAIL
+
+- [ ] `pnpm run check` passe.
+- [ ] **Rendu natif EDP** : composants, classes et variables d'EDP ; aucune valeur visuelle en dur ; « l'équipe d'EDP
+      aurait pu livrer ça ».
+- [ ] **Thème clair ET thème sombre** vérifiés visuellement.
+- [ ] **Desktop ET mobile** vérifiés visuellement (375/390/768 px et 1440 px) ; **sur mobile tout est utilisable au
+      doigt**, sans débordement ni élément caché.
+- [ ] États vide, chargement et erreur traités comme dans EDP.
+- [ ] `vendor/edp/` inchangé, ou modification minimale marquée `Panel : …` et documentée dans `NOTICE.md`.
+- [ ] Le fichier de suivi concerné dans `docs/` est à jour si le chantier y est décrit.
+
+## 7. Git
 
 - Messages de commit en français ou en anglais, courts et à l'impératif, comme l'historique du dépôt.
 - Un commit = un changement cohérent ; ne pas mélanger modification de `vendor/edp/` et code du panel si on peut
