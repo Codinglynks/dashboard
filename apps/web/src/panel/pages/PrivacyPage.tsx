@@ -25,6 +25,12 @@ export function PrivacyPage() {
           invitation. Cette page explique quelles données sont traitées, pourquoi, et comment les
           contrôler.
         </p>
+        <p>
+          <strong>
+            En utilisant Panel, vous acceptez la présente politique de confidentialité.
+          </strong>{' '}
+          Si vous n&apos;en acceptez pas les termes, n&apos;utilisez pas le service.
+        </p>
 
         <h2>L&apos;essentiel</h2>
         <ul>
@@ -186,7 +192,8 @@ export function PrivacyPage() {
         <h2>Modifications</h2>
         <p>
           Cette politique peut évoluer avec l&apos;application. La date de dernière mise à jour
-          figure en haut de la page.
+          figure en haut de la page. Continuer à utiliser Panel après une modification vaut
+          acceptation de la nouvelle version.
         </p>
 
         <p className="privacy-back">
