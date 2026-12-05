@@ -17,7 +17,7 @@ export function PrivacyPage() {
       </Link>
       <main className="privacy-box">
         <h1>Politique de confidentialité</h1>
-        <p className="privacy-updated">Dernière mise à jour : 4 décembre 2026</p>
+        <p className="privacy-updated">Dernière mise à jour : 5 décembre 2026</p>
 
         <p>
           Panel est un tableau de bord personnel qui regroupe vos tâches, votre agenda Google, vos
