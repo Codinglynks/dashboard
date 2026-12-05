@@ -1113,3 +1113,12 @@ label.panel-slot {
 :root a.grade.streak-grade.maybe-streak.after-line-break .grade-container {
   background: linear-gradient(to left, #a2a2a2, transparent 90%);
 }
+
+/* Dernières notes : la case de la note s'élargit pour contenir toutes les pastilles de compétences
+   (largeur fixe chez EDP). */
+:root .last-grades .last-grade-value:has(.skill-dots) {
+  flex-shrink: 0;
+  width: auto;
+  min-width: 72px;
+  padding-inline: 6px;
+}
