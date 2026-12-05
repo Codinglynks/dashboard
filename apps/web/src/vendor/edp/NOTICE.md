@@ -111,6 +111,8 @@ Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache dis
     au lieu du libellé ;
   - `Grades/Grade.css` : styles `.skill-dots` et `.skill-dot` (en fin de fichier) ;
   - `Grades/Results.jsx` : import de `SkillDots`, et la ligne « Comp » de la légende devient une légende de pastilles.
+  - `Dashboard/LastGrades.jsx` : la note passée à `Grade` reçoit aussi `skill`, sinon les pastilles des dernières
+    notes restent grises (« non évaluée »).
 
 Les autres fichiers sont repris sans modification de fond. Les modifications sont signalées par un
 commentaire « Panel : » dans le code.
