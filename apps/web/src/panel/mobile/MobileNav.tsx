@@ -1,8 +1,8 @@
 /**
  * Barre d'onglets du bas sous 768px (Accueil, Cahier de texte, Agenda, Mail, Plus) et feuille « Plus ».
- * Au style de la barre d'EDP (`.header-menu`, `.header-button`, badges `.notifications`) : EDP masque ses libellés
- * et empile huit icônes sous 869px ; ici cinq onglets avec libellé. La barre d'EDP reste montée (elle calcule
- * les notifications) mais est masquée par mobile.css sous 768px. Au-dessus, rien n'est rendu.
+ * Au style de la barre d'EDP (`.header-menu`, `.header-button`) : EDP masque ses libellés et empile huit icônes
+ * sous 869px ; ici cinq onglets avec libellé, sans pastille de notifications. La barre d'EDP reste montée mais
+ * est masquée par mobile.css sous 768px. Au-dessus, rien n'est rendu.
  */
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -92,7 +92,6 @@ export function MobileNav({ ctx, onLogout }: { ctx: MobileNavContext; onLogout: 
   const entries = moreEntries(ctx);
   const current = activeTab(pathname, tabs);
   const account = edp.activeAccount;
-  const notifications = (edp.useUserData().get('notifications') ?? {}) as Record<string, number>;
 
   // La feuille se referme quand on change de page.
   useEffect(() => setMoreOpen(false), [pathname]);
@@ -112,28 +111,15 @@ export function MobileNav({ ctx, onLogout }: { ctx: MobileNavContext; onLogout: 
         return <MoreIcon />;
     }
   };
-  const badge = (id: TabId): number =>
-    id === 'mail' && ctx.edLinked
-      ? (notifications.messaging ?? 0)
-      : id === 'more'
-        ? (notifications.grades ?? 0) + (notifications.account ?? 0)
-        : id === 'homeworks'
-          ? (notifications.homeworks ?? 0)
-          : 0;
-
   return (
     <>
       <nav className="mobile-tabbar" aria-label="Navigation principale">
         <ul className="mobile-tabbar-list">
           {tabs.map((tab) => {
             const selected = current === tab.id;
-            const count = badge(tab.id);
             const content = (
               <>
-                <span className="icon-container">
-                  {icon(tab.id)}
-                  {count > 0 && <span className="notifications">{count}</span>}
-                </span>
+                <span className="icon-container">{icon(tab.id)}</span>
                 <span className="mobile-tab-label">{tab.label}</span>
               </>
             );
