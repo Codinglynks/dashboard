@@ -247,6 +247,13 @@ function competencyNotes(periods) {
       skills: [skill(6, 'Chercher', '3'), skill(7, 'Modéliser', '0')],
     },
     {
+      id: 5103,
+      code: 'MATHS',
+      devoir: 'Compétences — calcul mental',
+      date: '2026-11-12',
+      skills: [skill(10, 'Calculer', '4')],
+    },
+    {
       id: 5102,
       code: 'SVT',
       devoir: 'Contrôle — cellule, avec compétences',

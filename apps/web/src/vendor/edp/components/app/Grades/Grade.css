@@ -224,6 +224,7 @@ a .delete-grade-button:hover path {
 }
 
 /* Panel : une note suivie de ses compétences : petit espace entre les deux. */
-.grade-container > .skill-dots {
+/* Panel : seulement après une note, sinon une évaluation de compétences seule est décalée dans son cadre. */
+.grade-container > .skill-dots:not(:first-child) {
     margin-left: 0.4em;
 }
