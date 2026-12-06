@@ -80,7 +80,8 @@ Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache dis
   l'API du panel) à la place de l'avatar à initiales quand elle existe ; le reste du composant est inchangé.
 
 - **Pastille de compétences à côté d'une note** : `Grades/Grade.jsx` rend aussi `SkillDots` après une note chiffrée qui
-  porte des compétences ; `Grades/Grade.css` ajoute `.grade-container > .skill-dots` et arrondit les pastilles
+  porte des compétences ; `Grades/Grade.css` ajoute `.grade-container > .skill-dots:not(:first-child)` (espace entre la note et ses pastilles, pas quand les
+  pastilles sont seules) et arrondit les pastilles
   (`.skill-dot`), bordure en `--text-color-main`.
 
 - **Échelle de l'interface** : EDP réduisait toute l'interface par `document.documentElement.style.zoom` selon la
