@@ -249,7 +249,8 @@ types, y corriger du style. `vendor/edp/` est exclu de Prettier et d'ESLint volo
 
 ```bash
 pnpm install
-pnpm run check      # format:check + lint + typecheck + tests
+pnpm run check      # format:check + lint + lint:edp + typecheck + tests
+pnpm run lint:edp  # règle n°1 : aucune valeur visuelle en dur ajoutée dans panel/ (base : scripts/edp-native-baseline.json)
 pnpm run format     # Prettier (singleQuote, semi, printWidth 100, trailingComma all)
 ```
 

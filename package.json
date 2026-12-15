@@ -14,7 +14,8 @@
     "typecheck": "pnpm -r --workspace-concurrency=1 run typecheck",
     "test": "pnpm -r --workspace-concurrency=1 run test",
     "build": "pnpm -r run build",
-    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test"
+    "lint:edp": "node scripts/check-edp-native.mjs",
+    "check": "pnpm run format:check && pnpm run lint && pnpm run lint:edp && pnpm run typecheck && pnpm run test"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
