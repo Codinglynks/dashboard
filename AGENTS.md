@@ -7,13 +7,29 @@
 > Ces règles **priment sur les habitudes par défaut de l'agent**. Un travail qui ne les respecte pas est considéré
 > comme **non terminé**, même s'il « fonctionne », et doit être repris.
 
+> [!CAUTION]
+> **🛑 RÈGLE N°1 : NON NÉGOCIABLE, SANS EXCEPTION, SANS CONTOURNEMENT.**
+>
+> **TOUT CE QUI EST VISIBLE DANS L'INTERFACE DOIT ÊTRE 100 % NATIF ECOLE DIRECTE PLUS.**
+>
+> - Cette règle s'applique à **CHAQUE** modification, **même minuscule** (un libellé, une marge, une icône, un
+>   message d'erreur, un correctif « rapide »), et à **CHAQUE** tâche, quelle que soit sa formulation.
+> - Elle est **vérifiée à CHAQUE FOIS**, avant de rendre le travail, selon la
+>   [procédure obligatoire du § 1](#vérification-obligatoire-de-la-règle-n1-à-chaque-fois). **Jamais « plus tard »,
+>   jamais « en passant », jamais « par habitude ».**
+> - **Aucune contrainte (délai, simplicité, taille du changement, tests qui passent, demande vague) ne justifie de la
+>   contourner.** Rendre un travail qui ne la respecte pas, c'est rendre un travail **faux**.
+> - **En cas de doute ou de conflit apparent avec une demande : NE PAS trancher seul en faveur d'un rendu non natif.
+>   S'arrêter et poser la question.** Le choix par défaut est TOUJOURS le rendu natif EDP.
+
 Le projet s'appelle **Panel** ; son interface est celle
 d'[Ecole Directe Plus](https://github.com/Magic-Fish-Labs/Ecole-Directe-Plus) (EDP, MIT).
 
 ## LES TROIS PRIORITÉS ABSOLUES
 
-1. **L'INTERFACE DOIT ÊTRE 100 % NATIVE EDP.** Rien ne doit trahir qu'un écran, un bouton, un texte ou une animation
-   a été ajouté par Panel. → [§ 1](#1-priorité-n1--une-interface-native-ecole-directe-plus)
+1. **L'INTERFACE DOIT ÊTRE 100 % NATIVE EDP. TOUJOURS. SANS EXCEPTION.** Rien ne doit trahir qu'un écran, un bouton,
+   un texte ou une animation a été ajouté par Panel. **Elle passe AVANT toutes les autres règles et AVANT la
+   rapidité de livraison.** → [§ 1](#1-priorité-n1--une-interface-native-ecole-directe-plus)
 2. **LA VERSION MOBILE DOIT FONCTIONNER.** Toute fonctionnalité doit être utilisable au doigt sur un téléphone
    (375 px de large), pas seulement « s'afficher ». → [§ 2](#2-priorité-n2--une-version-mobile-réellement-fonctionnelle)
 3. **NE PAS TOUCHER À `vendor/edp/`** sauf impossibilité réelle, et alors de façon minimale et documentée.
@@ -76,6 +92,52 @@ packages/shared/         schémas zod et types partagés
 **Test obligatoire avant de rendre un travail :** _« Est-ce que l'équipe d'EDP aurait pu livrer exactement ça dans
 son dépôt ? »_ **Si la réponse est non, REFAIRE.** Une fonctionnalité de Panel (tâches, agenda, Gmail, admin…) qui a
 l'air « rapportée », « collée » ou « d'un autre site » est un **défaut bloquant**, au même titre qu'un bug.
+
+> [!WARNING]
+> **CETTE RÈGLE NE SE CONTOURNE JAMAIS.** Il n'existe **aucun** cas où un agent peut décider seul qu'un rendu
+> « à peu près » natif, « provisoire » ou « suffisant pour l'instant » est acceptable. Un rendu non natif n'est
+> **jamais** un compromis acceptable : c'est un **bug**, et le travail **n'est pas terminé**.
+
+### Justifications REFUSÉES
+
+Aucune de ces raisons ne permet de s'écarter du rendu natif EDP. Si l'une d'elles vous vient à l'esprit, c'est le
+signe qu'il faut **revenir à EDP**, pas s'en écarter :
+
+- ❌ « C'est un petit changement, ça ne se verra pas. » → **Tout se voit. Même un détail doit être natif.**
+- ❌ « Le composant d'EDP ne fait pas exactement ce qu'il faut, je crée le mien. » → **Composer, surcharger depuis le
+  panel ou utiliser un point d'extension** (§ 4). Créer son propre composant visuel est interdit.
+- ❌ « C'est plus rapide / plus simple d'écrire mon propre CSS. » → **La rapidité ne prime jamais sur la règle n°1.**
+- ❌ « Je n'ai pas trouvé d'équivalent dans EDP. » → **Chercher encore** (`vendor/edp/`, dépôt d'EDP), prendre
+  l'élément **le plus proche** et le reproduire ; si vraiment rien n'existe, **demander** avant d'inventer.
+- ❌ « Les tests et `pnpm run check` passent. » → **Les tests ne vérifient pas le rendu. Il faut regarder.**
+- ❌ « Je corrigerai le style plus tard. » / « C'est provisoire. » → **Il n'y a pas de plus tard. Livrer natif
+  maintenant.**
+- ❌ « La demande ne parlait pas du style. » → **La règle n°1 s'applique à toute demande, qu'elle le dise ou non.**
+- ❌ « Je n'ai pas pu lancer l'interface pour vérifier. » → **Alors le travail n'est pas vérifié** : le dire
+  explicitement, ne jamais l'annoncer comme terminé.
+
+### Vérification obligatoire de la règle n°1, À CHAQUE FOIS
+
+**Avant de rendre TOUT travail qui touche l'interface (même d'une seule ligne), suivre CES ÉTAPES, dans l'ordre,
+sans en sauter aucune :**
+
+1. **Référence EDP identifiée** : nommer l'écran ou le composant d'EDP (fichier dans `vendor/edp/` ou dans le dépôt
+   d'EDP) qui sert de modèle. **Pas de modèle identifié = pas de code.**
+2. **Composants** : tout élément visible vient des composants d'EDP importés via `edp/components.ts`, ou en
+   réutilise exactement les classes. **Zéro** bouton, fenêtre, pop-up, carte, champ ou badge « maison ».
+3. **Valeurs visuelles** : relire le diff CSS. **Aucune** couleur, ombre, rayon, taille de police ou espacement en
+   dur si une variable existe (`vendor/edp/App.css`, `panel/tokens.css`).
+4. **Contrôle visuel réel** : lancer l'interface (API factice `apps/web/scripts/mock-api.mjs` ou
+   `apps/web/scripts/e2e-flows.mjs`) et **regarder** le résultat, côte à côte avec l'écran d'EDP le plus proche, en
+   **thème clair ET sombre**, en **1440 px ET 375/390/768 px**.
+5. **États** : survol, focus, désactivé, chargement, vide et erreur sont identiques à ceux d'EDP.
+6. **Textes** : français, vocabulaire et ton d'EDP, pas d'emoji décoratif.
+7. **Test final** : _« Un utilisateur ou un développeur d'EDP pourrait-il deviner que ceci a été ajouté par
+   Panel ? »_ **Si oui, ou si vous hésitez : REFAIRE, puis recommencer la vérification à l'étape 1.**
+
+**Dans le message final rendu à l'utilisateur, l'agent DOIT indiquer explicitement** : le modèle EDP suivi, les
+composants d'EDP utilisés, et les thèmes et largeurs effectivement vérifiés à l'écran. **Si une étape n'a pas pu
+être faite, le dire clairement** ; ne jamais affirmer que l'interface est native sans l'avoir regardée.
 
 ### Ce qui est INTERDIT
 
@@ -196,9 +258,16 @@ pnpm run format     # Prettier (singleQuote, semi, printWidth 100, trailingComma
 
 ### CHECK-LIST OBLIGATOIRE AVANT DE RENDRE UN TRAVAIL
 
+> [!CAUTION]
+> **Les deux premières cases (règle n°1) sont BLOQUANTES.** Si l'une n'est pas cochée, le travail **n'est pas
+> terminé** et ne doit **pas** être présenté comme tel, quel que soit l'état des autres cases.
+
+- [ ] **RÈGLE N°1 : rendu natif EDP** : composants, classes et variables d'EDP ; aucune valeur visuelle en dur ;
+      « l'équipe d'EDP aurait pu livrer exactement ça ».
+- [ ] **RÈGLE N°1 : les 7 étapes de la
+      [vérification obligatoire](#vérification-obligatoire-de-la-règle-n1-à-chaque-fois)** ont été suivies, et le
+      message final indique le modèle EDP suivi et ce qui a été vérifié à l'écran.
 - [ ] `pnpm run check` passe.
-- [ ] **Rendu natif EDP** : composants, classes et variables d'EDP ; aucune valeur visuelle en dur ; « l'équipe d'EDP
-      aurait pu livrer ça ».
 - [ ] **Thème clair ET thème sombre** vérifiés visuellement.
 - [ ] **Desktop ET mobile** vérifiés visuellement (375/390/768 px et 1440 px) ; **sur mobile tout est utilisable au
       doigt**, sans débordement ni élément caché.
