@@ -982,6 +982,7 @@ function edStatus() {
     students: edState.linked ? students : [],
     selectedStudentId: edState.linked ? edState.selectedStudentId : null,
     needsReauth: edState.needsReauth,
+    passwordSaved: Boolean(edState.passwordSaved),
     lastSyncAt: edState.linked ? new Date(Date.now() - 900_000).toISOString() : null,
     lastStatus: edState.linked ? 'ok' : null,
     lastError: null,
@@ -1285,7 +1286,12 @@ route(
       body,
       res,
       'link',
-      () => ((edState.linked = true), (edState.needsReauth = false), { status: 'ok' }),
+      () => (
+        (edState.linked = true),
+        (edState.needsReauth = false),
+        (edState.passwordSaved = body.rememberPassword === true),
+        { status: 'ok' }
+      ),
     ),
   ),
 );
@@ -1297,9 +1303,19 @@ route(
       body,
       res,
       'link',
-      () => ((edState.linked = true), (edState.needsReauth = false), { status: 'ok' }),
+      () => (
+        (edState.linked = true),
+        (edState.needsReauth = false),
+        (edState.passwordSaved = body.rememberPassword === true),
+        { status: 'ok' }
+      ),
     ),
   ),
+);
+route(
+  'DELETE',
+  '/api/ecoledirecte/password',
+  needUser(() => ((edState.passwordSaved = false), { ok: true })),
 );
 route(
   'PUT',

@@ -529,9 +529,26 @@ function EdConnection() {
         <strong>{ed.displayName}</strong>
       </div>
       {ed.needsReauth && (
-        <p className="panel-form-error">
-          Session École Directe expirée : reconnectez-vous (le mot de passe n’est jamais stocké).
-        </p>
+        <p className="panel-form-error">Session École Directe expirée : reconnectez-vous.</p>
+      )}
+      {ed.passwordSaved && (
+        <div className="setting">
+          <span>Mot de passe enregistré (reconnexion automatique)</span>
+          <Button
+            className="panel-danger-button"
+            state={action.busy ? 'submitting' : ''}
+            disabled={action.busy}
+            onClick={() =>
+              void action.run(async () => {
+                await api.del('/api/ecoledirecte/password');
+                setOk('Mot de passe oublié.');
+                await reloadEd();
+              })
+            }
+          >
+            Oublier
+          </Button>
+        </div>
       )}
       {ed.students.length > 1 && (
         <div className="setting">
@@ -593,6 +610,7 @@ function EdConnection() {
           <EdLinkForm
             mode="link"
             id="login-form"
+            passwordSaved={ed.passwordSaved}
             onDone={async () => {
               setReconnect(false);
               await reloadEd();

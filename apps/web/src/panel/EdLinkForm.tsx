@@ -3,12 +3,16 @@
  * formulaire LoginForm d'EDP, puis fenêtre A2FLogin d'EDP pour le QCM de double authentification.
  *
  * Tout passe par notre backend : le mot de passe reste en mémoire le temps de la saisie, il est renvoyé
- * avec la réponse au QCM et n'est jamais enregistré (ni côté serveur, ni dans le navigateur).
+ * avec la réponse au QCM. Il n'est jamais enregistré dans le navigateur ; côté serveur, seulement si la case
+ * « Enregistrer le mot de passe » du rattachement est cochée (opt-in, après l'avertissement), pour la
+ * reconnexion automatique.
  */
 import { useState } from 'react';
 import type { ComponentType } from 'react';
 import type { LoginResult } from '@panel/shared';
 import { api, errorMessage } from '../api';
+import { Button, CheckBox } from '../edp/components';
+import { PanelModal } from './ui';
 import VLoginForm from '../vendor/edp/components/Login/LoginForm';
 import VA2FLogin from '../vendor/edp/components/Login/A2FLogin';
 import { PrivacyCheckBox } from './auth/PrivacyConsent';
@@ -30,6 +34,45 @@ const PATHS = {
   register: ['/api/auth/ecoledirecte/register', '/api/auth/ecoledirecte/register/mfa'],
 } as const;
 
+/** Avertissement affiché avant d'enregistrer le mot de passe (même fenêtre que « Supprimer la tâche »). */
+function SavePasswordWarning({
+  onCancel,
+  onConfirm,
+}: {
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <PanelModal className="panel-save-password-pop-up" onClose={onCancel}>
+      <h2>Enregistrer le mot de passe</h2>
+      <p>
+        Votre mot de passe École Directe sera conservé, chiffré, sur le serveur de Panel, pour vous
+        reconnecter automatiquement quand la session expire. L’administrateur ne le consulte pas et
+        n’y accède pas : il est seulement enregistré.
+      </p>
+      <ul className="panel-save-password-warning">
+        <li>
+          Toute personne ayant accès au serveur et à sa clé de chiffrement (l’administrateur de
+          cette instance, ou un attaquant en cas de fuite) pourrait le lire et se connecter à votre
+          compte École Directe : notes, messagerie, documents.
+        </li>
+        <li>Si vous utilisez ce mot de passe ailleurs, ces comptes seraient aussi exposés.</li>
+        <li>Panel se connectera à École Directe en votre nom, sans vous le redemander.</li>
+      </ul>
+      <p>
+        Vous pouvez l’oublier à tout moment dans Paramètres, École Directe. Il est aussi effacé si
+        École Directe le refuse.
+      </p>
+      <div className="panel-pop-up-buttons">
+        <Button onClick={onCancel}>Annuler</Button>
+        <Button className="panel-danger-button" onClick={onConfirm}>
+          Enregistrer
+        </Button>
+      </div>
+    </PanelModal>
+  );
+}
+
 const SUBMIT_LABELS = {
   login: 'Se connecter',
   link: 'Rattacher École Directe',
@@ -41,17 +84,22 @@ export function EdLinkForm({
   onDone,
   id,
   invitationToken,
+  passwordSaved = false,
 }: {
   mode: 'login' | 'link' | 'register';
   onDone: () => void | Promise<void>;
   id?: string;
   /** Lien d'invitation, pour la création de compte. */
   invitationToken?: string;
+  /** Rattachement : le mot de passe est déjà enregistré (case cochée au départ). */
+  passwordSaved?: boolean;
 }) {
   const [loginPath, mfaPath] = PATHS[mode];
   const [identifiant, setIdentifiant] = useState('');
   const [password, setPassword] = useState('');
   const [acceptPrivacy, setAcceptPrivacy] = useState(false);
+  const [rememberPassword, setRememberPassword] = useState(passwordSaved);
+  const [warning, setWarning] = useState(false);
   const [state, setState] = useState('');
   const [error, setError] = useState('');
   const [qcm, setQcm] = useState<Qcm | null>(null);
@@ -83,7 +131,9 @@ export function EdLinkForm({
       const body =
         mode === 'register'
           ? { identifiant, password, token: invitationToken, acceptPrivacy }
-          : { identifiant, password };
+          : mode === 'link'
+            ? { identifiant, password, rememberPassword }
+            : { identifiant, password };
       await finish(await api.post<LoginResult>(loginPath, body));
     } catch (err) {
       setState('Échec de la connexion');
@@ -99,6 +149,7 @@ export function EdLinkForm({
         challengeId: qcm.challengeId,
         choice,
         password,
+        ...(mode === 'link' ? { rememberPassword } : {}),
       });
       setQcm(null);
       await finish(res);
@@ -130,7 +181,22 @@ export function EdLinkForm({
         usernamePlaceholder="Identifiant École Directe"
         passwordPlaceholder="Mot de passe École Directe"
       >
-        <span className="login-hint">Transmis à École Directe uniquement, jamais enregistré.</span>
+        {mode === 'link' && (
+          <CheckBox
+            id="ed-save-password"
+            label="Enregistrer le mot de passe"
+            checked={rememberPassword}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+              if (e.target.checked) setWarning(true);
+              else setRememberPassword(false);
+            }}
+          />
+        )}
+        <span className="login-hint">
+          {mode === 'link' && rememberPassword
+            ? 'Transmis à École Directe et enregistré, chiffré, sur le serveur de Panel.'
+            : 'Transmis à École Directe uniquement, jamais enregistré.'}
+        </span>
         {mode === 'register' && (
           <PrivacyCheckBox
             id="ed-register-privacy"
@@ -145,6 +211,15 @@ export function EdLinkForm({
           />
         )}
       </LoginForm>
+      {warning && (
+        <SavePasswordWarning
+          onCancel={() => setWarning(false)}
+          onConfirm={() => {
+            setRememberPassword(true);
+            setWarning(false);
+          }}
+        />
+      )}
       {qcm && (
         <A2FLogin
           question={qcm.question}

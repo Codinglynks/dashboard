@@ -268,3 +268,71 @@ describe('jeton expiré', () => {
     expect(edCalls().length).toBe(before);
   });
 });
+
+describe('mot de passe enregistré (opt-in)', () => {
+  async function linkedRemembering(): Promise<Client> {
+    const admin = await bootstrapAdmin('admin');
+    const res = await admin.post('/api/ecoledirecte/link', {
+      identifiant: ed.identifiant,
+      password: ed.password,
+      rememberPassword: true,
+    });
+    expect(res.status).toBe(200);
+    return admin;
+  }
+
+  it('n’enregistre rien sans la case cochée', async () => {
+    const admin = await linked();
+    expect((await admin.get('/api/ecoledirecte/status')).body.passwordSaved).toBe(false);
+  });
+
+  it('se reconnecte seul quand le jeton expire, sans stocker le mot de passe en clair', async () => {
+    const admin = await linkedRemembering();
+    expect((await admin.get('/api/ecoledirecte/status')).body.passwordSaved).toBe(true);
+    const dump = JSON.stringify((await env.DB.prepare('SELECT * FROM identities').all()).results);
+    expect(dump).not.toContain(ed.password);
+
+    ed.tokenValid = false;
+    const logins = ed.logins.length;
+    const res = await admin.get('/api/ecoledirecte/notes');
+    expect(res.status).toBe(200);
+    expect(ed.logins.length).toBe(logins + 1);
+    const status = await admin.get('/api/ecoledirecte/status');
+    expect(status.body.needsReauth).toBe(false);
+    expect(status.body.passwordSaved).toBe(true);
+  });
+
+  it('oublie un mot de passe refusé par École Directe et demande une reconnexion', async () => {
+    const admin = await linkedRemembering();
+    ed.password = 'nouveau-mot-de-passe';
+    ed.tokenValid = false;
+    const res = await admin.get('/api/ecoledirecte/notes');
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('reauth_required');
+    const status = await admin.get('/api/ecoledirecte/status');
+    expect(status.body.needsReauth).toBe(true);
+    expect(status.body.passwordSaved).toBe(false);
+    // Une seule tentative : pas d'essais répétés qui verrouilleraient le compte.
+    const logins = ed.logins.length;
+    expect((await admin.get('/api/ecoledirecte/messages')).status).toBe(409);
+    expect(ed.logins.length).toBe(logins);
+  });
+
+  it('peut être oublié, et une reconnexion sans la case l’efface', async () => {
+    const admin = await linkedRemembering();
+    expect((await admin.del('/api/ecoledirecte/password')).status).toBe(200);
+    expect((await admin.get('/api/ecoledirecte/status')).body.passwordSaved).toBe(false);
+
+    await admin.post('/api/ecoledirecte/link', {
+      identifiant: ed.identifiant,
+      password: ed.password,
+      rememberPassword: true,
+    });
+    expect((await admin.get('/api/ecoledirecte/status')).body.passwordSaved).toBe(true);
+    await admin.post('/api/ecoledirecte/link', {
+      identifiant: ed.identifiant,
+      password: ed.password,
+    });
+    expect((await admin.get('/api/ecoledirecte/status')).body.passwordSaved).toBe(false);
+  });
+});
