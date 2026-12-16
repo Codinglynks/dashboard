@@ -206,6 +206,7 @@ function ShellContent() {
             <EdLinkForm
               mode="link"
               id="login-form"
+              passwordSaved={ed.passwordSaved}
               onDone={async () => {
                 await integrations.reloadEd();
                 edp.setIsLoggedIn(true);

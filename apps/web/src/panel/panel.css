@@ -390,6 +390,22 @@
   margin: 0;
 }
 
+/* Avertissement avant d'enregistrer le mot de passe École Directe : texte d'erreur d'EDP
+   (sur les `li` : App.css d'EDP donne sa couleur à `*`). */
+.panel-save-password-warning {
+  margin: var(--edp-gap-s) 0;
+  padding-left: var(--edp-pad-section);
+}
+
+.panel-save-password-warning li {
+  color: rgb(var(--text-color-error));
+  font-weight: var(--font-weight-semi-bold);
+}
+
+.panel-save-password-warning li + li {
+  margin-top: var(--edp-gap-xs);
+}
+
 .panel-plan-pop-up h2,
 .panel-task-editor h2 {
   color: rgb(var(--text-color-main));
