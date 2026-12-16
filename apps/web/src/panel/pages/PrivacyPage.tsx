@@ -87,9 +87,12 @@ export function PrivacyPage() {
           <li>
             <strong>École Directe</strong> : après liaison, vos devoirs, messages et emploi du temps
             sont lus en direct auprès d&apos;École Directe et ne sont pas conservés sur le serveur.
-            Seules vos dernières notes y sont mises en cache, chiffrées. Votre mot de passe École
-            Directe n&apos;est <em>jamais</em> enregistré : seuls des jetons de session sont
-            conservés, chiffrés.
+            Seules vos dernières notes y sont mises en cache, chiffrées. Des jetons de session sont
+            conservés, chiffrés. Votre mot de passe École Directe n&apos;est enregistré que si vous
+            cochez « Enregistrer le mot de passe » en liant votre compte, après un avertissement :
+            il est alors chiffré et sert uniquement à vous reconnecter automatiquement. Vous pouvez
+            l&apos;oublier à tout moment dans les paramètres ; il est aussi effacé si École Directe
+            le refuse.
           </li>
           <li>
             <strong>Google</strong> : si vous le connectez, votre adresse e-mail et votre

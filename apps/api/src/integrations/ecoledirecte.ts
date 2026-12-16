@@ -248,7 +248,8 @@ export async function fetchGtk(): Promise<string | undefined> {
 }
 
 /**
- * Connexion. Le mot de passe n'est jamais stocké : il n'est transmis qu'à École Directe.
+ * Connexion. Le mot de passe n'est transmis qu'à École Directe ; il n'est conservé (chiffré) que si
+ * l'utilisateur l'a demandé au rattachement (voir `reloginEd`).
  * Retourne `mfa` quand l'API demande la double authentification (code 250) ; `token` est alors celui à
  * présenter pour les appels de QCM (x-token en protocole web, 2fa-token en protocole mobile).
  */

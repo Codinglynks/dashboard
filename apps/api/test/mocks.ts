@@ -227,6 +227,8 @@ export function edHandler(state: EdMockState): MockHandler {
         nom: 'Dupont',
       };
       if (state.typeCompte === '1') account.profile = { eleves: state.students };
+      // Une connexion réussie rend un jeton neuf, donc valable.
+      state.tokenValid = true;
       return json({ code: 200, token: 'token-1', data: { accounts: [account] } }, 200, edHeaders);
     }
     if (path === '/v3/connexion/doubleauth.awp') {

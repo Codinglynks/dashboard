@@ -102,11 +102,15 @@ import {
 import {
   buildEdData,
   EdSyncError,
+  forgetEdPassword,
   getEdStatus,
   listGrades,
   readEdData,
+  reloginEd,
   saveEdData,
   syncEcoleDirecte,
+  type EdIdentityData,
+  type EdSavedCredentials,
 } from '../services/ed';
 import type { AppEnv } from '../types';
 import { finishLogin, logLoginFailure } from './auth';
@@ -120,6 +124,23 @@ interface EdChallengeData {
   rawPropositions: string[];
   /** Jeton d'invitation (création de compte), revérifié à la fin du QCM. */
   invitationToken?: string;
+}
+
+/**
+ * Identifiants à conserver après une connexion réussie. Rattachement : seulement si la case « Enregistrer
+ * le mot de passe » est cochée. Connexion par École Directe : le mot de passe déjà enregistré est remplacé
+ * par celui qui vient de fonctionner, jamais ajouté sans accord.
+ */
+function credentialsToKeep(
+  purpose: Purpose,
+  identifiant: string,
+  password: string,
+  remember: boolean | undefined,
+  previous: EdIdentityData | undefined,
+): EdSavedCredentials | undefined {
+  if (purpose === 'link') return remember ? { identifiant, password } : undefined;
+  if (purpose === 'login' && previous?.credentials) return { identifiant, password };
+  return undefined;
 }
 
 function mapEdError(c: Ctx, err: EdError, purpose: Purpose): HttpError {
@@ -216,9 +237,12 @@ async function complete(
   userId: string | null,
   account: EdAccount,
   token: string,
+  login: { identifiant: string; password: string; remember?: boolean },
   fa?: FaToken,
   invitationToken?: string,
 ): Promise<Response> {
+  const keep = (previous?: EdIdentityData) =>
+    credentialsToKeep(purpose, login.identifiant, login.password, login.remember, previous);
   const subject = String(account.id);
   if (purpose === 'register') {
     if (!invitationToken) throw notFound('Lien invalide ou expiré', 'invalid_invitation');
@@ -239,7 +263,7 @@ async function complete(
       throw unauthorized('Compte non autorisé', 'ed_not_linked');
     }
     const previous = await readEdData(c.env, identity).catch(() => undefined);
-    await saveEdData(c.env, identity, buildEdData(account, token, fa, previous));
+    await saveEdData(c.env, identity, buildEdData(account, token, fa, previous, keep(previous)));
     await finishLogin(c, user.id, 'ecoledirecte');
     return c.json({ status: 'ok' } satisfies LoginResult);
   }
@@ -263,7 +287,7 @@ async function complete(
   }
   if (existing) {
     const previous = await readEdData(c.env, existing).catch(() => undefined);
-    await saveEdData(c.env, existing, buildEdData(account, token, fa, previous));
+    await saveEdData(c.env, existing, buildEdData(account, token, fa, previous, keep(previous)));
   } else {
     try {
       await insertIdentityStatement(c.env.DB, {
@@ -271,7 +295,10 @@ async function complete(
         provider: 'ecoledirecte',
         subject,
         label: account.displayName,
-        dataEnc: await encryptJson(c.env.ENCRYPTION_KEY, buildEdData(account, token, fa)),
+        dataEnc: await encryptJson(
+          c.env.ENCRYPTION_KEY,
+          buildEdData(account, token, fa, undefined, keep()),
+        ),
       }).run();
     } catch (err) {
       if (isUniqueViolation(err)) throw conflict('Compte déjà rattaché', 'ed_already_linked');
@@ -284,6 +311,7 @@ async function complete(
     event: existing ? 'ed_relinked' : 'ed_linked',
     userId: a.userId,
     method: 'ecoledirecte',
+    detail: { passwordSaved: login.remember === true },
   });
   return c.json({ status: 'ok' } satisfies LoginResult);
 }
@@ -291,7 +319,7 @@ async function complete(
 async function startLogin(c: Ctx, purpose: Purpose): Promise<Response> {
   const ip = getIp(c);
   let invitationToken: string | undefined;
-  let credentials: { identifiant: string; password: string };
+  let credentials: { identifiant: string; password: string; rememberPassword?: boolean };
   if (purpose === 'register') {
     await enforceRateLimit(
       c.env.DB,
@@ -307,7 +335,7 @@ async function startLogin(c: Ctx, purpose: Purpose): Promise<Response> {
   } else {
     credentials = await parseJson(c, edLoginSchema);
   }
-  const { identifiant, password } = credentials;
+  const { identifiant, password, rememberPassword } = credentials;
   const idHash = (await sha256Hex(identifiant.toLowerCase())).slice(0, 24);
   await enforceRateLimit(
     c.env.DB,
@@ -332,7 +360,16 @@ async function startLogin(c: Ctx, purpose: Purpose): Promise<Response> {
     const result = await edLogin(identifiant, password, { fa: fa ? [fa] : [] });
     if (result.kind === 'ok') {
       await resetRateLimit(c.env.DB, `login:ed:id:${idHash}`);
-      return await complete(c, purpose, userId, result.account, result.token, fa, invitationToken);
+      return await complete(
+        c,
+        purpose,
+        userId,
+        result.account,
+        result.token,
+        { identifiant, password, remember: rememberPassword },
+        fa,
+        invitationToken,
+      );
     }
     const qcm = await edGetQcm({
       token: result.token,
@@ -365,7 +402,7 @@ async function startLogin(c: Ctx, purpose: Purpose): Promise<Response> {
 async function answerMfa(c: Ctx, purpose: Purpose): Promise<Response> {
   const ip = getIp(c);
   await enforceRateLimit(c.env.DB, `mfa:ed:ip:${ip}`, POLICIES.mfa.limit, POLICIES.mfa.windowSec);
-  const { challengeId, choice, password } = await parseJson(c, edMfaSchema);
+  const { challengeId, choice, password, rememberPassword } = await parseJson(c, edMfaSchema);
   const challenge = await getChallenge<EdChallengeData>(c.env, challengeId, 'ecoledirecte');
   if (!challenge || challenge.purpose !== purpose) {
     throw unauthorized('Étape expirée, recommencez la connexion', 'challenge_expired');
@@ -389,6 +426,7 @@ async function answerMfa(c: Ctx, purpose: Purpose): Promise<Response> {
       challenge.userId,
       result.account,
       result.token,
+      { identifiant: challenge.data.identifiant, password, remember: rememberPassword },
       fa,
       challenge.data.invitationToken,
     );
@@ -412,6 +450,20 @@ edRoutes.post('/link', (c) => startLogin(c, 'link'));
 edRoutes.post('/link/mfa', (c) => answerMfa(c, 'link'));
 
 edRoutes.get('/status', async (c) => c.json(await getEdStatus(c.env, auth(c).userId)));
+
+/** Oublie le mot de passe École Directe enregistré (la session en cours reste valable). */
+edRoutes.delete('/password', async (c) => {
+  const a = auth(c);
+  await forgetEdPassword(c.env, a.userId);
+  logEvent(c, {
+    level: 'info',
+    category: 'auth',
+    event: 'ed_password_forgotten',
+    userId: a.userId,
+    method: 'ecoledirecte',
+  });
+  return c.json({ ok: true });
+});
 
 edRoutes.put('/student', async (c) => {
   const a = auth(c);
@@ -467,21 +519,29 @@ edRoutes.get('/timetable', async (c) => {
   }
   const identity = await getIdentity(c.env.DB, a.userId, 'ecoledirecte');
   if (!identity) throw notFound('École Directe non rattaché');
-  const data = await readEdData(c.env, identity);
+  let data = await readEdData(c.env, identity);
   if (data.needsReauth) {
     throw new HttpError(409, 'reauth_required', 'Session École Directe expirée : reconnectez-vous');
   }
   if (!data.selectedStudentId) throw new HttpError(409, 'student_required', 'Choisissez un élève');
+  const studentId = data.selectedStudentId;
 
   const settings = await getSettings(c.env.DB, a.userId);
+  const fetchTimetable = (token: string) =>
+    edFetchTimetable(token, studentId, q.data.start, q.data.end, settings.timezone);
   try {
-    const result = await edFetchTimetable(
-      data.token,
-      data.selectedStudentId,
-      q.data.start,
-      q.data.end,
-      settings.timezone,
-    );
+    let result;
+    try {
+      result = await fetchTimetable(data.token);
+    } catch (err) {
+      const relogged =
+        err instanceof EdError && err.code === 'token_expired'
+          ? await reloginEd(c.env, identity, data)
+          : null;
+      if (!relogged) throw err;
+      data = relogged;
+      result = await fetchTimetable(data.token);
+    }
     await saveEdData(c.env, identity, {
       ...data,
       token: result.token,
@@ -554,7 +614,7 @@ async function withEd<T>(
   );
   const identity = await getIdentity(c.env.DB, a.userId, 'ecoledirecte');
   if (!identity) throw notFound('École Directe non rattaché', 'ed_not_linked');
-  const data = await readEdData(c.env, identity);
+  let data = await readEdData(c.env, identity);
   if (data.needsReauth) throw reauthRequired();
   if (!data.selectedStudentId) throw new HttpError(409, 'student_required', 'Choisissez un élève');
   const session: EdSession = {
@@ -566,7 +626,19 @@ async function withEd<T>(
     userId: a.userId,
   };
   try {
-    const result = await run(session);
+    let result;
+    try {
+      result = await run(session);
+    } catch (err) {
+      // Mot de passe enregistré (opt-in) : reconnexion transparente, puis une seule nouvelle tentative.
+      const relogged =
+        err instanceof EdError && err.code === 'token_expired'
+          ? await reloginEd(c.env, identity, data)
+          : null;
+      if (!relogged) throw err;
+      data = relogged;
+      result = await run({ ...session, token: data.token });
+    }
     if (result.token !== data.token) {
       await saveEdData(c.env, identity, {
         ...data,
