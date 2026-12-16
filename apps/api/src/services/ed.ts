@@ -4,6 +4,7 @@ import { getSyncState, setSyncState } from '../db/sync';
 import { getIdentity, updateIdentityData, type IdentityRow } from '../db/users';
 import {
   EdError,
+  edLogin,
   edFetchGrades,
   edFetchHomework,
   type EdAccount,
@@ -15,7 +16,16 @@ import {
 import { decryptJson, encryptJson } from '../lib/crypto';
 import { writeLog } from '../lib/logger';
 
-/** Contenu chiffré de l'identité `ecoledirecte`. Le mot de passe n'y figure JAMAIS. */
+/** Identifiants enregistrés à la demande de l'utilisateur (case « Enregistrer le mot de passe »). */
+export interface EdSavedCredentials {
+  identifiant: string;
+  password: string;
+}
+
+/**
+ * Contenu chiffré (AES-GCM, ENCRYPTION_KEY) de l'identité `ecoledirecte`. Le mot de passe n'y figure que
+ * si l'utilisateur l'a explicitement demandé (`credentials`, opt-in), pour la reconnexion automatique.
+ */
 export interface EdIdentityData {
   token: string;
   tokenAt: number;
@@ -27,6 +37,7 @@ export interface EdIdentityData {
   students: EdStudent[];
   selectedStudentId: number | null;
   needsReauth?: boolean;
+  credentials?: EdSavedCredentials;
 }
 
 export async function readEdData(env: Bindings, identity: IdentityRow): Promise<EdIdentityData> {
@@ -42,12 +53,16 @@ export async function saveEdData(
   await updateIdentityData(env.DB, identity.id, await encryptJson(env.ENCRYPTION_KEY, data));
 }
 
-/** Construit les données d'identité à partir d'une connexion réussie. */
+/**
+ * Construit les données d'identité à partir d'une connexion réussie. `credentials` : identifiants à
+ * enregistrer (opt-in) ; absent, aucun mot de passe n'est conservé.
+ */
 export function buildEdData(
   account: EdAccount,
   token: string,
   fa: FaToken | undefined,
   previous?: EdIdentityData,
+  credentials?: EdSavedCredentials,
 ): EdIdentityData {
   const stillValid = previous?.students.some((s) => s.id === previous.selectedStudentId);
   const selected =
@@ -66,7 +81,63 @@ export function buildEdData(
     students: account.students,
     selectedStudentId: selected,
     needsReauth: false,
+    ...(credentials ? { credentials } : {}),
   };
+}
+
+/**
+ * Reconnexion automatique avec le mot de passe enregistré (opt-in), quand le jeton a expiré. Le jeton
+ * « appareil de confiance » évite le QCM. Retourne les nouvelles données (déjà enregistrées), ou `null`
+ * si une saisie est nécessaire (QCM, École Directe indisponible…).
+ * Identifiants refusés : ils sont oubliés, pour ne pas verrouiller le compte par des essais répétés.
+ */
+export async function reloginEd(
+  env: Bindings,
+  identity: IdentityRow,
+  data: EdIdentityData,
+): Promise<EdIdentityData | null> {
+  const credentials = data.credentials;
+  if (!credentials) return null;
+  try {
+    const result = await edLogin(credentials.identifiant, credentials.password, {
+      fa: data.fa ? [data.fa] : [],
+    });
+    if (result.kind !== 'ok' || String(result.account.id) !== identity.provider_subject)
+      return null;
+    const next = buildEdData(result.account, result.token, data.fa, data, credentials);
+    await saveEdData(env, identity, next);
+    await writeLog(env.DB, {
+      level: 'info',
+      category: 'sync',
+      event: 'ed_auto_relogin',
+      userId: identity.user_id,
+      method: 'ecoledirecte',
+    });
+    return next;
+  } catch (err) {
+    if (err instanceof EdError && err.code === 'bad_credentials') {
+      delete data.credentials;
+      await writeLog(env.DB, {
+        level: 'warn',
+        category: 'sync',
+        event: 'ed_auto_relogin_refused',
+        userId: identity.user_id,
+        method: 'ecoledirecte',
+      });
+      return null;
+    }
+    if (err instanceof EdError) return null;
+    throw err;
+  }
+}
+
+/** Oublie le mot de passe enregistré. */
+export async function forgetEdPassword(env: Bindings, userId: string): Promise<void> {
+  const identity = await getIdentity(env.DB, userId, 'ecoledirecte');
+  if (!identity) return;
+  const data = await readEdData(env, identity);
+  if (!data.credentials) return;
+  await saveEdData(env, identity, { ...data, credentials: undefined });
 }
 
 export class EdSyncError extends Error {
@@ -153,20 +224,30 @@ export async function persistEdImport(
 export async function syncEcoleDirecte(env: Bindings, userId: string): Promise<EdSyncResult> {
   const identity = await getIdentity(env.DB, userId, 'ecoledirecte');
   if (!identity) throw new EdSyncError('not_linked');
-  const data = await readEdData(env, identity);
+  let data = await readEdData(env, identity);
   if (data.needsReauth) throw new EdSyncError('reauth_required');
   if (!data.selectedStudentId) throw new EdSyncError('student_required');
+  const studentId = data.selectedStudentId;
 
+  const fetchAll = async (token: string) => {
+    const hw = await edFetchHomework(token, studentId);
+    return { hw, gr: await edFetchGrades(hw.token, studentId) };
+  };
   try {
-    const hw = await edFetchHomework(data.token, data.selectedStudentId);
-    const gr = await edFetchGrades(hw.token, data.selectedStudentId);
-    const result = await persistEdImport(
-      env,
-      userId,
-      data.selectedStudentId,
-      hw.homework,
-      gr.grades,
-    );
+    let fetched;
+    try {
+      fetched = await fetchAll(data.token);
+    } catch (err) {
+      const relogged =
+        err instanceof EdError && err.code === 'token_expired'
+          ? await reloginEd(env, identity, data)
+          : null;
+      if (!relogged) throw err;
+      data = relogged;
+      fetched = await fetchAll(data.token);
+    }
+    const { hw, gr } = fetched;
+    const result = await persistEdImport(env, userId, studentId, hw.homework, gr.grades);
     await saveEdData(env, identity, {
       ...data,
       token: gr.token,
@@ -214,6 +295,7 @@ export async function getEdStatus(env: Bindings, userId: string): Promise<EdStat
       students: [],
       selectedStudentId: null,
       needsReauth: false,
+      passwordSaved: false,
       lastSyncAt: null,
       lastStatus: null,
       lastError: null,
@@ -227,6 +309,7 @@ export async function getEdStatus(env: Bindings, userId: string): Promise<EdStat
     students: data.students,
     selectedStudentId: data.selectedStudentId,
     needsReauth: data.needsReauth === true,
+    passwordSaved: Boolean(data.credentials),
     lastSyncAt: sync?.last_sync_at ?? null,
     lastStatus: sync?.last_status ?? null,
     lastError: sync?.last_error ?? null,

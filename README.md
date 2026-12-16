@@ -468,6 +468,10 @@ aussi l'IP de votre VPS (essayez un autre hébergeur/une IP résidentielle).
 - **Mots de passe** : PBKDF2-SHA256, sel aléatoire, **100 000 itérations** (maximum accepté par Workers) ;
   **secrets** (jetons Google, jeton École Directe, secret TOTP) et **notes École Directe** mises en cache chiffrés en
   **AES-256-GCM** (`ENCRYPTION_KEY`).
+- **Mot de passe École Directe** : jamais conservé par défaut. Au rattachement, la case « Enregistrer le mot de passe »
+  (opt-in, après un avertissement) le garde chiffré avec le jeton, pour une **reconnexion automatique** quand le jeton
+  expire (sans QCM grâce au jeton « appareil de confiance »). Une seule tentative : refusé par École Directe, il est
+  effacé. `DELETE /api/ecoledirecte/password` (Paramètres → « Oublier ») le supprime.
 - **OAuth Google** : flux code côté serveur, `state` à usage unique lié au navigateur, **PKCE (S256)**, vérification de
   l'`aud`/`iss`/`exp` de l'id_token, identification par le claim **`sub`** (jamais par l'e-mail).
 - **Isolation** : toutes les tables métier portent `user_id` et chaque requête filtre dessus ; tests dédiés.

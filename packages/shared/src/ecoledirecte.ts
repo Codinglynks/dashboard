@@ -3,6 +3,8 @@ import { z } from 'zod';
 export const edLoginSchema = z.object({
   identifiant: z.string().trim().min(1).max(128),
   password: z.string().min(1).max(256),
+  /** Rattachement : enregistrer le mot de passe (chiffré) pour se reconnecter sans le ressaisir. Opt-in. */
+  rememberPassword: z.boolean().optional(),
 });
 
 /** Création de compte par invitation directement avec École Directe (sans identifiant Panel). */
@@ -17,8 +19,9 @@ export const edMfaSchema = z.object({
   challengeId: z.string().min(10).max(200),
   /** Index de la proposition choisie dans le QCM. */
   choice: z.number().int().min(0).max(20),
-  /** Le mot de passe est redemandé (jamais stocké côté serveur, même temporairement). */
+  /** Le mot de passe est redemandé : il n'est pas conservé pendant le QCM. */
   password: z.string().min(1).max(256),
+  rememberPassword: z.boolean().optional(),
 });
 
 export const edStudentSchema = z.object({ studentId: z.number().int().positive() });
@@ -34,8 +37,10 @@ export interface EdStatus {
   displayName: string | null;
   students: EdStudentInfo[];
   selectedStudentId: number | null;
-  /** Le jeton École Directe a expiré : il faut se reconnecter (mot de passe non stocké). */
+  /** Le jeton École Directe a expiré : il faut se reconnecter. */
   needsReauth: boolean;
+  /** Mot de passe enregistré (opt-in) : le serveur se reconnecte seul quand le jeton expire. */
+  passwordSaved: boolean;
   lastSyncAt: string | null;
   lastStatus: 'ok' | 'error' | null;
   lastError: string | null;
