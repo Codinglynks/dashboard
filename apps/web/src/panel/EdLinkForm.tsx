@@ -47,7 +47,8 @@ function SavePasswordWarning({
       <h2>Enregistrer le mot de passe</h2>
       <p>
         Votre mot de passe École Directe sera conservé, chiffré, sur le serveur de Panel, pour vous
-        reconnecter automatiquement quand la session expire.
+        reconnecter automatiquement quand la session expire. L’administrateur ne le consulte pas et
+        n’y accède pas : il est seulement enregistré.
       </p>
       <ul className="panel-save-password-warning">
         <li>
