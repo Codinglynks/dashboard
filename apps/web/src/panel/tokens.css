@@ -78,6 +78,14 @@
   --edp-radius-control: 1.5rem; /* .button, .text-input-container, .tab { border-radius: 15px } */
   --edp-border-card: 0.3rem solid rgb(var(--background-color-3)); /* .task { border: 3px } */
   --edp-border-control: 0.2rem solid rgb(var(--border-color-0)); /* .button, .text-input-container */
+  --edp-radius-badge: 0.7rem; /* .interrogation-alert { border-radius: 7px } */
+  --edp-text-on-header: white; /* .header-navigation-button { color: white } (texte sur --background-color-header) */
+  --edp-overlay: rgba(0, 0, 0, 0.4); /* #pop-up { background-color: rgba(0,0,0,0.4) } */
+
+  /* Note de streak perdue : couleurs de Grade.css (.maybe-streak) rendues en gris, sans `filter: grayscale(1)`. */
+  --edp-streak-lost-border: #ececec3f; /* #FFEACC3F en niveaux de gris */
+  --edp-streak-lost-fill: #a2a2a23f; /* #FF96003F en niveaux de gris */
+  --edp-streak-lost-color: #a2a2a2; /* #FF9600 en niveaux de gris */
 
   /* - Rayons - */
   --radius-xs: 0.6rem;
@@ -86,6 +94,7 @@
   --radius-lg: 1.5rem; /* fenêtres */
   --radius-xl: 2rem; /* popups */
   --radius-pill: 999px;
+  --radius-round: 50%; /* Grade.css, RadioButton.css : { border-radius: 50% } */
 
   /* - Icônes - */
   --icon-xs: 1.6rem;
@@ -100,6 +109,8 @@
   --control-height-lg: 4.8rem;
   /* Zone cliquable minimale : 40px au moins sur grand écran, 44px sur mobile. */
   --hit-target: max(4.8rem, 40px);
+  /* Plancher de 16px des champs : en dessous, iOS zoome au focus (AGENTS.md § 2). */
+  --font-size-field-min: max(16px, 1.6rem);
 
   /* - Superposition (z-index) - */
   --z-below: -1;

@@ -37,7 +37,7 @@
 .panel-onboarding-progress li {
   flex: 1;
   height: 0.6rem;
-  border-radius: 0.3rem;
+  border-radius: var(--radius-pill);
   background-color: rgb(var(--background-color-3));
 }
 
@@ -213,27 +213,6 @@
   justify-content: center;
   gap: var(--edp-pad-section);
   padding: var(--edp-gap-s) 0 var(--edp-pad-card);
-}
-
-.panel-onboarding-link {
-  background: none;
-  border: none;
-  padding: var(--edp-gap-xs);
-  min-height: var(--hit-target);
-  font: inherit;
-  font-size: var(--font-size-14);
-  color: rgb(var(--text-color-alt));
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.panel-onboarding-link:hover {
-  color: rgb(var(--text-color-main));
-}
-
-.panel-onboarding-link:focus-visible {
-  outline: 0.2rem solid rgb(var(--border-color-contrast));
-  border-radius: var(--edp-radius-card);
 }
 
 @media (max-width: 767.98px) {

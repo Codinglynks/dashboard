@@ -26,6 +26,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
+  TrashIcon,
   Window,
   WindowHeader,
   WindowsContainer,
@@ -33,6 +34,7 @@ import {
 } from '../../edp/components';
 import { fmtDateTime } from '../../format';
 import { useIntegrations } from '../AppShell';
+import { useConfirm } from '../ConfirmPopUp';
 import { PrivacyLink } from '../PrivacyLink';
 import {
   PanelEmpty,
@@ -83,7 +85,7 @@ function LinkPopUp({
         <Button
           onClick={() => void navigator.clipboard?.writeText(link.url).then(() => setCopied(true))}
         >
-          {copied ? 'Copié ✓' : 'Copier le lien'}
+          {copied ? 'Copié' : 'Copier le lien'}
         </Button>
         <Button onClick={onClose}>Fermer</Button>
       </div>
@@ -101,6 +103,7 @@ function UsersTab() {
   const [role, setRole] = useState<Role>('user');
   const [link, setLink] = useState<{ title: string; link: LinkResponse } | null>(null);
   const action = useAction();
+  const { confirm, confirmPopUp } = useConfirm();
   const act = (fn: () => Promise<unknown>) =>
     action.run(async () => {
       await fn();
@@ -205,10 +208,11 @@ function UsersTab() {
             </p>
             <Button
               state={action.busy ? 'submitting' : ''}
-              onClick={() =>
-                window.confirm(
+              onClick={async () =>
+                (await confirm(
                   'Réafficher la politique de confidentialité à tous les comptes ? Chacun devra l’accepter de nouveau.',
-                ) && void act(() => api.post('/api/admin/privacy/reset'))
+                  { confirmLabel: 'Réafficher' },
+                )) && void act(() => api.post('/api/admin/privacy/reset'))
               }
             >
               Réafficher à tous
@@ -270,15 +274,17 @@ function UsersTab() {
                             type="button"
                             className="panel-identity-chip"
                             aria-label={`Délier ${PROVIDER[i.provider]} de ${u.displayName}`}
-                            onClick={() =>
-                              window.confirm(
+                            onClick={async () =>
+                              (await confirm(
                                 `Délier « ${PROVIDER[i.provider]} » de ${u.displayName} ?`,
-                              ) &&
+                                { confirmLabel: 'Délier', danger: true },
+                              )) &&
                               void act(() => api.del(`/api/admin/users/${u.id}/identities/${i.id}`))
                             }
                           >
                             {PROVIDER[i.provider]}
-                            {i.label ? ` · ${i.label}` : ''} ✕
+                            {i.label ? ` · ${i.label}` : ''}
+                            <TrashIcon className="panel-identity-chip-icon" />
                           </button>
                         </TooltipTrigger>
                         <TooltipContent>Délier cette méthode de connexion</TooltipContent>
@@ -311,10 +317,11 @@ function UsersTab() {
                       </Button>
                       {u.active && (
                         <Button
-                          onClick={() =>
-                            window.confirm(
+                          onClick={async () =>
+                            (await confirm(
                               `Relancer la présentation pour ${u.displayName} ? Elle s’affichera à sa prochaine visite.`,
-                            ) &&
+                              { confirmLabel: 'Relancer' },
+                            )) &&
                             void act(() => api.post(`/api/admin/users/${u.id}/onboarding/reset`))
                           }
                         >
@@ -323,10 +330,11 @@ function UsersTab() {
                       )}
                       {u.active && u.privacyVersion !== null && (
                         <Button
-                          onClick={() =>
-                            window.confirm(
+                          onClick={async () =>
+                            (await confirm(
                               `Réafficher la politique de confidentialité à ${u.displayName} ? Il faudra l’accepter de nouveau pour continuer.`,
-                            ) && void act(() => api.post(`/api/admin/users/${u.id}/privacy/reset`))
+                              { confirmLabel: 'Réafficher' },
+                            )) && void act(() => api.post(`/api/admin/users/${u.id}/privacy/reset`))
                           }
                         >
                           Réafficher la confidentialité
@@ -335,10 +343,11 @@ function UsersTab() {
                       {u.active ? (
                         <Button
                           className="panel-danger-button"
-                          onClick={() =>
-                            window.confirm(
+                          onClick={async () =>
+                            (await confirm(
                               `Désactiver ${u.displayName} ? Ses sessions seront fermées.`,
-                            ) && void act(() => api.post(`/api/admin/users/${u.id}/deactivate`))
+                              { confirmLabel: 'Désactiver', danger: true },
+                            )) && void act(() => api.post(`/api/admin/users/${u.id}/deactivate`))
                           }
                         >
                           Désactiver
@@ -354,10 +363,11 @@ function UsersTab() {
                       )}
                       <Button
                         className="panel-danger-button"
-                        onClick={() =>
-                          window.confirm(
+                        onClick={async () =>
+                          (await confirm(
                             `Supprimer définitivement le compte de ${u.displayName} ? Toutes ses données (tâches, notes, mails, agenda, photo, méthodes de connexion) seront effacées. Cette action est irréversible.`,
-                          ) && void act(() => api.del(`/api/admin/users/${u.id}`))
+                            { confirmLabel: 'Supprimer définitivement', danger: true },
+                          )) && void act(() => api.del(`/api/admin/users/${u.id}`))
                         }
                       >
                         Supprimer définitivement
@@ -371,6 +381,7 @@ function UsersTab() {
         </PanelWindowBody>
       </Window>
       {link && <LinkPopUp title={link.title} link={link.link} onClose={() => setLink(null)} />}
+      {confirmPopUp}
     </WindowsLayout>
   );
 }
@@ -575,6 +586,7 @@ function AuditTab() {
 function RefreshWindow() {
   const action = useAction();
   const [sent, setSent] = useState(false);
+  const { confirm, confirmPopUp } = useConfirm();
   return (
     <Window className="panel-window">
       <WindowHeader>
@@ -588,16 +600,23 @@ function RefreshWindow() {
         {action.error && <p className="panel-form-error">{action.error}</p>}
         <Button
           state={action.busy ? 'submitting' : ''}
-          onClick={() => {
-            if (!window.confirm('Recharger la page de tous les utilisateurs connectés ?')) return;
+          onClick={async () => {
+            if (
+              !(await confirm('Recharger la page de tous les utilisateurs connectés ?', {
+                confirmLabel: 'Recharger',
+              }))
+            ) {
+              return;
+            }
             void action.run(async () => {
               await api.post('/api/admin/refresh');
               setSent(true);
             });
           }}
         >
-          {sent ? 'Ordre envoyé ✓' : 'Forcer le rechargement'}
+          {sent ? 'Ordre envoyé' : 'Forcer le rechargement'}
         </Button>
+        {confirmPopUp}
       </PanelWindowBody>
     </Window>
   );
