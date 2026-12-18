@@ -4,10 +4,10 @@ import { activeTab, mobileTabs, moreEntries, pageOf } from '../src/panel/mobile/
 const ed = { edLinked: true, gmailEnabled: true, isAdmin: true };
 
 describe('barre d’onglets mobile', () => {
-  it('cinq onglets avec École Directe : Mail = Messagerie', () => {
+  it('cinq onglets avec École Directe : Notes à la place de Mail', () => {
     const tabs = mobileTabs(ed);
-    expect(tabs.map((t) => t.id)).toEqual(['dashboard', 'homeworks', 'agenda', 'mail', 'more']);
-    expect(tabs.find((t) => t.id === 'mail')?.page).toBe('messaging');
+    expect(tabs.map((t) => t.id)).toEqual(['dashboard', 'homeworks', 'agenda', 'grades', 'more']);
+    expect(tabs.find((t) => t.id === 'grades')?.page).toBe('grades');
   });
 
   it('sans École Directe : Mail = Gmail ; sans Google non plus, pas d’onglet Mail', () => {
@@ -17,9 +17,9 @@ describe('barre d’onglets mobile', () => {
     expect(none.map((t) => t.id)).toEqual(['dashboard', 'homeworks', 'agenda', 'more']);
   });
 
-  it('« Plus » : Notes et Gmail (avec École Directe), Administration réservée aux admins', () => {
+  it('« Plus » : Messagerie et Gmail (avec École Directe), Administration réservée aux admins', () => {
     expect(moreEntries(ed).map((e) => e.page)).toEqual([
-      'grades',
+      'messaging',
       'gmail',
       'admin',
       'settings',
@@ -34,8 +34,8 @@ describe('barre d’onglets mobile', () => {
     const tabs = mobileTabs(ed);
     expect(pageOf('/app/0/homeworks')).toBe('homeworks');
     expect(activeTab('/app/0/homeworks', tabs)).toBe('homeworks');
-    expect(activeTab('/app/1/messaging/x', tabs)).toBe('mail');
-    expect(activeTab('/app/0/grades', tabs)).toBe('more');
+    expect(activeTab('/app/0/grades', tabs)).toBe('grades');
+    expect(activeTab('/app/1/messaging/x', tabs)).toBe('more');
     expect(activeTab('/app/0/settings', tabs)).toBe('more');
     expect(activeTab('/app/0', tabs)).toBeNull();
   });

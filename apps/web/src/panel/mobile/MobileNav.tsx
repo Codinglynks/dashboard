@@ -1,5 +1,5 @@
 /**
- * Barre d'onglets du bas sous 768px (Accueil, Cahier de texte, Agenda, Mail, Plus) et feuille « Plus ».
+ * Barre d'onglets du bas sous 768px (Accueil, Cahier de texte, Agenda, Notes ou Mail, Plus) et feuille « Plus ».
  * Au style de la barre d'EDP (`.header-menu`, `.header-button`) : EDP masque ses libellés et empile huit icônes
  * sous 869px ; ici cinq onglets avec libellé, sans pastille de notifications. La barre d'EDP reste montée mais
  * est masquée par mobile.css sous 768px. Au-dessus, rien n'est rendu.
@@ -105,8 +105,10 @@ export function MobileNav({ ctx, onLogout }: { ctx: MobileNavContext; onLogout: 
         return <HomeI />;
       case 'agenda':
         return <AgendaIcon />;
+      case 'grades':
+        return <GradesI />;
       case 'mail':
-        return ctx.edLinked ? <MessagingI /> : <MailIcon />;
+        return <MailIcon />;
       case 'more':
         return <MoreIcon />;
     }

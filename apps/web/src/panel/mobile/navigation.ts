@@ -2,7 +2,7 @@
  * Logique pure de la barre d'onglets du bas (mobile) : quels onglets, lequel est actif, et le contenu de la
  * feuille « Plus ». Sans React, pour être testée seule (test/mobile-navigation.test.ts).
  */
-export type TabId = 'dashboard' | 'homeworks' | 'agenda' | 'mail' | 'more';
+export type TabId = 'dashboard' | 'homeworks' | 'agenda' | 'grades' | 'mail' | 'more';
 
 export interface TabSpec {
   id: TabId;
@@ -25,15 +25,14 @@ export interface MoreEntry {
   icon: 'grades' | 'messaging' | 'gmail' | 'admin' | 'settings' | 'account';
 }
 
-/** Onglets : Accueil, Cahier de textes, Agenda, Mail (Messagerie si École Directe, sinon Gmail), Plus. */
+/** Onglets : Accueil, Cahier de textes, Agenda, Notes (avec École Directe) ou Mail (Gmail sinon), Plus. */
 export function mobileTabs(ctx: MobileNavContext): TabSpec[] {
   const tabs: TabSpec[] = [
     { id: 'dashboard', title: 'Accueil', label: 'Accueil', page: 'dashboard' },
     { id: 'homeworks', title: 'Cahier de texte', label: 'Cahier', page: 'homeworks' },
     { id: 'agenda', title: 'Agenda', label: 'Agenda', page: 'agenda' },
   ];
-  if (ctx.edLinked)
-    tabs.push({ id: 'mail', title: 'Messagerie', label: 'Mail', page: 'messaging' });
+  if (ctx.edLinked) tabs.push({ id: 'grades', title: 'Notes', label: 'Notes', page: 'grades' });
   else if (ctx.gmailEnabled)
     tabs.push({ id: 'mail', title: 'Gmail', label: 'Mail', page: 'gmail' });
   tabs.push({ id: 'more', title: 'Plus', label: 'Plus' });
@@ -43,8 +42,8 @@ export function mobileTabs(ctx: MobileNavContext): TabSpec[] {
 /** Entrées de la feuille « Plus » : tout ce qui n'a pas d'onglet. */
 export function moreEntries(ctx: MobileNavContext): MoreEntry[] {
   const entries: MoreEntry[] = [];
-  if (ctx.edLinked) entries.push({ page: 'grades', title: 'Notes', icon: 'grades' });
-  // Avec École Directe, l'onglet Mail est la Messagerie : Gmail passe dans « Plus ».
+  // Avec École Directe, l'onglet Notes remplace Mail : Messagerie et Gmail passent dans « Plus ».
+  if (ctx.edLinked) entries.push({ page: 'messaging', title: 'Messagerie', icon: 'messaging' });
   if (ctx.edLinked && ctx.gmailEnabled)
     entries.push({ page: 'gmail', title: 'Gmail', icon: 'gmail' });
   if (ctx.isAdmin) entries.push({ page: 'admin', title: 'Administration', icon: 'admin' });
