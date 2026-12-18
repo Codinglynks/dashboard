@@ -91,9 +91,9 @@ export function PrivacyConsentPage() {
         value={busy ? 'Enregistrement...' : 'Continuer'}
         onClick={accept}
       />
-      <button type="button" className="panel-auth-link" onClick={() => void logout()}>
+      <Button className="panel-auth-link-button" onClick={() => void logout()}>
         Se déconnecter
-      </button>
+      </Button>
     </Login>
   );
 }

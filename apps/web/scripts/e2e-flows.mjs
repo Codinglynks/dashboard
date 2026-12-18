@@ -332,7 +332,7 @@ const loginWith = async (page, user) => {
   await step('mail → tâche (affichée dans le cahier de texte)', async () => {
     await page.goto(BASE + '/app/0/gmail#m2');
     await page.waitForSelector('#message-reader h3:has-text("Match de samedi")', { timeout: 8000 });
-    await page.click('button:has-text("→ Tâche")');
+    await page.click('button[aria-label="Créer une tâche"]');
     await page.waitForSelector('text=Tâche créée.', { timeout: 5000 });
     await page.goto(BASE + '/app/0/homeworks');
     await page.waitForSelector('.notebook-day h4:has-text("Match de samedi")', { timeout: 8000 });
@@ -473,8 +473,8 @@ const loginWith = async (page, user) => {
     const card = page.locator('.panel-task:has(h4:text-is("Sam Bernard"))');
     await card.waitFor({ timeout: 8000 });
     await card.locator('text=Présentation jamais proposée').waitFor();
-    page.once('dialog', (d) => d.accept());
     await card.getByRole('button', { name: 'Réinitialiser la présentation' }).click();
+    await page.getByRole('button', { name: 'Relancer' }).click();
     await card.locator('text=Présentation en cours').waitFor({ timeout: 8000 });
     // La personne voit l'assistant à sa prochaine visite.
     const other = await fresh(browser);

@@ -125,3 +125,16 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
 
 Rien : chantier terminé. Pistes (non traitées) : steppers `NumberInput`, boutons du calendrier de l'Agenda < 44px,
 champs de `vendor/edp` (recherche Messagerie), vérification sur appareil réel (clavier virtuel, iOS Safari).
+
+## Audit responsive (corrections)
+
+- **Pied « Politique de confidentialité »** (connexion, invitation, consentement) : il recouvrait le bouton principal
+  à 375×667. Sous 767.98px ou en tactile, `auth.css` le remet dans le flux sous le cadre, qui défile.
+- **Zones de toucher** : pseudo-élément transparent étendu à `.info-icon`, `.arrow`, `.grade-simulation-trigger`,
+  `.badge-container` ; `min-width` de 44px sur `.option`, `.cancelled-toggle`, `a.grade` ; boutons de l'Agenda à 44px ;
+  stepper de `NumberInput` côte à côte (champ de 146px, boutons de 44px de large).
+- **Erreur de chargement de l'Agenda** : en haut de l'écran sous 767.98px, elle ne masque plus les jours ni la barre
+  du bas.
+- Mesuré après correction (375, 390, 768) : aucun débordement horizontal, plus de cible tactile sous 43px sauf
+  quelques cases serrées de Paramètres (40px de haut).
+- Non vérifié : appareil réel, clavier virtuel, iOS Safari.

@@ -130,7 +130,7 @@ function MoveEventForm({
           onChange={(e) => setFrom(e.target.value)}
           required
         />
-        <span aria-hidden="true">→</span>
+        <span>à</span>
         <input
           className="panel-input panel-time-input"
           type="time"
@@ -255,36 +255,35 @@ export function TimetablePage() {
   ];
 
   const layerControls = (
-    <div className="timetable-layer-toggles" role="group" aria-label="Couches affichées">
-      {available.map((layer) => (
-        <button
-          type="button"
-          key={layer}
-          aria-pressed={layers[layer]}
-          onClick={() => toggle(layer)}
-          title={
-            layers[layer] ? `Masquer : ${LAYER_LABELS[layer]}` : `Afficher : ${LAYER_LABELS[layer]}`
-          }
-        >
-          <span
-            className={`layer-swatch ${layer === 'courses' ? 'courses' : layer}`}
-            aria-hidden="true"
-          />
-          {LAYER_LABELS[layer]}
-        </button>
-      ))}
+    <>
+      <div className="timetable-layer-toggles" role="group" aria-label="Couches affichées">
+        {available.map((layer) => (
+          <button
+            type="button"
+            key={layer}
+            aria-pressed={layers[layer]}
+            onClick={() => toggle(layer)}
+            title={
+              layers[layer]
+                ? `Masquer : ${LAYER_LABELS[layer]}`
+                : `Afficher : ${LAYER_LABELS[layer]}`
+            }
+          >
+            <span
+              className={`layer-swatch ${layer === 'courses' ? 'courses' : layer}`}
+              aria-hidden="true"
+            />
+            {LAYER_LABELS[layer]}
+          </button>
+        ))}
+      </div>
       {/* Planification automatique des tâches (anciennement dans la page Tâches). */}
       {canPlan && (
-        <button
-          type="button"
-          className="panel-suggest-slots-button"
-          data-tour="suggest-slots"
-          onClick={() => setSuggesting(true)}
-        >
+        <Button data-tour="suggest-slots" onClick={() => setSuggesting(true)}>
           Proposer des créneaux
-        </button>
+        </Button>
       )}
-    </div>
+    </>
   );
 
   const taskOf = (item: OverlayItem) =>
@@ -306,12 +305,10 @@ export function TimetablePage() {
         title="Agenda"
       />
       {weekError && (
-        <p className="panel-floating-error" role="alert">
-          Agenda : {weekError}{' '}
-          <button type="button" onClick={() => weekStart && void loadWeek(weekStart)}>
-            Réessayer
-          </button>
-        </p>
+        <div className="panel-floating-error" role="alert">
+          <p>Agenda : {weekError}</p>
+          <Button onClick={() => weekStart && void loadWeek(weekStart)}>Réessayer</Button>
+        </div>
       )}
       {suggesting && (
         <SuggestionsPopUp

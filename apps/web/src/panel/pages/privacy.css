@@ -22,7 +22,7 @@
   width: 100%;
   max-width: 76rem;
   padding: var(--edp-pad-section) 2.8rem;
-  border-radius: 2rem;
+  border-radius: var(--radius-xl);
   background-color: rgb(var(--background-color-1));
   box-shadow: var(--box-shadow-window);
   line-height: 1.5;

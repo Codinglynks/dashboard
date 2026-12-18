@@ -183,14 +183,8 @@ export function OnboardingWizard() {
       </div>
 
       <div className="panel-onboarding-footer">
-        {!isLast && (
-          <button type="button" className="panel-onboarding-link" onClick={() => void quit()}>
-            Quitter la présentation
-          </button>
-        )}
-        <button type="button" className="panel-onboarding-link" onClick={() => void logout()}>
-          Se déconnecter
-        </button>
+        {!isLast && <Button onClick={() => void quit()}>Quitter la présentation</Button>}
+        <Button onClick={() => void logout()}>Se déconnecter</Button>
       </div>
     </OnboardingFrame>
   );
