@@ -9,7 +9,7 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
 | --- | ------------------------------------------------------------------------------------------------------- | ---- |
 | 1   | Analyse (inventaire page par page, EDP réutilisé)                                                       | fait |
 | 2   | Défilement : barres masquées, `overscroll-behavior`, `dvh`, scroll imbriqué                             | fait |
-| 3   | Navigation : barre du bas (Accueil, Cahier, Agenda, Mail, Plus) + sheet « Plus », safe-area, fenêtres   | fait |
+| 3   | Navigation : barre du bas (Accueil, Cahier, Agenda, Notes, Plus) + sheet « Plus », safe-area, fenêtres  | fait |
 | 4   | Tactile : zones 44px, `:hover` sous `hover: hover`, `:active`, tap highlight, `touch-action`, sélection | fait |
 | 5   | Champs et clavier : 16px, `inputmode`/`enterkeyhint`/`autocomplete`, VisualViewport                     | fait |
 | 6   | Gestes : tirer pour rafraîchir, glisser une carte, glisser pour fermer une sheet (+ réglage)            | fait |
@@ -22,8 +22,8 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
   `max-width: 767.98px` pour la mise en page (barre du bas à libellés + « Plus », colonne unique). 767.98px = seuil
   déjà utilisé par `tokens.css` et `PanelModal`.
 - **Barre du bas** : EDP en a déjà une sous 869px (icônes seules). Entre 768 et 869px on la garde telle quelle (zones
-  44px + barres masquées). Sous 768px : 5 onglets fixes (Accueil, Cahier de textes, Agenda, Mail, Plus). « Mail »
-  pointe vers la Messagerie ou Gmail selon ce qui est disponible.
+  44px + barres masquées). Sous 768px : 5 onglets fixes (Accueil, Cahier de textes, Agenda, Notes, Plus). Sans
+  École Directe, « Notes » est remplacé par « Mail » (Gmail).
 - **Glisser une carte** : vers la droite seulement = « fait » (pas de conflit avec le carrousel horizontal du cahier).
 - **Carrousel du Cahier de textes** (EDP, `.notebook-container` en scroll-snap horizontal, un `.tasks-container` par
   jour) : conservé, c'est la mise en page mobile native d'EDP. Barres masquées, `overscroll-behavior-x: contain`.
@@ -50,9 +50,9 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
   `panel/mobile/navigation.ts` (logique pure : onglets, entrées de « Plus », onglet actif). Choix : plutôt que de
   retoucher `vendor/edp/Header` (il rend un `Link` par entrée, impossible d'y mettre un bouton « Plus »), la barre
   d'EDP reste montée (elle calcule les badges) et `mobile.css` la masque sous 768px ; la nouvelle barre reprend
-  ses classes (`header-button`, `selected`, badges `.notifications`) et ses tokens. « Mail » = Messagerie avec École
-  Directe, sinon Gmail ; avec les deux, Gmail passe dans « Plus ». Sheet « Plus » = `PanelModal` (bottom sheet) :
-  Notes, Gmail, Administration, Paramètres, Compte, Se déconnecter. Badges : messagerie sur Mail, notes + compte
+  ses classes (`header-button`, `selected`, badges `.notifications`) et ses tokens. « Notes » avec École
+  Directe (Messagerie et Gmail passent alors dans « Plus »), sinon « Mail » = Gmail. Sheet « Plus » = `PanelModal` (bottom sheet) :
+  Messagerie, Gmail, Administration, Paramètres, Compte, Se déconnecter. Badges : messagerie sur Mail, notes + compte
   sur Plus. `padding-bottom` de `main.content` = barre + `safe-area-inset-bottom`. Safe-area haut/côtés sur `#app`
   (coarse). Titres de fenêtre : 18px / 40px de haut sous 768px. Les fenêtres EDP s'empilent déjà en colonne ≤ 869px.
   Aucune modification de `vendor/edp`.

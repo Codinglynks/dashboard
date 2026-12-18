@@ -524,7 +524,7 @@ const loginWith = async (page, user) => {
       await mp.locator('.mobile-tabbar').waitFor({ timeout: 8000 });
       if (await mp.locator('.header-container').isVisible()) throw new Error('header EDP visible');
       const labels = await mp.locator('.mobile-tab-label').allTextContents();
-      if (labels.join() !== 'Accueil,Cahier,Agenda,Mail,Plus')
+      if (labels.join() !== 'Accueil,Cahier,Agenda,Notes,Plus')
         throw new Error(`onglets : ${labels}`);
     });
     await step('mobile : navigation par la barre du bas', async () => {
@@ -533,8 +533,8 @@ const loginWith = async (page, user) => {
       await mp.tap('#tab-agenda a');
       await mp.waitForURL(/\/agenda/);
       if (!(await mp.locator('#tab-agenda .selected').count())) throw new Error('onglet actif');
-      await mp.tap('#tab-mail a');
-      await mp.waitForURL(/\/messaging/);
+      await mp.tap('#tab-grades a');
+      await mp.waitForURL(/\/grades/);
       await mp.tap('#tab-dashboard a');
       await mp.waitForURL(/\/dashboard/);
     });
