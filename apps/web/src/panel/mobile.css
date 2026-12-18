@@ -328,13 +328,17 @@
       .display-type-reverse-button,
       .links a,
       .logout button,
-      .panel-folder-trigger,
       .timetable-layer-toggles button,
-      .panel-suggest-slots-button,
+      .timetable-output-actions button,
+      .day-selector button,
+      button.timetable-overlay.compact,
       .session-content-footer-button,
       .mobile-head-name,
       .grade,
-      .cancelled-toggle
+      .cancelled-toggle,
+      .grade-simulation-trigger,
+      .panel-gmail .action-button,
+      .number-input-container
     ) {
     min-height: 44px;
     box-sizing: border-box;
@@ -345,9 +349,19 @@
       .timetable-icon-button,
       .copy-button,
       .display-type-reverse-button,
-      .panel-folder-trigger,
-      .option
+      .option,
+      .grade-simulation-trigger,
+      .panel-gmail .action-button,
+      .panel-gmail .action-button-main,
+      .number-input-buttons,
+      .cancelled-toggle,
+      a.grade
     ) {
+    min-width: 44px;
+  }
+
+  /* `min-width: 0` de EDP (spécificité plus haute) : les icônes du sélecteur de thème restent des cibles de 44px. */
+  :root .display-theme-controller label.option {
     min-width: 44px;
   }
 
@@ -361,6 +375,56 @@
     inset: -7px;
     /* Capte le toucher sans rien dessiner ; ne passe pas par-dessus les voisins (z-index 0). */
   }
+
+  /* Cases de 26px de haut (réglages) et pastilles étroites (Accueil) : débordement plus large pour atteindre 44px. */
+  :root .check-box::before {
+    inset: -9px -7px;
+  }
+
+  :root .badge-container::before {
+    inset: -7px -12px;
+  }
+
+  /* Stepper des champs numériques : deux boutons empilés dans 44px de haut ne font que 22px chacun. Côte à côte
+     (moins à gauche, plus à droite), chacun est une cible de 44px ; le champ garde sa largeur. */
+  :root .number-input-container {
+    width: 146px;
+  }
+
+  :root .number-input-buttons {
+    flex-direction: row;
+    width: auto;
+    max-width: none;
+    min-width: 88px;
+  }
+
+  :root .number-input-buttons button {
+    min-width: 44px;
+  }
+
+  :root .number-input-buttons button.decrease-button {
+    order: -1;
+    border-right: 2px solid rgb(var(--border-color-0));
+  }
+
+  :root .number-input-buttons button.increase-button {
+    border-bottom: none;
+  }
+
+  /* Déclencheur des dossiers (40px chez EDP, déjà positionné) : zone de toucher de 44px. */
+  :root .folder-tooltip::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+  }
+
+  /* Une icône SVG n'a pas de pseudo-élément : le remplissage transparent agrandit sa zone de toucher, la marge
+     négative garde sa place dans la page. */
+  :root .info-icon {
+    box-sizing: content-box;
+    padding: 7px;
+    margin: -7px;
+  }
 }
 
 /* - - - Champs (étape 5) - - - */
@@ -369,7 +433,7 @@
   /* Plancher de 16px : en dessous, iOS zoome sur le champ au focus. `:where` = spécificité nulle : ne joue que
      là où EDP et le panel n'ont rien fixé (les champs d'EDP sont déjà à 18px). */
   :where(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select) {
-    font-size: max(16px, 1.6rem);
+    font-size: var(--font-size-field-min);
   }
 }
 
@@ -430,7 +494,7 @@
     width: 4rem;
     height: 4rem;
     margin-left: -2rem;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background-color: rgb(var(--background-color-1));
     box-shadow: var(--box-shadow-window);
     transform: translateY(calc(var(--ptr-y, 0px) - 6rem));
@@ -483,6 +547,17 @@
     font-weight: 700;
     text-decoration: underline;
     cursor: pointer;
+  }
+}
+
+@media (max-width: 767.98px) {
+  /* Erreur de l'Agenda : en haut de l'écran, sur deux lignes elle masquerait les jours et la barre du bas. */
+  :root .panel-floating-error {
+    top: calc(env(safe-area-inset-top) + var(--space-2));
+    bottom: auto;
+    left: var(--space-4);
+    right: var(--space-4);
+    max-width: none;
   }
 }
 

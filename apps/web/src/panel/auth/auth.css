@@ -46,7 +46,7 @@
 }
 
 .login-box a.button.panel-google-button,
-.login-box a.button.panel-auth-link-button {
+.login-box .button.panel-auth-link-button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -89,7 +89,7 @@
 }
 
 .login-box .panel-auth-info code {
-  font-size: 0.95em;
+  font-size: var(--font-size-14);
 }
 
 .panel-auth-form .panel-auth-field {
@@ -152,13 +152,40 @@
   text-decoration: underline;
 }
 
-.login-box .panel-auth-link {
-  display: block;
-  margin: var(--edp-gap-s) auto var(--edp-pad-section);
-  padding: 0;
-  border: none;
-  background: none;
-  color: rgb(var(--text-color-alt));
-  font-size: var(--font-size-14);
-  cursor: pointer;
+/*
+ * Petits écrans et tactile : le pied (`p.policy`, absolu en bas dans EDP) passe dans le flux sous le cadre,
+ * qui rétrécit et défile : il ne recouvre plus ni bouton ni texte.
+ */
+@media (max-width: 767.98px), (pointer: coarse) {
+  #login:has(> p.policy) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+
+  #login:has(> p.policy) .login-box {
+    position: relative;
+    top: auto;
+    left: auto;
+    flex: 0 1 auto;
+    min-height: 0;
+    margin: auto;
+    transform: none;
+  }
+
+  #login:has(> p.policy) p.policy {
+    position: static;
+    flex: none;
+    width: auto;
+    padding: var(--edp-gap-s) var(--edp-pad-section)
+      calc(var(--edp-gap-s) + env(safe-area-inset-bottom));
+    transform: none;
+  }
+
+  #login:has(> p.policy) .policy-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--hit-target);
+    vertical-align: middle;
+  }
 }

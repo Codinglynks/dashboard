@@ -4,7 +4,7 @@
   position: fixed;
   inset: 0;
   z-index: var(--z-tooltip);
-  background-color: rgba(0, 0, 0, 0.5);
+  background-color: var(--edp-overlay);
   pointer-events: none;
 }
 
@@ -15,7 +15,7 @@
   /* L'ombre immense assombrit tout sauf la cible : le « trou » du projecteur. */
   box-shadow:
     0 0 0 0.3rem rgb(var(--text-color-main)),
-    0 0 0 100vmax rgba(0, 0, 0, 0.5);
+    0 0 0 100vmax var(--edp-overlay);
   pointer-events: none;
 }
 

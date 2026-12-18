@@ -95,3 +95,20 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
 - Non vérifié visuellement : la page de connexion et les popups « nouveau mail » et TOTP (changements limités à des
   tokens). Vérifications faites sur 1920, 1440, 1280, 768, 375 et 960×540 à DPR 2, thèmes clair et sombre : aucun
   débordement horizontal, aucun onglet ni bouton tronqué.
+
+## Audit de la règle n°1 (corrections)
+
+- **Confirmations** : plus aucun `window.confirm`. `panel/ConfirmPopUp.tsx` (`useConfirm`) ouvre la `PopUp` d'EDP via
+  `PanelModal` (bottom sheet sous 767.98px), boutons `Button` d'EDP, action destructive en `panel-danger-button`.
+- **Valeurs en dur** : résorbées dans `panel.css`, `mobile.css`, `tour.css`, `onboarding.css`, `privacy.css`,
+  `auth.css`, via des tokens de `tokens.css` (`--edp-radius-badge`, `--edp-overlay`, `--edp-text-on-header`,
+  `--edp-streak-lost-*`, `--radius-round`, `--font-size-field-min`). La base de `lint:edp` ne garde que
+  `settings/avatar.ts` (fond blanc du JPEG exporté, invisible dans l'interface).
+- **Écarts de rendu voulus** : voile de la visite guidée à 0,4 (valeur de `#pop-up` d'EDP, avant 0,5) ; texte
+  monospace remplacé par la police d'EDP.
+- **Composants maison remplacés** : boutons-liens de l'onboarding et du consentement, « → Tâche », « Proposer des
+  créneaux », « Réessayer » : composant `Button` d'EDP ; « ☰ » et « ✕ » : icônes d'EDP ; « ✓ », « → » et « + » dans
+  les libellés supprimés.
+- **Décisions du propriétaire** : champs natifs `date`, `time`, `number` et `textarea` conservés ; lien de crédit vers
+  EDP (page Compte, licence MIT) conservé.
+- Reste : menu « Dossiers » de Gmail en texte seul (la Messagerie d'EDP met une icône par dossier).

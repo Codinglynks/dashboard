@@ -1244,6 +1244,7 @@ route(
   '/api/google/status',
   needUser(() => ({
     enabled: GOOGLE,
+    gmailEnabled: GOOGLE,
     linked: GOOGLE && current.google.linked,
     email: GOOGLE && current.google.linked ? 'alex.martin@example.com' : null,
     features: {
