@@ -1,9 +1,3 @@
 {
-  "apps/web/src/panel/auth/auth.css": 1,
-  "apps/web/src/panel/mobile.css": 2,
-  "apps/web/src/panel/onboarding/onboarding.css": 1,
-  "apps/web/src/panel/onboarding/tour.css": 2,
-  "apps/web/src/panel/pages/privacy.css": 1,
-  "apps/web/src/panel/panel.css": 8,
   "apps/web/src/panel/settings/avatar.ts": 1
 }

@@ -326,9 +326,7 @@ function TourOverlay({ onEnd }: { onEnd: OnEnd }) {
               {index + 1} / {TOUR_STEPS.length}
             </span>
             <div className="panel-tour-buttons">
-              <button type="button" className="panel-onboarding-link" onClick={() => onEnd(false)}>
-                Quitter
-              </button>
+              <Button onClick={() => onEnd(false)}>Quitter</Button>
               <Button disabled={index === 0} onClick={prev}>
                 Précédent
               </Button>

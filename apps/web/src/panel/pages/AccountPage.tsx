@@ -12,6 +12,7 @@ import { Button } from '../../edp/components';
 import VAccount from '../../vendor/edp/components/app/Account/Account';
 import { fmtDateTime } from '../../format';
 import { useIntegrations } from '../AppShell';
+import { useConfirm } from '../ConfirmPopUp';
 import { PanelError, PanelLoading, useAction, useLoad } from '../ui';
 import { PrivacyLink } from '../PrivacyLink';
 
@@ -37,6 +38,7 @@ function LoginMethods() {
   const { config } = useIntegrations();
   const account = useLoad(() => api.get<AccountInfo>('/api/account'));
   const action = useAction();
+  const { confirm, confirmPopUp } = useConfirm();
   const a = account.data;
 
   return (
@@ -64,11 +66,12 @@ function LoginMethods() {
                 <Button
                   className="panel-danger-button"
                   disabled={a.identities.length <= 1 || action.busy}
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      !window.confirm(
+                      !(await confirm(
                         `Détacher « ${PROVIDER_LABEL[i.provider]} » de votre compte ?`,
-                      )
+                        { confirmLabel: 'Détacher', danger: true },
+                      ))
                     ) {
                       return;
                     }
@@ -111,6 +114,7 @@ function LoginMethods() {
           </div>
         </>
       )}
+      {confirmPopUp}
     </section>
   );
 }

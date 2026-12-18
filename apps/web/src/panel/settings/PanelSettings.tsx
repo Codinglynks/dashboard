@@ -11,6 +11,7 @@ import { Button, CheckBox, DropDownMenu, TextInput } from '../../edp/components'
 import { fmtDateTime, WEEKDAYS } from '../../format';
 import { useSession } from '../../session';
 import { useIntegrations } from '../AppShell';
+import { useConfirm } from '../ConfirmPopUp';
 import { EdLinkForm } from '../EdLinkForm';
 import { PrivacyLink } from '../PrivacyLink';
 import { PanelError, PanelLoading, useAction, useLoad } from '../ui';
@@ -73,6 +74,7 @@ function ProfilePhotoForm({ account, onChange }: { account: AccountInfo; onChang
   const session = useSession();
   const fileInput = useRef<HTMLInputElement>(null);
   const photo = useAction();
+  const { confirm, confirmPopUp } = useConfirm();
   const [ok, setOk] = useState<string | null>(null);
   const version = account.avatarVersion;
   const initials = account.user.displayName
@@ -132,8 +134,15 @@ function ProfilePhotoForm({ account, onChange }: { account: AccountInfo; onChang
         {version && (
           <Button
             state={photo.busy ? 'submitting' : ''}
-            onClick={() => {
-              if (!window.confirm('Supprimer votre photo de profil ?')) return;
+            onClick={async () => {
+              if (
+                !(await confirm('Supprimer votre photo de profil ?', {
+                  confirmLabel: 'Supprimer',
+                  danger: true,
+                }))
+              ) {
+                return;
+              }
               setOk(null);
               void photo.run(async () => {
                 await api.del('/api/account/avatar');
@@ -147,6 +156,7 @@ function ProfilePhotoForm({ account, onChange }: { account: AccountInfo; onChang
         )}
         <Message error={photo.error} ok={ok} />
       </div>
+      {confirmPopUp}
     </div>
   );
 }
@@ -309,7 +319,7 @@ function TimeRulesSection() {
                 onChange={(e) => update({ lunchStart: e.target.value })}
                 required
               />
-              <span aria-hidden="true">→</span>
+              <span>à</span>
               <input
                 className="panel-input panel-time-input"
                 type="time"
@@ -338,7 +348,7 @@ function TimeRulesSection() {
                   })
                 }
               />
-              <span aria-hidden="true">→</span>
+              <span>à</span>
               <input
                 className="panel-input panel-time-input"
                 type="time"
@@ -360,7 +370,7 @@ function TimeRulesSection() {
           <Button
             onClick={() => update({ breaks: [...s.breaks, { start: '12:00', end: '13:00' }] })}
           >
-            + Ajouter une pause
+            Ajouter une pause
           </Button>
         )}
       </div>
@@ -421,6 +431,7 @@ const GOOGLE_FEATURES: {
 function GoogleConnections() {
   const { google, reloadGoogle } = useIntegrations();
   const action = useAction();
+  const { confirm, confirmPopUp } = useConfirm();
   if (!google) return <p className="panel-muted">Statut Google indisponible.</p>;
   if (!google.enabled) {
     return (
@@ -478,8 +489,15 @@ function GoogleConnections() {
           <span>Révoquer l’accès à Calendar et Gmail</span>
           <Button
             className="panel-danger-button"
-            onClick={() => {
-              if (!window.confirm('Révoquer l’accès à Calendar et Gmail ?')) return;
+            onClick={async () => {
+              if (
+                !(await confirm('Révoquer l’accès à Calendar et Gmail ?', {
+                  confirmLabel: 'Révoquer',
+                  danger: true,
+                }))
+              ) {
+                return;
+              }
               void action.run(async () => {
                 await api.post('/api/google/revoke');
                 await reloadGoogle();
@@ -490,6 +508,7 @@ function GoogleConnections() {
           </Button>
         </div>
       )}
+      {confirmPopUp}
     </>
   );
 }

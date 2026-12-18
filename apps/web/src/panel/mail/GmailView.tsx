@@ -12,7 +12,11 @@ import type { MailDetail, MailListResponse, Task } from '@panel/shared';
 import { api, errorMessage } from '../../api';
 import {
   Button,
+  FolderIcon,
+  HomeworksIcon,
+  OpenInTab,
   ScrollShadedDiv,
+  SendIcon,
   TextInput,
   Tooltip,
   TooltipContent,
@@ -81,7 +85,8 @@ function MailReader({
             <TooltipTrigger>
               <button
                 type="button"
-                className="action-button panel-text-action"
+                className="action-button"
+                aria-label="Créer une tâche"
                 disabled={action.busy}
                 onClick={() =>
                   void action.run(async () => {
@@ -96,29 +101,36 @@ function MailReader({
                   })
                 }
               >
-                → Tâche
+                <HomeworksIcon />
               </button>
             </TooltipTrigger>
             <TooltipContent>Créer une tâche à partir de ce mail</TooltipContent>
           </Tooltip>
           {notice && (
-            <button
-              type="button"
-              className="action-button panel-text-action"
-              onClick={() => navigate('../tasks')}
-            >
-              Voir les tâches
-            </button>
+            <Tooltip className="action-button-main">
+              <TooltipTrigger>
+                <button
+                  type="button"
+                  className="action-button"
+                  aria-label="Voir les tâches"
+                  onClick={() => navigate('../tasks')}
+                >
+                  <OpenInTab />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>Voir les tâches</TooltipContent>
+            </Tooltip>
           )}
           {canSend && m.fromAddr && (
             <Tooltip className="action-button-main">
               <TooltipTrigger>
                 <button
                   type="button"
-                  className="action-button panel-text-action"
+                  className="action-button"
+                  aria-label="Répondre"
                   onClick={() => onReply(m)}
                 >
-                  Répondre
+                  <SendIcon />
                 </button>
               </TooltipTrigger>
               <TooltipContent>Répondre par mail</TooltipContent>
@@ -273,9 +285,7 @@ export function GmailView({
                   onClick={(e: React.MouseEvent) => e.stopPropagation()}
                 >
                   <TooltipTrigger>
-                    <span className="panel-folder-trigger" aria-label="Dossiers">
-                      ☰
-                    </span>
+                    <FolderIcon className="folder-icon" alt="Dossiers" />
                   </TooltipTrigger>
                   <TooltipContent className="no-questionmark">
                     <h3>Dossiers</h3>

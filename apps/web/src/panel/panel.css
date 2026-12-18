@@ -78,7 +78,7 @@
   display: inline-block;
   flex-shrink: 0;
   padding: var(--edp-gap-xs) var(--edp-gap-s);
-  border-radius: 0.7rem;
+  border-radius: var(--edp-radius-badge);
   border: 1px solid rgb(var(--background-color-3));
   background-color: rgba(var(--background-color-3), 0.5);
   color: rgb(var(--text-color-alt));
@@ -495,6 +495,9 @@ label.panel-slot {
   right: var(--space-4);
   bottom: 11rem;
   z-index: var(--z-toast);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   max-width: min(42rem, calc(100vw - 2 * var(--space-4)));
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
@@ -504,14 +507,19 @@ label.panel-slot {
   box-shadow: var(--box-shadow-window);
 }
 
-.panel-floating-error button {
-  margin-left: var(--space-2);
-  border: none;
-  background: none;
-  color: rgb(var(--text-color-alt));
-  text-decoration: underline;
-  cursor: pointer;
-  font: inherit;
+.panel-floating-error p,
+.panel-floating-error .button {
+  margin: 0;
+}
+
+.panel-floating-error .button {
+  flex: none;
+}
+
+/* Bouton d'action ajouté à la barre d'outils de l'agenda : cotes des boutons de `.timetable-output-actions`. */
+.timetable-view-actions > .button {
+  margin: 0;
+  font-size: var(--font-size-14);
 }
 
 .panel-overlay-card.event {
@@ -564,25 +572,6 @@ label.panel-slot {
   font-size: var(--font-size-14);
 }
 
-.panel-text-action {
-  width: auto !important;
-  padding-inline: var(--space-3) !important;
-  font: inherit;
-  font-weight: var(--font-weight-semi-bold);
-  color: rgb(var(--text-color-main));
-  white-space: nowrap;
-}
-
-.panel-folder-trigger {
-  display: inline-grid;
-  place-items: center;
-  width: var(--control-height-sm);
-  height: var(--control-height-sm);
-  color: rgb(var(--text-color-alt));
-  font-size: var(--font-size-20);
-  cursor: pointer;
-}
-
 .folders-container a.folder-button {
   display: flex;
   align-items: center;
@@ -604,11 +593,6 @@ label.panel-slot {
 
 .panel-gmail .action-button-main {
   width: auto;
-}
-
-.panel-gmail .action-button.panel-text-action {
-  width: auto;
-  min-width: var(--control-height-md);
 }
 
 /* Paramètres : sections du panel (structure `.setting` d'EDP : marge basse de 30px, `.split-heading` de 20px). */
@@ -656,7 +640,7 @@ label.panel-slot {
   /* Même taille que l'avatar de l'en-tête (≈ 64 px sur un écran de bureau). */
   width: 7rem;
   height: 7rem;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   object-fit: cover;
 }
 
@@ -665,7 +649,7 @@ label.panel-slot {
   align-items: center;
   justify-content: center;
   background-color: rgb(var(--background-color-header));
-  color: rgb(255, 255, 255);
+  color: var(--edp-text-on-header);
   font-size: var(--font-size-24);
   font-weight: 600;
 }
@@ -751,7 +735,7 @@ label.panel-slot {
   border-radius: var(--edp-radius-card);
   background-color: rgb(var(--background-color-0));
   color: rgb(var(--text-color-main));
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-family);
   letter-spacing: 0.08em;
   overflow-wrap: anywhere;
 }
@@ -913,6 +897,13 @@ label.panel-slot {
   outline: none;
 }
 
+.panel-identity-chip .panel-identity-chip-icon {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+  margin-left: var(--edp-gap-xs);
+  vertical-align: middle;
+}
+
 .panel-log-filters {
   display: flex;
   flex-wrap: wrap;
@@ -954,7 +945,7 @@ label.panel-slot {
 }
 
 .panel-mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-family);
   font-size: var(--font-size-12);
   overflow-wrap: anywhere;
 }
@@ -1110,24 +1101,24 @@ label.panel-slot {
    compétences comprises. Mêmes gris sans filtre, pour que les pastilles gardent leur couleur. `:root` passe
    devant Grade.css, chargé après ce fichier. */
 :root a.grade.streak-grade.maybe-streak {
-  border-color: #ececec3f;
+  border-color: var(--edp-streak-lost-border);
   filter: none;
 }
 
 :root a.grade.streak-grade.maybe-streak.selectable:is(.selected, :active) {
-  border-color: #a2a2a2;
+  border-color: var(--edp-streak-lost-color);
 }
 
 :root a.grade.streak-grade.maybe-streak .grade-container {
-  background-color: #a2a2a23f;
+  background-color: var(--edp-streak-lost-fill);
 }
 
 :root a.grade.streak-grade.maybe-streak.before-line-break .grade-container {
-  background: linear-gradient(to right, #a2a2a2, transparent 90%);
+  background: linear-gradient(to right, var(--edp-streak-lost-color), transparent 90%);
 }
 
 :root a.grade.streak-grade.maybe-streak.after-line-break .grade-container {
-  background: linear-gradient(to left, #a2a2a2, transparent 90%);
+  background: linear-gradient(to left, var(--edp-streak-lost-color), transparent 90%);
 }
 
 /* Dernières notes : la case de la note s'élargit pour contenir toutes les pastilles de compétences
@@ -1136,5 +1127,5 @@ label.panel-slot {
   flex-shrink: 0;
   width: auto;
   min-width: 72px;
-  padding-inline: 6px;
+  padding-inline: var(--space-1-5);
 }
