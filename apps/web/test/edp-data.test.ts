@@ -4,12 +4,16 @@ import {
   edData,
   edDownload,
   edFileUrl,
-  edTimetable,
   isNotLinkedError,
   isReauthError,
   localIsoDate,
   toEdpAccounts,
 } from '../src/edp/data';
+import {
+  enrichTimetableWithHomework,
+  hasDetailedHomeworkDay,
+  storedCourseworkForCourse,
+} from '../src/vendor/edp/sorters';
 
 type Call = { url: string; init: RequestInit };
 let calls: Call[];
@@ -114,71 +118,84 @@ describe('couche de données École Directe (src/edp/data.ts)', () => {
 });
 
 describe('emploi du temps au format EDP', () => {
-  it('enrichit les cours avec les devoirs du cahier de texte (comme fetchTimetable d’EDP)', async () => {
-    mockFetch((url) => {
-      if (url.startsWith('/api/ecoledirecte/timetable/courses')) {
-        return json({
-          courses: [
-            {
-              id: 1,
-              matiere: 'MATHEMATIQUES',
-              codeMatiere: 'MATHS',
-              start_date: '2026-12-01 08:00',
-              end_date: '2026-12-01 09:00',
-            },
-            {
-              id: 2,
-              matiere: 'FRANCAIS',
-              codeMatiere: 'FRANC',
-              start_date: '2026-12-01 09:00',
-              end_date: '2026-12-01 10:00',
-            },
-          ],
-        });
-      }
-      return json({
-        days: {
-          '2026-12-01': [
-            {
-              matiere: 'MATHEMATIQUES',
-              codeMatiere: 'MATHS',
-              aFaire: true,
-              effectue: true,
-              idDevoir: 9,
-            },
-          ],
+  const courses = [
+    {
+      id: 1,
+      matiere: 'MATHEMATIQUES',
+      codeMatiere: 'MATHS',
+      start_date: '2026-12-01 08:00',
+      end_date: '2026-12-01 09:00',
+    },
+    {
+      id: 2,
+      matiere: 'FRANCAIS',
+      codeMatiere: 'FRANC',
+      start_date: '2026-12-01 09:00',
+      end_date: '2026-12-01 10:00',
+    },
+  ];
+
+  it('enrichit les cours avec les devoirs bruts du cahier de texte (comme fetchTimetable d’EDP)', () => {
+    const enriched = enrichTimetableWithHomework(courses, {
+      '2026-12-01': [
+        {
+          matiere: 'MATHEMATIQUES',
+          codeMatiere: 'MATHS',
+          aFaire: true,
+          effectue: true,
+          idDevoir: 9,
         },
-      });
+      ],
     });
-    const courses = await edTimetable(new Date(2026, 10, 30), new Date(2026, 11, 6));
-    expect(calls[0]?.url).toBe(
-      '/api/ecoledirecte/timetable/courses?start=2026-11-30&end=2026-12-06',
-    );
-    expect(courses[0]).toMatchObject({ devoirAFaire: true, homeworkDone: true });
-    expect(courses[1]).toMatchObject({ devoirAFaire: false });
+    expect(enriched[0]).toMatchObject({ devoirAFaire: true, homeworkDone: true });
+    expect(enriched[1]).toMatchObject({ devoirAFaire: false });
   });
 
-  it('garde les cours si le cahier de texte est indisponible, mais remonte un jeton expiré', async () => {
-    mockFetch((url) =>
-      url.startsWith('/api/ecoledirecte/timetable/courses')
-        ? json({
-            courses: [
-              {
-                id: 1,
-                matiere: 'SVT',
-                start_date: '2026-12-01 08:00',
-                end_date: '2026-12-01 09:00',
-              },
-            ],
-          })
-        : json({ error: { code: 'ecoledirecte_error', message: 'x' } }, 502),
-    );
-    expect(await edTimetable(new Date(2026, 11, 1), new Date(2026, 11, 1))).toHaveLength(1);
+  it('lit aussi le cahier de texte trié d’EDP (sortedHomeworks) et repère les interrogations', () => {
+    const enriched = enrichTimetableWithHomework(courses, {
+      '2026-12-01': [
+        {
+          type: 'task',
+          subjectCode: 'FRANC',
+          subject: 'FRANCAIS',
+          isDone: false,
+          isInterrogation: true,
+        },
+      ],
+    });
+    expect(enriched[0]).toMatchObject({ devoirAFaire: false });
+    expect(enriched[1]).toMatchObject({
+      devoirAFaire: true,
+      homeworkDone: false,
+      homeworkInterrogation: true,
+    });
+  });
 
-    mockFetch(() => json({ error: { code: 'reauth_required', message: 'x' } }, 409));
-    await expect(edTimetable(new Date(2026, 11, 1), new Date(2026, 11, 1))).rejects.toSatisfy(
-      isReauthError,
-    );
+  it('reprend le travail d’un cours depuis une journée détaillée déjà chargée', () => {
+    const day = [
+      {
+        id: 4,
+        type: 'task',
+        subjectCode: 'MATHS',
+        subject: 'MATHEMATIQUES',
+        teacher: 'M. X',
+        content: 'Exercice 3',
+        isDone: true,
+        files: [],
+        sessionContentFiles: [],
+      },
+    ];
+    expect(hasDetailedHomeworkDay(day)).toBe(true);
+    expect(hasDetailedHomeworkDay([{ type: 'task', subject: 'MATHEMATIQUES' }])).toBe(false);
+    expect(storedCourseworkForCourse(day, courses[0])).toEqual([
+      expect.objectContaining({
+        id: 4,
+        hasHomework: true,
+        isDone: true,
+        homeworkContent: 'Exercice 3',
+      }),
+    ]);
+    expect(storedCourseworkForCourse(day, courses[1])).toEqual([]);
   });
 });
 

@@ -522,6 +522,12 @@ label.panel-slot {
   font-size: var(--font-size-14);
 }
 
+/* Hauteur d'heure minimale atteinte (`MIN_HOUR_HEIGHT` de Timetable.jsx) : la grille défile sous l'en-tête des jours. */
+#timetable-page .timetable-grid-body.scrollable {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
 .panel-overlay-card.event {
   --course-color: rgb(var(--background-color-header));
 }

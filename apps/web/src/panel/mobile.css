@@ -96,6 +96,20 @@
     height: auto;
     min-height: 100%;
   }
+
+  /* Emploi du temps d'EDP (0.5.1) : la grille remplit la hauteur laissée par la barre d'outils, une bande
+     illisible sous celle de l'Agenda. Ici la page défile et la grille garde la hauteur de l'écran, barre du bas
+     déduite. */
+  :root #timetable-page,
+  :root #timetable-page #windows-container,
+  :root #timetable-page .windows-layout {
+    height: auto;
+  }
+
+  :root #timetable-page .timetable-grid-frame {
+    flex: none;
+    height: calc(100dvh - var(--tabbar-h) - env(safe-area-inset-bottom) - 2 * var(--space-6));
+  }
 }
 
 /* - - - Navigation : barre d'onglets du bas (étape 3) - - - */
@@ -330,6 +344,9 @@
       .logout button,
       .timetable-layer-toggles button,
       .timetable-output-actions button,
+      .timetable-weekend-settings button,
+      .timetable-print-actions button,
+      .dashboard-timetable-days button,
       .day-selector button,
       button.timetable-overlay.compact,
       .session-content-footer-button,
@@ -347,6 +364,7 @@
   :root
     :is(
       .timetable-icon-button,
+      .timetable-weekend-settings button,
       .copy-button,
       .display-type-reverse-button,
       .option,
