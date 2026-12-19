@@ -129,7 +129,11 @@ Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache dis
     `onOverlaySelect`, `title`, `edEnabled`, qui passe avant le test `isLoggedIn` et le préchargement des semaines
     voisines) ; positions et hauteur d'heure en px de design (`toRem`, hauteurs mesurées divisées par `remScale()`),
     y compris `left`/`width` des cours simultanés et l'aperçu `DashboardTimetable` ; accès au stockage protégés
-    (`readStorage`, try/catch) ;
+    (`readStorage`, try/catch) ; hauteur d'heure minimale `MIN_HOUR_HEIGHT` (classe `scrollable` sur
+    `.timetable-grid-body`, défilement dans `panel/panel.css`) ;
+  - `Homeworks/Homeworks.jsx` : écriture `sessionStorage` du jour sélectionné dans un try/catch ;
+  - `sorters.js` : les fichiers d'un contenu de séance seul (`sortDayHomeworks`) reçoivent `idDevoir`, comme le
+    faisait `mapTimetableCoursework` pour le téléchargement depuis l'emploi du temps ;
   - `Homeworks/Notebook.jsx` : `TASK_MAX_WIDTH` multiplié par `remScale` dans le nouveau `scrollTo` d'EDP ;
   - `Dashboard/Dashboard.jsx` : la colonne de droite garde les fenêtres du panel ; l'aperçu `DashboardTimetable`
     d'EDP n'y est pas affiché (place insuffisante à côté des fenêtres du panel) ;

@@ -494,14 +494,18 @@ export function EdpProvider({
   }, [activeAccount]);
 
   // Comme `changeUserData` d'EDP : la valeur peut être une fonction de l'ancienne valeur.
-  const changeUserData = useCallback((key: string, value: unknown) => {
-    const idx = accountRef.current;
+  /** Écriture dans le magasin d'un élève donné (chargement commencé avant un changement d'élève). */
+  const writeUserData = useCallback((idx: number, key: string, value: unknown) => {
     const accountData = dataRef.current[idx] ?? {};
     const next =
       typeof value === 'function' ? (value as (v: unknown) => unknown)(accountData[key]) : value;
     dataRef.current = { ...dataRef.current, [idx]: { ...accountData, [key]: next } };
     bump();
   }, []);
+  const changeUserData = useCallback(
+    (key: string, value: unknown) => writeUserData(accountRef.current, key, value),
+    [writeUserData],
+  );
   /** Magasin École Directe tel quel (sorters d'EDP, chargements). */
   const getRawUserData = useCallback(
     (key: string) => dataRef.current[accountRef.current]?.[key],
@@ -766,23 +770,30 @@ export function EdpProvider({
   }, [guard]);
 
   // Même traitement que `fetchTimetable` d'EDP : les devoirs à venir puis le détail des jours passés de la
-  // semaine sont rangés dans `sortedHomeworks`, partagé avec le cahier de texte.
+  // semaine sont rangés dans `sortedHomeworks`, partagé avec le cahier de texte. Les écritures visent l'élève
+  // pour lequel le chargement a commencé.
   const fetchTimetable = useCallback(
     async ({ startDate, endDate }: { startDate: Date; endDate: Date }) => {
+      const idx = accountRef.current;
+      type HomeworkStore = Record<string, unknown[]>;
+      const stored = () => dataRef.current[idx]?.sortedHomeworks as HomeworkStore | undefined;
+      const merge = (days: HomeworkStore, keepExisting: boolean) =>
+        writeUserData(idx, 'sortedHomeworks', (existing: HomeworkStore | undefined) =>
+          keepExisting ? { ...days, ...existing } : { ...existing, ...days },
+        );
       try {
         const courses = await edData.courses(startDate, endDate);
-        type HomeworkStore = Record<string, unknown[]>;
-        let homeworkByDate = (getRawUserData('sortedHomeworks') as HomeworkStore) ?? {};
-        if (getRawUserData('sortedHomeworks') === undefined) {
+        let homeworkByDate = stored() ?? {};
+        // Sans la liste des devoirs à venir, rien n'est rangé : le cahier de texte la chargera lui-même.
+        let canStore = stored() !== undefined;
+        if (!canStore) {
           try {
             const upcoming = sorters.sortNextHomeworks(
               await edData.homeworkList(),
             ) as HomeworkStore;
             homeworkByDate = { ...upcoming, ...homeworkByDate };
-            changeUserData('sortedHomeworks', (existing: HomeworkStore | undefined) => ({
-              ...upcoming,
-              ...existing,
-            }));
+            merge(upcoming, true);
+            canStore = true;
           } catch (err) {
             if (isReauthError(err)) throw err;
           }
@@ -795,20 +806,21 @@ export function EdpProvider({
               .map((course) => String(course.start_date ?? '').slice(0, 10))
               .filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= todayKey),
           ),
-        ].sort();
-        for (const date of pastDates) {
-          if (hasDetailedHomeworkDay(homeworkByDate[date])) continue;
-          try {
-            const day = await edData.homeworkDay(date);
-            const detailed = sorters.sortDayHomeworks({ [date]: day.matieres }) as HomeworkStore;
-            homeworkByDate = { ...homeworkByDate, ...detailed };
-            changeUserData('sortedHomeworks', (existing: HomeworkStore | undefined) => ({
-              ...existing,
-              ...detailed,
-            }));
-          } catch (err) {
-            if (isReauthError(err)) throw err;
-          }
+        ].filter((date) => !hasDetailedHomeworkDay(homeworkByDate[date]));
+        const days = await Promise.allSettled(pastDates.map((date) => edData.homeworkDay(date)));
+        const reauth = days.find((r) => r.status === 'rejected' && isReauthError(r.reason));
+        if (reauth?.status === 'rejected') throw reauth.reason;
+        const detailed: HomeworkStore = {};
+        days.forEach((result, index) => {
+          if (result.status !== 'fulfilled') return;
+          Object.assign(
+            detailed,
+            sorters.sortDayHomeworks({ [pastDates[index]!]: result.value.matieres }),
+          );
+        });
+        if (Object.keys(detailed).length) {
+          homeworkByDate = { ...homeworkByDate, ...detailed };
+          if (canStore) merge(detailed, false);
         }
 
         return enrichTimetableWithHomework(courses, homeworkByDate) as Raw[];
@@ -821,14 +833,15 @@ export function EdpProvider({
         throw err;
       }
     },
-    [onReauthRequired, sorters, changeUserData, getRawUserData],
+    [onReauthRequired, sorters, writeUserData],
   );
 
   const fetchTimetableCoursework = useCallback(
     async ({ course }: { course: { start: Date } & Raw }) => {
+      const idx = accountRef.current;
       try {
         const courseDate = localIsoDate(course.start);
-        const storedDay = (getRawUserData('sortedHomeworks') as Record<string, unknown[]>)?.[
+        const storedDay = (dataRef.current[idx]?.sortedHomeworks as Record<string, unknown[]>)?.[
           courseDate
         ];
         if (hasDetailedHomeworkDay(storedDay)) return storedCourseworkForCourse(storedDay, course);
@@ -837,11 +850,16 @@ export function EdpProvider({
           string,
           unknown[]
         >;
-        changeUserData('sortedHomeworks', (existing: Record<string, unknown[]> | undefined) => ({
-          ...existing,
-          ...detailed,
-        }));
-        return storedCourseworkForCourse(detailed[courseDate], course);
+        // Un jour n'est rangé que si la liste des devoirs à venir l'est déjà (sinon le cahier de texte
+        // croirait ses données chargées).
+        if (dataRef.current[idx]?.sortedHomeworks !== undefined) {
+          writeUserData(
+            idx,
+            'sortedHomeworks',
+            (existing: Record<string, unknown[]> | undefined) => ({ ...existing, ...detailed }),
+          );
+        }
+        return storedCourseworkForCourse(detailed[courseDate]!, course);
       } catch (err) {
         if (isReauthError(err)) {
           setIsLoggedIn(false);
@@ -851,7 +869,7 @@ export function EdpProvider({
         throw err;
       }
     },
-    [onReauthRequired, sorters, changeUserData, getRawUserData],
+    [onReauthRequired, sorters, writeUserData],
   );
 
   // --- Messagerie (même mise à jour de `userData` que les fonctions de App.jsx d'EDP) ---
