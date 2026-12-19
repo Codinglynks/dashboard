@@ -8,7 +8,6 @@
  */
 import type { DerivedTaskInput, EdGradeInfo, EdStatus, Task } from '@panel/shared';
 import { api, ApiError, isOfflineError } from '../api';
-import { enrichTimetableWithHomework } from '../vendor/edp/sorters';
 import { applyToHomeworkDay, applyToHomeworkList, queueHomeworkDone } from './outbox';
 
 export type Raw = Record<string, unknown>;
@@ -154,21 +153,6 @@ export async function edDownload(
     throw new ApiError(res.status, code, message);
   }
   return res.blob();
-}
-
-/**
- * Emploi du temps au format attendu par le composant Timetable d'EDP : cours École Directe enrichis
- * avec les devoirs du cahier de texte (même traitement que `fetchTimetable` d'EDP).
- */
-export async function edTimetable(start: Date, end: Date): Promise<Raw[]> {
-  const courses = await edData.courses(start, end);
-  try {
-    const homework = await edData.homeworkList();
-    return enrichTimetableWithHomework(courses, homework) as Raw[];
-  } catch (err) {
-    if (isReauthError(err)) throw err;
-    return enrichTimetableWithHomework(courses, {}) as Raw[];
-  }
 }
 
 /** Profil EDP (`accountsList`) : un élément par élève du compte École Directe rattaché. */
