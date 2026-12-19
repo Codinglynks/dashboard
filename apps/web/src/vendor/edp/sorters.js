@@ -171,7 +171,8 @@ export function createSorters({ getUserData, changeUserData, File }) {
                         addDate: day[0],
                         teacher: nomProf,
                         sessionContent: contenuDeSeance?.contenu,
-                        sessionContentFiles: (contenuDeSeance?.documents ?? []).map((e) => (new File(e.id, e.type, e.libelle)))
+                        // Panel : `idDevoir` comme pour un devoir (téléchargement depuis l'emploi du temps).
+                        sessionContentFiles: (contenuDeSeance?.documents ?? []).map((e) => (new File(e.id, e.type, e.libelle, undefined, { idDevoir: id })))
                     }
                 }
             }).filter((item) => item)]

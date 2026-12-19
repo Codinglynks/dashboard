@@ -5,6 +5,7 @@
  * (préférence gardée localement).
  */
 import { useCallback, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { ComponentType } from 'react';
 import type { CalendarEvent, Task, WeekView } from '@panel/shared';
 import { api } from '../../api';
@@ -171,6 +172,10 @@ export function TimetablePage() {
   const [weekStart, setWeekStart] = useState<string | null>(null);
   const [selected, setSelected] = useState<OverlayItem | null>(null);
   const action = useAction();
+  const navigate = useNavigate();
+  // École Directe rattaché mais pas prêt : sans ce test, le Timetable d'EDP attendrait la connexion sans fin et
+  // masquerait aussi les autres couches. Session expirée : la feuille de reconnexion d'AppShell s'affiche.
+  const coursesReady = edp.isLoggedIn;
 
   const loadWeek = useCallback(async (start: string) => {
     try {
@@ -298,13 +303,19 @@ export function TimetablePage() {
         accountId={edp.accountsListState[edp.activeAccount]?.id}
         fetchTimetable={edp.fetchTimetable}
         fetchCoursework={edp.fetchTimetableCoursework}
-        edEnabled={edLinked && layers.courses}
+        edEnabled={edLinked && coursesReady && layers.courses}
         overlayItems={overlayItems}
         layerControls={layerControls}
         onPeriodChange={onPeriodChange}
         onOverlaySelect={setSelected}
         title="Agenda"
       />
+      {!weekError && edLinked && layers.courses && !coursesReady && !ed?.needsReauth && (
+        <div className="panel-floating-error" role="status">
+          <p>Cours : choisissez l’élève dans les paramètres pour afficher l’emploi du temps.</p>
+          <Button onClick={() => navigate('../settings#connexions')}>Paramètres</Button>
+        </div>
+      )}
       {weekError && (
         <div className="panel-floating-error" role="alert">
           <p>Agenda : {weekError}</p>

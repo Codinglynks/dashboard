@@ -42,6 +42,8 @@ const HOUR_HEIGHT = 56; // TODO: taille dynamique dépendante de la hauteur de l
 // Panel : positions calculées en px de design (1rem = 10px, comme le CSS converti au build par postcss-pxtorem)
 // puis appliquées en rem, pour suivre l'échelle de l'interface (font-size de :root).
 const toRem = (px) => `${px / 10}rem`;
+// Panel : hauteur d'heure minimale ; en dessous, la grille défile au lieu de rendre les cours illisibles.
+const MIN_HOUR_HEIGHT = 40;
 // Panel : hauteurs mesurées dans le DOM ramenées en px de design.
 const remScale = () => parseFloat(getComputedStyle(document.documentElement).fontSize) / 10 || 1;
 // Panel : accès au stockage protégés (navigation privée, stockage désactivé).
@@ -554,9 +556,10 @@ export default function Timetable({ isLoggedIn, activeAccount, accountId, fetchT
         [overlayItems, visibleDays],
     );
     const gridRange = useMemo(() => getGridRange([...displayedCourses, ...visibleOverlay]), [displayedCourses, visibleOverlay]);
+    const fittedHourHeight = gridBodyHeight / ((gridRange.end - gridRange.start) / 60);
     const hourHeight = isPrinting || !gridBodyHeight
         ? HOUR_HEIGHT
-        : gridBodyHeight / ((gridRange.end - gridRange.start) / 60);
+        : Math.max(fittedHourHeight, MIN_HOUR_HEIGHT);
     const gridHeight = ((gridRange.end - gridRange.start) / 60) * hourHeight;
     const timeMarkers = useMemo(
         () => Array.from(
@@ -939,7 +942,7 @@ export default function Timetable({ isLoggedIn, activeAccount, accountId, fetchT
                                                         </div>
                                                     ))}
                                                 </div>
-                                                <div className="timetable-grid-body" ref={gridBodyRef}>
+                                                <div className={`timetable-grid-body${!isPrinting && gridBodyHeight && fittedHourHeight < MIN_HOUR_HEIGHT ? " scrollable" : ""}`} ref={gridBodyRef}>
                                                     <div className="time-axis" style={{ height: toRem(gridHeight) }}>
                                                         {timeMarkers.filter((minutes) => minutes >= gridRange.start && minutes < gridRange.end && minutes % 60 === 0).map((minutes) => (
                                                             <span style={{ top: toRem(((minutes - gridRange.start) / 60) * hourHeight) }} key={minutes}>{formatMinutes(minutes)}</span>

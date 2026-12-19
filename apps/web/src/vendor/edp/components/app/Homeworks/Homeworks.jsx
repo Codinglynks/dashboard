@@ -53,7 +53,7 @@ export default function Homeworks({ isLoggedIn, activeAccount, fetchHomeworks, n
 
     useEffect(() => {
         if (isValidDateFormat(selectedDate)) {
-            sessionStorage.setItem(`edp-selected-homework-day-${accountsListState?.[activeAccount]?.id ?? activeAccount}`, selectedDate);
+            try { sessionStorage.setItem(`edp-selected-homework-day-${accountsListState?.[activeAccount]?.id ?? activeAccount}`, selectedDate); } catch { /* Panel : stockage indisponible */ }
         }
     }, [activeAccount, accountsListState, selectedDate]);
 
