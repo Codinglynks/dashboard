@@ -4,7 +4,8 @@ Ce dossier contient du code d'**Ecole Directe Plus** (EDP), application web libr
 
 - Projet : <https://github.com/Magic-Fish-Labs/Ecole-Directe-Plus>
 - Licence : MIT, Copyright (c) 2024 Magic-Fish — texte complet dans [`LICENSE.md`](./LICENSE.md)
-- Commit repris : `a7ac7907ab7ac48593a646de119440ed536e9a65` (10 septembre 2026, version 0.5.0)
+- Commit repris : `b7c9a5b` (12 décembre 2026, version 0.5.1) ; précédente reprise : `a7ac790` (10 septembre 2026,
+  version 0.5.0)
 
 L'application qui l'utilise s'appelle **Panel**. Elle n'est ni Ecole Directe Plus, ni affiliée à ses auteurs,
 ni à Aplim (éditeur d'École Directe). L'interface (mise en page, header, animations, thèmes, version mobile)
@@ -114,6 +115,30 @@ Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache dis
   - `Grades/Results.jsx` : import de `SkillDots`, et la ligne « Comp » de la légende devient une légende de pastilles.
   - `Dashboard/LastGrades.jsx` : la note passée à `Grade` reçoit aussi `skill`, sinon les pastilles des dernières
     notes restent grises (« non évaluée »).
+
+- **Mise à jour EDP 0.5.1 (`a7ac790` → `b7c9a5b`)** : fusion à trois voies des fichiers modifiés par EDP
+  (`Dashboard.css`, `Homeworks/{DetailedTask,Homeworks,Notebook,Task}.jsx`, `Notebook.css`, `Timetable.{jsx,css}`,
+  `OutlineEffectDiv.css`, `Window.jsx`) ; les changements de `App.jsx` sont reportés dans `sorters.js`
+  (`homeworkMatchesCourse`, `enrichTimetableWithHomework`, `hasDetailedHomeworkDay`, `storedCourseworkForCourse`,
+  fichiers des devoirs avec `idDevoir` ; `mapTimetableCoursework`, retiré par EDP, est supprimé) et dans
+  `apps/web/src/edp/EdpProvider.tsx` (`fetchTimetable` range les devoirs à venir et le détail des jours passés dans
+  `sortedHomeworks`, `fetchTimetableCoursework` réutilise une journée déjà chargée, `changeUserData` accepte une
+  fonction, `enrichTimetableWithHomework` dans le contexte, sans les tâches du panel). PatchNotes n'est pas repris.
+  Points à réappliquer lors d'une prochaine mise à jour :
+  - `Timetable/Timetable.jsx` : couches du panel (`OverlayCard`, `overlayItems`, `layerControls`, `onPeriodChange`,
+    `onOverlaySelect`, `title`, `edEnabled`, qui passe avant le test `isLoggedIn` et le préchargement des semaines
+    voisines) ; positions et hauteur d'heure en px de design (`toRem`, hauteurs mesurées divisées par `remScale()`),
+    y compris `left`/`width` des cours simultanés et l'aperçu `DashboardTimetable` ; accès au stockage protégés
+    (`readStorage`, try/catch) ; hauteur d'heure minimale `MIN_HOUR_HEIGHT` (classe `scrollable` sur
+    `.timetable-grid-body`, défilement dans `panel/panel.css`) ;
+  - `Homeworks/Homeworks.jsx` : écriture `sessionStorage` du jour sélectionné dans un try/catch ;
+  - `sorters.js` : les fichiers d'un contenu de séance seul (`sortDayHomeworks`) reçoivent `idDevoir`, comme le
+    faisait `mapTimetableCoursework` pour le téléchargement depuis l'emploi du temps ;
+  - `Homeworks/Notebook.jsx` : `TASK_MAX_WIDTH` multiplié par `remScale` dans le nouveau `scrollTo` d'EDP ;
+  - `Dashboard/Dashboard.jsx` : la colonne de droite garde les fenêtres du panel ; l'aperçu `DashboardTimetable`
+    d'EDP n'y est pas affiché (place insuffisante à côté des fenêtres du panel) ;
+  - `panel/mobile.css` : sur mobile, la grille de l'emploi du temps garde la hauteur de l'écran (EDP la fait tenir
+    dans la place laissée par la barre d'outils) ; zones tactiles des nouveaux boutons (week-end, impression).
 
 Les autres fichiers sont repris sans modification de fond. Les modifications sont signalées par un
 commentaire « Panel : » dans le code.
