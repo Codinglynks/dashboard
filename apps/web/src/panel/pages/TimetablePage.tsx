@@ -295,6 +295,7 @@ export function TimetablePage() {
       <Timetable
         isLoggedIn={edp.isLoggedIn}
         activeAccount={edp.activeAccount}
+        accountId={edp.accountsListState[edp.activeAccount]?.id}
         fetchTimetable={edp.fetchTimetable}
         fetchCoursework={edp.fetchTimetableCoursework}
         edEnabled={edLinked && layers.courses}

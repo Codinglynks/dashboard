@@ -16,13 +16,13 @@ export function normalizeTimetableSubject(value) {
 }
 
 export function homeworkMatchesCourse(homework, course) {
-    const homeworkCode = normalizeTimetableSubject(homework?.codeMatiere);
+    const homeworkCode = normalizeTimetableSubject(homework?.codeMatiere || homework?.subjectCode);
     const courseCode = normalizeTimetableSubject(course?.codeMatiere);
     if (homeworkCode && courseCode && homeworkCode === courseCode) {
         return true;
     }
 
-    const homeworkSubject = normalizeTimetableSubject(homework?.matiere);
+    const homeworkSubject = normalizeTimetableSubject(homework?.matiere || homework?.subject);
     const courseSubject = normalizeTimetableSubject(course?.matiere || course?.text);
     if (!homeworkSubject || !courseSubject) {
         return false;
@@ -37,17 +37,51 @@ export function enrichTimetableWithHomework(courses, homeworkByDate) {
     return (courses ?? []).map((course) => {
         const courseDate = String(course.start_date ?? "").slice(0, 10);
         const matchingHomework = (homeworkByDate?.[courseDate] ?? [])
-            .filter((homework) => homeworkMatchesCourse(homework, course));
-        const assignedHomework = matchingHomework.filter((homework) => apiBoolean(homework.aFaire));
+            .filter((homework) => homeworkMatchesCourse(homework, course))
+            .filter((homework) => homework.type === "task" || apiBoolean(homework.aFaire)
+                || (homework.aFaire && typeof homework.aFaire === "object")
+                || apiBoolean(homework.isInterrogation ?? homework.interrogation))
+            .map((homework) => ({
+                effectue: homework.isDone ?? homework.effectue ?? homework.aFaire?.effectue,
+                interrogation: homework.isInterrogation ?? homework.interrogation,
+            }));
+        const courseHomework = matchingHomework.length ? matchingHomework : (course.homeworkSummary ?? []);
 
         return {
             ...course,
-            devoirAFaire: apiBoolean(course.devoirAFaire) || assignedHomework.length > 0,
-            homeworkSummary: assignedHomework,
-            homeworkDone: assignedHomework.length > 0
-                && assignedHomework.every((homework) => apiBoolean(homework.effectue)),
+            devoirAFaire: apiBoolean(course.devoirAFaire) || courseHomework.length > 0,
+            homeworkSummary: courseHomework,
+            homeworkDone: courseHomework.length > 0
+                ? courseHomework.every((homework) => apiBoolean(homework.effectue))
+                : apiBoolean(course.homeworkDone),
+            homeworkInterrogation: courseHomework.length > 0
+                ? courseHomework.some((homework) => apiBoolean(homework.interrogation))
+                : apiBoolean(course.homeworkInterrogation),
         };
     });
+}
+
+export function hasDetailedHomeworkDay(homeworks) {
+    return Array.isArray(homeworks) && (homeworks.length === 0 || homeworks.every((homework) =>
+        Object.prototype.hasOwnProperty.call(homework, "teacher")
+        || Object.prototype.hasOwnProperty.call(homework, "content")
+        || Object.prototype.hasOwnProperty.call(homework, "sessionContent")));
+}
+
+export function storedCourseworkForCourse(homeworks, course) {
+    return homeworks.filter((item) => homeworkMatchesCourse(item, course)).map((item) => ({
+        id: item.id,
+        subject: item.subject || course.subject,
+        teacher: item.teacher || course.teacher,
+        hasHomework: item.type === "task",
+        isInterrogation: apiBoolean(item.isInterrogation),
+        isDone: item.type === "task" ? apiBoolean(item.isDone) : null,
+        assignedOn: item.addDate || null,
+        homeworkContent: item.content || "",
+        sessionContent: item.sessionContent || "",
+        files: item.files ?? [],
+        sessionFiles: item.sessionContentFiles ?? [],
+    }));
 }
 
 export function createSorters({ getUserData, changeUserData, File }) {
@@ -122,9 +156,9 @@ export function createSorters({ getUserData, changeUserData, File }) {
                         isDone: effectue,
                         teacher: nomProf,
                         content: contenu,
-                        files: documents.map((e) => (new File(e.id, e.type, e.libelle))),
-                        sessionContent: contenuDeSeance.contenu,
-                        sessionContentFiles: contenuDeSeance.documents.map((e) => (new File(e.id, e.type, e.libelle)))
+                        files: (documents ?? []).map((e) => (new File(e.id, e.type, e.libelle, undefined, { idDevoir: aFaire.idDevoir || id }))),
+                        sessionContent: contenuDeSeance?.contenu,
+                        sessionContentFiles: (contenuDeSeance?.documents ?? []).map((e) => (new File(e.id, e.type, e.libelle, undefined, { idDevoir: aFaire.idDevoir || id })))
                     }
                 }
                 else {
@@ -136,8 +170,8 @@ export function createSorters({ getUserData, changeUserData, File }) {
                         subject: matiere,
                         addDate: day[0],
                         teacher: nomProf,
-                        sessionContent: contenuDeSeance.contenu,
-                        sessionContentFiles: contenuDeSeance.documents.map((e) => (new File(e.id, e.type, e.libelle)))
+                        sessionContent: contenuDeSeance?.contenu,
+                        sessionContentFiles: (contenuDeSeance?.documents ?? []).map((e) => (new File(e.id, e.type, e.libelle)))
                     }
                 }
             }).filter((item) => item)]
@@ -340,34 +374,4 @@ export function createSorters({ getUserData, changeUserData, File }) {
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     return { sortNextHomeworks, sortDayHomeworks, sortMessageFolders, sortMessages, sortMessageContent, sortSchoolLife };
-}
-
-// Repris de fetchTimetableCoursework (src/App.jsx d'EDP) : travail associé à un cours, à partir du détail du jour.
-export function mapTimetableCoursework(matieres, course, File) {
-    return (matieres ?? [])
-                .filter((item) => homeworkMatchesCourse(item, course))
-                .map((item) => {
-                    const homework = item.aFaire && typeof item.aFaire === "object" ? item.aFaire : null;
-                    const sessionContent = item.contenuDeSeance || homework?.contenuDeSeance || null;
-                    const homeworkId = homework?.idDevoir || item.id;
-
-                    return {
-                        id: item.id || homeworkId,
-                        subject: item.matiere || course.subject,
-                        teacher: item.nomProf || course.teacher,
-                        hasHomework: homework !== null,
-                        isInterrogation: apiBoolean(item.interrogation),
-                        isDone: homework ? apiBoolean(homework.effectue) : null,
-                        assignedOn: homework?.donneLe || null,
-                        homeworkContent: homework?.contenu || "",
-                        sessionContent: sessionContent?.contenu || "",
-                        files: (homework?.documents ?? []).map((document) => (
-                            new File(document.id, document.type, document.libelle, undefined, { idDevoir: homeworkId })
-                        )),
-                        sessionFiles: (sessionContent?.documents ?? []).map((document) => (
-                            new File(document.id, document.type, document.libelle, undefined, { idDevoir: homeworkId })
-                        )),
-                    };
-                })
-                .filter((item) => item.hasHomework || item.homeworkContent || item.sessionContent || item.files.length || item.sessionFiles.length);
 }
