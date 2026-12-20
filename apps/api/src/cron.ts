@@ -2,6 +2,7 @@ import type { Bindings } from './env';
 import { nowSec } from './lib/http';
 import { configureEd } from './integrations/ecoledirecte';
 import { writeLog } from './lib/logger';
+import { ANNOUNCEMENT_RETENTION_DAYS } from './services/announcements';
 import { ED_CACHE_MAX_AGE_MS } from './services/ed-cache';
 import { CRON_CLEANUP, CRON_ED, CRON_GMAIL, runEdSync, runGmailSync } from './services/cron-sync';
 
@@ -21,6 +22,10 @@ export async function cleanup(env: Bindings): Promise<void> {
     env.DB.prepare('DELETE FROM ed_cache WHERE fetched_at < ?').bind(
       Date.now() - ED_CACHE_MAX_AGE_MS,
     ),
+    // Les lectures partent avec l'annonce (ON DELETE CASCADE).
+    env.DB.prepare(
+      'DELETE FROM announcements WHERE expires_at IS NOT NULL AND expires_at < ?',
+    ).bind(new Date(Date.now() - ANNOUNCEMENT_RETENTION_DAYS * 86400_000).toISOString()),
   ];
   await env.DB.batch(statements);
 }
