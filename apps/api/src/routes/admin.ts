@@ -24,6 +24,7 @@ import { requireAdmin, auth } from '../lib/middleware';
 import { appOrigin } from '../lib/origin';
 import { revokeUserSessions } from '../lib/sessions';
 import { createInvitation } from '../services/invitations';
+import { clearEdCache } from '../services/ed-cache';
 import type { AppEnv } from '../types';
 
 /**
@@ -274,6 +275,7 @@ adminRoutes.delete('/users/:id/identities/:identityId', async (c) => {
     );
   }
   await c.env.DB.prepare('DELETE FROM identities WHERE id = ?').bind(identity.id).run();
+  if (identity.provider === 'ecoledirecte') await clearEdCache(c.env, user.id);
   await revokeUserSessions(c.env.DB, user.id);
   await audit(c, 'identity_unlinked', user.id, { provider: identity.provider });
   return c.json({ ok: true });
