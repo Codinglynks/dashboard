@@ -1,0 +1,168 @@
+/*
+ * Annonces des admins : PopUp d'EDP (via PanelModal) et bandeau des annonces « Urgent ».
+ * Couleurs des niveaux : celles des badges de priorité (`.panel-priority-high`, `.panel-priority-urgent`,
+ * panel.css), donc `--background-color-warning-1` et `--background-color-soft-error` d'EDP.
+ */
+
+/* - - - PopUp - - - */
+
+.panel-announcement-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--edp-gap-s);
+  margin-bottom: var(--edp-gap-s);
+  /* La croix d'EDP est posée en haut à droite : le badge ne passe pas dessous. */
+  padding-right: max(3.2rem, 32px);
+}
+
+/* Dates et position : `.task .add-date` d'EDP. */
+.panel-announcement .add-date {
+  color: rgb(var(--text-color-alt));
+  font-size: var(--font-size-14);
+}
+
+:root #pop-up.panel-announcement h2 {
+  overflow-wrap: anywhere;
+}
+
+.panel-announcement-message {
+  margin-top: var(--edp-pad-card);
+  color: rgb(var(--text-color-main));
+  font-size: var(--font-size-16);
+  line-height: var(--leading-relaxed);
+  /* Texte brut : les retours à la ligne de l'admin sont gardés. */
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* Mise en avant : bordure des cartes d'EDP (`.task { border: 3px }`) dans la couleur du badge du niveau. */
+:root #pop-up.panel-announcement-important #pop-up-background {
+  border: var(--edp-border-card);
+  border-color: rgba(var(--background-color-warning-1), 0.6);
+}
+
+:root #pop-up.panel-announcement-urgent #pop-up-background {
+  border: var(--edp-border-card);
+  border-color: rgba(var(--background-color-soft-error), 0.8);
+}
+
+/* Sans croix (annonce « Urgent ») : le titre n'a pas à lui laisser de place. */
+:root #pop-up.panel-announcement-urgent .panel-announcement-header,
+:root #pop-up.panel-announcement-urgent h2 {
+  padding-right: 0;
+}
+
+/* - - - Liste de l'administration - - - */
+
+/* Aperçu du message dans la carte : trois lignes, retours à la ligne gardés. */
+.panel-announcement-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  color: rgb(var(--text-color-alt));
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* Niveau et expiration : l'un sous l'autre sur téléphone, pour garder le libellé du niveau et la date entiers. */
+@media (max-width: 767.98px) {
+  .panel-announcement-fields-row {
+    flex-direction: column;
+  }
+
+  .panel-announcement-fields-row > .panel-field {
+    flex-basis: auto;
+  }
+}
+
+/* - - - Bandeau des annonces « Urgent » - - - */
+
+/* Rendu dans `#app` (colonne flex d'EDP) : entre le header et le contenu sur grand écran ; au-dessus du
+   contenu quand le header d'EDP passe en bas (≤ 869px) ou est remplacé par la barre du bas (≤ 767,98px). */
+.panel-announcement-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--edp-gap-s);
+  width: 100%;
+  max-width: 2360px;
+  margin: 0 auto;
+  padding: var(--edp-gap-s) var(--edp-pad-page) 0;
+  box-sizing: border-box;
+  /* L'entrée de la notification d'EDP glisse depuis la droite (`translateX(100%)`) : sans rognage, le
+     navigateur mobile élargit la page pour la contenir au chargement. */
+  overflow: hidden;
+}
+
+@media only screen and (min-width: 870px) {
+  :root #app:has(> .panel-announcement-banner) > main.content {
+    order: 1;
+  }
+}
+
+@media only screen and (max-width: 869px) {
+  .panel-announcement-banner {
+    order: -1;
+  }
+}
+
+/* La notification d'EDP, en bouton : pleine largeur, sans flèche de fermeture (l'annonce reste tant qu'elle
+   est active), un toucher rouvre l'annonce. */
+:root .panel-announcement-banner .panel-announcement-banner-item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--edp-gap-s);
+  width: 100%;
+  min-height: var(--hit-target);
+  margin: 0;
+  padding: var(--edp-gap-s) var(--edp-pad-card);
+  border: none;
+  color: rgb(var(--text-color-main));
+  font: inherit;
+  font-size: var(--font-size-15);
+  text-align: left;
+  cursor: pointer;
+}
+
+:root .panel-announcement-banner .panel-announcement-banner-item:focus-visible {
+  outline: 2px solid rgb(var(--text-color-main));
+  outline-offset: -2px;
+}
+
+.panel-announcement-banner-item .emphasis {
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-announcement-banner-message {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 767.98px) {
+  .panel-announcement-banner {
+    padding: var(--edp-gap-s) var(--edp-pad-card) 0;
+  }
+
+  /* Petit écran : le titre seul, le message est dans la fenêtre. */
+  .panel-announcement-banner-message {
+    display: none;
+  }
+
+  .panel-announcement-banner-item .emphasis {
+    flex-shrink: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .panel-announcement-banner .panel-announcement-banner-item {
+    animation: none;
+  }
+}

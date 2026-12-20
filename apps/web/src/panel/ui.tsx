@@ -189,23 +189,43 @@ export function PanelNotice({
  * limité à la fenêtre), rendue dans <body> par un portal pour ne dépendre d'aucun conteneur de la page
  * (positionnement fixe, défilement, empilement). Largeur, hauteur avec défilement interne, croix toujours
  * visible et affichage en bottom sheet sur mobile : panel/floating.css (classe `panel-modal`).
+ *
+ * `dismissible={false}` : ni croix, ni clic à l'extérieur, ni Échap, ni glissement de la feuille sur mobile ;
+ * seul un bouton du contenu ferme la fenêtre, en passant `closing` (animation de fermeture d'EDP, puis `onClose`).
  */
 export function PanelModal({
   className = '',
   wide = false,
+  dismissible = true,
+  closing = false,
   onClose,
   children,
 }: {
   className?: string;
   /** Variante large (60rem au lieu des 42,5rem d'EDP) pour les formulaires et la liste de créneaux. */
   wide?: boolean;
+  dismissible?: boolean;
+  /** Ferme la fenêtre avec l'animation d'EDP (`externalClosing` de la PopUp). */
+  closing?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
+  // La PopUp d'EDP écoute Échap sur `document` : on l'arrête avant, à la capture sur `window`.
+  useEffect(() => {
+    if (dismissible) return;
+    const stopEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') e.stopPropagation();
+    };
+    window.addEventListener('keydown', stopEscape, true);
+    return () => window.removeEventListener('keydown', stopEscape, true);
+  }, [dismissible]);
+
   return createPortal(
     <PopUp
       className={`panel-modal${wide ? ' panel-modal-wide' : ''} ${className}`.trim()}
       onClose={onClose}
+      externalClosing={closing}
+      {...(!dismissible && { defaultClosingCross: false, onClick: undefined })}
     >
       {children}
     </PopUp>,

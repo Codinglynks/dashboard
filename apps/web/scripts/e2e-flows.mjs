@@ -2,7 +2,7 @@
 /**
  * Parcours de bout en bout contre l'API factice (vérification manuelle, hors CI) :
  *
- *   MOCK_LOGGED_IN=0 node apps/web/scripts/mock-api.mjs     # terminal 1
+ *   MOCK_LOGGED_IN=0 MOCK_ANNOUNCEMENTS=0 node apps/web/scripts/mock-api.mjs   # terminal 1
  *   pnpm --filter @panel/web run dev                        # terminal 2
  *   node apps/web/scripts/e2e-flows.mjs                     # nécessite le paquet « playwright »
  *
