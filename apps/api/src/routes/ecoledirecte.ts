@@ -39,6 +39,7 @@ import {
 import {
   getIdentity,
   getIdentityBySubject,
+  type IdentityRow,
   getUser,
   insertIdentityStatement,
   isUniqueViolation,
@@ -112,6 +113,13 @@ import {
   type EdIdentityData,
   type EdSavedCredentials,
 } from '../services/ed';
+import {
+  clearEdCache,
+  ED_CACHE_FRESH_MS,
+  ED_CACHE_WAIT_MS,
+  readEdCache,
+  writeEdCache,
+} from '../services/ed-cache';
 import type { AppEnv } from '../types';
 import { finishLogin, logLoginFailure } from './auth';
 
@@ -596,15 +604,16 @@ function reauthRequired(): HttpError {
   return new HttpError(409, 'reauth_required', 'Session École Directe expirée : reconnectez-vous');
 }
 
-/**
- * Exécute un appel École Directe pour l'utilisateur de la session : vérifie le rattachement, applique
- * le rate limiting, enregistre le jeton renouvelé et traduit les erreurs (jeton expiré → 409).
- */
-async function withEd<T>(
-  c: Ctx,
-  run: (s: EdSession) => Promise<{ data: T; token: string }>,
-  limit: { limit: number; windowSec: number } = ED_API_LIMIT,
-): Promise<T> {
+type EdRun<T> = (s: EdSession) => Promise<{ data: T; token: string }>;
+
+interface EdContext {
+  identity: IdentityRow;
+  data: EdIdentityData;
+  session: EdSession;
+}
+
+/** Vérifie le rattachement et applique le rate limiting ; rend le compte et l'élève de la session. */
+async function edContext(c: Ctx, limit: { limit: number; windowSec: number }): Promise<EdContext> {
   const a = auth(c);
   await enforceRateLimit(
     c.env.DB,
@@ -614,7 +623,7 @@ async function withEd<T>(
   );
   const identity = await getIdentity(c.env.DB, a.userId, 'ecoledirecte');
   if (!identity) throw notFound('École Directe non rattaché', 'ed_not_linked');
-  let data = await readEdData(c.env, identity);
+  const data = await readEdData(c.env, identity);
   if (data.needsReauth) throw reauthRequired();
   if (!data.selectedStudentId) throw new HttpError(409, 'student_required', 'Choisissez un élève');
   const session: EdSession = {
@@ -625,6 +634,23 @@ async function withEd<T>(
     owner: edMessagesOwner(data.accountType, data.accountId, data.selectedStudentId),
     userId: a.userId,
   };
+  return { identity, data, session };
+}
+
+/** Termine une tâche après la réponse (waitUntil), ou l'attend hors Worker (tests). */
+async function inBackground(c: Ctx, p: Promise<unknown>): Promise<void> {
+  const settled = p.catch(() => undefined);
+  try {
+    c.executionCtx.waitUntil(settled);
+  } catch {
+    await settled;
+  }
+}
+
+/** Appelle École Directe : enregistre le jeton renouvelé et traduit les erreurs (jeton expiré → 409). */
+async function callEd<T>(c: Ctx, ctx: EdContext, run: EdRun<T>): Promise<T> {
+  const { identity, session } = ctx;
+  let data = ctx.data;
   try {
     let result;
     try {
@@ -654,7 +680,7 @@ async function withEd<T>(
         level: 'warn',
         category: 'sync',
         event: 'ed_token_expired',
-        userId: a.userId,
+        userId: session.userId,
         method: 'ecoledirecte',
       });
       throw reauthRequired();
@@ -664,7 +690,7 @@ async function withEd<T>(
         level: 'warn',
         category: 'sync',
         event: 'ed_data_failed',
-        userId: a.userId,
+        userId: session.userId,
         method: 'ecoledirecte',
         detail: { reason: err.code, edCode: err.edCode, path: new URL(c.req.url).pathname },
       });
@@ -673,6 +699,55 @@ async function withEd<T>(
       throw new HttpError(502, 'ecoledirecte_error', 'École Directe est en erreur');
     }
     throw err;
+  }
+}
+
+/**
+ * Exécute un appel École Directe pour l'utilisateur de la session. Une modification (tout sauf GET) vide
+ * le cache des lectures ; `invalidate` vide seulement les clés de ce préfixe (lecture qui change l'état).
+ */
+async function withEd<T>(
+  c: Ctx,
+  run: EdRun<T>,
+  limit: { limit: number; windowSec: number } = ED_API_LIMIT,
+  invalidate?: string,
+): Promise<T> {
+  const ctx = await edContext(c, limit);
+  const result = await callEd(c, ctx, run);
+  if (c.req.method !== 'GET') await clearEdCache(c.env, ctx.session.userId);
+  else if (invalidate !== undefined) await clearEdCache(c.env, ctx.session.userId, invalidate);
+  return result;
+}
+
+/** Lecture École Directe mise en cache (services/ed-cache.ts), par élève et par `key`. */
+async function withEdCached<T>(c: Ctx, key: string, run: EdRun<T>): Promise<T> {
+  const ctx = await edContext(c, ED_API_LIMIT);
+  const { userId, studentId } = ctx.session;
+  const cached = await readEdCache<T>(c.env, userId, studentId, key);
+  if (cached && Date.now() - cached.fetchedAt < ED_CACHE_FRESH_MS) return cached.data;
+
+  const fresh = callEd(c, ctx, run).then(async (data) => {
+    await inBackground(c, writeEdCache(c.env, userId, studentId, key, data));
+    return data;
+  });
+  if (!cached) return fresh;
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<'slow'>((resolve) => {
+    timer = setTimeout(() => resolve('slow'), ED_CACHE_WAIT_MS);
+  });
+  try {
+    const first = await Promise.race([fresh, slow]);
+    if (first !== 'slow') return first;
+    // École Directe tarde : la copie est servie, la réponse mettra le cache à jour en fond.
+    await inBackground(c, fresh);
+    return cached.data;
+  } catch (err) {
+    // École Directe ou le relais en panne : la copie vaut mieux qu'une erreur (pas une reconnexion).
+    if (err instanceof HttpError && err.status >= 500) return cached.data;
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -687,7 +762,7 @@ const yearOrCurrent = (year: string) => year || currentSchoolYear();
 /** Fil d'actualité (notifications du header). */
 edRoutes.get('/timeline', async (c) =>
   c.json({
-    timeline: await withEd(c, async (s) => {
+    timeline: await withEdCached(c, 'timeline:', async (s) => {
       const r = await edGetTimeline(s.token, s.studentId);
       return { data: pickEdTimeline(r.data), token: r.token };
     }),
@@ -698,7 +773,7 @@ edRoutes.get('/timeline', async (c) =>
 edRoutes.get('/notes', async (c) => {
   const { year } = query(c, edDocumentsQuerySchema);
   return c.json(
-    await withEd(c, async (s) => {
+    await withEdCached(c, `notes:${year}`, async (s) => {
       const r = await edGetGradesRaw(s.token, s.studentId, year);
       return { data: pickEdGrades(r.data), token: r.token };
     }),
@@ -708,7 +783,7 @@ edRoutes.get('/notes', async (c) => {
 /** Devoirs à venir (liste par date, format de cahierdetexte.awp). */
 edRoutes.get('/homework', async (c) =>
   c.json({
-    days: await withEd(c, async (s) => {
+    days: await withEdCached(c, 'homework:', async (s) => {
       const r = await edGetHomeworkList(s.token, s.studentId);
       return { data: pickEdHomeworkList(r.data), token: r.token };
     }),
@@ -720,7 +795,7 @@ edRoutes.get('/homework/:date', async (c) => {
   const date = edDateParamSchema.safeParse(c.req.param('date'));
   if (!date.success) throw badRequest('Date invalide', 'invalid_date');
   return c.json(
-    await withEd(c, async (s) => {
+    await withEdCached(c, `homework:${date.data}`, async (s) => {
       const r = await edGetHomeworkDay(s.token, s.studentId, date.data);
       return { data: pickEdHomeworkDay(r.data, date.data), token: r.token };
     }),
@@ -786,7 +861,7 @@ edRoutes.get('/timetable/courses', async (c) => {
     throw badRequest('Période trop longue (14 jours maximum)', 'invalid_range');
   }
   return c.json({
-    courses: await withEd(c, async (s) => {
+    courses: await withEdCached(c, `courses:${q.start}:${q.end}`, async (s) => {
       const r = await edGetCourses(s.token, s.studentId, q.start, q.end);
       return { data: pickEdCourses(r.data), token: r.token };
     }),
@@ -797,7 +872,7 @@ edRoutes.get('/timetable/courses', async (c) => {
 edRoutes.get('/messages', async (c) => {
   const q = query(c, edMessagesQuerySchema);
   return c.json(
-    await withEd(c, async (s) => {
+    await withEdCached(c, `messages:${q.folder}:${q.classeur}:${q.year}`, async (s) => {
       const r = await edGetMessages(s.token, s.owner, q.folder, q.classeur, yearOrCurrent(q.year));
       return { data: pickEdMessages(r.data), token: r.token };
     }),
@@ -810,10 +885,16 @@ edRoutes.get('/messages/:id', async (c) => {
   if (!id.success) throw badRequest('Message invalide', 'invalid_message');
   const q = query(c, edMessageQuerySchema);
   return c.json(
-    await withEd(c, async (s) => {
-      const r = await edGetMessage(s.token, s.owner, id.data, q.mode, yearOrCurrent(q.year));
-      return { data: pickEdMessage(r.data), token: r.token };
-    }),
+    // Ouvrir un message le marque comme lu : la liste en cache n'est plus à jour.
+    await withEd(
+      c,
+      async (s) => {
+        const r = await edGetMessage(s.token, s.owner, id.data, q.mode, yearOrCurrent(q.year));
+        return { data: pickEdMessage(r.data), token: r.token };
+      },
+      ED_API_LIMIT,
+      'messages:',
+    ),
   );
 });
 
@@ -882,7 +963,7 @@ edRoutes.delete('/folders/:id', async (c) => {
 /** Vie scolaire : absences, retards, sanctions et encouragements. */
 edRoutes.get('/schoollife', async (c) =>
   c.json(
-    await withEd(c, async (s) => {
+    await withEdCached(c, 'schoollife:', async (s) => {
       const r = await edGetSchoolLife(s.token, s.studentId);
       return { data: pickEdSchoolLife(r.data), token: r.token };
     }),
@@ -893,7 +974,7 @@ edRoutes.get('/schoollife', async (c) =>
 edRoutes.get('/documents', async (c) => {
   const { year } = query(c, edDocumentsQuerySchema);
   return c.json(
-    await withEd(c, async (s) => {
+    await withEdCached(c, `documents:${year}`, async (s) => {
       const r = await edGetDocuments(s.token, s.accountType, year);
       return { data: pickEdDocuments(r.data), token: r.token };
     }),
