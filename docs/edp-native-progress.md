@@ -112,3 +112,31 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
 - **Décisions du propriétaire** : champs natifs `date`, `time`, `number` et `textarea` conservés ; lien de crédit vers
   EDP (page Compte, licence MIT) conservé.
 - Reste : menu « Dossiers » de Gmail en texte seul (la Messagerie d'EDP met une icône par dossier).
+
+## Annonces des admins (2026-12-20)
+
+- **Modèle EDP des niveaux** : EDP distingue information, avertissement et erreur par la prop `type` de la `PopUp`
+  (`info` → `--background-color-2`, `warning` → fond plein `--background-color-warning-1`, `error` → fond plein
+  `--background-color-error`). Choix du propriétaire : fenêtre `PopUp` « info » pour les trois niveaux (fonds rouges
+  pleins trop peu contrastés en thème sombre, ~3,4:1), niveau porté par le badge de priorité du panel, qui est déjà
+  l'échelle d'EDP : `.panel-priority` neutre (« Information »), `.panel-priority-high` en
+  `--background-color-warning-1` (« Important »), `.panel-priority-urgent` en `--background-color-soft-error`, le
+  rouge de `.interrogation-alert` (« Urgent »). Mise en avant : bordure des cartes d'EDP (`--edp-border-card`, 3px)
+  dans la couleur du badge pour « Important » et « Urgent ». Le niveau est toujours écrit en toutes lettres.
+- **Fenêtre** : `PanelModal` (PopUp d'EDP, bottom sheet sous 767.98px), une annonce à la fois, « Annonce 1 sur 3 »,
+  bouton `Button` d'EDP « Suivante » / « Fermer » / « J'ai compris ». Nouvelle prop `dismissible={false}` : ni croix,
+  ni clic à l'extérieur, ni Échap (arrêté à la capture sur `window`), ni glissement ni poignée sur mobile.
+- **Bandeau des annonces « Urgent »** : EDP n'en a pas. Choix du propriétaire : la notification d'avertissement
+  persistante d'EDP (`.pop-up-notification.extension-warning`, `Notification.css`), en bouton, dans le flux de `#app`
+  entre le header et le contenu (au-dessus du contenu quand le header passe en bas), sans flèche de fermeture ; un
+  toucher rouvre l'annonce. Conteneur rogné : l'animation d'entrée d'EDP (`translateX(100%)`) élargissait la page sur
+  mobile.
+- **Admin** : onglet « Annonces » sur le modèle de « Comptes » (formulaire à gauche, cartes `.panel-task.detailed-task`
+  à droite, `.done` pour une annonce expirée ou désactivée), filtre `DropDownMenu`, `useConfirm` avant suppression et
+  avant de publier ou réactiver une annonce « Urgent ».
+- **Écart technique** : le `DropDownMenu` d'EDP donne à chaque option l'`id` de sa valeur ; trois menus de niveaux
+  coexistent (filtre, création, modification) : leurs valeurs sont préfixées par le nom du menu.
+- **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390, 375, thèmes clair et sombre, chaque niveau
+  (fenêtre, bandeau, admin, modification, menu du niveau, confirmations, vide, erreur, expirée, désactivée) ; aucun
+  débordement horizontal. La guirlande de Noël d'EDP (mode fête) passe au-dessus du bandeau comme au-dessus du
+  header. Non vérifié : appareil réel.

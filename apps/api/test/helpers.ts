@@ -5,6 +5,8 @@ import { PRIVACY_CLIENT_HEADER } from '@panel/shared';
 export const ORIGIN = 'https://panel.test';
 
 const TABLES = [
+  'announcement_reads',
+  'announcements',
   'ed_cache',
   'app_state',
   'audit_log',
