@@ -2,6 +2,7 @@ import type { Bindings } from './env';
 import { nowSec } from './lib/http';
 import { configureEd } from './integrations/ecoledirecte';
 import { writeLog } from './lib/logger';
+import { ED_CACHE_MAX_AGE_MS } from './services/ed-cache';
 import { CRON_CLEANUP, CRON_ED, CRON_GMAIL, runEdSync, runGmailSync } from './services/cron-sync';
 
 export async function cleanup(env: Bindings): Promise<void> {
@@ -17,6 +18,9 @@ export async function cleanup(env: Bindings): Promise<void> {
     env.DB.prepare('DELETE FROM oauth_states WHERE expires_at_ts < ?').bind(now),
     env.DB.prepare('DELETE FROM bootstrap_codes WHERE expires_at_ts < ?').bind(now - 86400),
     env.DB.prepare('DELETE FROM invitations WHERE expires_at_ts < ? ').bind(now - 30 * 86400),
+    env.DB.prepare('DELETE FROM ed_cache WHERE fetched_at < ?').bind(
+      Date.now() - ED_CACHE_MAX_AGE_MS,
+    ),
   ];
   await env.DB.batch(statements);
 }

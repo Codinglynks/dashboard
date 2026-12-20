@@ -466,8 +466,8 @@ aussi l'IP de votre VPS (essayez un autre hébergeur/une IP résidentielle).
 - **Rate limiting** (D1) sur toutes les routes de connexion : par IP et par identifiant (login, TOTP, École Directe,
   amorçage, invitations, OAuth).
 - **Mots de passe** : PBKDF2-SHA256, sel aléatoire, **100 000 itérations** (maximum accepté par Workers) ;
-  **secrets** (jetons Google, jeton École Directe, secret TOTP) et **notes École Directe** mises en cache chiffrés en
-  **AES-256-GCM** (`ENCRYPTION_KEY`).
+  **secrets** (jetons Google, jeton École Directe, secret TOTP), **notes École Directe** et **réponses École Directe**
+  mises en cache (`ed_cache`, 7 jours au plus, vidé au détachement) chiffrés en **AES-256-GCM** (`ENCRYPTION_KEY`).
 - **Mot de passe École Directe** : jamais conservé par défaut. Au rattachement, la case « Enregistrer le mot de passe »
   (opt-in, après un avertissement) le garde chiffré avec le jeton, pour une **reconnexion automatique** quand le jeton
   expire (sans QCM grâce au jeton « appareil de confiance »). Une seule tentative : refusé par École Directe, il est

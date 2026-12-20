@@ -22,6 +22,7 @@ import { enforceRateLimit, POLICIES } from '../lib/ratelimit';
 import { revokeUserSessions } from '../lib/sessions';
 import { generateTotpSecret, otpauthUri, verifyTotp } from '../lib/totp';
 import { getPasswordIdentity, savePasswordData, setPassword } from '../services/accounts';
+import { clearEdCache } from '../services/ed-cache';
 import type { AppEnv } from '../types';
 
 export const accountRoutes = new Hono<AppEnv>();
@@ -232,6 +233,7 @@ accountRoutes.delete('/identities/:id', async (c) => {
     if (token) await revokeToken(token);
   }
   await c.env.DB.prepare('DELETE FROM identities WHERE id = ?').bind(identity.id).run();
+  if (identity.provider === 'ecoledirecte') await clearEdCache(c.env, a.userId);
   logEvent(c, {
     level: 'info',
     category: 'auth',
