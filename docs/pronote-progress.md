@@ -14,16 +14,30 @@ données dans les écrans natifs d'EDP sans les modifier.
 - **Verrou (bail)** : `withLock` (`services/pronote.ts`) prend le verrou pour 45 s et le renouvelle toutes les 15 s tant
   que l'appel dure. Chaque écriture (`saveData`, `saveSession`) vérifie `lock_until` : un appel qui a perdu son bail
   n'écrase plus le jeton d'un autre (`pronote_lease_lost`). Le rattachement et le choix de l'élève passent aussi par
-  le verrou. Compte occupé après 30 s : 503 `pronote_busy` avec `Retry-After`, que `api.ts` réessaie (GET seulement).
+  le verrou. L'attente du verrou double à chaque essai (250 ms à 4 s), soit une dizaine de requêtes D1 au plus
+  (limite de 50 par invocation sur le plan gratuit). Compte occupé après 30 s : 503 `pronote_busy` avec `Retry-After`, que `api.ts` réessaie (GET seulement).
   Avec une copie en cache, la lecture n'attend pas le verrou (copie servie, rafraîchie en arrière-plan) et la copie
   est enregistrée sous l'élève réellement servi, seulement si le même compte est toujours rattaché (condition dans
   la requête d'écriture) : une réponse tardive ne repeuple pas le cache après un détachement. Un bail perdu avant
   l'enregistrement final fait échouer la requête. Le rattachement revalide le compte sous le verrou ; un compte pris
-  entre-temps par un autre utilisateur donne 409.
+  entre-temps par un autre utilisateur donne 409. `needsReauth` est relu sous le verrou : un jeton refusé n'est pas
+  réessayé par les appels qui attendaient (Pronote suspendrait l'adresse du Worker).
 - **Année scolaire** : les plages de dates sont bornées à `instance.firstDate`/`lastDate` (`schoolYearRange`) ; une
   plage hors de l'année donne une liste vide plutôt qu'une erreur Pronote.
 - **Erreurs** : `AuthenticateError` (souvent temporaire côté serveur) devient `unavailable`, pas `bad_credentials`.
-- **Identifiants numériques** : les id Pronote (chaînes) sont hachés (FNV-1a) pour les composants d'EDP.
+- **Identifiants numériques** : les id Pronote (chaînes) ne valent que pour la session qui les a donnés. Les
+  identifiants exposés sont hachés (FNV-1a) à partir de champs stables (`stableIds`) : devoir = date à rendre,
+  matière et énoncé ; séance = début et matière ; note = période, date, matière et intitulé ; discussion = auteur et
+  objet (départagés par ancienneté). Un élève garde l'identifiant numérique de son rattachement ; ses ressources
+  (`resourceId`) et la liste des élèves sont relues à chaque reconnexion par jeton (élève ajouté ou retiré ; élève
+  choisi disparu : 409 `student_required`).
+- **Codes matière** : nom en capitales sans accents ; au-delà de 16 caractères, 11 caractères et une empreinte du
+  nom complet, pour ne pas confondre deux matières proches.
+- **Notes « Absent zéro » / « Non rendu zéro »** : `valeur` à `0` (comptées dans la moyenne comme dans Pronote), le
+  libellé passe dans `commentaire`.
+- **Devoirs cochés** : 20 au plus par requête (un appel Pronote chacun ; `sendHomeworkDone` découpe l'envoi). Un
+  devoir introuvable dans la fenêtre de recherche donne 404 et sa tâche dérivée n'est pas modifiée.
+- **Nom du titulaire** : jamais en clair (colonne `label` vidée, migration 0017), seulement dans `data_enc`.
 
 ## Sécurité
 
@@ -47,7 +61,10 @@ données dans les écrans natifs d'EDP sans les modifier.
 - Formulaire : `panel/PronoteLinkForm.tsx`, calqué sur `LoginForm` d'EDP (`TextInput` `login-input`, `SegmentedControl`,
   `Button#submit-login` et ses états, `p.error-message`, CSS `LoginForm.css`).
 - Réglages : section « Pronote » sous « École Directe », même structure que `EdConnection` (`DropDownMenu` pour choisir
-  l'élève, « Se reconnecter », « Détacher »).
+  l'élève, « Se reconnecter », « Détacher »). Pour la source affichée, choisir l'élève change l'index de l'URL
+  (`/app/:userId`), comme le sélecteur d'élève du header ; `AppShell` l'enregistre.
+- Adresse de l'espace : champ `text` avec `inputMode="url"` (une adresse sans `https://` est acceptée, le serveur la
+  complète).
 - Reconnexion : `LoginBottomSheet` d'EDP avec le formulaire Pronote, prérempli avec l'adresse, l'identifiant et le
   type de compte (élève ou parent) renvoyés par `/api/pronote/status`.
 - Accueil et pages sans compte : `schoolNotice` (`EdNotLinked.tsx`) nomme le service que l'instance propose
@@ -61,7 +78,8 @@ données dans les écrans natifs d'EDP sans les modifier.
 ## Limites
 
 Comptes Pronote directs uniquement (pas d'ENT/CAS, pas de QR code, pas de double authentification), messagerie en
-lecture seule, pas de fil d'actualité, de documents ni de synchronisation cron. Non testé sur un espace réel.
+lecture seule, pas de fil d'actualité, de documents ni de synchronisation cron. Non testé sur un espace réel : la
+portée des identifiants Pronote (session ou durable) reste à confirmer ; les identifiants exposés n'en dépendent plus.
 
 ## Onboarding
 
