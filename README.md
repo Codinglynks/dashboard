@@ -38,7 +38,7 @@ Le front et l'API partagent **la même origine** : le frontend n'appelle que des
 
 ```
 apps/api/        Worker Hono (projet Cloudflare n°1, racine = apps/api)
-  src/routes/        auth, account, google, ecoledirecte, tasks, calendar, gmail, dashboard, admin
+  src/routes/        auth, account, google, ecoledirecte, tasks, calendar, gmail, dashboard, admin, announcements
   src/services/      logique métier (créneaux libres, planification, synchros, bootstrap…)
   src/integrations/  clients Google/Gmail/Calendar et École Directe (isolés, mockables)
   src/lib/           crypto, sessions, CSRF, rate limiting, logs, TOTP
@@ -226,6 +226,17 @@ distincts des variables de _build_.)
    rattachée à un compte **actif** (pas d'inscription automatique). Admin → Comptes indique l'état de l'assistant de
    chaque compte et propose « Réinitialiser la présentation » pour le relancer.
 
+6. **Annonces** (Admin → Annonces) : un message diffusé à tous les utilisateurs, avec un titre, un texte brut (2 000
+   caractères au plus), un niveau et une date d'expiration facultative. Les annonces actives non lues s'affichent à
+   l'ouverture de l'application, l'une après l'autre, « Urgent » d'abord, puis « Important », puis « Information »
+   (plus récente d'abord), dans une fenêtre d'EDP (bottom sheet sur téléphone) ; fermée, une annonce est marquée lue
+   et ne revient plus. Une annonce **« Urgent »** se ferme seulement par « J'ai compris » (ni clic à côté, ni Échap,
+   ni glissement) et reste en bandeau en haut de l'application tant qu'elle est active ; sa publication est
+   confirmée. La liste se filtre par niveau, indique l'état (active, expirée, désactivée) et le nombre de lectures ;
+   chaque annonce se modifie, se désactive, se réactive ou se supprime (après confirmation). Toutes ces actions vont
+   au journal d'audit, niveau compris. Le cron de purge supprime les annonces expirées depuis plus de 30 jours (et
+   leurs lectures).
+
 Les comptes **créés avant** l'assistant (migration `0005`) ne le voient pas de force : leur état est « jamais proposé ».
 Ils le lancent depuis les Réglages, ou un administrateur le leur relance.
 
@@ -328,13 +339,15 @@ pnpm --filter @panel/web run dev                                  # http://local
 
 Identifiants de démonstration : compte `demo` (tout mot de passe), `totp` (code `123456`) ; École Directe `eleve`, ou
 `qcm` (bonne réponse : « Mars »). Variables : `MOCK_LOGGED_IN=0` (démarrer déconnecté), `MOCK_GOOGLE=0`, `MOCK_ED=0`,
-`MOCK_ED_SERVER=0` (fonctionnalités désactivées), `MOCK_BOOTSTRAP=1` (première installation).
+`MOCK_ED_SERVER=0` (fonctionnalités désactivées), `MOCK_BOOTSTRAP=1` (première installation), `MOCK_ANNOUNCEMENTS=0`
+(aucune annonce ; sinon une annonce non lue de chaque niveau, plus une expirée et une désactivée dans l'admin).
 
 L'état de l'assistant est propre à chaque profil : `demo` (existant, tout est lié, assistant jamais proposé), `nouveau`
 (compte neuf, rien n'est lié, assistant en cours), l'invité créé par `/invite/invitation-demo` (assistant en cours), et
 `sam` (jamais proposé, cible de la réinitialisation par un administrateur). `MOCK_USER=u-new` connecte d'office un profil.
 
-Avec l'API factice et Vite lancés, `node apps/web/scripts/e2e-flows.mjs` (paquet `playwright` requis, hors CI) rejoue les
+Avec l'API factice (lancée avec `MOCK_ANNOUNCEMENTS=0`, sinon les annonces s'ouvrent par-dessus les parcours) et Vite
+lancés, `node apps/web/scripts/e2e-flows.mjs` (paquet `playwright` requis, hors CI) rejoue les
 parcours principaux : les trois connexions (TOTP et QCM compris), invitation, assistant de première connexion (parcours
 complet, tout passé, reprise après rechargement, relance, visite guidée), mail → tâche, devoir → planification →
 agenda, administration ; il signale aussi toute requête vers un autre domaine.
@@ -489,6 +502,8 @@ aussi l'IP de votre VPS (essayez un autre hébergeur/une IP résidentielle).
   l'`aud`/`iss`/`exp` de l'id_token, identification par le claim **`sub`** (jamais par l'e-mail).
 - **Isolation** : toutes les tables métier portent `user_id` et chaque requête filtre dessus ; tests dédiés.
   L'admin **ne voit jamais** tâches, mails, agenda ou notes (aucun endpoint admin ne lit ces tables).
+- **Annonces** : texte brut, longueur bornée (zod), affiché sans interprétation HTML ; niveau contraint en SQL
+  (`CHECK`) et par le schéma partagé.
 - **Logs** : jamais de mot de passe, jeton, réponse au QCM, contenu ou objet de mail (masquage par nom de champ +
   test de non-fuite sur un parcours complet).
 - **Mails** : seules les métadonnées (expéditeur, objet, date, non lu) sont mises en cache ; le corps est chargé à

@@ -111,7 +111,8 @@ export function GestureLayer() {
       const t = e.touches[0]!;
       const sheetEl = target.closest<HTMLElement>('#pop-up-background');
       if (sheetEl) {
-        if (!isMobileLayout()) return;
+        // Fenêtre sans croix (`PanelModal` non fermable) : elle ne se ferme pas en glissant.
+        if (!isMobileLayout() || !sheetEl.querySelector('.default-closing-cross')) return;
         sheet = sheetEl;
         // Un bloc défilant dans la feuille (liste, champ) garde son défilement tant qu'il n'est pas en haut.
         sheetAtTop = atTop(scrollTopsAbove(target, sheetEl));

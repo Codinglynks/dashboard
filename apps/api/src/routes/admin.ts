@@ -1,12 +1,17 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import {
+  announcementCreateSchema,
+  announcementQuerySchema,
+  announcementUpdateSchema,
   IDLE_ONBOARDING,
   inviteSchema,
   ONBOARDING_STATUSES,
   logQuerySchema,
   reduceOnboarding,
   roleChangeSchema,
+  type AdminAnnouncementDto,
+  type AdminAnnouncementsResponse,
   type AdminInvitation,
   type AdminUser,
   type AuditEntryDto,
@@ -19,10 +24,16 @@ import {
 import { saveOnboarding } from '../db/onboarding';
 import { getUser, listIdentities } from '../db/users';
 import { rememberRefreshToken } from '../lib/app-refresh';
-import { conflict, getIp, nowIso, notFound, parseJson, validate } from '../lib/http';
+import { badRequest, conflict, getIp, nowIso, notFound, parseJson, validate } from '../lib/http';
 import { requireAdmin, auth } from '../lib/middleware';
 import { appOrigin } from '../lib/origin';
 import { revokeUserSessions } from '../lib/sessions';
+import {
+  announcementStatus,
+  compareAdminAnnouncements,
+  toAnnouncementDto,
+  type AnnouncementRow,
+} from '../services/announcements';
 import { createInvitation } from '../services/invitations';
 import { clearEdCache } from '../services/ed-cache';
 import type { AppEnv } from '../types';
@@ -464,4 +475,115 @@ adminRoutes.get('/sync-status', async (c) => {
     lastError: r.last_error,
   }));
   return c.json({ sync: out });
+});
+
+// --- Annonces --------------------------------------------------------------------------------
+
+/** Date d'expiration normalisée en UTC ; refusée si elle est déjà passée. */
+function expiryIso(value: string | null, now: string): string | null {
+  if (value === null) return null;
+  const iso = new Date(value).toISOString();
+  if (iso <= now) throw badRequest('La date d’expiration est déjà passée', 'expires_in_past');
+  return iso;
+}
+
+async function findAnnouncement(c: Ctx): Promise<AnnouncementRow> {
+  const row = await c.env.DB.prepare('SELECT * FROM announcements WHERE id = ?')
+    .bind(c.req.param('id') ?? '')
+    .first<AnnouncementRow>();
+  if (!row) throw notFound('Annonce introuvable');
+  return row;
+}
+
+adminRoutes.get('/announcements', async (c) => {
+  const q = validate(announcementQuerySchema, c.req.query());
+  const now = nowIso();
+  const rows = await c.env.DB.prepare(
+    `SELECT a.*, u.display_name AS created_by_name,
+            (SELECT COUNT(*) FROM announcement_reads r WHERE r.announcement_id = a.id) AS read_count
+       FROM announcements a LEFT JOIN users u ON u.id = a.created_by
+      ${q.level ? 'WHERE a.level = ?' : ''}`,
+  )
+    .bind(...(q.level ? [q.level] : []))
+    .all<AnnouncementRow & { created_by_name: string | null; read_count: number }>();
+  const announcements: AdminAnnouncementDto[] = rows.results
+    .map((r) => ({
+      ...toAnnouncementDto(r),
+      active: r.active === 1,
+      status: announcementStatus(r, now),
+      createdByName: r.created_by_name,
+      readCount: r.read_count,
+    }))
+    .filter((a) => !q.status || a.status === q.status)
+    .sort(compareAdminAnnouncements);
+  const users = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE active = 1').first<{
+    n: number;
+  }>();
+  return c.json({
+    announcements,
+    userCount: users?.n ?? 0,
+  } satisfies AdminAnnouncementsResponse);
+});
+
+adminRoutes.post('/announcements', async (c) => {
+  const input = await parseJson(c, announcementCreateSchema);
+  const now = nowIso();
+  const id = crypto.randomUUID();
+  await c.env.DB.prepare(
+    `INSERT INTO announcements (id, title, message, level, created_by, created_at, updated_at, expires_at, active)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(
+      id,
+      input.title,
+      input.message,
+      input.level,
+      auth(c).userId,
+      now,
+      now,
+      expiryIso(input.expiresAt, now),
+      input.active ? 1 : 0,
+    )
+    .run();
+  await audit(c, 'announcement_created', null, { id, level: input.level });
+  return c.json({ id }, 201);
+});
+
+adminRoutes.patch('/announcements/:id', async (c) => {
+  const row = await findAnnouncement(c);
+  const input = await parseJson(c, announcementUpdateSchema);
+  const now = nowIso();
+  const next = {
+    title: input.title ?? row.title,
+    message: input.message ?? row.message,
+    level: input.level ?? row.level,
+    expires_at: input.expiresAt === undefined ? row.expires_at : expiryIso(input.expiresAt, now),
+    active: input.active === undefined ? row.active : input.active ? 1 : 0,
+  };
+  await c.env.DB.prepare(
+    `UPDATE announcements SET title = ?, message = ?, level = ?, expires_at = ?, active = ?, updated_at = ?
+      WHERE id = ?`,
+  )
+    .bind(next.title, next.message, next.level, next.expires_at, next.active, now, row.id)
+    .run();
+  const onlyActive = Object.keys(input).length === 1 && input.active !== undefined;
+  const action = onlyActive
+    ? next.active
+      ? 'announcement_activated'
+      : 'announcement_deactivated'
+    : 'announcement_updated';
+  await audit(c, action, null, {
+    id: row.id,
+    level: next.level,
+    ...(next.level !== row.level ? { previousLevel: row.level } : {}),
+  });
+  return c.json({ ok: true });
+});
+
+/** Suppression définitive ; les lectures partent par ON DELETE CASCADE. */
+adminRoutes.delete('/announcements/:id', async (c) => {
+  const row = await findAnnouncement(c);
+  await c.env.DB.prepare('DELETE FROM announcements WHERE id = ?').bind(row.id).run();
+  await audit(c, 'announcement_deleted', null, { id: row.id, level: row.level });
+  return c.json({ ok: true });
 });
