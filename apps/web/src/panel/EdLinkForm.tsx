@@ -197,6 +197,10 @@ export function EdLinkForm({
             ? 'Transmis à École Directe et enregistré, chiffré, sur le serveur de Panel.'
             : 'Transmis à École Directe uniquement, jamais enregistré.'}
         </span>
+        <span className="login-hint">
+          École Directe peut vous envoyer un e-mail pour autoriser cette connexion : il faudra
+          sûrement l’accepter (« Autoriser&nbsp;la&nbsp;connexion&nbsp;»), puis vous reconnecter.
+        </span>
         {mode === 'register' && (
           <PrivacyCheckBox
             id="ed-register-privacy"
