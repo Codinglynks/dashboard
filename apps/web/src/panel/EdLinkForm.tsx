@@ -210,7 +210,8 @@ export function EdLinkForm({
         </span>
         <span className="login-hint">
           École Directe peut vous envoyer un e-mail pour autoriser cette connexion : il faudra
-          sûrement l’accepter («&nbsp;Autoriser&nbsp;la&nbsp;connexion&nbsp;»), puis vous reconnecter.
+          sûrement l’accepter («&nbsp;Autoriser&nbsp;la&nbsp;connexion&nbsp;»), puis vous
+          reconnecter.
         </span>
         {mode === 'register' && (
           <PrivacyCheckBox
