@@ -20,6 +20,7 @@ export type PronoteErrorCode =
   | 'rate_limited'
   | 'session_expired'
   | 'unavailable'
+  | 'host_not_allowed'
   | 'unexpected';
 
 export class PronoteError extends Error {
@@ -36,6 +37,54 @@ const TIMEOUT_MS = 15_000;
 
 type Fetcher = NonNullable<Parameters<typeof pronote.createSessionHandle>[0]>;
 
+/** Hébergement des espaces Pronote par Index Éducation (`{code}.index-education.net`). */
+const PRONOTE_DOMAIN = 'index-education.net';
+let extraDomains: string[] = [];
+
+/**
+ * Domaines supplémentaires (`PRONOTE_ALLOWED_HOSTS`, séparés par des virgules) pour les établissements qui
+ * hébergent eux-mêmes Pronote. Valeur de l'instance, relue à chaque requête.
+ */
+export function setPronoteAllowedHosts(value: string | undefined): void {
+  extraDomains = (value ?? '')
+    .split(',')
+    .map((d) => d.trim().toLowerCase().replace(/^\*\./, '').replace(/\.$/, ''))
+    .filter(Boolean);
+}
+
+/** Le serveur ne contacte que ces hôtes (et leurs sous-domaines) : jamais une adresse arbitraire. */
+export function pronoteHostAllowed(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.$/, '');
+  return [PRONOTE_DOMAIN, ...extraDomains].some((d) => host === d || host.endsWith(`.${d}`));
+}
+
+const MAX_REDIRECTS = 5;
+
+/**
+ * `fetch` limité aux espaces Pronote autorisés : chaque redirection est suivie à la main et vérifiée, une
+ * adresse non HTTPS ou hors des domaines autorisés est refusée avant toute requête.
+ */
+export async function pronoteFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  let current = new URL(url);
+  let options = init;
+  for (let hops = 0; ; hops++) {
+    if (current.protocol !== 'https:' || !pronoteHostAllowed(current.hostname))
+      throw new PronoteError('host_not_allowed');
+    const res = await fetch(current.href, { ...options, redirect: 'manual' });
+    const location = res.headers.get('location');
+    if (init.redirect === 'manual' || res.status < 300 || res.status >= 400 || !location)
+      return res;
+    if (hops >= MAX_REDIRECTS) throw new PronoteError('unavailable', 'redirects');
+    current = new URL(location, current);
+    // Comme fetch : 303, ou 301/302 après un POST, devient un GET sans corps.
+    if (
+      res.status === 303 ||
+      ((res.status === 301 || res.status === 302) && options.method === 'POST')
+    )
+      options = { ...options, method: 'GET', body: undefined };
+  }
+}
+
 const pronoteFetcher: Fetcher = async (req) => {
   const headers = new Headers();
   if (req.headers) {
@@ -45,14 +94,15 @@ const pronoteFetcher: Fetcher = async (req) => {
   }
   let res: Response;
   try {
-    res = await fetch(req.url.href, {
+    res = await pronoteFetch(req.url.href, {
       method: req.method ?? 'GET',
       headers,
       body: req.content,
       redirect: req.redirect ?? 'follow',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof PronoteError) throw err;
     throw new PronoteError('unavailable', 'network');
   }
   if (res.status === 403 || res.status === 429)

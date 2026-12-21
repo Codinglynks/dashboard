@@ -249,6 +249,12 @@ export function pronoteHttpError(err: PronoteError): HttpError {
         'pronote_rate_limited',
         'Pronote limite le nombre de requêtes : réessayez dans quelques minutes.',
       );
+    case 'host_not_allowed':
+      return new HttpError(
+        400,
+        'pronote_host_not_allowed',
+        'Cette adresse n’est pas celle d’un espace Pronote accepté par cette instance (espaces en index‑education.net). Si votre établissement héberge Pronote lui-même, demandez à l’administrateur de l’ajouter.',
+      );
     case 'unavailable':
       return new HttpError(
         502,

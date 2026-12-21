@@ -1500,9 +1500,13 @@ route(
 route(
   'POST',
   /^\/api\/ecoledirecte\/homework\/(\d+)\/task$/,
-  needUser(({ match, body, res }) => {
-    if (!edState.linked) return err(res, 404, 'ed_not_linked', 'École Directe non rattaché');
-    const sourceRef = `${edState.selectedStudentId}:${match[1]}`;
+  needUser(({ match, body, res, pronote }) => {
+    if (pronote ? !current.pronote.linked : !edState.linked)
+      return pronote
+        ? err(res, 404, 'pronote_not_linked', 'Pronote non rattaché')
+        : err(res, 404, 'ed_not_linked', 'École Directe non rattaché');
+    // Même espace de noms que l'API : `pronote:{élève}:{devoir}` pour Pronote (homeworkRef).
+    const sourceRef = `${pronote ? 'pronote:' : ''}${edState.selectedStudentId}:${match[1]}`;
     const title = `${body.subject} — devoir pour le ${body.date.split('-').reverse().slice(0, 2).join('/')}`;
     const dueAt = at(new Date(`${body.date}T00:00:00`), 23, 59).toISOString();
     let t = tasks.find((x) => x.source === 'ecoledirecte' && x.sourceRef === sourceRef);
@@ -1541,7 +1545,7 @@ route(
     }
     for (const t of tasks)
       if (t.sourceRef) {
-        const id = Number(t.sourceRef.split(':')[1]);
+        const id = Number(t.sourceRef.split(':').at(-1));
         if (body.done?.includes(id)) t.status = 'done';
         if (body.notDone?.includes(id) && t.status === 'done') t.status = 'todo';
       }
@@ -2334,6 +2338,13 @@ route(
     await new Promise((r) => setTimeout(r, 600));
     if (!/^(https:\/\/)?[a-z0-9.-]+\.[a-z]{2,}/i.test(String(body.url ?? '')))
       return err(res, 400, 'validation_error', 'Adresse Pronote invalide');
+    if (!/^(https:\/\/)?([a-z0-9-]+\.)*index-education\.net(\/|$)/i.test(String(body.url)))
+      return err(
+        res,
+        400,
+        'pronote_host_not_allowed',
+        'Cette adresse n’est pas celle d’un espace Pronote accepté par cette instance (espaces en index‑education.net). Si votre établissement héberge Pronote lui-même, demandez à l’administrateur de l’ajouter.',
+      );
     if (body.identifiant === 'faux')
       return err(res, 401, 'invalid_credentials', 'Identifiants Pronote invalides');
     if (body.identifiant === 'pin')
