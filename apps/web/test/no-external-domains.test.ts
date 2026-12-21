@@ -16,6 +16,9 @@ const NAMESPACES = [/^http:\/\/www\.w3\.org\//];
 /** Liens de crédit (balise <a>, ouverts seulement au clic). */
 const CREDIT_LINKS = new Set(['https://github.com/Magic-Fish-Labs/Ecole-Directe-Plus']);
 
+/** Test de connectivité (src/panel/offline/status.ts) : réponse vide, sans cookie ni référent, pour ne pas confondre panne du serveur et absence d'Internet. */
+const CONNECTIVITY_CHECK = new Set(['https://connectivitycheck.gstatic.com/generate_204']);
+
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -38,7 +41,8 @@ function externalUrls(path: string): string[] {
   return urls
     .filter((u) => /^(https?:)?\/\//i.test(u))
     .filter((u) => !NAMESPACES.some((re) => re.test(u)))
-    .filter((u) => !CREDIT_LINKS.has(u.replace(/[.,;]+$/, '')));
+    .filter((u) => !CREDIT_LINKS.has(u.replace(/[.,;]+$/, '')))
+    .filter((u) => !CONNECTIVITY_CHECK.has(u.replace(/[.,;]+$/, '')));
 }
 
 describe('aucun domaine externe dans le frontend', () => {
