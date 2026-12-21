@@ -109,6 +109,9 @@ export interface OnboardingContext {
   /** `/api/auth/config` : la liaison École Directe est disponible sur cette instance. */
   edServerEnabled: boolean;
   edLinked: boolean;
+  /** `/api/auth/config` : l'intégration Pronote (facultative) est disponible sur cette instance. */
+  pronoteEnabled?: boolean;
+  pronoteLinked?: boolean;
   /** `/api/google/status` : Google est configuré sur cette instance. */
   googleEnabled: boolean;
   googleCalendar: boolean;
@@ -118,14 +121,17 @@ export interface OnboardingContext {
 }
 
 /**
- * Étapes affichées pour ce contexte. Une étape sans objet est retirée : École Directe si le serveur ne
- * la propose pas (et qu'aucune liaison n'existe), Google s'il n'est pas configuré.
+ * Étapes affichées pour ce contexte. Une étape sans objet est retirée : l'étape scolaire (École Directe
+ * ou Pronote) si l'instance ne propose ni l'un ni l'autre (et qu'aucune liaison n'existe), Google s'il n'est
+ * pas configuré.
  */
 export function visibleSteps(ctx: OnboardingContext): OnboardingStep[] {
   return ONBOARDING_STEPS.filter((step) => {
     switch (step) {
       case 'ed':
-        return ctx.edServerEnabled || ctx.edLinked;
+        return (
+          ctx.edServerEnabled || ctx.edLinked || Boolean(ctx.pronoteEnabled || ctx.pronoteLinked)
+        );
       case 'google':
         return ctx.googleEnabled;
       default:
@@ -182,7 +188,7 @@ export function stepStatus(
 ): StepStatus {
   switch (step) {
     case 'ed':
-      if (ctx.edLinked) return 'done';
+      if (ctx.edLinked || ctx.pronoteLinked) return 'done';
       break;
     case 'google':
       if (ctx.googleCalendar && (ctx.googleGmail || ctx.googleGmailEnabled === false))

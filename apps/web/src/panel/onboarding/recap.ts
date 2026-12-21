@@ -1,4 +1,5 @@
 import { stepStatus } from '@panel/shared';
+import { schoolStepTitle } from './labels';
 import type { OnboardingContext, OnboardingState, OnboardingStep, StepStatus } from '@panel/shared';
 
 /** Récapitulatif de l'étape « Terminé » : ce qui est connecté et ce qui ne l'est pas. */
@@ -22,7 +23,7 @@ export function buildRecap(
   if (visible.includes('ed')) {
     items.push({
       step: 'ed',
-      label: 'École Directe',
+      label: ctx.edLinked ? 'École Directe' : ctx.pronoteLinked ? 'Pronote' : schoolStepTitle(ctx),
       status: status('ed'),
       settingsHash: 'connexions',
     });

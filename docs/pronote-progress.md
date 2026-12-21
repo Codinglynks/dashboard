@@ -26,7 +26,16 @@ données dans les écrans natifs d'EDP sans les modifier.
 
 Comptes Pronote directs uniquement (pas d'ENT/CAS, pas de QR code, pas de double authentification), messagerie en
 lecture seule, pas de fil d'actualité, de documents ni de synchronisation cron. Non testé sur un espace réel.
-L'onboarding ne propose que École Directe.
+
+## Onboarding
+
+L'étape `ed` de l'assistant devient l'étape scolaire : titre « École Directe ou Pronote » quand l'instance propose les
+deux, `SegmentedControl` d'EDP « Votre établissement utilise » (même rangée `.setting` que l'étape Préférences), puis
+`EdLinkForm` ou `PronoteLinkForm`. Pas d'étape supplémentaire (un établissement utilise l'un ou l'autre) ni de
+changement du schéma : `OnboardingContext` gagne `pronoteEnabled` et `pronoteLinked` (facultatifs) ; l'étape est
+visible si l'un des deux services est proposé et faite si l'un des deux est lié. Le récapitulatif nomme le service
+rattaché. Vérifié avec l'API factice (`MOCK_USER=u-new`) : clair et sombre, 1440, 768, 390 et 375 px, rattachement au
+doigt à 375 px.
 
 ## Confidentialité
 

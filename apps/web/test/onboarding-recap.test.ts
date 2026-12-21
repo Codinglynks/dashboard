@@ -45,4 +45,18 @@ describe('récapitulatif de fin', () => {
     const labels = recap(ctx({ googleEnabled: false, edServerEnabled: false })).map((i) => i.label);
     expect(labels).toEqual([]);
   });
+
+  it('Pronote proposé : la ligne scolaire nomme les deux, puis le service rattaché', () => {
+    expect(recap(ctx({ pronoteEnabled: true }), ['ed'])[0]).toMatchObject({
+      label: 'École Directe ou Pronote',
+      status: 'skipped',
+    });
+    expect(recap(ctx({ pronoteEnabled: true, pronoteLinked: true }))[0]).toMatchObject({
+      label: 'Pronote',
+      status: 'done',
+    });
+    expect(
+      recap(ctx({ edServerEnabled: false, googleEnabled: false, pronoteEnabled: true })),
+    ).toMatchObject([{ label: 'Pronote' }]);
+  });
 });
