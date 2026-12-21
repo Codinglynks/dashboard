@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "typecheck": "node --check server.mjs && node --check handler.mjs",
+    "typecheck": "node --check server.mjs && node --check handler.mjs && node --check netlify/functions/relay.mjs",
     "test": "node --test test/proxy.test.mjs test/handler.test.mjs"
   }
 }

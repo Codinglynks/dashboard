@@ -23,7 +23,7 @@ function fakeFetch() {
 
 const req = (path, init = {}) => new Request(`https://relais.example${path}`, init);
 
-describe('handler (Deno Deploy)', () => {
+describe('handler (serverless)', () => {
   it('refuse sans clé et ne contacte pas École Directe', async () => {
     const f = fakeFetch();
     const h = createHandler({ relayKey: KEY, fetchImpl: f.impl, log: () => {} });

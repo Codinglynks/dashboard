@@ -1,7 +1,7 @@
 /**
  * Version « fetch standard » du relais (même logique que server.mjs) : pour les hébergeurs serverless
- * comme Deno Deploy, qui appellent `handler(request, clientIp)` au lieu d'un serveur http Node.
- * Sans dépendance : WebCrypto et fetch uniquement (Deno, Node >= 20).
+ * comme Netlify Functions, qui appellent `handler(request, clientIp)` au lieu d'un serveur http Node.
+ * Sans dépendance : WebCrypto et fetch uniquement (Node >= 20).
  *
  * Sécurité identique à server.mjs : clé `x-relay-key` comparée en temps constant, destination FIXE,
  * chemins `/v3/` uniquement, en-têtes filtrés, corps et débit limités, aucune donnée journalisée.
