@@ -13,6 +13,17 @@ données dans les écrans natifs d'EDP sans les modifier.
   passe. Un verrou par utilisateur (`lock_until`) sérialise les appels ; la session est réutilisée 3 min.
 - **Identifiants numériques** : les id Pronote (chaînes) sont hachés (FNV-1a) pour les composants d'EDP.
 
+## Sécurité
+
+- **Adresses** : `pronoteFetch` (`integrations/pronote.ts`) n'accepte que HTTPS vers `*.index-education.net` et les
+  domaines de `PRONOTE_ALLOWED_HOSTS`, suit les redirections à la main en vérifiant chacune ; il sert au client
+  pawnote et au relais des pièces jointes. `/link` refuse d'emblée une autre adresse (400
+  `pronote_host_not_allowed`).
+- **Tâches dérivées** : `homeworkRef(élève, devoir, 'pronote')` donne `pronote:{élève}:{devoir}` (API, adaptateur des
+  tâches, pied de carte) ; `linkedRef` accepte ce préfixe.
+- **File hors ligne** : enregistrée avec sa source scolaire (`setOutboxSchool`) ; des devoirs cochés pour une autre
+  source ne sont ni affichés ni envoyés.
+
 ## Interface (règle n°1)
 
 - Formulaire : `panel/PronoteLinkForm.tsx`, calqué sur `LoginForm` d'EDP (`TextInput` `login-input`, `SegmentedControl`,

@@ -170,6 +170,8 @@ export interface MergeOptions {
   studentId: number | null;
   /** École Directe rattaché : tant que ses devoirs ne sont pas chargés, rien n'est affiché. */
   edExpected: boolean;
+  /** Source des devoirs affichés (préfixe des références Pronote, voir `homeworkRef`). */
+  school?: 'ecoledirecte' | 'pronote';
 }
 
 /** Tâche jamais affichée : dérivée d'un devoir, ou importée pour un devoir déjà présent. */
@@ -200,7 +202,7 @@ export function mergeTasksIntoHomeworks(
   if (!tasks?.length) return ed ?? {};
 
   const refOf = (id: number | string) =>
-    opts.studentId === null ? null : homeworkRef(opts.studentId, id);
+    opts.studentId === null ? null : homeworkRef(opts.studentId, id, opts.school);
   const edRefs = new Set<string>();
   for (const items of Object.values(base)) {
     for (const item of items) {

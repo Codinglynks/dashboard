@@ -164,21 +164,22 @@ Taille du bundle API : ≈ 335 Kio (73 Kio gzip), très en dessous des 3 Mo du p
 
 **Worker `panel-api`**
 
-| Nom                    | Type       | Description                                                                                                                                                                |
-| ---------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DB`                   | Binding D1 | Base `panel-db` (`wrangler.toml`)                                                                                                                                          |
-| `ENCRYPTION_KEY`       | **Secret** | Clé AES-256 en base64 (32 octets) : `openssl rand -base64 32`. **À sauvegarder : la perdre rend les jetons chiffrés illisibles.**                                          |
-| `GOOGLE_CLIENT_ID`     | **Secret** | ID client OAuth Google                                                                                                                                                     |
-| `GOOGLE_CLIENT_SECRET` | **Secret** | Code secret OAuth Google                                                                                                                                                   |
-| `DISABLE_GMAIL`        | Variable   | Optionnel. `true` désactive **uniquement Gmail** (menu, tableau de bord, routes `/api/gmail`, cron) ; Calendar et la connexion Google restent actifs                       |
-| `APP_URL`              | Variable   | Optionnel. Origine publique (`https://panel.tondomaine.fr`). Vide = origine de la requête                                                                                  |
-| `ALLOWED_ORIGINS`      | Variable   | Optionnel. Origines supplémentaires acceptées pour le contrôle `Origin` (CSRF)                                                                                             |
-| `SYNC_BATCH_SIZE`      | Variable   | Utilisateurs synchronisés par exécution de cron (défaut `3`, limite de sous-requêtes du plan gratuit)                                                                      |
-| `ADMIN_CONTACT_EMAIL`  | Variable   | Optionnel. Adresse de contact de l'administrateur, affichée dans la politique de confidentialité (`/privacy`) et à l'écran d'acceptation. Vide ou invalide = non affichée. |
-| `LOG_RETENTION_DAYS`   | Variable   | Rétention des logs (défaut `90`)                                                                                                                                           |
-| `ED_API_BASE`          | Variable   | URL du **relais École Directe** sur votre VPS, ex. `https://relais.exemple.fr/v3` (§ « École Directe »). Vide = École Directe désactivé                                    |
-| `ED_RELAY_KEY`         | **Secret** | Clé partagée avec le relais (valeur de `RELAY_KEY` sur le VPS)                                                                                                             |
-| `DISABLE_PRONOTE`      | Variable   | Optionnel. `true` désactive l'intégration **Pronote** (section des Réglages, routes `/api/pronote`) ; École Directe n'est pas concerné                                     |
+| Nom                     | Type       | Description                                                                                                                                                                       |
+| ----------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DB`                    | Binding D1 | Base `panel-db` (`wrangler.toml`)                                                                                                                                                 |
+| `ENCRYPTION_KEY`        | **Secret** | Clé AES-256 en base64 (32 octets) : `openssl rand -base64 32`. **À sauvegarder : la perdre rend les jetons chiffrés illisibles.**                                                 |
+| `GOOGLE_CLIENT_ID`      | **Secret** | ID client OAuth Google                                                                                                                                                            |
+| `GOOGLE_CLIENT_SECRET`  | **Secret** | Code secret OAuth Google                                                                                                                                                          |
+| `DISABLE_GMAIL`         | Variable   | Optionnel. `true` désactive **uniquement Gmail** (menu, tableau de bord, routes `/api/gmail`, cron) ; Calendar et la connexion Google restent actifs                              |
+| `APP_URL`               | Variable   | Optionnel. Origine publique (`https://panel.tondomaine.fr`). Vide = origine de la requête                                                                                         |
+| `ALLOWED_ORIGINS`       | Variable   | Optionnel. Origines supplémentaires acceptées pour le contrôle `Origin` (CSRF)                                                                                                    |
+| `SYNC_BATCH_SIZE`       | Variable   | Utilisateurs synchronisés par exécution de cron (défaut `3`, limite de sous-requêtes du plan gratuit)                                                                             |
+| `ADMIN_CONTACT_EMAIL`   | Variable   | Optionnel. Adresse de contact de l'administrateur, affichée dans la politique de confidentialité (`/privacy`) et à l'écran d'acceptation. Vide ou invalide = non affichée.        |
+| `LOG_RETENTION_DAYS`    | Variable   | Rétention des logs (défaut `90`)                                                                                                                                                  |
+| `ED_API_BASE`           | Variable   | URL du **relais École Directe** sur votre VPS, ex. `https://relais.exemple.fr/v3` (§ « École Directe »). Vide = École Directe désactivé                                           |
+| `ED_RELAY_KEY`          | **Secret** | Clé partagée avec le relais (valeur de `RELAY_KEY` sur le VPS)                                                                                                                    |
+| `DISABLE_PRONOTE`       | Variable   | Optionnel. `true` désactive l'intégration **Pronote** (section des Réglages, routes `/api/pronote`) ; École Directe n'est pas concerné                                            |
+| `PRONOTE_ALLOWED_HOSTS` | Variable   | Optionnel. Domaines Pronote acceptés en plus de `index-education.net`, séparés par des virgules (ex. `pronote.lycee.fr`), pour les établissements qui hébergent Pronote eux-mêmes |
 
 ```bash
 cd apps/api
@@ -377,6 +378,12 @@ est affiché.
   s'il est refusé, l'app demande de se reconnecter.
 - Les appels d'un même compte sont sérialisés (les sessions Pronote sont séquentielles) et la session est réutilisée
   quelques minutes ; les lectures passent par le même cache que celles d'École Directe.
+- **Adresses acceptées** : le serveur ne contacte que les espaces hébergés par Index Éducation
+  (`*.index-education.net`) et les domaines listés dans `PRONOTE_ALLOWED_HOSTS`. Chaque redirection est vérifiée, et
+  les pièces jointes ne sont relayées que depuis ces mêmes domaines : Panel ne peut pas servir de relais vers une
+  adresse quelconque.
+- Les tâches créées depuis un devoir Pronote ont des références à part (`pronote:{élève}:{devoir}`), distinctes de
+  celles d'École Directe.
 - `DISABLE_PRONOTE=true` désactive l'intégration pour toute l'instance.
 
 ## École Directe : relais sur votre VPS

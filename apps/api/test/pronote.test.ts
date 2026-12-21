@@ -2,6 +2,9 @@ import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   PronoteError,
+  pronoteFetch,
+  pronoteHostAllowed,
+  setPronoteAllowedHosts,
   setPronoteClient,
   type PronoteAssignment,
   type PronoteClient,
@@ -302,6 +305,14 @@ describe('rattachement', () => {
       password: 'secret',
     });
     expect(http.status).toBe(400);
+    const ailleurs = await admin.post('/api/pronote/link', {
+      url: 'https://intranet.exemple.fr/pronote',
+      identifiant: 'a',
+      password: 'secret',
+    });
+    expect(ailleurs.status).toBe(400);
+    expect(ailleurs.body.error.code).toBe('pronote_host_not_allowed');
+    expect(state.logins).toHaveLength(0);
     const bad = await admin.post('/api/pronote/link', {
       url: URL_PRONOTE,
       identifiant: 'a',
@@ -379,6 +390,23 @@ describe('données au format École Directe', () => {
     });
     expect(res.status).toBe(200);
     expect(state.done['A1#xyz']).toBe(true);
+  });
+
+  it('crée une tâche dérivée dans l’espace de noms Pronote, puis la coche avec le devoir', async () => {
+    const admin = await linked();
+    const id = numericId('A1#xyz');
+    const created = await admin.post(`/api/pronote/homework/${id}/task`, {
+      date: '2026-12-22',
+      subject: 'Mathématiques',
+    });
+    expect(created.status).toBe(200);
+    const status = await admin.get('/api/pronote/status');
+    expect(created.body.task.sourceRef).toBe(`pronote:${status.body.selectedStudentId}:${id}`);
+    await admin.put('/api/pronote/homework/done', { done: [id], notDone: [] });
+    const row = await env.DB.prepare('SELECT status FROM tasks WHERE id = ?')
+      .bind(created.body.task.id)
+      .first<{ status: string }>();
+    expect(row?.status).toBe('done');
   });
 
   it('notes, emploi du temps, vie scolaire et messagerie', async () => {
@@ -485,22 +513,70 @@ describe('client pawnote dans workerd', () => {
     setPronoteClient(null);
     const { installFetchMock } = await import('./mocks');
     const mock = installFetchMock((call) =>
-      call.url.hostname === 'pronote.invalid'
+      call.url.hostname === 'test.index-education.net'
         ? new Response('<html>Introuvable</html>')
         : undefined,
     );
     try {
       const admin = await bootstrapAdmin('admin');
       const res = await admin.post('/api/pronote/link', {
-        url: 'https://pronote.invalid/pronote/',
+        url: 'https://test.index-education.net/pronote/',
         identifiant: 'a',
         password: 'b',
       });
       expect(res.status).toBe(502);
       expect(res.body.error.code).toBe('pronote_unavailable');
-      const page = mock.calls.find((c) => c.url.hostname === 'pronote.invalid');
+      const page = mock.calls.find((c) => c.url.hostname === 'test.index-education.net');
       expect(page?.url.pathname).toBe('/pronote/mobile.eleve.html');
       expect(page?.url.searchParams.get('login')).toBe('true');
+    } finally {
+      mock.restore();
+    }
+  });
+});
+
+describe('adresses Pronote autorisées', () => {
+  afterEach(() => setPronoteAllowedHosts(undefined));
+
+  it('accepte index-education.net et les domaines ajoutés par l’instance', () => {
+    expect(pronoteHostAllowed('0000000a.index-education.net')).toBe(true);
+    expect(pronoteHostAllowed('index-education.net.exemple.fr')).toBe(false);
+    expect(pronoteHostAllowed('fauxindex-education.net')).toBe(false);
+    expect(pronoteHostAllowed('pronote.lycee.fr')).toBe(false);
+    setPronoteAllowedHosts(' lycee.fr , *.college.fr ');
+    expect(pronoteHostAllowed('pronote.lycee.fr')).toBe(true);
+    expect(pronoteHostAllowed('PRONOTE.COLLEGE.FR')).toBe(true);
+    expect(pronoteHostAllowed('lycee.fr.exemple.com')).toBe(false);
+  });
+
+  it('ne suit pas une redirection vers une autre adresse', async () => {
+    const { installFetchMock } = await import('./mocks');
+    const mock = installFetchMock((call) => {
+      if (call.url.hostname === 'a.index-education.net')
+        return call.url.pathname === '/pronote/'
+          ? new Response(null, { status: 302, headers: { Location: '/pronote/suite' } })
+          : new Response('ok');
+      if (call.url.hostname === 'b.index-education.net')
+        return new Response(null, {
+          status: 302,
+          headers: { Location: 'https://169.254.169.254/latest' },
+        });
+      return undefined;
+    });
+    try {
+      // Redirection dans le même espace : suivie.
+      expect((await pronoteFetch('https://a.index-education.net/pronote/')).status).toBe(200);
+      expect(mock.calls.map((c) => c.url.pathname)).toEqual(['/pronote/', '/pronote/suite']);
+      await expect(pronoteFetch('https://b.index-education.net/x')).rejects.toMatchObject({
+        code: 'host_not_allowed',
+      });
+      await expect(pronoteFetch('https://intranet.exemple.fr/x')).rejects.toMatchObject({
+        code: 'host_not_allowed',
+      });
+      await expect(pronoteFetch('http://a.index-education.net/x')).rejects.toMatchObject({
+        code: 'host_not_allowed',
+      });
+      expect(mock.calls.some((c) => c.url.hostname === '169.254.169.254')).toBe(false);
     } finally {
       mock.restore();
     }

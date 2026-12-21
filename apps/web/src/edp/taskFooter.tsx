@@ -5,6 +5,7 @@
  * Mêmes boutons que ceux d'EDP (`.task-footer-button`, icônes d'EDP).
  */
 import { homeworkRef } from '@panel/shared';
+import { schoolSource } from './data';
 import type { MouseEvent, ReactNode } from 'react';
 import { ClockIcon, EditIcon, PlusIcon, TrashIcon } from './components';
 import { useEdp } from './EdpProvider';
@@ -103,7 +104,7 @@ function HomeworkFooterExtra({ homework, day }: { homework: EdpHomeworkItem; day
   if (edp.studentId === null || typeof homework.id !== 'number' || homework.id <= 0) return null;
   const isInterrogation = Boolean(homework.isInterrogation);
   // Tâche dérivée (cachée dans le cahier) qui porte l'événement Google du devoir planifié.
-  const ref = homeworkRef(edp.studentId, homework.id);
+  const ref = homeworkRef(edp.studentId, homework.id, schoolSource());
   const derived = edp.panelTasks?.find(
     (t) => t.source === 'ecoledirecte' && t.sourceRef === ref && t.calendarEventId,
   );
@@ -124,7 +125,7 @@ function HomeworkFooterExtra({ homework, day }: { homework: EdpHomeworkItem; day
           edp.openTaskAction({
             kind: 'create',
             linkedTo: {
-              ref: homeworkRef(edp.studentId!, homework.id),
+              ref: homeworkRef(edp.studentId!, homework.id, schoolSource()),
               date: day,
               subject: homework.subject,
               isInterrogation,

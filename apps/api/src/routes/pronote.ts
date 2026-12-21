@@ -28,6 +28,9 @@ import { toTask, upsertDerivedTask } from '../db/tasks';
 import {
   getPronoteClient,
   PronoteError,
+  pronoteFetch,
+  pronoteHostAllowed,
+  setPronoteAllowedHosts,
   type PronoteAssignment,
   type PronoteSession,
 } from '../integrations/pronote';
@@ -86,6 +89,7 @@ pronoteRoutes.use('*', requireAuth);
 pronoteRoutes.use('*', async (c, next) => {
   if (!pronoteEnabled(c.env))
     throw new HttpError(404, 'pronote_disabled', 'Pronote est désactivé sur cette instance');
+  setPronoteAllowedHosts(c.env.PRONOTE_ALLOWED_HOSTS);
   return next();
 });
 
@@ -98,6 +102,8 @@ pronoteRoutes.post('/link', async (c) => {
   const a = auth(c);
   const ip = getIp(c);
   const input = await parseJson(c, pronoteLinkSchema);
+  if (!pronoteHostAllowed(new URL(input.url).hostname))
+    throw pronoteHttpError(new PronoteError('host_not_allowed'));
   const idHash = (await sha256Hex(`${input.url}\n${input.identifiant.toLowerCase()}`)).slice(0, 24);
   await enforceRateLimit(
     c.env.DB,
@@ -336,7 +342,7 @@ pronoteRoutes.post('/homework/:id/task', async (c) => {
   const settings = await getSettings(c.env.DB, a.userId);
   const dueMs = zonedToUtcMs(body.date, '23:59', settings.timezone);
   const row = await upsertDerivedTask(c.env.DB, a.userId, {
-    sourceRef: homeworkRef(data.selectedStudentId, id),
+    sourceRef: homeworkRef(data.selectedStudentId, id, 'pronote'),
     title: `${body.subject} — devoir pour le ${body.date.split('-').reverse().slice(0, 2).join('/')}`,
     dueAt: new Date(dueMs).toISOString(),
     done: false,
@@ -368,13 +374,13 @@ pronoteRoutes.put('/homework/done', async (c) => {
       c.env.DB.prepare(
         `UPDATE tasks SET status = 'done', completed_at = COALESCE(completed_at, ?), updated_at = ?
          WHERE user_id = ? AND source = 'ecoledirecte' AND source_ref = ?`,
-      ).bind(now, now, userId, homeworkRef(studentId, id)),
+      ).bind(now, now, userId, homeworkRef(studentId, id, 'pronote')),
     ),
     ...notDone.map((id) =>
       c.env.DB.prepare(
         `UPDATE tasks SET status = 'todo', completed_at = NULL, updated_at = ?
          WHERE user_id = ? AND source = 'ecoledirecte' AND source_ref = ? AND status = 'done'`,
-      ).bind(now, userId, homeworkRef(studentId, id)),
+      ).bind(now, userId, homeworkRef(studentId, id, 'pronote')),
     ),
   ];
   if (statements.length) await c.env.DB.batch(statements);
@@ -514,7 +520,11 @@ pronoteRoutes.get('/files/:type/:id', async (c) => {
         }
       }
       if (!url || !/^https:\/\//.test(url)) return null;
-      const res = await fetch(url, { signal: AbortSignal.timeout(30_000) }).catch(() => null);
+      // Le fichier doit être servi par un espace Pronote autorisé (jamais une adresse quelconque).
+      const res = await pronoteFetch(url, { signal: AbortSignal.timeout(30_000) }).catch((err) => {
+        if (err instanceof PronoteError) throw err;
+        return null;
+      });
       if (!res) throw new PronoteError('unavailable', 'download');
       if (!res.ok || !res.body) throw new PronoteError('unavailable', `http_${res.status}`);
       return res;
