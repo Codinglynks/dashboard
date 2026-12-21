@@ -8,9 +8,9 @@
  * reconnexion automatique.
  */
 import { useState } from 'react';
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import type { LoginResult } from '@panel/shared';
-import { api, errorMessage } from '../api';
+import { api, ApiError, errorMessage } from '../api';
 import { Button, CheckBox } from '../edp/components';
 import { PanelModal } from './ui';
 import VLoginForm from '../vendor/edp/components/Login/LoginForm';
@@ -101,7 +101,7 @@ export function EdLinkForm({
   const [rememberPassword, setRememberPassword] = useState(passwordSaved);
   const [warning, setWarning] = useState(false);
   const [state, setState] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<ReactNode>('');
   const [qcm, setQcm] = useState<Qcm | null>(null);
 
   const finish = async (res: LoginResult) => {
@@ -137,7 +137,18 @@ export function EdLinkForm({
       await finish(await api.post<LoginResult>(loginPath, body));
     } catch (err) {
       setState('Échec de la connexion');
-      setError(errorMessage(err));
+      setError(
+        err instanceof ApiError && err.code === 'invalid_credentials' ? (
+          <>
+            {errorMessage(err)}. Vérifiez votre identifiant et votre mot de passe.
+            <br />
+            Vérifiez aussi si vous n’avez pas reçu un e-mail d’École Directe : il bloque parfois la
+            connexion.
+          </>
+        ) : (
+          errorMessage(err)
+        ),
+      );
     }
   };
 
@@ -199,7 +210,7 @@ export function EdLinkForm({
         </span>
         <span className="login-hint">
           École Directe peut vous envoyer un e-mail pour autoriser cette connexion : il faudra
-          sûrement l’accepter (« Autoriser&nbsp;la&nbsp;connexion&nbsp;»), puis vous reconnecter.
+          sûrement l’accepter («&nbsp;Autoriser&nbsp;la&nbsp;connexion&nbsp;»), puis vous reconnecter.
         </span>
         {mode === 'register' && (
           <PrivacyCheckBox
