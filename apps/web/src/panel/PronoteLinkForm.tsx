@@ -80,7 +80,7 @@ export function PronoteLinkForm({
     >
       <TextInput
         className="login-input"
-        textType="url"
+        textType="text"
         placeholder="Adresse de l’espace Pronote"
         autoComplete="url"
         inputMode="url"

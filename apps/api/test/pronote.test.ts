@@ -13,7 +13,7 @@ import {
   type PronoteCredentials,
   type PronoteSession,
 } from '../src/integrations/pronote';
-import { numericId } from '../src/services/pronote-adapter';
+import { numericId, subjectCode } from '../src/services/pronote-adapter';
 import { bootstrapAdmin, registerUser, resetDb } from './helpers';
 
 /**
@@ -35,6 +35,8 @@ interface FakeState {
   inFlight: number;
   maxInFlight: number;
   restores: number;
+  /** Élèves du compte (les identifiants de ressource changent à chaque session, comme dans Pronote). */
+  students: { id: string; name: string; className: string }[];
   /** Appelé pendant une reconnexion par jeton, une fois le jeton consommé. */
   onTokenLogin?: () => Promise<void>;
   /** Appelé pendant chaque lecture Pronote. */
@@ -45,8 +47,14 @@ let state: FakeState;
 
 const d = (y: number, m: number, day: number, h = 0, min = 0) => new Date(y, m - 1, day, h, min);
 
+/** Identifiant Pronote d'un objet, propre à la session en cours. */
+const sessionId = (id: string) => `${id}#s${state.tokenCounter}`;
+const baseId = (id: string) => id.split('#')[0]!;
+
 function fakeSession(): PronoteSession {
-  return { user: { resources: [{ id: 'R1' }] } } as unknown as PronoteSession;
+  return {
+    user: { resources: state.students.map((s) => ({ id: sessionId(s.id) })) },
+  } as unknown as PronoteSession;
 }
 
 function nextLogin(username: string, deviceUUID: string) {
@@ -62,7 +70,12 @@ function nextLogin(username: string, deviceUUID: string) {
       deviceUUID,
     },
     displayName: 'DUPONT Camille',
-    resources: [{ id: 'R1', name: 'DUPONT Camille', className: '1G3', establishment: 'Lycée' }],
+    resources: state.students.map((s) => ({
+      id: sessionId(s.id),
+      name: s.name,
+      className: s.className,
+      establishment: 'Lycée',
+    })),
   };
 }
 
@@ -80,11 +93,11 @@ function assignments(): PronoteAssignment[] {
   deadline.setDate(deadline.getDate() + 1);
   deadline.setHours(0, 0, 0, 0);
   return ['A1', 'A2'].map((id, i) => ({
-    id: `${id}#xyz`,
+    id: sessionId(id),
     subject: subject(i === 0 ? 'MATHÉMATIQUES' : 'ANGLAIS LV1'),
     description: i === 0 ? '<p>Exercices 1 à 4</p>' : 'Apprendre le vocabulaire',
     backgroundColor: '#ffffff',
-    done: state.done[`${id}#xyz`] ?? false,
+    done: state.done[id] ?? false,
     deadline,
     attachments:
       i === 0
@@ -125,6 +138,8 @@ const fakeClient: PronoteClient = {
   },
   async loginToken(credentials) {
     state.logins.push({ kind: 'token', credentials });
+    // Réponse de Pronote : les appels concurrents attendent le verrou pendant ce temps.
+    await new Promise((r) => setTimeout(r, 30));
     if (state.refuseToken || credentials.token !== state.token)
       throw new PronoteError('bad_credentials');
     const login = nextLogin(credentials.username, credentials.deviceUUID);
@@ -135,7 +150,7 @@ const fakeClient: PronoteClient = {
     state.restores += 1;
     return fakeSession();
   },
-  save: () => ({ information: {}, instance: {}, user: {}, resourceId: 'R1' }),
+  save: () => ({ information: {}, instance: {}, user: {}, resourceId: sessionId('R1') }),
   useResource() {},
   tabPeriods: (_s, tab) =>
     tab === 'grades' ? { periods: [period] } : { periods: [period], defaultPeriod: period },
@@ -143,7 +158,7 @@ const fakeClient: PronoteClient = {
     track(async () => assignments().filter((a) => a.deadline >= start && a.deadline <= end)),
   setAssignmentDone: (_s, id, done) =>
     track(async () => {
-      state.done[id] = done;
+      state.done[baseId(id)] = done;
     }),
   lessonContents: () => track(async () => []),
   lessons: () =>
@@ -203,6 +218,18 @@ const fakeClient: PronoteClient = {
           subject: subject('SVT'),
           coefficient: 1,
           comment: '',
+          isBonus: false,
+          isOptional: false,
+          isOutOf20: false,
+        },
+        {
+          id: 'G3',
+          value: { kind: 6, points: 0 },
+          outOf: { kind: 0, points: 20 },
+          date: d(2026, 11, 27),
+          subject: subject('SVT'),
+          coefficient: 1,
+          comment: 'Contrôle',
           isBonus: false,
           isOptional: false,
           isOutOf20: false,
@@ -267,6 +294,7 @@ beforeEach(async () => {
     inFlight: 0,
     maxInFlight: 0,
     restores: 0,
+    students: [{ id: 'R1', name: 'DUPONT Camille', className: '1G3' }],
   };
   setPronoteClient(fakeClient);
 });
@@ -284,6 +312,13 @@ async function linked() {
   return admin;
 }
 
+/** `idDevoir` du devoir de mathématiques, tel que le cahier de textes l'affiche. */
+async function mathsHomeworkId(admin: Awaited<ReturnType<typeof linked>>): Promise<number> {
+  const list = await admin.get('/api/pronote/homework');
+  const items = Object.values(list.body.days as Record<string, any[]>).flat();
+  return items.find((h) => h.codeMatiere === 'MATHEMATIQUES').idDevoir;
+}
+
 /** Oublie la session enregistrée : le prochain appel se reconnecte avec le jeton. */
 const expireSession = () => env.DB.prepare('UPDATE pronote_accounts SET session_enc = NULL').run();
 
@@ -298,7 +333,12 @@ describe('rattachement', () => {
       needsReauth: false,
       students: [{ name: 'DUPONT Camille', className: '1G3' }],
     });
-    expect(status.body.selectedStudentId).toBe(numericId('R1'));
+    expect(status.body.selectedStudentId).toBe(numericId('R1#s1'));
+    // Le nom du titulaire n'est conservé que chiffré.
+    const label = await env.DB.prepare('SELECT label FROM pronote_accounts').first<{
+      label: null;
+    }>();
+    expect(label?.label).toBeNull();
     const row = await env.DB.prepare('SELECT data_enc FROM pronote_accounts').first<{
       data_enc: string;
     }>();
@@ -374,13 +414,15 @@ describe('données au format École Directe', () => {
       matiere: 'MATHÉMATIQUES',
       codeMatiere: 'MATHEMATIQUES',
       aFaire: true,
-      idDevoir: numericId('A1#xyz'),
+      idDevoir: expect.any(Number),
       effectue: false,
     });
 
+    // Les identifiants ne dépendent pas de la session Pronote.
+    await expireSession();
     const day = await admin.get(`/api/pronote/homework/${date}`);
     const maths = day.body.matieres[0];
-    expect(maths.id).toBe(numericId('A1#xyz'));
+    expect(maths.id).toBe(items[0].idDevoir);
     const html = new TextDecoder().decode(
       Uint8Array.from(atob(maths.aFaire.contenu), (ch) => ch.charCodeAt(0)),
     );
@@ -391,19 +433,40 @@ describe('données au format École Directe', () => {
     ]);
   });
 
-  it('coche un devoir dans Pronote', async () => {
+  it('coche un devoir dans Pronote, même après une nouvelle session', async () => {
     const admin = await linked();
-    const res = await admin.put('/api/pronote/homework/done', {
-      done: [numericId('A1#xyz')],
-      notDone: [],
-    });
+    const id = await mathsHomeworkId(admin);
+    await expireSession();
+    const res = await admin.put('/api/pronote/homework/done', { done: [id], notDone: [] });
     expect(res.status).toBe(200);
-    expect(state.done['A1#xyz']).toBe(true);
+    expect(state.done.A1).toBe(true);
+  });
+
+  it('un devoir introuvable dans Pronote : 404, sa tâche dérivée n’est pas cochée', async () => {
+    const admin = await linked();
+    const created = await admin.post('/api/pronote/homework/123/task', {
+      date: '2026-12-22',
+      subject: 'Mathématiques',
+    });
+    const res = await admin.put('/api/pronote/homework/done', { done: [123], notDone: [] });
+    expect(res.status).toBe(404);
+    const row = await env.DB.prepare('SELECT status FROM tasks WHERE id = ?')
+      .bind(created.body.task.id)
+      .first<{ status: string }>();
+    expect(row?.status).toBe('todo');
+  });
+
+  it('limite le nombre de devoirs cochés par envoi', async () => {
+    const admin = await linked();
+    const ids = Array.from({ length: 21 }, (_, i) => i + 1);
+    const res = await admin.put('/api/pronote/homework/done', { done: ids, notDone: [] });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('too_many_homework');
   });
 
   it('crée une tâche dérivée dans l’espace de noms Pronote, puis la coche avec le devoir', async () => {
     const admin = await linked();
-    const id = numericId('A1#xyz');
+    const id = await mathsHomeworkId(admin);
     const created = await admin.post(`/api/pronote/homework/${id}/task`, {
       date: '2026-12-22',
       subject: 'Mathématiques',
@@ -427,7 +490,9 @@ describe('données au format École Directe', () => {
       dateDebut: '2026-09-01',
       ensembleMatieres: { moyenneGenerale: '14,5' },
     });
-    expect(notes.body.notes.map((n: any) => n.valeur)).toEqual(['15,5', 'Abs']);
+    // « Absent zéro » compte 0 dans la moyenne, comme dans Pronote.
+    expect(notes.body.notes.map((n: any) => n.valeur)).toEqual(['15,5', 'Abs', '0']);
+    expect(notes.body.notes[2].commentaire).toBe('Absent');
     expect(notes.body.notes[0]).toMatchObject({ coef: '2', noteSur: '20', moyenneClasse: '12,4' });
 
     const courses = await admin.get(
@@ -497,6 +562,47 @@ describe('session et jeton', () => {
     expect((await admin.get('/api/pronote/status')).body.needsReauth).toBe(false);
   });
 
+  it('un jeton refusé n’est pas réessayé par les appels qui attendaient le verrou', async () => {
+    const admin = await linked();
+    await expireSession();
+    state.refuseToken = true;
+    const responses = await Promise.all([
+      admin.get('/api/pronote/homework'),
+      admin.get('/api/pronote/notes'),
+      admin.get('/api/pronote/schoollife'),
+      admin.get('/api/pronote/messages'),
+    ]);
+    expect(responses.map((r) => r.body.error?.code)).toEqual(Array(4).fill('reauth_required'));
+    expect(state.logins.filter((l) => l.kind === 'token')).toHaveLength(1);
+  });
+
+  it('relit les élèves du compte à chaque reconnexion, sans changer l’élève choisi', async () => {
+    const admin = await linked();
+    const before = (await admin.get('/api/pronote/status')).body;
+    state.students.push({ id: 'R2', name: 'DUPONT Léa', className: '6B' });
+    await expireSession();
+    expect((await admin.get('/api/pronote/schoollife')).status).toBe(200);
+    const after = (await admin.get('/api/pronote/status')).body;
+    expect(after.students.map((s: any) => s.name)).toEqual(['DUPONT Camille', 'DUPONT Léa']);
+    expect(after.students[0].id).toBe(before.students[0].id);
+    expect(after.selectedStudentId).toBe(before.selectedStudentId);
+  });
+
+  it('élève choisi retiré du compte : il faut en choisir un autre (409 student_required)', async () => {
+    const admin = await linked();
+    state.students = [
+      { id: 'R2', name: 'DUPONT Léa', className: '6B' },
+      { id: 'R3', name: 'DUPONT Noé', className: 'CM2' },
+    ];
+    await expireSession();
+    const res = await admin.get('/api/pronote/schoollife');
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('student_required');
+    const status = (await admin.get('/api/pronote/status')).body;
+    expect(status.students).toHaveLength(2);
+    expect(status.selectedStudentId).toBeNull();
+  });
+
   it('n’envoie qu’une requête Pronote à la fois par compte', async () => {
     const admin = await linked();
     const responses = await Promise.all([
@@ -514,6 +620,17 @@ describe('session et jeton', () => {
     const bob = await registerUser('bob');
     expect((await bob.get('/api/pronote/status')).body.linked).toBe(false);
     expect((await bob.get('/api/pronote/notes')).status).toBe(404);
+  });
+});
+
+describe('codes matière', () => {
+  it('distingue deux matières aux noms longs et proches', () => {
+    expect(subjectCode('Mathématiques')).toBe('MATHEMATIQUES');
+    const a = subjectCode('HISTOIRE-GEOGRAPHIE');
+    const b = subjectCode('HISTOIRE-GEOGRAPHIE, GEOPOLITIQUE ET SCIENCES POLITIQUES');
+    expect(a).not.toBe(b);
+    expect(a).toHaveLength(16);
+    expect(subjectCode('Histoire-géographie')).toBe(a);
   });
 });
 

@@ -5,9 +5,11 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import type { AccountInfo, GoogleFeature, SettingsInput } from '@panel/shared';
 import { api } from '../../api';
 import { Button, CheckBox, DropDownMenu, TextInput } from '../../edp/components';
+import type { SchoolSource } from '../../edp/data';
 import { fmtDateTime, WEEKDAYS } from '../../format';
 import { useSession } from '../../session';
 import { useIntegrations } from '../AppShell';
@@ -514,8 +516,28 @@ function GoogleConnections() {
   );
 }
 
+/**
+ * Choix de l'élève affiché. Pour la source affichée, l'élève est celui de l'URL (`/app/:userId`, index de
+ * l'élève) : on change l'URL et AppShell l'enregistre ; sinon il est enregistré directement.
+ */
+function useSelectStudent(source: SchoolSource) {
+  const { school, reloadEd } = useIntegrations();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  return async (students: { id: number }[], studentId: number) => {
+    const index = students.findIndex((s) => s.id === studentId);
+    if (school === source && index >= 0) {
+      navigate(pathname.replace(/^\/app\/[^/]+/, `/app/${index}`), { replace: true });
+      return;
+    }
+    await api.put(`/api/${source}/student`, { studentId });
+    await reloadEd();
+  };
+}
+
 function EdConnection() {
   const { edAccount: ed, config, reloadEd } = useIntegrations();
+  const selectStudent = useSelectStudent('ecoledirecte');
   const [reconnect, setReconnect] = useState(false);
   const [ok, setOk] = useState<string | null>(null);
   const action = useAction();
@@ -581,10 +603,7 @@ function EdConnection() {
             )}
             selected={ed.selectedStudentId ?? ed.students[0]?.id}
             onChange={(v: string | number) =>
-              void action.run(async () => {
-                await api.put('/api/ecoledirecte/student', { studentId: Number(v) });
-                await reloadEd();
-              })
+              void action.run(() => selectStudent(ed.students, Number(v)))
             }
           />
         </div>
@@ -644,6 +663,7 @@ function EdConnection() {
 
 function PronoteConnection() {
   const { pronote, edAccount, school, reloadEd } = useIntegrations();
+  const selectStudent = useSelectStudent('pronote');
   const [reconnect, setReconnect] = useState(false);
   const action = useAction();
   const { confirm, confirmPopUp } = useConfirm();
@@ -692,10 +712,7 @@ function PronoteConnection() {
             )}
             selected={pronote.selectedStudentId ?? pronote.students[0]?.id}
             onChange={(v: string | number) =>
-              void action.run(async () => {
-                await api.put('/api/pronote/student', { studentId: Number(v) });
-                await reloadEd();
-              })
+              void action.run(() => selectStudent(pronote.students, Number(v)))
             }
           />
         </div>
