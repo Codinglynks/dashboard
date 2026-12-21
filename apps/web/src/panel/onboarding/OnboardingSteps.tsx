@@ -1,8 +1,9 @@
 /**
  * Contenu de chaque étape de l'assistant. Chaque étape réutilise un composant existant du panel
- * (EdLinkForm, DisplayThemeController…) et lit l'état réel (ED lié, Google connecté).
+ * (EdLinkForm, PronoteLinkForm, DisplayThemeController…) et lit l'état réel (ED ou Pronote lié,
+ * Google connecté).
  */
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { availableHomePages } from '@panel/shared';
 import type { GoogleFeature, HomePage, StepStatus } from '@panel/shared';
@@ -17,6 +18,7 @@ import { DENSITIES, DENSITY_LABEL, toDensity } from '../../edp/density';
 import { useEdp } from '../../edp/EdpProvider';
 import { useSession } from '../../session';
 import { EdLinkForm } from '../EdLinkForm';
+import { PronoteLinkForm } from '../PronoteLinkForm';
 import { useIntegrations } from '../AppShell';
 import { HOME_PAGE_LABEL, effectiveHomePage, homePageContext } from '../homePage';
 import { useAction } from '../ui';
@@ -42,7 +44,7 @@ function Pill({ ok, children }: { ok: boolean | null; children: ReactNode }) {
 /* ------------------------------- 1. Bienvenue ------------------------------- */
 
 export function WelcomeStep() {
-  const { user } = useIntegrations();
+  const { user, config } = useIntegrations();
   return (
     <div className="panel-onboarding-step">
       <p>
@@ -50,7 +52,10 @@ export function WelcomeStep() {
         travail à faire et votre emploi du temps :
       </p>
       <ul className="panel-onboarding-points">
-        <li>le Cahier de texte d’École Directe et vos propres tâches, côte à côte ;</li>
+        <li>
+          le Cahier de texte d’École Directe{config.pronoteEnabled ? ' (ou de Pronote)' : ''} et vos
+          propres tâches, côte à côte ;
+        </li>
         <li>la planification de ces tâches dans les créneaux libres de votre agenda ;</li>
         <li>vos mails Gmail, qu’un clic transforme en tâche.</li>
       </ul>
@@ -66,10 +71,20 @@ export function WelcomeStep() {
   );
 }
 
-/* ----------------------------- 2. École Directe ----------------------------- */
+/* ------------------------- 2. École Directe ou Pronote ------------------------- */
+
+type School = 'ecoledirecte' | 'pronote';
+const SCHOOLS: School[] = ['ecoledirecte', 'pronote'];
+const SCHOOL_LABEL: Record<School, string> = { ecoledirecte: 'École Directe', pronote: 'Pronote' };
 
 export function EdStep() {
-  const { ed, config, reloadEd } = useIntegrations();
+  const { edAccount: ed, pronote, config, reloadEd } = useIntegrations();
+  const uid = useId();
+  const edAvailable = config.edServerEnabled;
+  const pronoteAvailable = Boolean(config.pronoteEnabled);
+  const [school, setSchool] = useState<School>(
+    edAvailable || !pronoteAvailable ? 'ecoledirecte' : 'pronote',
+  );
   if (ed?.linked && !ed.needsReauth) {
     return (
       <div className="panel-onboarding-step">
@@ -80,7 +95,17 @@ export function EdStep() {
       </div>
     );
   }
-  if (!config.edServerEnabled) {
+  if (pronote?.linked && !pronote.needsReauth) {
+    return (
+      <div className="panel-onboarding-step">
+        <Callout kind="ok">
+          Pronote est déjà rattaché{pronote.displayName ? ` (${pronote.displayName})` : ''}. Rien à
+          faire ici.
+        </Callout>
+      </div>
+    );
+  }
+  if (!edAvailable && !pronoteAvailable) {
     return (
       <div className="panel-onboarding-step">
         <Callout kind="info">
@@ -90,17 +115,49 @@ export function EdStep() {
       </div>
     );
   }
+  const shown: School = !edAvailable ? 'pronote' : !pronoteAvailable ? 'ecoledirecte' : school;
   return (
     <div className="panel-onboarding-step">
       <p>
-        Liez votre compte École Directe pour retrouver vos devoirs, vos notes et vos messages dans
-        Panel. Si École Directe demande une double authentification, la question s’affichera ici.
+        {edAvailable && pronoteAvailable
+          ? 'Liez le compte qu’utilise votre établissement, École Directe ou Pronote, pour retrouver vos devoirs, vos notes et vos messages dans Panel.'
+          : `Liez votre compte ${SCHOOL_LABEL[shown]} pour retrouver vos devoirs, vos notes et vos messages dans Panel.`}{' '}
+        {shown === 'ecoledirecte' &&
+          'Si École Directe demande une double authentification, la question s’affichera ici.'}
       </p>
-      {ed?.linked && ed.needsReauth && (
+      {edAvailable && pronoteAvailable && (
+        <div className="setting" id="onboarding-school">
+          <div className="setting-label">
+            <span>Votre établissement utilise</span>
+          </div>
+          <SegmentedControl
+            id={`${uid}-school`}
+            fieldsetName="onboarding-school"
+            segments={SCHOOLS}
+            displayedSegments={SCHOOLS.map((s) => SCHOOL_LABEL[s])}
+            selected={shown}
+            onChange={(value: string) => setSchool(value as School)}
+          />
+        </div>
+      )}
+      {shown === 'ecoledirecte' && ed?.linked && ed.needsReauth && (
         <Callout kind="warn">La connexion à École Directe a expiré : reconnectez-vous.</Callout>
       )}
+      {shown === 'pronote' && pronote?.linked && pronote.needsReauth && (
+        <Callout kind="warn">La session Pronote a expiré : reconnectez-vous.</Callout>
+      )}
       <div className="panel-ed-link-form">
-        <EdLinkForm mode="link" id="onboarding-ed-form" onDone={reloadEd} />
+        {shown === 'ecoledirecte' ? (
+          <EdLinkForm mode="link" id="login-form" onDone={reloadEd} />
+        ) : (
+          <PronoteLinkForm
+            id="login-form"
+            url={pronote?.url ?? ''}
+            kind={pronote?.kind}
+            identifiant={pronote?.username}
+            onDone={reloadEd}
+          />
+        )}
       </div>
     </div>
   );

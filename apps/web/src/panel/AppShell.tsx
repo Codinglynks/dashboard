@@ -1,22 +1,27 @@
 /**
  * Enveloppe des pages connectées (`/app/:userId/*`) : header et navigation d'EDP, sélecteur d'élève
  * (comptes parents, `PUT /api/ecoledirecte/student`), feuille de reconnexion École Directe quand le jeton
- * a expiré, et état des intégrations (École Directe, Google) partagé avec les pages.
+ * a expiré, et état des intégrations (École Directe, Pronote, Google) partagé avec les pages.
+ *
+ * Source des données scolaires : École Directe s'il est rattaché (par défaut), sinon Pronote s'il l'est.
+ * `ed` est alors le statut de cette source, au même format : les pages d'EDP n'ont pas à les distinguer.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import type { EdStatus, GoogleStatus, SessionUser } from '@panel/shared';
-import { api } from '../api';
+import type { EdStatus, GoogleStatus, PronoteStatus, SessionUser } from '@panel/shared';
+import { api, ApiError } from '../api';
 import { useSession } from '../session';
 import { EdpProvider, useEdp } from '../edp/EdpProvider';
-import { edData, toEdpAccounts } from '../edp/data';
+import { edData, SCHOOL_NAMES, setSchoolSource, toEdpAccounts } from '../edp/data';
+import type { SchoolSource } from '../edp/data';
 import { taskRenderers } from '../edp/taskFooter';
 import VHeader from '../vendor/edp/components/app/Header/Header';
 import VLoginBottomSheet from '../vendor/edp/components/Login/LoginBottomSheet';
 import { HomeworksIcon, PadlockIcon } from '../edp/components';
 import { useCreateNotification } from '../vendor/edp/components/generic/PopUps/Notification';
 import { EdLinkForm } from './EdLinkForm';
+import { PronoteLinkForm } from './PronoteLinkForm';
 import { avatarUrl } from './settings/avatar';
 import { PanelTaskHost } from './tasks/PanelTaskHost';
 import { useEdpShortcuts } from './shortcuts';
@@ -51,7 +56,14 @@ type AddNotification = (
 export interface Integrations {
   user: SessionUser;
   config: AuthConfig;
+  /** Statut de la source des données scolaires (École Directe, ou Pronote à défaut). */
   ed: EdStatus | null;
+  /** Source affichée et son nom (« École Directe », « Pronote »). */
+  school: SchoolSource;
+  schoolName: string;
+  /** Statuts propres à chaque intégration (paramètres, assistant). */
+  edAccount: EdStatus | null;
+  pronote: PronoteStatus | null;
   google: GoogleStatus | null;
   /** École Directe rattaché, élève choisi et jeton valide : les pages École Directe peuvent charger. */
   edReady: boolean;
@@ -195,29 +207,50 @@ function ShellContent() {
       <GestureLayer />
       <OfflineIndicator />
       <AnnouncementsHost />
-      {edEnabled && !edp.isLoggedIn && ed?.needsReauth && (
+      {edEnabled && !edp.isLoggedIn && ed?.needsReauth && integrations.school === 'pronote' && (
         <LoginBottomSheet
-          explanation={
-            config.edServerEnabled
-              ? 'Votre session École Directe a expiré : reconnectez-vous pour mettre à jour vos données.'
-              : 'Votre session École Directe a expiré, mais le relais École Directe n’est pas configuré sur cette instance.'
-          }
+          explanation="Votre session Pronote a expiré : reconnectez-vous pour mettre à jour vos données."
           onClose={() => undefined}
         >
-          {config.edServerEnabled && (
-            <EdLinkForm
-              mode="link"
-              id="login-form"
-              passwordSaved={ed.passwordSaved}
-              onDone={async () => {
-                await integrations.reloadEd();
-                edp.setIsLoggedIn(true);
-                edp.refreshApp();
-              }}
-            />
-          )}
+          <PronoteLinkForm
+            id="login-form"
+            url={integrations.pronote?.url ?? ''}
+            kind={integrations.pronote?.kind}
+            identifiant={integrations.pronote?.username}
+            onDone={async () => {
+              await integrations.reloadEd();
+              edp.setIsLoggedIn(true);
+              edp.refreshApp();
+            }}
+          />
         </LoginBottomSheet>
       )}
+      {edEnabled &&
+        !edp.isLoggedIn &&
+        ed?.needsReauth &&
+        integrations.school === 'ecoledirecte' && (
+          <LoginBottomSheet
+            explanation={
+              config.edServerEnabled
+                ? 'Votre session École Directe a expiré : reconnectez-vous pour mettre à jour vos données.'
+                : 'Votre session École Directe a expiré, mais le relais École Directe n’est pas configuré sur cette instance.'
+            }
+            onClose={() => undefined}
+          >
+            {config.edServerEnabled && (
+              <EdLinkForm
+                mode="link"
+                id="login-form"
+                passwordSaved={ed.passwordSaved}
+                onDone={async () => {
+                  await integrations.reloadEd();
+                  edp.setIsLoggedIn(true);
+                  edp.refreshApp();
+                }}
+              />
+            )}
+          </LoginBottomSheet>
+        )}
     </>
   );
 }
@@ -228,16 +261,64 @@ export function AppShell() {
   const config = useAuthConfig();
   const { userId } = useParams();
   const navigate = useNavigate();
-  const [ed, setEd] = useState<EdStatus | null | undefined>(undefined);
+  const [edAccount, setEdAccount] = useState<EdStatus | null | undefined>(undefined);
+  const [pronote, setPronote] = useState<PronoteStatus | null | undefined>(undefined);
   const [google, setGoogle] = useState<GoogleStatus | null | undefined>(undefined);
+  // Jeton expiré signalé par une réponse 409 : la feuille de reconnexion s'ouvre sans attendre le statut.
+  const [reauth, setReauth] = useState(false);
 
+  // Statut illisible (hors ligne, erreur passagère) : ce n'est pas « non rattaché ». La dernière valeur
+  // connue est gardée, et la source affichée ne change pas sur une simple erreur.
+  const [statusUnknown, setStatusUnknown] = useState(false);
   const reloadEd = useCallback(async () => {
-    try {
-      setEd(await edData.status());
-    } catch {
-      setEd(null);
-    }
+    const unknown = Symbol('inconnu');
+    const [edStatus, pronoteStatus] = await Promise.all([
+      edData.status().catch(() => unknown),
+      // Pronote désactivé sur l'instance (DISABLE_PRONOTE) : 404, sans objet.
+      edData
+        .pronoteStatus()
+        .catch((err: unknown) => (err instanceof ApiError && err.status === 404 ? null : unknown)),
+    ]);
+    setEdAccount((prev) => (edStatus === unknown ? (prev ?? null) : (edStatus as EdStatus)));
+    setPronote((prev) =>
+      pronoteStatus === unknown ? (prev ?? null) : (pronoteStatus as PronoteStatus | null),
+    );
+    setStatusUnknown(edStatus === unknown || pronoteStatus === unknown);
+    setReauth(false);
   }, []);
+
+  // École Directe reste la source par défaut ; Pronote ne la remplace que s'il est seul rattaché.
+  const derived: SchoolSource = !edAccount?.linked && pronote?.linked ? 'pronote' : 'ecoledirecte';
+  const schoolKey = user ? `panel:school:${user.id}` : null;
+  let school = derived;
+  if (statusUnknown && schoolKey) {
+    try {
+      const stored = localStorage.getItem(schoolKey);
+      if (stored === 'pronote' || stored === 'ecoledirecte') school = stored;
+    } catch {
+      /* stockage indisponible : source déduite */
+    }
+  }
+  useEffect(() => {
+    if (!schoolKey || statusUnknown || edAccount === undefined || pronote === undefined) return;
+    try {
+      localStorage.setItem(schoolKey, derived);
+    } catch {
+      /* stockage indisponible */
+    }
+  }, [schoolKey, statusUnknown, edAccount, pronote, derived]);
+  // Avant le rendu des pages : leurs requêtes partent vers la bonne source.
+  setSchoolSource(school);
+  const active =
+    edAccount === undefined || pronote === undefined
+      ? undefined
+      : school === 'pronote'
+        ? pronote
+        : edAccount;
+  const ed = useMemo(
+    () => (active && reauth ? { ...active, needsReauth: true } : active),
+    [active, reauth],
+  );
   const reloadGoogle = useCallback(async () => {
     try {
       setGoogle(await api.get<GoogleStatus>('/api/google/status'));
@@ -281,9 +362,7 @@ export function AppShell() {
     }
   }, [activeAccount, ed, reloadEd]);
 
-  const onReauthRequired = useCallback(() => {
-    setEd((old) => (old ? { ...old, needsReauth: true } : old));
-  }, []);
+  const onReauthRequired = useCallback(() => setReauth(true), []);
 
   const integrations = useMemo<Integrations | null>(() => {
     if (!user || !config || ed === undefined || google === undefined) return null;
@@ -292,15 +371,17 @@ export function AppShell() {
       user,
       config,
       ed,
+      school,
+      schoolName: SCHOOL_NAMES[school],
+      edAccount: edAccount ?? null,
+      pronote: pronote ?? null,
       google,
       edReady,
       reloadEd,
       reloadGoogle,
-      openEdReconnect: () => {
-        setEd((old) => (old ? { ...old, needsReauth: true } : old));
-      },
+      openEdReconnect: () => setReauth(true),
     };
-  }, [user, config, ed, google, reloadEd, reloadGoogle]);
+  }, [user, config, ed, school, edAccount, pronote, google, reloadEd, reloadGoogle]);
 
   if (loading) return <FullPageLoading />;
   if (!user) return <Navigate to="/login" replace />;
@@ -316,7 +397,9 @@ export function AppShell() {
 
   return (
     <IntegrationsContext.Provider value={integrations}>
+      {/* Autre source scolaire : les données d'EDP de l'ancienne source sont oubliées (nouveau magasin). */}
       <EdpProvider
+        key={school}
         accounts={accounts}
         activeAccount={activeAccount}
         onActiveAccountChange={(index) => {

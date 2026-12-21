@@ -33,7 +33,14 @@ import {
 import { getCurrentSchoolYear } from '../vendor/edp/utils/date';
 import { normalizeLiveGrades, periodsOf, toEdRawWithPeriods } from './adapter';
 import type { EdPeriodInfo } from './adapter';
-import { edData, edDownload, isReauthError, localIsoDate, sendHomeworkDone } from './data';
+import {
+  edData,
+  edDownload,
+  isReauthError,
+  localIsoDate,
+  schoolSource,
+  sendHomeworkDone,
+} from './data';
 import { flushOutbox } from './outbox';
 import type { EdMessageFolderType, EdpAccount, Raw } from './data';
 import { taskData } from './tasks';
@@ -428,12 +435,14 @@ export function EdpProvider({
     today: todayStr(timezone),
     studentId,
     edExpected: isLoggedIn,
+    school: schoolSource(),
   });
   mergeOptsRef.current = {
     tz: timezone,
     today: todayStr(timezone),
     studentId,
     edExpected: isLoggedIn,
+    school: schoolSource(),
   };
 
   const reloadPanelTasks = useCallback(async () => {

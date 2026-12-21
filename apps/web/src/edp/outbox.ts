@@ -6,18 +6,29 @@
  * (`flushOutbox`, appelé par EdpProvider). Seule la dernière valeur de chaque devoir ou tâche est gardée.
  */
 import type { Task, TaskStatus } from '@panel/shared';
-import type { Raw } from './data';
+import type { Raw, SchoolSource } from './data';
 
 export interface Pending {
-  /** idDevoir École Directe → effectué */
+  /** idDevoir de la source scolaire affichée → effectué */
   homework: Record<string, boolean>;
   /** id de tâche du panel → statut */
   tasks: Record<string, TaskStatus>;
 }
 
+/** Forme enregistrée : les devoirs de chaque source à part (leurs identifiants peuvent se recouvrir). */
+interface Stored {
+  /** Devoirs École Directe. */
+  homework?: Record<string, boolean>;
+  pronote?: Record<string, boolean>;
+  tasks?: Record<string, TaskStatus>;
+  /** Ancienne forme : source des devoirs de `homework`. */
+  school?: SchoolSource;
+}
+
 const KEY_PREFIX = 'panel:offline:pending:';
 const listeners = new Set<() => void>();
 let userId: string | null = null;
+let school: SchoolSource = 'ecoledirecte';
 
 /** Compte connecté : chaque compte a sa propre file (rien n'est envoyé au nom d'un autre). */
 export function setOutboxUser(id: string | null): void {
@@ -25,27 +36,54 @@ export function setOutboxUser(id: string | null): void {
   listeners.forEach((l) => l());
 }
 
+/**
+ * Source scolaire affichée (`setSchoolSource`) : seuls ses devoirs sont appliqués et envoyés ; ceux de
+ * l'autre source restent sur l'appareil jusqu'à ce qu'elle soit de nouveau affichée.
+ */
+export function setOutboxSchool(next: SchoolSource): void {
+  if (next === school) return;
+  school = next;
+  listeners.forEach((l) => l());
+}
+
 function empty(): Pending {
   return { homework: {}, tasks: {} };
 }
 
-export function readOutbox(): Pending {
-  if (!userId) return empty();
+function readStored(): Stored {
+  if (!userId) return {};
   try {
-    const parsed = JSON.parse(
-      localStorage.getItem(KEY_PREFIX + userId) ?? 'null',
-    ) as Pending | null;
-    return { homework: parsed?.homework ?? {}, tasks: parsed?.tasks ?? {} };
+    const parsed = JSON.parse(localStorage.getItem(KEY_PREFIX + userId) ?? 'null') as Stored | null;
+    if (!parsed) return {};
+    if (parsed.school === 'pronote') return { pronote: parsed.homework, tasks: parsed.tasks };
+    return parsed;
   } catch {
-    return empty();
+    return {};
   }
 }
 
-function write(pending: Pending): void {
+export function readOutbox(source: SchoolSource = school): Pending {
+  if (!userId) return empty();
+  const stored = readStored();
+  return {
+    homework: (source === 'pronote' ? stored.pronote : stored.homework) ?? {},
+    tasks: stored.tasks ?? {},
+  };
+}
+
+function write(pending: Pending, source: SchoolSource = school): void {
   if (!userId) return;
+  const stored = readStored();
+  const next: Stored = {
+    homework: source === 'pronote' ? stored.homework : pending.homework,
+    pronote: source === 'pronote' ? pending.homework : stored.pronote,
+    tasks: pending.tasks,
+  };
+  const size = (r?: Record<string, unknown>) => Object.keys(r ?? {}).length;
   try {
-    if (pendingCount(pending) === 0) localStorage.removeItem(KEY_PREFIX + userId);
-    else localStorage.setItem(KEY_PREFIX + userId, JSON.stringify(pending));
+    if (size(next.homework) + size(next.pronote) + size(next.tasks) === 0)
+      localStorage.removeItem(KEY_PREFIX + userId);
+    else localStorage.setItem(KEY_PREFIX + userId, JSON.stringify(next));
   } catch {
     /* stockage indisponible : l'action reste affichée jusqu'au rechargement */
   }
@@ -125,7 +163,8 @@ export function applyToTasks(tasks: Task[], pending: Pending = readOutbox()): Ta
 // --- Envoi au serveur --------------------------------------------------------------------------------
 
 export interface OutboxSenders {
-  homework: (done: number[], notDone: number[]) => Promise<unknown>;
+  /** `to` : source des devoirs envoyés (celle affichée au début de l'envoi). */
+  homework: (done: number[], notDone: number[], to: SchoolSource) => Promise<unknown>;
   task: (id: string, status: TaskStatus) => Promise<unknown>;
   /** Vrai si l'erreur vient de l'absence de connexion (l'action est alors gardée). */
   isOffline: (err: unknown) => boolean;
@@ -145,7 +184,9 @@ export function flushOutbox(send: OutboxSenders): Promise<boolean> {
 }
 
 async function run(send: OutboxSenders): Promise<boolean> {
-  const pending = readOutbox();
+  // Source fixée pour tout l'envoi : un changement d'affichage pendant l'envoi ne redirige rien.
+  const source = school;
+  const pending = readOutbox(source);
   if (pendingCount(pending) === 0) return false;
   let sent = false;
   const homework = Object.entries(pending.homework);
@@ -153,13 +194,13 @@ async function run(send: OutboxSenders): Promise<boolean> {
     const done = homework.filter(([, d]) => d).map(([id]) => Number(id));
     const notDone = homework.filter(([, d]) => !d).map(([id]) => Number(id));
     try {
-      await send.homework(done, notDone);
+      await send.homework(done, notDone, source);
       sent = true;
     } catch (err) {
       if (send.isOffline(err)) return sent;
       console.error(err);
     }
-    forget((p) => {
+    forget(source, (p) => {
       for (const [id, d] of homework) if (p.homework[id] === d) delete p.homework[id];
     });
   }
@@ -171,7 +212,7 @@ async function run(send: OutboxSenders): Promise<boolean> {
       if (send.isOffline(err)) return sent;
       console.error(err);
     }
-    forget((p) => {
+    forget(source, (p) => {
       if (p.tasks[id] === status) delete p.tasks[id];
     });
   }
@@ -179,8 +220,8 @@ async function run(send: OutboxSenders): Promise<boolean> {
 }
 
 /** Retire des actions envoyées, sans perdre celles ajoutées pendant l'envoi. */
-function forget(update: (pending: Pending) => void): void {
-  const pending = readOutbox();
+function forget(source: SchoolSource, update: (pending: Pending) => void): void {
+  const pending = readOutbox(source);
   update(pending);
-  write(pending);
+  write(pending, source);
 }

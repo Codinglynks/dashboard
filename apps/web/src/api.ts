@@ -70,7 +70,16 @@ function networkErrorMessage(method: string): string {
     : 'Vous êtes hors ligne : réessayez une fois la connexion rétablie.';
 }
 
-async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
+/** Lectures refusées faute de place (503 avec `Retry-After`, ex. Pronote occupé) : quelques nouveaux essais. */
+const BUSY_RETRIES = 3;
+
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  retry = true,
+  busyRetries = BUSY_RETRIES,
+): Promise<T> {
   // Ce client sait afficher la page d'acceptation de la politique de confidentialité.
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -105,6 +114,17 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
     if (retry && err instanceof ApiError && err.status === 403 && err.code === 'csrf') {
       csrfToken = null;
       return request<T>(method, path, body, false);
+    }
+    const retryAfter = Number(res.headers.get('Retry-After'));
+    if (
+      method === 'GET' &&
+      busyRetries > 0 &&
+      err instanceof ApiError &&
+      err.status === 503 &&
+      retryAfter > 0
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, Math.min(retryAfter, 10) * 1000));
+      return request<T>(method, path, body, retry, busyRetries - 1);
     }
     if (err instanceof ApiError && err.status === 403 && err.code === 'privacy_not_accepted') {
       privacyRefusedListener?.();

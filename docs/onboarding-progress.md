@@ -171,3 +171,6 @@ uniquement `idle`. Déployer l'API après la migration (l'ancien code ignore les
 ## Prochaine action
 
 Aucune : chantier terminé. Reste à appliquer la migration `0005` en production (voir ci-dessous).
+
+- **Pronote** : l'étape `ed` propose aussi Pronote (choix École Directe / Pronote), voir
+  [`pronote-progress.md`](pronote-progress.md#onboarding).
