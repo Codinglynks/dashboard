@@ -11,7 +11,12 @@
  */
 import type { DerivedTaskInput, EdGradeInfo, EdStatus, PronoteStatus, Task } from '@panel/shared';
 import { api, ApiError, isOfflineError } from '../api';
-import { applyToHomeworkDay, applyToHomeworkList, queueHomeworkDone } from './outbox';
+import {
+  applyToHomeworkDay,
+  applyToHomeworkList,
+  queueHomeworkDone,
+  setOutboxSchool,
+} from './outbox';
 
 export type Raw = Record<string, unknown>;
 
@@ -55,6 +60,7 @@ let ED = BASES.ecoledirecte;
 export function setSchoolSource(next: SchoolSource): void {
   source = next;
   ED = BASES[next];
+  setOutboxSchool(next);
 }
 
 export function schoolSource(): SchoolSource {

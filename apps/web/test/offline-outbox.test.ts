@@ -9,6 +9,7 @@ import {
   queueHomeworkDone,
   queueTaskStatus,
   readOutbox,
+  setOutboxSchool,
   setOutboxUser,
 } from '../src/edp/outbox';
 
@@ -28,6 +29,7 @@ function task(id: string, status: Task['status']): Task {
 
 beforeEach(() => {
   store.clear();
+  setOutboxSchool('ecoledirecte');
   setOutboxUser('u1');
 });
 
@@ -100,5 +102,20 @@ describe('actions hors ligne du cahier de textes', () => {
       isOffline,
     });
     expect(pendingCount()).toBe(2);
+  });
+
+  it('n’envoie pas à une source scolaire les devoirs cochés pour une autre', async () => {
+    setOutboxSchool('pronote');
+    queueHomeworkDone([7], []);
+    queueTaskStatus('t1', 'done');
+    setOutboxSchool('ecoledirecte');
+    expect(readOutbox()).toEqual({ homework: {}, tasks: { t1: 'done' } });
+    const homework = vi.fn().mockResolvedValue(undefined);
+    const sendTask = vi.fn().mockResolvedValue(undefined);
+    await flushOutbox({ homework, task: sendTask, isOffline });
+    expect(homework).not.toHaveBeenCalled();
+    expect(sendTask).toHaveBeenCalledWith('t1', 'done');
+    setOutboxSchool('pronote');
+    expect(pendingCount()).toBe(0);
   });
 });

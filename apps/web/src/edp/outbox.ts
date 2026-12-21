@@ -6,10 +6,10 @@
  * (`flushOutbox`, appelé par EdpProvider). Seule la dernière valeur de chaque devoir ou tâche est gardée.
  */
 import type { Task, TaskStatus } from '@panel/shared';
-import type { Raw } from './data';
+import type { Raw, SchoolSource } from './data';
 
 export interface Pending {
-  /** idDevoir École Directe → effectué */
+  /** idDevoir École Directe ou Pronote → effectué (source scolaire enregistrée avec la file) */
   homework: Record<string, boolean>;
   /** id de tâche du panel → statut */
   tasks: Record<string, TaskStatus>;
@@ -18,10 +18,18 @@ export interface Pending {
 const KEY_PREFIX = 'panel:offline:pending:';
 const listeners = new Set<() => void>();
 let userId: string | null = null;
+let school: SchoolSource = 'ecoledirecte';
 
 /** Compte connecté : chaque compte a sa propre file (rien n'est envoyé au nom d'un autre). */
 export function setOutboxUser(id: string | null): void {
   userId = id;
+  listeners.forEach((l) => l());
+}
+
+/** Source scolaire affichée (`setSchoolSource`) : les devoirs en attente d'une autre source sont abandonnés. */
+export function setOutboxSchool(next: SchoolSource): void {
+  if (next === school) return;
+  school = next;
   listeners.forEach((l) => l());
 }
 
@@ -32,10 +40,10 @@ function empty(): Pending {
 export function readOutbox(): Pending {
   if (!userId) return empty();
   try {
-    const parsed = JSON.parse(
-      localStorage.getItem(KEY_PREFIX + userId) ?? 'null',
-    ) as Pending | null;
-    return { homework: parsed?.homework ?? {}, tasks: parsed?.tasks ?? {} };
+    const parsed = JSON.parse(localStorage.getItem(KEY_PREFIX + userId) ?? 'null') as
+      (Pending & { school?: SchoolSource }) | null;
+    const sameSchool = (parsed?.school ?? 'ecoledirecte') === school;
+    return { homework: sameSchool ? (parsed?.homework ?? {}) : {}, tasks: parsed?.tasks ?? {} };
   } catch {
     return empty();
   }
@@ -45,7 +53,7 @@ function write(pending: Pending): void {
   if (!userId) return;
   try {
     if (pendingCount(pending) === 0) localStorage.removeItem(KEY_PREFIX + userId);
-    else localStorage.setItem(KEY_PREFIX + userId, JSON.stringify(pending));
+    else localStorage.setItem(KEY_PREFIX + userId, JSON.stringify({ ...pending, school }));
   } catch {
     /* stockage indisponible : l'action reste affichée jusqu'au rechargement */
   }
