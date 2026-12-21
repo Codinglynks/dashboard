@@ -33,9 +33,33 @@ export function subscribeOffline(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Réponse reçue de l'API ; `fromCache` : servie par le service worker, enregistrée à `cachedAt`. */
-export function reportResponse(fromCache: boolean, cachedAt: string | null): void {
-  if (!fromCache) {
+const CONNECTIVITY_URL = 'https://connectivitycheck.gstatic.com/generate_204';
+const CONNECTIVITY_TIMEOUT_MS = 5_000;
+
+/**
+ * Vrai si l'appareil accède à Internet. Quand le serveur ou le relais École Directe ne répond pas, on n'est
+ * pas « hors ligne » pour autant : ce test fait la différence (réponse opaque, seul le succès compte).
+ */
+async function hasInternet(): Promise<boolean> {
+  if (navigator.onLine === false) return false;
+  try {
+    await fetch(CONNECTIVITY_URL, {
+      mode: 'no-cors',
+      cache: 'no-store',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      signal: AbortSignal.timeout(CONNECTIVITY_TIMEOUT_MS),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Passe hors ligne seulement si Internet est réellement injoignable (sinon c'est une panne côté serveur). */
+async function confirmOffline(cachedAt: string | null): Promise<void> {
+  if (await hasInternet()) {
+    // Panne du serveur ou du relais École Directe : l'application reste en ligne, l'erreur est affichée.
     set({ offline: false, cachedAt: null });
     return;
   }
@@ -44,9 +68,18 @@ export function reportResponse(fromCache: boolean, cachedAt: string | null): voi
   set({ offline: true, cachedAt: oldest });
 }
 
+/** Réponse reçue de l'API ; `fromCache` : servie par le service worker, enregistrée à `cachedAt`. */
+export function reportResponse(fromCache: boolean, cachedAt: string | null): void {
+  if (!fromCache) {
+    set({ offline: false, cachedAt: null });
+    return;
+  }
+  void confirmOffline(cachedAt);
+}
+
 /** Le serveur n'a pas répondu (et aucune copie n'était enregistrée). */
 export function reportNetworkError(): void {
-  set({ offline: true, cachedAt: state.cachedAt });
+  void confirmOffline(state.cachedAt);
 }
 
 if (typeof window !== 'undefined') {
