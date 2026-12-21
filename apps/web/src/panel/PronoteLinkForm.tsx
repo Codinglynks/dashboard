@@ -28,15 +28,19 @@ export function PronoteLinkForm({
   onDone,
   id = 'login-form',
   url: initialUrl = '',
+  kind: initialKind = null,
+  identifiant: initialIdentifiant = '',
 }: {
   onDone: () => void | Promise<void>;
   id?: string;
-  /** Reconnexion : adresse de l'espace déjà rattaché. */
+  /** Reconnexion : adresse, type de compte et identifiant déjà rattachés (seul le mot de passe manque). */
   url?: string;
+  kind?: PronoteAccountKind | null;
+  identifiant?: string | null;
 }) {
   const [url, setUrl] = useState(initialUrl);
-  const [kind, setKind] = useState('pronote-student');
-  const [identifiant, setIdentifiant] = useState('');
+  const [kind, setKind] = useState(initialKind === 'parent' ? 'pronote-parent' : 'pronote-student');
+  const [identifiant, setIdentifiant] = useState(initialIdentifiant ?? '');
   const [password, setPassword] = useState('');
   const [state, setState] = useState('');
   const [error, setError] = useState('');

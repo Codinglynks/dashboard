@@ -47,4 +47,7 @@ export type PronoteLinkInput = z.input<typeof pronoteLinkSchema>;
 /** Statut Pronote : même forme que celui d'École Directe, plus l'adresse de l'espace. */
 export interface PronoteStatus extends EdStatus {
   url: string | null;
+  /** Type de compte et identifiant rattachés : la reconnexion les reprend (seul le mot de passe est redemandé). */
+  kind: PronoteAccountKind | null;
+  username: string | null;
 }

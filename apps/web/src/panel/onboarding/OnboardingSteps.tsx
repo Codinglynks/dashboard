@@ -150,7 +150,13 @@ export function EdStep() {
         {shown === 'ecoledirecte' ? (
           <EdLinkForm mode="link" id="login-form" onDone={reloadEd} />
         ) : (
-          <PronoteLinkForm id="login-form" url={pronote?.url ?? ''} onDone={reloadEd} />
+          <PronoteLinkForm
+            id="login-form"
+            url={pronote?.url ?? ''}
+            kind={pronote?.kind}
+            identifiant={pronote?.username}
+            onDone={reloadEd}
+          />
         )}
       </div>
     </div>

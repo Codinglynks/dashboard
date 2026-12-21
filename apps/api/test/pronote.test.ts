@@ -4,8 +4,10 @@ import {
   PronoteError,
   pronoteFetch,
   pronoteHostAllowed,
+  schoolYearRange,
   setPronoteAllowedHosts,
   setPronoteClient,
+  toPronoteError,
   type PronoteAssignment,
   type PronoteClient,
   type PronoteCredentials,
@@ -33,6 +35,8 @@ interface FakeState {
   inFlight: number;
   maxInFlight: number;
   restores: number;
+  /** Appelé pendant une reconnexion par jeton, une fois le jeton consommé. */
+  onTokenLogin?: () => Promise<void>;
 }
 
 let state: FakeState;
@@ -120,7 +124,9 @@ const fakeClient: PronoteClient = {
     state.logins.push({ kind: 'token', credentials });
     if (state.refuseToken || credentials.token !== state.token)
       throw new PronoteError('bad_credentials');
-    return nextLogin(credentials.username, credentials.deviceUUID);
+    const login = nextLogin(credentials.username, credentials.deviceUUID);
+    await state.onTokenLogin?.();
+    return login;
   },
   restore() {
     state.restores += 1;
@@ -508,6 +514,51 @@ describe('session et jeton', () => {
   });
 });
 
+describe('verrou du compte', () => {
+  const row = () =>
+    env.DB.prepare('SELECT data_enc, lock_until FROM pronote_accounts').first<{
+      data_enc: string;
+      lock_until: number;
+    }>();
+
+  it('un appel qui a perdu son verrou n’écrase pas les données d’un autre appel', async () => {
+    const admin = await linked();
+    await expireSession();
+    const before = (await row())!.data_enc;
+    // Pendant la reconnexion, le verrou expire et un autre appel le prend.
+    state.onTokenLogin = async () => {
+      await env.DB.prepare('UPDATE pronote_accounts SET lock_until = ?')
+        .bind(Date.now() + 600_000)
+        .run();
+    };
+    const res = await admin.get('/api/pronote/notes');
+    expect(res.status).toBe(502);
+    const after = await row();
+    expect(after!.data_enc).toBe(before);
+    // Le verrou de l'autre appel n'est pas libéré par erreur.
+    expect(after!.lock_until).toBeGreaterThan(Date.now());
+  });
+
+  it('compte occupé : la copie récente est servie sans attendre ni se reconnecter', async () => {
+    const admin = await linked();
+    const first = await admin.get('/api/pronote/notes');
+    expect(first.status).toBe(200);
+    await env.DB.prepare('UPDATE ed_cache SET fetched_at = ?')
+      .bind(Date.now() - 120_000)
+      .run();
+    await env.DB.prepare('UPDATE pronote_accounts SET lock_until = ?')
+      .bind(Date.now() + 600_000)
+      .run();
+    const logins = state.logins.length;
+    const started = Date.now();
+    const again = await admin.get('/api/pronote/notes');
+    expect(again.status).toBe(200);
+    expect(again.body).toEqual(first.body);
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(state.logins).toHaveLength(logins);
+  });
+});
+
 describe('client pawnote dans workerd', () => {
   it('se charge et traduit une page introuvable en « Pronote indisponible »', async () => {
     setPronoteClient(null);
@@ -556,6 +607,11 @@ describe('adresses Pronote autorisées', () => {
         return call.url.pathname === '/pronote/'
           ? new Response(null, { status: 302, headers: { Location: '/pronote/suite' } })
           : new Response('ok');
+      if (call.url.hostname === 'c.index-education.net')
+        return new Response(null, {
+          status: 302,
+          headers: { Location: 'https://autre.index-education.net/pronote/' },
+        });
       if (call.url.hostname === 'b.index-education.net')
         return new Response(null, {
           status: 302,
@@ -577,8 +633,38 @@ describe('adresses Pronote autorisées', () => {
         code: 'host_not_allowed',
       });
       expect(mock.calls.some((c) => c.url.hostname === '169.254.169.254')).toBe(false);
+      // Autre espace autorisé : les en-têtes de session ne le suivent pas.
+      await expect(pronoteFetch('https://c.index-education.net/x')).rejects.toMatchObject({
+        code: 'unavailable',
+      });
+      expect(mock.calls.some((c) => c.url.hostname === 'autre.index-education.net')).toBe(false);
     } finally {
       mock.restore();
     }
+  });
+});
+
+describe('client pawnote : bornes et erreurs', () => {
+  it('ramène une fenêtre à l’année scolaire', () => {
+    const session = { instance: { firstDate: d(2026, 9, 1), lastDate: d(2027, 7, 4) } };
+    expect(schoolYearRange(session, d(2026, 7, 12), d(2026, 9, 30))).toEqual({
+      start: d(2026, 9, 1),
+      end: d(2026, 9, 30),
+    });
+    expect(schoolYearRange(session, d(2027, 5, 1), d(2027, 9, 1))).toEqual({
+      start: d(2027, 5, 1),
+      end: d(2027, 7, 4),
+    });
+    expect(schoolYearRange(session, d(2026, 7, 1), d(2026, 8, 15))).toBeNull();
+  });
+
+  it('un message de l’espace (maintenance) n’impose pas de ressaisir le mot de passe', async () => {
+    const pawnote = await import('pawnote');
+    expect(toPronoteError(new pawnote.AuthenticateError('Espace fermé'))).toMatchObject({
+      code: 'unavailable',
+    });
+    expect(toPronoteError(new pawnote.AccessDeniedError())).toMatchObject({
+      code: 'access_denied',
+    });
   });
 });

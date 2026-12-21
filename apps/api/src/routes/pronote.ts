@@ -77,6 +77,9 @@ import type { AppEnv } from '../types';
 
 type Ctx = Context<AppEnv>;
 
+/** Attente maximale des en-têtes d'une pièce jointe (le transfert lui-même n'est pas limité). */
+const DOWNLOAD_HEADERS_TIMEOUT_MS = 30_000;
+
 /** Préfixe des réponses Pronote dans le cache des lectures (table ed_cache, services/ed-cache.ts). */
 const CACHE_PREFIX = 'pronote:';
 const API_LIMIT = { limit: 300, windowSec: 600 };
@@ -223,8 +226,20 @@ async function cached<T>(c: Ctx, key: string, run: Run<T>): Promise<T> {
   const copy = data.needsReauth ? null : await readEdCache<T>(c.env, userId, studentId, fullKey);
   if (copy && Date.now() - copy.fetchedAt < ED_CACHE_FRESH_MS) return copy.data;
 
-  const fresh = withPronote(c.env, userId, run).then(async (result) => {
-    await inBackground(c, writeEdCache(c.env, userId, studentId, fullKey, result));
+  // L'élève réellement servi (relu sous verrou) : un changement d'élève pendant l'attente ne mélange pas
+  // les copies. Avec une copie, pas d'attente du verrou : si le compte est occupé, la copie est servie
+  // et rien ne continue en arrière-plan à attendre le verrou.
+  let served = studentId;
+  const fresh = withPronote(
+    c.env,
+    userId,
+    (session, ctx) => {
+      served = ctx.studentId;
+      return run(session, ctx);
+    },
+    copy ? 0 : undefined,
+  ).then(async (result) => {
+    await inBackground(c, writeEdCache(c.env, userId, served, `${CACHE_PREFIX}${key}`, result));
     return result;
   });
   if (!copy) return fresh;
@@ -520,11 +535,16 @@ pronoteRoutes.get('/files/:type/:id', async (c) => {
         }
       }
       if (!url || !/^https:\/\//.test(url)) return null;
-      // Le fichier doit être servi par un espace Pronote autorisé (jamais une adresse quelconque).
-      const res = await pronoteFetch(url, { signal: AbortSignal.timeout(30_000) }).catch((err) => {
-        if (err instanceof PronoteError) throw err;
-        return null;
-      });
+      // Le fichier doit être servi par un espace Pronote autorisé (jamais une adresse quelconque). Le délai
+      // ne vaut que jusqu'aux en-têtes : le contenu est ensuite relayé au rythme du navigateur.
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), DOWNLOAD_HEADERS_TIMEOUT_MS);
+      const res = await pronoteFetch(url, { signal: abort.signal })
+        .catch((err) => {
+          if (err instanceof PronoteError) throw err;
+          return null;
+        })
+        .finally(() => clearTimeout(timer));
       if (!res) throw new PronoteError('unavailable', 'download');
       if (!res.ok || !res.body) throw new PronoteError('unavailable', `http_${res.status}`);
       return res;

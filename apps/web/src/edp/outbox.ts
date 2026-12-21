@@ -9,10 +9,20 @@ import type { Task, TaskStatus } from '@panel/shared';
 import type { Raw, SchoolSource } from './data';
 
 export interface Pending {
-  /** idDevoir École Directe ou Pronote → effectué (source scolaire enregistrée avec la file) */
+  /** idDevoir de la source scolaire affichée → effectué */
   homework: Record<string, boolean>;
   /** id de tâche du panel → statut */
   tasks: Record<string, TaskStatus>;
+}
+
+/** Forme enregistrée : les devoirs de chaque source à part (leurs identifiants peuvent se recouvrir). */
+interface Stored {
+  /** Devoirs École Directe. */
+  homework?: Record<string, boolean>;
+  pronote?: Record<string, boolean>;
+  tasks?: Record<string, TaskStatus>;
+  /** Ancienne forme : source des devoirs de `homework`. */
+  school?: SchoolSource;
 }
 
 const KEY_PREFIX = 'panel:offline:pending:';
@@ -26,7 +36,10 @@ export function setOutboxUser(id: string | null): void {
   listeners.forEach((l) => l());
 }
 
-/** Source scolaire affichée (`setSchoolSource`) : les devoirs en attente d'une autre source sont abandonnés. */
+/**
+ * Source scolaire affichée (`setSchoolSource`) : seuls ses devoirs sont appliqués et envoyés ; ceux de
+ * l'autre source restent sur l'appareil jusqu'à ce qu'elle soit de nouveau affichée.
+ */
 export function setOutboxSchool(next: SchoolSource): void {
   if (next === school) return;
   school = next;
@@ -37,23 +50,40 @@ function empty(): Pending {
   return { homework: {}, tasks: {} };
 }
 
+function readStored(): Stored {
+  if (!userId) return {};
+  try {
+    const parsed = JSON.parse(localStorage.getItem(KEY_PREFIX + userId) ?? 'null') as Stored | null;
+    if (!parsed) return {};
+    if (parsed.school === 'pronote') return { pronote: parsed.homework, tasks: parsed.tasks };
+    return parsed;
+  } catch {
+    return {};
+  }
+}
+
 export function readOutbox(): Pending {
   if (!userId) return empty();
-  try {
-    const parsed = JSON.parse(localStorage.getItem(KEY_PREFIX + userId) ?? 'null') as
-      (Pending & { school?: SchoolSource }) | null;
-    const sameSchool = (parsed?.school ?? 'ecoledirecte') === school;
-    return { homework: sameSchool ? (parsed?.homework ?? {}) : {}, tasks: parsed?.tasks ?? {} };
-  } catch {
-    return empty();
-  }
+  const stored = readStored();
+  return {
+    homework: (school === 'pronote' ? stored.pronote : stored.homework) ?? {},
+    tasks: stored.tasks ?? {},
+  };
 }
 
 function write(pending: Pending): void {
   if (!userId) return;
+  const stored = readStored();
+  const next: Stored = {
+    homework: school === 'pronote' ? stored.homework : pending.homework,
+    pronote: school === 'pronote' ? pending.homework : stored.pronote,
+    tasks: pending.tasks,
+  };
+  const size = (r?: Record<string, unknown>) => Object.keys(r ?? {}).length;
   try {
-    if (pendingCount(pending) === 0) localStorage.removeItem(KEY_PREFIX + userId);
-    else localStorage.setItem(KEY_PREFIX + userId, JSON.stringify({ ...pending, school }));
+    if (size(next.homework) + size(next.pronote) + size(next.tasks) === 0)
+      localStorage.removeItem(KEY_PREFIX + userId);
+    else localStorage.setItem(KEY_PREFIX + userId, JSON.stringify(next));
   } catch {
     /* stockage indisponible : l'action reste affichée jusqu'au rechargement */
   }
