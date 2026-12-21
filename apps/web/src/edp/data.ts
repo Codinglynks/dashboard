@@ -74,8 +74,26 @@ export const SCHOOL_NAMES: Record<SchoolSource, string> = {
 
 /** Envoi direct (sans file d'attente), utilisé aussi pour vider la file au retour de la connexion. */
 /** `to` : source visée (la file hors ligne envoie à la source de ses devoirs, même si l'affichage a changé). */
-export function sendHomeworkDone(done: number[], notDone: number[], to: SchoolSource = source) {
-  return api.put<{ ok: true }>(`${BASES[to]}/homework/done`, { done, notDone });
+/** Par envois de 20 devoirs au plus (limite de l'API Pronote, un appel à Pronote par devoir). */
+const HOMEWORK_DONE_BATCH = 20;
+
+export async function sendHomeworkDone(
+  done: number[],
+  notDone: number[],
+  to: SchoolSource = source,
+) {
+  const changes = [
+    ...done.map((id) => [id, true] as const),
+    ...notDone.map((id) => [id, false] as const),
+  ];
+  for (let i = 0; i < changes.length; i += HOMEWORK_DONE_BATCH) {
+    const batch = changes.slice(i, i + HOMEWORK_DONE_BATCH);
+    await api.put<{ ok: true }>(`${BASES[to]}/homework/done`, {
+      done: batch.filter(([, d]) => d).map(([id]) => id),
+      notDone: batch.filter(([, d]) => !d).map(([id]) => id),
+    });
+  }
+  return { ok: true } as const;
 }
 
 function qs(params: Record<string, string | number | undefined>): string {

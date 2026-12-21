@@ -6,8 +6,10 @@
  * elles sont relues avec les accesseurs locaux, ce qui rend l'heure affichée par Pronote quel que soit le
  * fuseau du Worker.
  *
- * Pronote identifie ses objets par des chaînes ; l'interface d'EDP attend des nombres : `numericId` en
- * dérive un identifiant stable, retrouvé côté serveur en recalculant celui des objets relus.
+ * Pronote identifie ses objets par des chaînes ; l'interface d'EDP attend des nombres. Ces chaînes ne valent
+ * que pour la session qui les a données : les identifiants exposés (devoirs, séances, notes, discussions)
+ * sont dérivés de champs stables (date, matière, contenu) avec `stableIds`, et retrouvés côté serveur en
+ * recalculant ceux des objets relus.
  */
 import type {
   PronoteAssignment,
@@ -53,15 +55,35 @@ export function numericId(value: string): number {
   return ((h >>> 0) % 2_147_483_646) + 1;
 }
 
-/** Code matière (Pronote n'en a pas) : nom en capitales sans accents ni ponctuation. */
+/**
+ * Identifiants numériques d'une liste d'objets, dérivés d'une clé stable. Des objets de même clé (devoirs
+ * identiques…) sont départagés par leur rang dans la liste.
+ */
+export function stableIds<T>(items: readonly T[], key: (item: T) => string): Map<T, number> {
+  const seen = new Map<string, number>();
+  const ids = new Map<T, number>();
+  for (const item of items) {
+    const k = key(item);
+    const rank = seen.get(k) ?? 0;
+    seen.set(k, rank + 1);
+    ids.set(item, numericId(rank ? `${k}#${rank}` : k));
+  }
+  return ids;
+}
+
+/**
+ * Code matière (Pronote n'en a pas) : nom en capitales sans accents ni ponctuation. Un nom long est coupé et
+ * suivi d'une empreinte du nom complet, pour que deux matières proches ne soient pas confondues.
+ */
 export function subjectCode(name: string): string {
   const code = name
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, '')
-    .slice(0, 16);
-  return code || 'MATIERE';
+    .replace(/[^A-Z0-9]+/g, '');
+  if (!code) return 'MATIERE';
+  if (code.length <= 16) return code;
+  return `${code.slice(0, 11)}${numericId(code).toString(36).toUpperCase().padStart(6, '0').slice(-5)}`;
 }
 
 function b64(html: string): string {
@@ -101,6 +123,14 @@ function gradeText(v: PronoteGradeValue | undefined): string {
   return GRADE_LABELS[v.kind] ?? '';
 }
 
+/** « Absent zéro » et « Non rendu zéro » : comptés 0 dans la moyenne, comme dans Pronote. */
+const ZERO_LABELS: Record<number, string> = { 6: 'Absent', 7: 'Non rendu' };
+
+/** Valeur d'une note de devoir : un zéro compté reste un nombre, pour le calcul des moyennes d'EDP. */
+function gradeValue(v: PronoteGradeValue): string {
+  return v.kind in ZERO_LABELS ? '0' : gradeText(v);
+}
+
 // --- Fichiers ------------------------------------------------------------------------------------------
 
 /** Type de fichier (format École Directe) des pièces jointes Pronote, téléchargées par /api/pronote/files. */
@@ -110,13 +140,8 @@ export const PRONOTE_FILE_TYPE = 'FICHIER_CDT';
  * Identifiant d'une pièce jointe : `d` (devoir) ou `s` (contenu de séance), date, objet et rang. Il suffit
  * à relire l'objet pour obtenir l'adresse du fichier, propre à chaque session Pronote.
  */
-export function pronoteFileId(
-  source: 'd' | 's',
-  date: Date,
-  ownerId: string,
-  index: number,
-): string {
-  return `${source}.${pronoteIsoDate(date).replace(/-/g, '')}.${numericId(ownerId)}.${index}`;
+export function pronoteFileId(source: 'd' | 's', date: Date, owner: number, index: number): string {
+  return `${source}.${pronoteIsoDate(date).replace(/-/g, '')}.${owner}.${index}`;
 }
 
 export function parsePronoteFileId(
@@ -137,14 +162,14 @@ const isFile = (a: PronoteAttachment) => a.kind === 1;
 function documents(
   source: 'd' | 's',
   date: Date,
-  ownerId: string,
+  owner: number,
   files: PronoteAttachment[],
 ): Raw[] {
   return files
     .map((a, index) => ({ a, index }))
     .filter(({ a }) => isFile(a))
     .map(({ a, index }) => ({
-      id: pronoteFileId(source, date, ownerId, index),
+      id: pronoteFileId(source, date, owner, index),
       libelle: a.name || 'fichier',
       date: pronoteIsoDate(date),
       taille: 0,
@@ -165,15 +190,31 @@ function withLinks(html: string, files: PronoteAttachment[]): string {
 
 // --- Cahier de textes ------------------------------------------------------------------------------------
 
+/** Identifiants des devoirs (`idDevoir`) : date à rendre, matière et énoncé. */
+export const assignmentIds = (assignments: readonly PronoteAssignment[]) =>
+  stableIds(
+    assignments,
+    (a) => `devoir:${pronoteIsoDate(a.deadline)}:${a.subject.name}:${a.description}`,
+  );
+
+/** Identifiants des séances (contenus du cahier de textes) : début et matière. */
+export const lessonResourceIds = (lessons: readonly PronoteLessonResource[]) =>
+  stableIds(lessons, (r) => `seance:${edDateTime(r.startDate)}:${r.subject.name}`);
+
+/** Propriétaire des pièces jointes du contenu `index` d'une séance. */
+export const lessonContentOwner = (lessonId: number, index: number) =>
+  numericId(`${lessonId}:${index}`);
+
 /** Devoirs à venir, groupés par date (format de `cahierdetexte.awp`). */
 export function toEdHomeworkList(assignments: PronoteAssignment[]): Record<string, Raw[]> {
   const out: Record<string, Raw[]> = {};
+  const ids = assignmentIds(assignments);
   for (const a of [...assignments].sort((x, y) => x.deadline.getTime() - y.deadline.getTime())) {
     (out[pronoteIsoDate(a.deadline)] ??= []).push({
       matiere: a.subject.name,
       codeMatiere: subjectCode(a.subject.name),
       aFaire: true,
-      idDevoir: numericId(a.id),
+      idDevoir: ids.get(a),
       donneLe: '',
       effectue: a.done,
       interrogation: false,
@@ -191,8 +232,10 @@ function lessonHtml(r: PronoteLessonResource): string {
   return parts.join('');
 }
 
-function lessonFiles(r: PronoteLessonResource): Raw[] {
-  return r.contents.flatMap((c, ci) => documents('s', r.startDate, `${r.id}:${ci}`, c.files));
+function lessonFiles(r: PronoteLessonResource, id: number): Raw[] {
+  return r.contents.flatMap((c, ci) =>
+    documents('s', r.startDate, lessonContentOwner(id, ci), c.files),
+  );
 }
 
 /** Détail d'un jour du cahier de textes : devoirs pour ce jour et contenus des séances de ce jour. */
@@ -202,10 +245,12 @@ export function toEdHomeworkDay(
   lessons: PronoteLessonResource[],
 ): Raw {
   const dayLessons = lessons.filter((r) => pronoteIsoDate(r.startDate) === date);
+  const ids = assignmentIds(assignments);
+  const lessonIds = lessonResourceIds(lessons);
   const matieres: Raw[] = assignments
     .filter((a) => pronoteIsoDate(a.deadline) === date)
     .map((a) => {
-      const id = numericId(a.id);
+      const id = ids.get(a) ?? 0;
       const lesson = a.resourceID ? lessons.find((r) => r.id === a.resourceID) : undefined;
       return {
         id,
@@ -219,21 +264,21 @@ export function toEdHomeworkDay(
           rendreEnLigne: a.return.kind === 2,
           donneLe: lesson ? pronoteIsoDate(lesson.startDate) : '',
           effectue: a.done,
-          documents: documents('d', a.deadline, a.id, a.attachments),
+          documents: documents('d', a.deadline, id, a.attachments),
           contenuDeSeance: { contenu: '', documents: [] },
         },
       };
     });
   for (const r of dayLessons) {
     if (r.contents.length === 0) continue;
-    const id = numericId(r.id);
+    const id = lessonIds.get(r) ?? 0;
     matieres.push({
       id,
       matiere: r.subject.name,
       codeMatiere: subjectCode(r.subject.name),
       nomProf: r.teachers.join(', '),
       interrogation: false,
-      contenuDeSeance: { idDevoir: id, contenu: b64(lessonHtml(r)), documents: lessonFiles(r) },
+      contenuDeSeance: { idDevoir: id, contenu: b64(lessonHtml(r)), documents: lessonFiles(r, id) },
     });
   }
   return { date, matieres };
@@ -288,6 +333,10 @@ export function toEdGrades(list: PronotePeriodGrades[], today = new Date()): Raw
   list.forEach(({ period, overview }, index) => {
     const code = periodCode(index);
     const subjects = new Map<string, { name: string; avg?: Raw }>();
+    const gradeIds = stableIds(
+      overview.grades,
+      (g) => `note:${period.name}:${pronoteIsoDate(g.date)}:${g.subject.name}:${g.comment}`,
+    );
     for (const s of overview.subjectsAverages) {
       subjects.set(subjectCode(s.subject.name), {
         name: s.subject.name,
@@ -304,7 +353,7 @@ export function toEdGrades(list: PronotePeriodGrades[], today = new Date()): Raw
       if (!subjects.has(sc)) subjects.set(sc, { name: g.subject.name });
       const date = pronoteIsoDate(g.date);
       notes.push({
-        id: numericId(`${period.id}:${g.id}`),
+        id: gradeIds.get(g),
         devoir: g.comment || g.subject.name,
         codePeriode: code,
         codeMatiere: sc,
@@ -312,12 +361,12 @@ export function toEdGrades(list: PronotePeriodGrades[], today = new Date()): Raw
         libelleMatiere: g.subject.name,
         typeDevoir: '',
         enLettre: false,
-        commentaire: g.commentaireSurNote ?? '',
+        commentaire: g.commentaireSurNote || (ZERO_LABELS[g.value.kind] ?? ''),
         uncSujet: '',
         uncCorrige: '',
         coef: frNumber(g.coefficient),
         noteSur: gradeText(g.outOf),
-        valeur: gradeText(g.value),
+        valeur: gradeValue(g.value),
         nonSignificatif: g.isOptional || g.isBonus,
         date,
         dateSaisie: date,
@@ -460,8 +509,19 @@ export function toEdSchoolLife(notebook: PronoteNotebook): Raw {
 
 // --- Messagerie --------------------------------------------------------------------------------------------
 
-/** Identifiant numérique d'une discussion. */
-export const discussionId = (d: PronoteDiscussion) => numericId(d.participantsMessageID);
+/**
+ * Identifiants des discussions : auteur et objet, départagés par ancienneté (une nouvelle discussion de
+ * même objet ne change pas l'identifiant des précédentes).
+ */
+export function discussionIds(
+  discussions: readonly PronoteDiscussion[],
+): Map<PronoteDiscussion, number> {
+  const oldestFirst = [...discussions].sort((a, b) => a.date.getTime() - b.date.getTime());
+  return stableIds(
+    oldestFirst,
+    (d) => `discussion:${d.creator ?? d.recipientName ?? ''}:${d.subject}`,
+  );
+}
 
 function person(name: string): Raw {
   return {
@@ -475,10 +535,10 @@ function person(name: string): Raw {
   };
 }
 
-function discussionSummary(d: PronoteDiscussion): Raw {
+function discussionSummary(d: PronoteDiscussion, id: number): Raw {
   const name = d.creator ?? d.recipientName ?? '';
   return {
-    id: discussionId(d),
+    id,
     mtype: 'received',
     read: d.numberOfMessagesUnread === 0,
     idDossier: 0,
@@ -497,10 +557,11 @@ function discussionSummary(d: PronoteDiscussion): Raw {
 
 /** Discussions Pronote présentées comme des messages reçus (format de `messages.awp`). */
 export function toEdMessages(discussions: PronoteDiscussion[]): Raw {
+  const ids = discussionIds(discussions);
   return {
     classeurs: [],
     messages: {
-      received: discussions.map(discussionSummary),
+      received: discussions.map((d) => discussionSummary(d, ids.get(d) ?? 0)),
       sent: [],
       archived: [],
       draft: [],
@@ -515,7 +576,11 @@ function messageHtml(content: string): string {
 }
 
 /** Une discussion et tous ses messages, du plus ancien au plus récent (format de `messages/{id}.awp`). */
-export function toEdMessage(d: PronoteDiscussion, messages: PronoteDiscussionMessages): Raw {
+export function toEdMessage(
+  d: PronoteDiscussion,
+  id: number,
+  messages: PronoteDiscussionMessages,
+): Raw {
   const html = [...messages.sents]
     .sort((a, b) => a.creationDate.getTime() - b.creationDate.getTime())
     .map((m) => {
@@ -532,5 +597,5 @@ export function toEdMessage(d: PronoteDiscussion, messages: PronoteDiscussionMes
       return `<p><strong>${escapeHtml(author)}</strong>, ${escapeHtml(when)}</p>${messageHtml(m.content)}`;
     })
     .join('<hr>');
-  return { ...discussionSummary(d), read: true, content: b64(html) };
+  return { ...discussionSummary(d, id), read: true, content: b64(html) };
 }

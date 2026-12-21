@@ -59,9 +59,11 @@ import {
   type PronoteCallContext,
 } from '../services/pronote';
 import {
-  discussionId,
+  assignmentIds,
+  discussionIds,
+  lessonContentOwner,
+  lessonResourceIds,
   localDate,
-  numericId,
   parsePronoteFileId,
   pronoteIsoDate,
   toEdCourses,
@@ -85,6 +87,8 @@ const CACHE_PREFIX = 'pronote:';
 const API_LIMIT = { limit: 300, windowSec: 600 };
 const DOWNLOAD_LIMIT = { limit: 60, windowSec: 600 };
 const MAX_TIMETABLE_DAYS = 14;
+/** Devoirs cochés par requête : un appel Pronote chacun, dans le budget de sous-requêtes d'un Worker. */
+export const MAX_PRONOTE_HOMEWORK_DONE = 20;
 const DAY_MS = 86400_000;
 
 export const pronoteRoutes = new Hono<AppEnv>();
@@ -292,7 +296,9 @@ async function findAssignments(
   const end = addDays(today(), HOMEWORK_WINDOW.after);
   const all = await getPronoteClient().assignments(session, start, end);
   const wanted = new Set(ids);
-  return new Map(all.filter((a) => wanted.has(numericId(a.id))).map((a) => [numericId(a.id), a]));
+  const found = new Map<number, PronoteAssignment>();
+  for (const [a, id] of assignmentIds(all)) if (wanted.has(id)) found.set(id, a);
+  return found;
 }
 
 /** Pas de fil d'actualité dans Pronote : la cloche du header reste vide. */
@@ -375,21 +381,27 @@ pronoteRoutes.post('/homework/:id/task', async (c) => {
 
 /** Marque des devoirs comme faits / à faire, sur Pronote et dans les tâches dérivées. */
 pronoteRoutes.put('/homework/done', async (c) => {
-  const { done, notDone } = await parseJson(c, edHomeworkDoneSchema);
-  const studentId = await call(c, async (session, ctx) => {
-    const found = await findAssignments(session, [...done, ...notDone]);
+  const input = await parseJson(c, edHomeworkDoneSchema);
+  if (input.done.length + input.notDone.length > MAX_PRONOTE_HOMEWORK_DONE) {
+    throw badRequest(`${MAX_PRONOTE_HOMEWORK_DONE} devoirs au plus par envoi`, 'too_many_homework');
+  }
+  // Seuls les devoirs retrouvés dans Pronote sont modifiés, ici et dans les tâches dérivées.
+  const { studentId, found } = await call(c, async (session, ctx) => {
+    const found = await findAssignments(session, [...input.done, ...input.notDone]);
     const client = getPronoteClient();
     for (const [ids, value] of [
-      [done, true],
-      [notDone, false],
+      [input.done, true],
+      [input.notDone, false],
     ] as const) {
       for (const id of ids) {
         const a = found.get(id);
         if (a) await client.setAssignmentDone(session, a.id, value);
       }
     }
-    return ctx.studentId;
+    return { studentId: ctx.studentId, found };
   });
+  const done = input.done.filter((id) => found.has(id));
+  const notDone = input.notDone.filter((id) => found.has(id));
   const userId = auth(c).userId;
   const now = new Date().toISOString();
   const statements = [
@@ -407,6 +419,9 @@ pronoteRoutes.put('/homework/done', async (c) => {
     ),
   ];
   if (statements.length) await c.env.DB.batch(statements);
+  if (done.length + notDone.length < input.done.length + input.notDone.length) {
+    throw notFound('Devoir introuvable dans Pronote');
+  }
   return c.json({ ok: true });
 });
 
@@ -474,11 +489,11 @@ pronoteRoutes.get('/messages/:id', async (c) => {
   if (!id.success) throw badRequest('Message invalide', 'invalid_message');
   const message = await call(c, async (session) => {
     const client = getPronoteClient();
-    const discussion = (await client.discussions(session)).items.find(
-      (d) => discussionId(d) === id.data,
-    );
+    const { items } = await client.discussions(session);
+    const ids = discussionIds(items);
+    const discussion = items.find((d) => ids.get(d) === id.data);
     if (!discussion) return null;
-    return toEdMessage(discussion, await client.discussionMessages(session, discussion));
+    return toEdMessage(discussion, id.data, await client.discussionMessages(session, discussion));
   });
   if (!message) throw notFound('Message introuvable');
   await clearEdCache(c.env, auth(c).userId, `${CACHE_PREFIX}messages:`);
@@ -531,14 +546,13 @@ pronoteRoutes.get('/files/:type/:id', async (c) => {
       const end = localDate(file.date, true);
       let url: string | undefined;
       if (file.source === 'd') {
-        const a = (await client.assignments(session, start, end)).find(
-          (x) => numericId(x.id) === file.owner,
-        );
-        url = a?.attachments[file.index]?.url;
+        for (const [a, owner] of assignmentIds(await client.assignments(session, start, end))) {
+          if (owner === file.owner) url = a.attachments[file.index]?.url;
+        }
       } else {
-        for (const r of await client.lessonContents(session, start, end)) {
+        for (const [r, id] of lessonResourceIds(await client.lessonContents(session, start, end))) {
           r.contents.forEach((content, ci) => {
-            if (numericId(`${r.id}:${ci}`) === file.owner) url = content.files[file.index]?.url;
+            if (lessonContentOwner(id, ci) === file.owner) url = content.files[file.index]?.url;
           });
         }
       }
