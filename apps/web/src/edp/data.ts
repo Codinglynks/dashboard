@@ -5,8 +5,11 @@
  * par notre backend (`/api/ecoledirecte/*`, même origine) : le jeton École Directe reste côté serveur.
  * Ce module est le seul à connaître ces endpoints ; il renvoie aux composants d'EDP les objets au format
  * de l'API École Directe qu'ils attendent (même logique que adapter.ts pour les notes).
+ *
+ * Pronote (facultatif) expose les mêmes endpoints, au même format, sous `/api/pronote/*` : quand le compte
+ * n'a que Pronote, `setSchoolSource('pronote')` y dirige toutes les lectures et écritures.
  */
-import type { DerivedTaskInput, EdGradeInfo, EdStatus, Task } from '@panel/shared';
+import type { DerivedTaskInput, EdGradeInfo, EdStatus, PronoteStatus, Task } from '@panel/shared';
 import { api, ApiError, isOfflineError } from '../api';
 import { applyToHomeworkDay, applyToHomeworkList, queueHomeworkDone } from './outbox';
 
@@ -31,10 +34,37 @@ export function isReauthError(err: unknown): boolean {
 }
 
 export function isNotLinkedError(err: unknown): boolean {
-  return err instanceof ApiError && err.status === 404 && err.code === 'ed_not_linked';
+  return (
+    err instanceof ApiError &&
+    err.status === 404 &&
+    (err.code === 'ed_not_linked' || err.code === 'pronote_not_linked')
+  );
 }
 
-const ED = '/api/ecoledirecte';
+/** Source des données scolaires : École Directe (par défaut) ou Pronote. */
+export type SchoolSource = 'ecoledirecte' | 'pronote';
+
+const BASES: Record<SchoolSource, string> = {
+  ecoledirecte: '/api/ecoledirecte',
+  pronote: '/api/pronote',
+};
+
+let source: SchoolSource = 'ecoledirecte';
+let ED = BASES.ecoledirecte;
+
+export function setSchoolSource(next: SchoolSource): void {
+  source = next;
+  ED = BASES[next];
+}
+
+export function schoolSource(): SchoolSource {
+  return source;
+}
+
+export const SCHOOL_NAMES: Record<SchoolSource, string> = {
+  ecoledirecte: 'École Directe',
+  pronote: 'Pronote',
+};
 
 /** Envoi direct (sans file d'attente), utilisé aussi pour vider la file au retour de la connexion. */
 export function sendHomeworkDone(done: number[], notDone: number[]) {
@@ -57,7 +87,8 @@ export function localIsoDate(date: Date): string {
 }
 
 export const edData = {
-  status: () => api.get<EdStatus>(`${ED}/status`),
+  status: () => api.get<EdStatus>(`${BASES.ecoledirecte}/status`),
+  pronoteStatus: () => api.get<PronoteStatus>(`${BASES.pronote}/status`),
   selectStudent: (studentId: number) => api.put<{ ok: true }>(`${ED}/student`, { studentId }),
   sync: () => api.post<{ ok: true; homework: number; grades: number }>(`${ED}/sync`),
 

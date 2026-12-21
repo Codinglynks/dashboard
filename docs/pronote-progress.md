@@ -1,0 +1,29 @@
+# Intégration Pronote : suivi
+
+Objectif : rattacher Pronote comme École Directe, de façon facultative (ED reste la source par défaut), et afficher ses
+données dans les écrans natifs d'EDP sans les modifier.
+
+## Choix
+
+- **Conversion côté API** : `/api/pronote/*` reprend les chemins de `/api/ecoledirecte/*` et renvoie les formats bruts
+  d'École Directe (`packages/shared/src/ed-raw.ts`). Côté web, `edp/data.ts` change seulement de base
+  (`setSchoolSource`) ; aucune page d'EDP ni `vendor/edp/` n'est modifié.
+- **Source active** : École Directe si rattaché, sinon Pronote (`AppShell.tsx`).
+- **Identifiants** : `loginCredentials` puis `loginToken` (pawnote) ; seul le jeton est chiffré en base, jamais le mot de
+  passe. Un verrou par utilisateur (`lock_until`) sérialise les appels ; la session est réutilisée 3 min.
+- **Identifiants numériques** : les id Pronote (chaînes) sont hachés (FNV-1a) pour les composants d'EDP.
+
+## Interface (règle n°1)
+
+- Formulaire : `panel/PronoteLinkForm.tsx`, calqué sur `LoginForm` d'EDP (`TextInput` `login-input`, `SegmentedControl`,
+  `Button#submit-login` et ses états, `p.error-message`, CSS `LoginForm.css`).
+- Réglages : section « Pronote » sous « École Directe », même structure que `EdConnection` (`DropDownMenu` pour choisir
+  l'élève, « Se reconnecter », « Détacher »).
+- Reconnexion : `LoginBottomSheet` d'EDP avec le formulaire Pronote.
+- Vérifié avec l'API factice : clair et sombre, 1440, 768, 390 et 375 px, sans débordement.
+
+## Limites
+
+Comptes Pronote directs uniquement (pas d'ENT/CAS, pas de QR code, pas de double authentification), messagerie en
+lecture seule, pas de fil d'actualité, de documents ni de synchronisation cron. Non testé sur un espace réel.
+L'onboarding ne propose que École Directe ; la politique de confidentialité ne mentionne pas encore Pronote.
