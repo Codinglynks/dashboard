@@ -145,10 +145,13 @@ const loginWith = async (page, user) => {
       if (!live.includes('Étape 1 sur 6 : Bienvenue')) throw new Error(`aria-live : ${live}`);
 
       await page.getByRole('button', { name: 'Commencer' }).click();
-      await waitTitle(page, 'École Directe');
-      await page.fill('#onboarding-ed-form input[autocomplete="username"]', 'qcm');
-      await page.fill('#onboarding-ed-form input[autocomplete="current-password"]', 'motdepasse');
-      await page.click('#onboarding-ed-form #submit-login');
+      await waitTitle(page, 'École Directe ou Pronote');
+      await page.fill('.panel-onboarding #login-form input[autocomplete="username"]', 'qcm');
+      await page.fill(
+        '.panel-onboarding #login-form input[autocomplete="current-password"]',
+        'motdepasse',
+      );
+      await page.click('.panel-onboarding #login-form #submit-login');
       await page.waitForSelector('#A2F-login-form', { timeout: 5000 });
       await page.click('#A2F-login-form label:has-text("Mars")');
       await page.click('#A2F-login-form button[type=submit]');
@@ -222,10 +225,10 @@ const loginWith = async (page, user) => {
       await page.getByRole('button', { name: 'Revoir la présentation' }).click();
       await waitTitle(page, 'Bienvenue');
       await page.getByRole('button', { name: 'Commencer' }).click();
-      await waitTitle(page, 'École Directe');
+      await waitTitle(page, 'École Directe ou Pronote');
       // ED est déjà lié : détecté, affiché comme fait, pas redemandé.
       await page.waitForSelector('text=École Directe est déjà lié', { timeout: 5000 });
-      if (await page.locator('#onboarding-ed-form').count())
+      if (await page.locator('.panel-onboarding #login-form').count())
         throw new Error('formulaire ED redemandé');
       await page.getByRole('button', { name: 'Suivant' }).click();
       await waitTitle(page, 'Google');
@@ -234,7 +237,7 @@ const loginWith = async (page, user) => {
       const s = await stateOf(page);
       if (s.step !== 'google' || s.status !== 'pending') throw new Error(JSON.stringify(s));
       await page.getByRole('button', { name: 'Précédent' }).click();
-      await waitTitle(page, 'École Directe');
+      await waitTitle(page, 'École Directe ou Pronote');
       await page.getByRole('button', { name: 'Quitter la présentation' }).click();
       await page.waitForSelector('#onboarding-title', { state: 'detached', timeout: 8000 });
       const q = await stateOf(page);
@@ -259,7 +262,7 @@ const loginWith = async (page, user) => {
       // Un compte créé par invitation arrive sur l'assistant de première connexion.
       await waitTitle(page, 'Bienvenue');
       await page.getByRole('button', { name: 'Commencer' }).click();
-      await waitTitle(page, 'École Directe');
+      await waitTitle(page, 'École Directe ou Pronote');
       await page.getByRole('button', { name: 'Passer' }).click();
       await waitTitle(page, 'Google');
       await page.getByRole('button', { name: 'Passer' }).click();

@@ -148,13 +148,9 @@ export function EdStep() {
       )}
       <div className="panel-ed-link-form">
         {shown === 'ecoledirecte' ? (
-          <EdLinkForm mode="link" id="onboarding-ed-form" onDone={reloadEd} />
+          <EdLinkForm mode="link" id="login-form" onDone={reloadEd} />
         ) : (
-          <PronoteLinkForm
-            id="onboarding-pronote-form"
-            url={pronote?.url ?? ''}
-            onDone={reloadEd}
-          />
+          <PronoteLinkForm id="login-form" url={pronote?.url ?? ''} onDone={reloadEd} />
         )}
       </div>
     </div>
