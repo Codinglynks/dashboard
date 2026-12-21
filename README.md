@@ -49,7 +49,7 @@ apps/web/        Frontend (projet Cloudflare n°2, racine = apps/web) + worker/i
   src/panel/         pages et composants propres au panel (connexion, tâches, agenda, Gmail, réglages, admin)
   scripts/           API factice pour le développement (mock-api.mjs)
 packages/shared/ schémas zod et types partagés (consommé en TypeScript source, sans étape de build)
-deploy/ed-proxy/ relais École Directe à héberger sur un VPS Ubuntu (hors Cloudflare) : server.mjs, install.sh, systemd, Caddy
+deploy/ed-proxy/ relais École Directe hors Cloudflare : VPS Ubuntu (server.mjs, install.sh, systemd, Caddy) ou Netlify
 ```
 
 ## Prérequis
@@ -413,6 +413,19 @@ dont vous gérez le DNS, et les ports **80 et 443** ouverts chez l'hébergeur.
    ```
 6. Dans Panel : **Réglages → École Directe** (rattachement, QCM, synchro) ; l'onglet « École Directe » de la page de
    connexion apparaît. Le login par École Directe est **vérifié par le serveur** (le relais fait l'appel réel).
+
+### Sans VPS : relais sur Netlify Functions (gratuit)
+
+`deploy/ed-proxy/netlify/functions/relay.mjs` sert la même logique (`handler.mjs`) sur Netlify Functions, qui tourne
+sur AWS Lambda (IP hors Cloudflare). Ce sont des IP de datacenter : École Directe peut aussi les refuser (étape 4).
+
+1. Générer une clé : `openssl rand -base64 36`.
+2. <https://app.netlify.com> → **Add new project → Import an existing project** → dépôt GitHub du projet ;
+   **Base directory** : `deploy/ed-proxy` (le reste est lu dans `deploy/ed-proxy/netlify.toml`). Dans **Project
+   configuration → Environment variables**, ajouter `RELAY_KEY` = la clé, puis redéployer.
+3. Cloudflare (`panel-api`) : `ED_API_BASE` = `https://<projet>.netlify.app/v3` et secret `ED_RELAY_KEY` = la clé.
+4. Vérifier : `curl -s -X POST https://<projet>.netlify.app/v3/login.awp -H "x-relay-key: <clé>"` doit répondre un
+   JSON d'École Directe ; un 403 signifie qu'École Directe bloque aussi ces IP.
 
 ### Installation manuelle (équivalent du script)
 

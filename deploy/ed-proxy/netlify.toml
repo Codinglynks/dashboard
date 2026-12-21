@@ -1,0 +1,7 @@
+# Relais École Directe sur Netlify : « Base directory » = deploy/ed-proxy (voir README).
+[build]
+  command = ""
+  publish = "public"
+
+[functions]
+  directory = "netlify/functions"
