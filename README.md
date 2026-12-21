@@ -1,5 +1,8 @@
 # Panel — tableau de bord perso (tâches, Google Calendar, Gmail, École Directe)
 
+![Deploy](https://img.shields.io/endpoint?url=https%3A%2F%2Fpanel-status-badge.marco-haswani-7f2.workers.dev%2Fpanel-web)
+![Deploy](https://img.shields.io/endpoint?url=https%3A%2F%2Fpanel-status-badge.marco-haswani-7f2.workers.dev%2Fpanel-api)
+
 Panel regroupe au même endroit : vos **tâches** (manuelles ou créées depuis un mail, affichées dans le cahier de texte),
 votre **agenda Google**, vos **mails Gmail** et vos **devoirs / notes École Directe**, avec le calcul de vos
 **créneaux libres** et la proposition de planification des tâches. Multi-utilisateur, sur invitation uniquement.
