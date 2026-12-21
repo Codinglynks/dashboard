@@ -53,6 +53,11 @@ const SESSION_REUSE_MS = 3 * 60_000;
 const LOCK_MS = 45_000;
 const LOCK_RENEW_MS = 15_000;
 const LOCK_WAIT_MS = 30_000;
+/**
+ * Attente entre deux essais du verrou, doublée à chaque essai : une dizaine de requêtes D1 au plus sur
+ * 30 s (une invocation de Worker n'en a que 50 sur le plan gratuit).
+ */
+const LOCK_POLL_MS = { first: 250, max: 4_000 };
 
 export function pronoteEnabled(env: Bindings): boolean {
   return env.DISABLE_PRONOTE?.trim().toLowerCase() !== 'true';
@@ -114,13 +119,22 @@ async function saveSession(
   );
 }
 
-function studentsOf(login: PronoteLogin): PronoteStudent[] {
-  return login.resources.map((r) => ({
-    id: numericId(r.id),
-    name: r.name,
-    className: r.className,
-    resourceId: r.id,
-  }));
+/**
+ * Élèves d'une connexion. L'identifiant Pronote d'une ressource n'est valable que pour la session qui l'a
+ * donné : l'élève déjà connu (même ressource, sinon même nom) garde son identifiant numérique, et
+ * `resourceId` est toujours celui de la dernière connexion.
+ */
+function studentsOf(login: PronoteLogin, previous: PronoteStudent[] = []): PronoteStudent[] {
+  const taken = new Set<number>();
+  const known = (r: PronoteLogin['resources'][number]) =>
+    previous.find((s) => s.resourceId === r.id && !taken.has(s.id)) ??
+    previous.find((s) => s.name === r.name && !taken.has(s.id));
+  return login.resources.map((r) => {
+    let id = known(r)?.id ?? numericId(r.id);
+    while (taken.has(id)) id = (id % 2_147_483_646) + 1;
+    taken.add(id);
+    return { id, name: r.name, className: r.className, resourceId: r.id };
+  });
 }
 
 /** Données d'un compte après une connexion réussie (l'élève choisi est conservé s'il existe encore). */
@@ -128,7 +142,7 @@ export function buildPronoteData(
   login: PronoteLogin,
   previous?: PronoteAccountData | null,
 ): PronoteAccountData {
-  const students = studentsOf(login);
+  const students = studentsOf(login, previous?.students);
   const kept = students.some((s) => s.id === previous?.selectedStudentId)
     ? (previous?.selectedStudentId ?? null)
     : null;
@@ -175,18 +189,11 @@ export async function storePronoteLogin(
     // pris par un autre utilisateur entre-temps (index unique sur `subject`) : 409.
     try {
       await env.DB.prepare(
-        `INSERT INTO pronote_accounts (user_id, subject, label, data_enc, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?)
+        `INSERT INTO pronote_accounts (user_id, subject, data_enc, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?)
          ON CONFLICT (user_id) DO NOTHING`,
       )
-        .bind(
-          userId,
-          subject,
-          login.displayName,
-          await encryptJson(env.ENCRYPTION_KEY, data),
-          now,
-          now,
-        )
+        .bind(userId, subject, await encryptJson(env.ENCRYPTION_KEY, data), now, now)
         .run();
     } catch (err) {
       if (!String(err).includes('UNIQUE')) throw err;
@@ -201,9 +208,6 @@ export async function storePronoteLogin(
     const previous = row
       ? await decryptJson<PronoteAccountData>(env.ENCRYPTION_KEY, row.data_enc).catch(() => null)
       : null;
-    await env.DB.prepare('UPDATE pronote_accounts SET label = ? WHERE user_id = ?')
-      .bind(login.displayName, userId)
-      .run();
     await saveData(env, lease, buildPronoteData(login, previous));
     await saveSession(env, lease, login.session);
   });
@@ -358,6 +362,7 @@ async function withLock<T>(
 ): Promise<T> {
   const deadline = Date.now() + waitMs;
   let until: number;
+  let delay = LOCK_POLL_MS.first;
   for (;;) {
     const now = Date.now();
     const r = await env.DB.prepare(
@@ -369,8 +374,10 @@ async function withLock<T>(
       until = now + LOCK_MS;
       break;
     }
-    if (Date.now() + 150 > deadline) throw pronoteBusy();
-    await sleep(150);
+    const left = deadline - Date.now();
+    if (left <= 0) throw pronoteBusy();
+    await sleep(Math.min(delay, left));
+    delay = Math.min(delay * 2, LOCK_POLL_MS.max);
   }
   // Renouvellement et écritures passent dans le même ordre : une écriture voit toujours le bail courant.
   let queue: Promise<unknown> = Promise.resolve();
@@ -470,7 +477,9 @@ async function runPronote<T>(
     // Relu sous verrou : un appel concurrent a pu renouveler le jeton et la session.
     const locked = (await getRow(env, userId)) ?? row;
     let data = await decryptJson<PronoteAccountData>(env.ENCRYPTION_KEY, locked.data_enc);
-    const student = data.students.find((s) => s.id === data.selectedStudentId);
+    // Jeton refusé pendant l'attente du verrou : pas de nouvel essai avec ce jeton.
+    if (data.needsReauth) throw pronoteReauthRequired();
+    let student = data.students.find((s) => s.id === data.selectedStudentId);
     if (!student) throw new HttpError(409, 'student_required', 'Choisissez un élève');
 
     const fresh = async (): Promise<PronoteSession> => {
@@ -494,9 +503,16 @@ async function runPronote<T>(
         }
         throw err;
       }
-      // Le jeton est à usage unique : le nouveau est enregistré tout de suite.
-      data = { ...data, credentials: login.credentials, displayName: login.displayName };
+      // Le jeton est à usage unique : le nouveau est enregistré tout de suite, avec les élèves du compte
+      // relus (élève ajouté ou retiré, identifiants de ressource de cette session).
+      data = { ...data, ...buildPronoteData(login, data), lastOkAt: data.lastOkAt };
       if (!(await saveData(env, lease, data))) throw await leaseLost(env, userId);
+      const current = data.students.find((s) => s.id === data.selectedStudentId);
+      if (!current) {
+        await saveSession(env, lease, login.session);
+        throw new HttpError(409, 'student_required', 'Choisissez un élève');
+      }
+      student = current;
       return login.session;
     };
 
