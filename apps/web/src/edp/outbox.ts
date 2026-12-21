@@ -62,21 +62,21 @@ function readStored(): Stored {
   }
 }
 
-export function readOutbox(): Pending {
+export function readOutbox(source: SchoolSource = school): Pending {
   if (!userId) return empty();
   const stored = readStored();
   return {
-    homework: (school === 'pronote' ? stored.pronote : stored.homework) ?? {},
+    homework: (source === 'pronote' ? stored.pronote : stored.homework) ?? {},
     tasks: stored.tasks ?? {},
   };
 }
 
-function write(pending: Pending): void {
+function write(pending: Pending, source: SchoolSource = school): void {
   if (!userId) return;
   const stored = readStored();
   const next: Stored = {
-    homework: school === 'pronote' ? stored.homework : pending.homework,
-    pronote: school === 'pronote' ? pending.homework : stored.pronote,
+    homework: source === 'pronote' ? stored.homework : pending.homework,
+    pronote: source === 'pronote' ? pending.homework : stored.pronote,
     tasks: pending.tasks,
   };
   const size = (r?: Record<string, unknown>) => Object.keys(r ?? {}).length;
@@ -163,7 +163,8 @@ export function applyToTasks(tasks: Task[], pending: Pending = readOutbox()): Ta
 // --- Envoi au serveur --------------------------------------------------------------------------------
 
 export interface OutboxSenders {
-  homework: (done: number[], notDone: number[]) => Promise<unknown>;
+  /** `to` : source des devoirs envoyés (celle affichée au début de l'envoi). */
+  homework: (done: number[], notDone: number[], to: SchoolSource) => Promise<unknown>;
   task: (id: string, status: TaskStatus) => Promise<unknown>;
   /** Vrai si l'erreur vient de l'absence de connexion (l'action est alors gardée). */
   isOffline: (err: unknown) => boolean;
@@ -183,7 +184,9 @@ export function flushOutbox(send: OutboxSenders): Promise<boolean> {
 }
 
 async function run(send: OutboxSenders): Promise<boolean> {
-  const pending = readOutbox();
+  // Source fixée pour tout l'envoi : un changement d'affichage pendant l'envoi ne redirige rien.
+  const source = school;
+  const pending = readOutbox(source);
   if (pendingCount(pending) === 0) return false;
   let sent = false;
   const homework = Object.entries(pending.homework);
@@ -191,13 +194,13 @@ async function run(send: OutboxSenders): Promise<boolean> {
     const done = homework.filter(([, d]) => d).map(([id]) => Number(id));
     const notDone = homework.filter(([, d]) => !d).map(([id]) => Number(id));
     try {
-      await send.homework(done, notDone);
+      await send.homework(done, notDone, source);
       sent = true;
     } catch (err) {
       if (send.isOffline(err)) return sent;
       console.error(err);
     }
-    forget((p) => {
+    forget(source, (p) => {
       for (const [id, d] of homework) if (p.homework[id] === d) delete p.homework[id];
     });
   }
@@ -209,7 +212,7 @@ async function run(send: OutboxSenders): Promise<boolean> {
       if (send.isOffline(err)) return sent;
       console.error(err);
     }
-    forget((p) => {
+    forget(source, (p) => {
       if (p.tasks[id] === status) delete p.tasks[id];
     });
   }
@@ -217,8 +220,8 @@ async function run(send: OutboxSenders): Promise<boolean> {
 }
 
 /** Retire des actions envoyées, sans perdre celles ajoutées pendant l'envoi. */
-function forget(update: (pending: Pending) => void): void {
-  const pending = readOutbox();
+function forget(source: SchoolSource, update: (pending: Pending) => void): void {
+  const pending = readOutbox(source);
   update(pending);
-  write(pending);
+  write(pending, source);
 }

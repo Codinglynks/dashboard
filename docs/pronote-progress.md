@@ -16,7 +16,10 @@ données dans les écrans natifs d'EDP sans les modifier.
   n'écrase plus le jeton d'un autre (`pronote_lease_lost`). Le rattachement et le choix de l'élève passent aussi par
   le verrou. Compte occupé après 30 s : 503 `pronote_busy` avec `Retry-After`, que `api.ts` réessaie (GET seulement).
   Avec une copie en cache, la lecture n'attend pas le verrou (copie servie, rafraîchie en arrière-plan) et la copie
-  est enregistrée sous l'élève réellement servi.
+  est enregistrée sous l'élève réellement servi, seulement si le même compte est toujours rattaché (condition dans
+  la requête d'écriture) : une réponse tardive ne repeuple pas le cache après un détachement. Un bail perdu avant
+  l'enregistrement final fait échouer la requête. Le rattachement revalide le compte sous le verrou ; un compte pris
+  entre-temps par un autre utilisateur donne 409.
 - **Année scolaire** : les plages de dates sont bornées à `instance.firstDate`/`lastDate` (`schoolYearRange`) ; une
   plage hors de l'année donne une liste vide plutôt qu'une erreur Pronote.
 - **Erreurs** : `AuthenticateError` (souvent temporaire côté serveur) devient `unavailable`, pas `bad_credentials`.
@@ -33,7 +36,8 @@ données dans les écrans natifs d'EDP sans les modifier.
   tâches, pied de carte) ; `linkedRef` accepte ce préfixe.
 - **File hors ligne** : une file par source scolaire (`homework` pour École Directe, `pronote` pour Pronote ;
   `setOutboxSchool` choisit la file active). Les devoirs cochés hors ligne pour une source sont conservés quand on
-  change de source, et envoyés au retour sur celle-ci.
+  change de source, et envoyés au retour sur celle-ci. L'envoi garde la source de son début (API visée et file
+  vidée), même si l'affichage change pendant l'envoi.
 - **Source inconnue** : si le statut d'École Directe ou de Pronote ne répond pas (erreur réseau, 5xx), `AppShell`
   garde la dernière source connue (`localStorage`) au lieu de basculer sur l'autre. `EdpProvider` est remonté
   (`key={school}`) quand la source change, pour ne pas mélanger les données des deux services.

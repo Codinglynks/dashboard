@@ -73,8 +73,9 @@ export const SCHOOL_NAMES: Record<SchoolSource, string> = {
 };
 
 /** Envoi direct (sans file d'attente), utilisé aussi pour vider la file au retour de la connexion. */
-export function sendHomeworkDone(done: number[], notDone: number[]) {
-  return api.put<{ ok: true }>(`${ED}/homework/done`, { done, notDone });
+/** `to` : source visée (la file hors ligne envoie à la source de ses devoirs, même si l'affichage a changé). */
+export function sendHomeworkDone(done: number[], notDone: number[], to: SchoolSource = source) {
+  return api.put<{ ok: true }>(`${BASES[to]}/homework/done`, { done, notDone });
 }
 
 function qs(params: Record<string, string | number | undefined>): string {

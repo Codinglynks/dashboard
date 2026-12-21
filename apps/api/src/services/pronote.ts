@@ -142,6 +142,19 @@ export function buildPronoteData(
   };
 }
 
+const alreadyLinked = () =>
+  new HttpError(
+    409,
+    'pronote_already_linked',
+    'Ce compte Pronote est déjà rattaché à un autre utilisateur',
+  );
+const accountMismatch = () =>
+  new HttpError(
+    409,
+    'pronote_account_mismatch',
+    'Un autre compte Pronote est déjà rattaché ; détachez-le d’abord',
+  );
+
 /** Rattache (ou reconnecte) le compte Pronote d'un utilisateur, avec la session ouverte à la connexion. */
 export async function storePronoteLogin(
   env: Bindings,
@@ -152,42 +165,39 @@ export async function storePronoteLogin(
   const owner = await env.DB.prepare('SELECT user_id FROM pronote_accounts WHERE subject = ?')
     .bind(subject)
     .first<{ user_id: string }>();
-  if (owner && owner.user_id !== userId) {
-    throw new HttpError(
-      409,
-      'pronote_already_linked',
-      'Ce compte Pronote est déjà rattaché à un autre utilisateur',
-    );
-  }
+  if (owner && owner.user_id !== userId) throw alreadyLinked();
   const existing = await getRow(env, userId);
-  if (existing && existing.subject !== subject) {
-    throw new HttpError(
-      409,
-      'pronote_account_mismatch',
-      'Un autre compte Pronote est déjà rattaché ; détachez-le d’abord',
-    );
-  }
+  if (existing && existing.subject !== subject) throw accountMismatch();
   if (!existing) {
     const now = new Date().toISOString();
     const data = buildPronoteData(login, null);
-    await env.DB.prepare(
-      `INSERT INTO pronote_accounts (user_id, subject, label, data_enc, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT (user_id) DO NOTHING`,
-    )
-      .bind(
-        userId,
-        subject,
-        login.displayName,
-        await encryptJson(env.ENCRYPTION_KEY, data),
-        now,
-        now,
+    // Ligne déjà créée par un rattachement concurrent : revalidée sous le verrou ci-dessous. Compte déjà
+    // pris par un autre utilisateur entre-temps (index unique sur `subject`) : 409.
+    try {
+      await env.DB.prepare(
+        `INSERT INTO pronote_accounts (user_id, subject, label, data_enc, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (user_id) DO NOTHING`,
       )
-      .run();
+        .bind(
+          userId,
+          subject,
+          login.displayName,
+          await encryptJson(env.ENCRYPTION_KEY, data),
+          now,
+          now,
+        )
+        .run();
+    } catch (err) {
+      if (!String(err).includes('UNIQUE')) throw err;
+      throw alreadyLinked();
+    }
   }
   // Reconnexion : sous le verrou, pour qu'un appel en cours ne réécrive pas l'ancien jeton par-dessus.
   await withLock(env, userId, LOCK_WAIT_MS, async (lease) => {
     const row = await getRow(env, userId);
+    if (!row) throw new HttpError(404, 'pronote_not_linked', 'Pronote non rattaché');
+    if (row.subject !== subject) throw accountMismatch();
     const previous = row
       ? await decryptJson<PronoteAccountData>(env.ENCRYPTION_KEY, row.data_enc).catch(() => null)
       : null;
@@ -410,6 +420,8 @@ async function withLock<T>(
 export interface PronoteCallContext {
   userId: string;
   studentId: number;
+  /** Compte Pronote servi : une copie n'est enregistrée que s'il est toujours rattaché. */
+  subject: string;
 }
 
 /**
@@ -432,6 +444,18 @@ export async function withPronote<T>(
   if (!first.selectedStudentId) throw new HttpError(409, 'student_required', 'Choisissez un élève');
 
   return withLock(env, userId, lockWaitMs, (lease) => runPronote(env, lease, row, run));
+}
+
+/** Verrou repris par un autre appel : rien n'a été enregistré, la requête échoue (503). */
+async function leaseLost(env: Bindings, userId: string): Promise<PronoteError> {
+  await writeLog(env.DB, {
+    level: 'warn',
+    category: 'sync',
+    event: 'pronote_lease_lost',
+    userId,
+    method: 'pronote',
+  });
+  return new PronoteError('unavailable', 'lease_lost');
 }
 
 async function runPronote<T>(
@@ -472,16 +496,7 @@ async function runPronote<T>(
       }
       // Le jeton est à usage unique : le nouveau est enregistré tout de suite.
       data = { ...data, credentials: login.credentials, displayName: login.displayName };
-      if (!(await saveData(env, lease, data))) {
-        await writeLog(env.DB, {
-          level: 'warn',
-          category: 'sync',
-          event: 'pronote_lease_lost',
-          userId,
-          method: 'pronote',
-        });
-        throw new PronoteError('unavailable', 'lease_lost');
-      }
+      if (!(await saveData(env, lease, data))) throw await leaseLost(env, userId);
       return login.session;
     };
 
@@ -501,7 +516,7 @@ async function runPronote<T>(
     const reused = session !== null;
     session ??= await fresh();
     client.useResource(session, student.resourceId);
-    const ctx = { userId, studentId: student.id };
+    const ctx = { userId, studentId: student.id, subject: locked.subject };
 
     let result: T;
     try {
@@ -514,8 +529,10 @@ async function runPronote<T>(
       client.useResource(session, student.resourceId);
       result = await run(session, ctx);
     }
-    await saveSession(env, lease, session);
-    await saveData(env, lease, { ...data, lastOkAt: new Date().toISOString() });
+    const saved =
+      (await saveSession(env, lease, session)) &&
+      (await saveData(env, lease, { ...data, lastOkAt: new Date().toISOString() }));
+    if (!saved) throw await leaseLost(env, userId);
     return result;
   } catch (err) {
     if (err instanceof PronoteError) {
