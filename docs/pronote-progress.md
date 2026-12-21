@@ -37,6 +37,10 @@ visible si l'un des deux services est proposé et faite si l'un des deux est li�
 rattaché. Vérifié avec l'API factice (`MOCK_USER=u-new`) : clair et sombre, 1440, 768, 390 et 375 px, rattachement au
 doigt à 375 px.
 
+Les formulaires de l'assistant portent `id="login-form"`, comme dans les Réglages : les styles d'EDP
+(`LoginForm.css`, `.login-option`, `.login-hint`) sont écrits pour cet identifiant. Avec un autre identifiant, la case
+« Enregistrer le mot de passe » et les mentions se chevauchaient dans le formulaire École Directe.
+
 ## Confidentialité
 
 La page `/privacy` décrit Pronote (mot de passe jamais enregistré, jeton et identifiant chiffrés, cache de 7 jours au
