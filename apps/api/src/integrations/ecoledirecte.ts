@@ -122,10 +122,16 @@ export type EdErrorCode =
   | 'bad_credentials'
   | 'token_expired'
   | 'unavailable'
+  | 'relay_down'
   | 'blocked'
   | 'relay'
   | 'mfa_failed'
   | 'unexpected';
+
+/** 521-524 : Cloudflare n'a pas pu joindre le relais (serveur éteint, refusé ou trop lent). */
+function isRelayDown(status: number): boolean {
+  return status >= 521 && status <= 524;
+}
 
 export class EdError extends Error {
   constructor(
@@ -200,6 +206,7 @@ async function edPost<T>(
   // 401 d'un relais configuré : clé ED_RELAY_KEY absente ou incorrecte.
   if (res.status === 401 && relayBase) throw new EdError('relay', 401);
   if (res.status === 403 || res.status === 429) throw new EdError('blocked', res.status);
+  if (isRelayDown(res.status)) throw new EdError('relay_down', res.status);
   if (res.status >= 500) throw new EdError('unavailable', res.status);
   let body: EdEnvelope<T>;
   try {
@@ -549,6 +556,7 @@ export async function edDownload(
   }
   if (res.status === 401 && relayBase) throw new EdError('relay', 401);
   if (res.status === 403 || res.status === 429) throw new EdError('blocked', res.status);
+  if (isRelayDown(res.status)) throw new EdError('relay_down', res.status);
   if (res.status >= 500) throw new EdError('unavailable', res.status);
   if (!res.ok || !res.body) throw new EdError('unexpected', res.status);
   // Une réponse JSON signale une erreur (jeton expiré…) au lieu du fichier.
