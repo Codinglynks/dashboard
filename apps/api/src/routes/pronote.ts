@@ -229,17 +229,25 @@ async function cached<T>(c: Ctx, key: string, run: Run<T>): Promise<T> {
   // L'élève réellement servi (relu sous verrou) : un changement d'élève pendant l'attente ne mélange pas
   // les copies. Avec une copie, pas d'attente du verrou : si le compte est occupé, la copie est servie
   // et rien ne continue en arrière-plan à attendre le verrou.
-  let served = studentId;
+  // La copie n'est écrite que si le même compte est toujours rattaché : une réponse tardive ne
+  // repeuple pas le cache après un détachement ou un rattachement d'un autre compte.
+  let served = { studentId, subject: '' };
   const fresh = withPronote(
     c.env,
     userId,
     (session, ctx) => {
-      served = ctx.studentId;
+      served = ctx;
       return run(session, ctx);
     },
     copy ? 0 : undefined,
   ).then(async (result) => {
-    await inBackground(c, writeEdCache(c.env, userId, served, `${CACHE_PREFIX}${key}`, result));
+    await inBackground(
+      c,
+      writeEdCache(c.env, userId, served.studentId, fullKey, result, {
+        sql: 'EXISTS (SELECT 1 FROM pronote_accounts WHERE user_id = ? AND subject = ?)',
+        binds: [userId, served.subject],
+      }),
+    );
     return result;
   });
   if (!copy) return fresh;

@@ -77,7 +77,7 @@ describe('actions hors ligne du cahier de textes', () => {
     const homework = vi.fn().mockResolvedValue({ ok: true });
     const sendTask = vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(offline);
     expect(await flushOutbox({ homework, task: sendTask, isOffline })).toBe(true);
-    expect(homework).toHaveBeenCalledWith([10], [11]);
+    expect(homework).toHaveBeenCalledWith([10], [11], 'ecoledirecte');
     expect(readOutbox()).toEqual({ homework: {}, tasks: { t2: 'todo' } });
   });
 
@@ -118,5 +118,21 @@ describe('actions hors ligne du cahier de textes', () => {
     // Les devoirs Pronote ne sont pas perdus : ils repartent quand Pronote est de nouveau affiché.
     setOutboxSchool('pronote');
     expect(readOutbox()).toEqual({ homework: { 7: true }, tasks: {} });
+  });
+
+  it('garde la source du début de l’envoi si l’affichage change pendant l’envoi', async () => {
+    setOutboxSchool('ecoledirecte');
+    queueHomeworkDone([3], []);
+    setOutboxSchool('pronote');
+    queueHomeworkDone([9], []);
+    const homework = vi.fn().mockImplementation(async () => {
+      setOutboxSchool('ecoledirecte');
+    });
+    await flushOutbox({ homework, task: vi.fn(), isOffline });
+    expect(homework).toHaveBeenCalledWith([9], [], 'pronote');
+    // Le devoir École Directe n'a été ni envoyé ni effacé.
+    expect(readOutbox()).toEqual({ homework: { 3: true }, tasks: {} });
+    setOutboxSchool('pronote');
+    expect(readOutbox()).toEqual({ homework: {}, tasks: {} });
   });
 });

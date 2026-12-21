@@ -37,6 +37,8 @@ interface FakeState {
   restores: number;
   /** Appelé pendant une reconnexion par jeton, une fois le jeton consommé. */
   onTokenLogin?: () => Promise<void>;
+  /** Appelé pendant chaque lecture Pronote. */
+  onRead?: () => Promise<void>;
 }
 
 let state: FakeState;
@@ -107,6 +109,7 @@ async function track<T>(run: () => Promise<T>): Promise<T> {
   state.maxInFlight = Math.max(state.maxInFlight, state.inFlight);
   try {
     await new Promise((r) => setTimeout(r, 20));
+    await state.onRead?.();
     return await run();
   } finally {
     state.inFlight -= 1;
@@ -556,6 +559,35 @@ describe('verrou du compte', () => {
     expect(again.body).toEqual(first.body);
     expect(Date.now() - started).toBeLessThan(5_000);
     expect(state.logins).toHaveLength(logins);
+  });
+
+  it('verrou perdu en fin d’appel : la requête échoue et rien n’est enregistré', async () => {
+    const admin = await linked();
+    const before = (await row())!.data_enc;
+    state.onRead = async () => {
+      state.onRead = undefined;
+      await env.DB.prepare('UPDATE pronote_accounts SET lock_until = ?')
+        .bind(Date.now() + 600_000)
+        .run();
+    };
+    const res = await admin.get('/api/pronote/notes');
+    expect(res.status).toBe(502);
+    expect((await row())!.data_enc).toBe(before);
+  });
+
+  it('une réponse tardive ne remplit pas le cache d’un compte qui n’est plus rattaché', async () => {
+    const admin = await linked();
+    // Pendant la lecture, un autre compte Pronote prend la place de celui interrogé.
+    state.onRead = async () => {
+      state.onRead = undefined;
+      await env.DB.prepare("UPDATE pronote_accounts SET subject = 'autre-compte'").run();
+    };
+    const res = await admin.get('/api/pronote/notes');
+    expect(res.status).toBe(200);
+    const cache = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM ed_cache WHERE key LIKE 'pronote:%'",
+    ).first<{ n: number }>();
+    expect(cache!.n).toBe(0);
   });
 });
 
