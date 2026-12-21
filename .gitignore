@@ -14,3 +14,6 @@ dist-worker/
 
 # Captures de l'assistant (apps/web/scripts/onboarding-shots.mjs)
 onboarding-captures/
+
+# Liaison locale du CLI Netlify (relais deploy/ed-proxy)
+.netlify
