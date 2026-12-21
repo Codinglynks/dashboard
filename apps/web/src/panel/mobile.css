@@ -603,6 +603,11 @@
     border-radius: var(--radius-pill);
     background-color: rgba(var(--text-color-main), 0.3);
   }
+
+  /* Feuille sans croix (`PanelModal` non fermable, annonce « Urgent ») : elle ne se glisse pas, pas de poignée. */
+  :root #pop-up.panel-modal #pop-up-background:not(:has(> .default-closing-cross))::before {
+    content: none;
+  }
 }
 
 @keyframes panel-sheet-out-from-drag {

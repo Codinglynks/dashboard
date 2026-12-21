@@ -6,6 +6,7 @@
  *   MOCK_PORT=9000 MOCK_LOGGED_IN=0 node …        # port, session initiale (1 = connecté en admin)
  *   MOCK_GOOGLE=0 MOCK_ED=0 MOCK_ED_SERVER=0      # désactive Google, École Directe, le relais ÉD
  *   MOCK_USER=u-new                                # utilisateur connecté d'office (voir ci-dessous)
+ *   MOCK_ANNOUNCEMENTS=0                           # aucune annonce (sinon une de chaque niveau, non lues)
  *
  * Vite (`pnpm --filter @panel/web dev`) relaie /api vers ce serveur (même origine pour le navigateur).
  * Toutes les données sont inventées. Identifiants de démonstration :
@@ -937,6 +938,79 @@ let invitations = [
     expiresAt: new Date(Date.now() + 2 * DAY).toISOString(),
   },
 ];
+
+// Annonces des admins : une de chaque niveau, plus une expirée et une désactivée (visibles dans l'admin).
+const LEVEL_RANK = { urgent: 0, important: 1, info: 2 };
+const announcement = (id, level, title, message, hoursAgo, over = {}) => ({
+  id,
+  title,
+  message,
+  level,
+  createdAt: new Date(Date.now() - hoursAgo * 3600_000).toISOString(),
+  updatedAt: new Date(Date.now() - hoursAgo * 3600_000).toISOString(),
+  expiresAt: null,
+  active: true,
+  createdBy: 'u-admin',
+  ...over,
+});
+let announcements = flag('MOCK_ANNOUNCEMENTS')
+  ? [
+      announcement(
+        'ann-info',
+        'info',
+        'Nouvelle page Agenda',
+        'L’agenda affiche maintenant vos cours, vos tâches planifiées et vos événements Google sur la même grille.\nVous pouvez choisir les couches affichées depuis la barre d’outils.',
+        30,
+      ),
+      announcement(
+        'ann-important',
+        'important',
+        'Synchronisation École Directe ralentie',
+        'École Directe répond lentement cette semaine : vos notes et devoirs peuvent mettre quelques minutes de plus à se mettre à jour.',
+        5,
+        { expiresAt: new Date(Date.now() + 6 * DAY).toISOString() },
+      ),
+      announcement(
+        'ann-urgent',
+        'urgent',
+        'Maintenance ce soir à 22 h',
+        'Le panel sera indisponible ce soir de 22 h à 23 h pour une mise à jour. Enregistrez vos tâches en cours avant 22 h.',
+        1,
+        { expiresAt: new Date(Date.now() + DAY).toISOString() },
+      ),
+      announcement(
+        'ann-expired',
+        'important',
+        'Changement d’horaires du relais',
+        'Le relais École Directe redémarre chaque nuit à 4 h.',
+        24 * 20,
+        { expiresAt: new Date(Date.now() - 2 * DAY).toISOString() },
+      ),
+      announcement(
+        'ann-inactive',
+        'info',
+        'Brouillon : nouveautés de janvier',
+        'Liste des nouveautés à venir.',
+        48,
+        { active: false },
+      ),
+    ]
+  : [];
+/** Lectures : identifiant d'annonce → ensemble des utilisateurs qui l'ont fermée. */
+const announcementReads = new Map([['ann-info', new Set(['u-sam'])]]);
+const announcementStatus = (a) =>
+  !a.active ? 'inactive' : a.expiresAt && a.expiresAt <= nowIso() ? 'expired' : 'active';
+const publicAnnouncement = (a) => ({
+  id: a.id,
+  title: a.title,
+  message: a.message,
+  level: a.level,
+  createdAt: a.createdAt,
+  updatedAt: a.updatedAt,
+  expiresAt: a.expiresAt,
+});
+const byLevelThenDate = (a, b) =>
+  LEVEL_RANK[a.level] - LEVEL_RANK[b.level] || b.createdAt.localeCompare(a.createdAt);
 
 // --- Serveur -------------------------------------------------------------------------------------
 
@@ -2103,6 +2177,106 @@ route(
       },
     ],
   })),
+);
+
+// Annonces
+route(
+  'GET',
+  '/api/announcements',
+  needUser(({ user }) => {
+    const visible = announcements
+      .filter((a) => announcementStatus(a) === 'active')
+      .sort(byLevelThenDate);
+    return {
+      unread: visible
+        .filter((a) => !announcementReads.get(a.id)?.has(user.id))
+        .map(publicAnnouncement),
+      urgent: visible.filter((a) => a.level === 'urgent').map(publicAnnouncement),
+    };
+  }),
+);
+route(
+  'POST',
+  /^\/api\/announcements\/([^/]+)\/read$/,
+  needUser(({ user, match, res }) => {
+    const a = announcements.find((x) => x.id === match[1]);
+    if (!a || announcementStatus(a) !== 'active')
+      return err(res, 404, 'not_found', 'Annonce introuvable');
+    if (!announcementReads.has(a.id)) announcementReads.set(a.id, new Set());
+    announcementReads.get(a.id).add(user.id);
+    return { ok: true };
+  }),
+);
+const STATUS_RANK = { active: 0, expired: 1, inactive: 2 };
+route(
+  'GET',
+  '/api/admin/announcements',
+  adminOnly(({ query, res }) => {
+    const level = query.get('level');
+    if (level && !(level in LEVEL_RANK))
+      return err(res, 400, 'validation_error', 'Données invalides');
+    return {
+      announcements: announcements
+        .filter((a) => !level || a.level === level)
+        .map((a) => ({
+          ...publicAnnouncement(a),
+          active: a.active,
+          status: announcementStatus(a),
+          createdByName: users.find((u) => u.id === a.createdBy)?.displayName ?? null,
+          readCount: announcementReads.get(a.id)?.size ?? 0,
+        }))
+        .sort(
+          (a, b) =>
+            STATUS_RANK[a.status] - STATUS_RANK[b.status] ||
+            LEVEL_RANK[a.level] - LEVEL_RANK[b.level] ||
+            b.createdAt.localeCompare(a.createdAt),
+        ),
+      userCount: users.filter((u) => u.active).length,
+    };
+  }),
+);
+const announcementError = (res, body) => {
+  if (body.level !== undefined && !(body.level in LEVEL_RANK))
+    return err(res, 400, 'validation_error', 'Données invalides');
+  if (body.expiresAt && body.expiresAt <= nowIso())
+    return err(res, 400, 'expires_in_past', 'La date d’expiration est déjà passée');
+  return null;
+};
+route(
+  'POST',
+  '/api/admin/announcements',
+  adminOnly(({ body, res, user }) => {
+    if (announcementError(res, body)) return;
+    const a = announcement(randomUUID(), body.level ?? 'info', body.title, body.message, 0, {
+      expiresAt: body.expiresAt ?? null,
+      active: body.active ?? true,
+      createdBy: user.id,
+    });
+    announcements.unshift(a);
+    return send(res, 201, { id: a.id });
+  }),
+);
+route(
+  'PATCH',
+  /^\/api\/admin\/announcements\/([^/]+)$/,
+  adminOnly(({ body, match, res }) => {
+    const a = announcements.find((x) => x.id === match[1]);
+    if (!a) return err(res, 404, 'not_found', 'Annonce introuvable');
+    if (announcementError(res, body)) return;
+    for (const k of ['title', 'message', 'level', 'expiresAt', 'active'])
+      if (body[k] !== undefined) a[k] = body[k];
+    a.updatedAt = nowIso();
+    return { ok: true };
+  }),
+);
+route(
+  'DELETE',
+  /^\/api\/admin\/announcements\/([^/]+)$/,
+  adminOnly(({ match }) => {
+    announcements = announcements.filter((a) => a.id !== match[1]);
+    announcementReads.delete(match[1]);
+    return { ok: true };
+  }),
 );
 
 createServer(async (req, res) => {

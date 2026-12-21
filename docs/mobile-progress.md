@@ -138,3 +138,11 @@ champs de `vendor/edp` (recherche Messagerie), vérification sur appareil réel 
 - Mesuré après correction (375, 390, 768) : aucun débordement horizontal, plus de cible tactile sous 43px sauf
   quelques cases serrées de Paramètres (40px de haut).
 - Non vérifié : appareil réel, clavier virtuel, iOS Safari.
+
+## Annonces (2026-12-20)
+
+- Fenêtres d'annonce en bottom sheet (règle commune des `PanelModal`) ; une annonce « Urgent » ne se ferme que par
+  « J'ai compris » : `GestureLayer` ignore le glissement d'une feuille sans croix, `mobile.css` retire sa poignée.
+- Bandeau des annonces « Urgent » au-dessus du contenu, hors de la barre du bas, 44px de haut au moins, titre seul sous
+  767.98px. Formulaire admin : niveau et expiration l'un sous l'autre. Vérifié à 375, 390 et 768 (y compris un vrai
+  glissement tactile : il ferme une annonce « Information », pas une « Urgent »).

@@ -14,3 +14,4 @@ export interface ApiErrorBody {
 }
 export * from './privacy';
 export * from './app-refresh';
+export * from './announcements';

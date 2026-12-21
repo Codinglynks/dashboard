@@ -3,6 +3,7 @@
  * DropDownMenu, PopUp, Tooltip) :
  *  - Comptes : invitations (création, liste, révocation), comptes (rôle, désactivation, lien de
  *    réinitialisation du mot de passe, méthodes de connexion détachables) ;
+ *  - Annonces diffusées à tous les utilisateurs (panel/announcements/AdminAnnouncements.tsx) ;
  *  - Journaux techniques (filtres, pagination), journal d'audit, état des synchronisations.
  */
 import { useState } from 'react';
@@ -33,6 +34,7 @@ import {
   WindowsLayout,
 } from '../../edp/components';
 import { fmtDateTime } from '../../format';
+import { AnnouncementsTab } from '../announcements/AdminAnnouncements';
 import { useIntegrations } from '../AppShell';
 import { useConfirm } from '../ConfirmPopUp';
 import { PrivacyLink } from '../PrivacyLink';
@@ -59,7 +61,7 @@ const ONBOARDING_LABEL: Record<OnboardingStatus, string> = {
   completed: 'Présentation terminée',
   dismissed: 'Présentation quittée',
 };
-const TABS = ['users', 'logs', 'audit', 'sync'] as const;
+const TABS = ['users', 'announcements', 'logs', 'audit', 'sync'] as const;
 type Tab = (typeof TABS)[number];
 
 /** Lien à usage unique (invitation, réinitialisation) : affiché une seule fois, dans une PopUp d'EDP. */
@@ -682,7 +684,7 @@ export function AdminPage() {
           tabs={
             <Tabs
               tabs={[...TABS]}
-              displayedTabs={['Comptes', 'Journaux', 'Audit', 'Synchronisations']}
+              displayedTabs={['Comptes', 'Annonces', 'Journaux', 'Audit', 'Synchronisations']}
               selected={tab}
               fieldsetName="admin-tabs"
               onChange={(v: Tab) => setTab(v)}
@@ -693,6 +695,8 @@ export function AdminPage() {
       <WindowsContainer name={`admin-${tab}`}>
         {tab === 'users' ? (
           <UsersTab />
+        ) : tab === 'announcements' ? (
+          <AnnouncementsTab />
         ) : (
           <WindowsLayout direction="row" ultimateContainer={true}>
             {tab === 'logs' ? (
