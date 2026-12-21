@@ -26,4 +26,10 @@ données dans les écrans natifs d'EDP sans les modifier.
 
 Comptes Pronote directs uniquement (pas d'ENT/CAS, pas de QR code, pas de double authentification), messagerie en
 lecture seule, pas de fil d'actualité, de documents ni de synchronisation cron. Non testé sur un espace réel.
-L'onboarding ne propose que École Directe ; la politique de confidentialité ne mentionne pas encore Pronote.
+L'onboarding ne propose que École Directe.
+
+## Confidentialité
+
+La page `/privacy` décrit Pronote (mot de passe jamais enregistré, jeton et identifiant chiffrés, cache de 7 jours au
+plus, suppression au détachement). `PRIVACY_POLICY_VERSION` passe à `2026-12-21` : l'acceptation est redemandée à
+tous les comptes.

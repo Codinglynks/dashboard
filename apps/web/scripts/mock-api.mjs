@@ -126,7 +126,7 @@ const challenges = new Map();
 
 // --- État propre à chaque utilisateur (liaisons, TOTP, assistant de première connexion) ----------------
 /** Même valeur que `PRIVACY_POLICY_VERSION` (packages/shared/src/privacy.ts). */
-const PRIVACY_POLICY_VERSION = '2026-12-04';
+const PRIVACY_POLICY_VERSION = '2026-12-21';
 
 const IDLE_ONBOARDING = {
   status: 'idle',
