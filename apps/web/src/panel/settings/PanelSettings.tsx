@@ -713,6 +713,8 @@ function PronoteConnection() {
           <PronoteLinkForm
             id="login-form"
             url={pronote.url ?? ''}
+            kind={pronote.kind}
+            identifiant={pronote.username}
             onDone={async () => {
               setReconnect(false);
               await reloadEd();

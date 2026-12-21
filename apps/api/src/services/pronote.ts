@@ -46,8 +46,12 @@ interface StoredSession {
 
 /** Une session Pronote inactive expire vite : au-delà, on se reconnecte avec le jeton. */
 const SESSION_REUSE_MS = 3 * 60_000;
-/** Verrou d'un appel (une session Pronote n'accepte qu'une requête à la fois, dans l'ordre). */
+/**
+ * Verrou d'un appel (une session Pronote n'accepte qu'une requête à la fois, dans l'ordre). Le bail est
+ * renouvelé tant que l'appel tourne ; s'il n'est plus renouvelé (Worker arrêté), il expire seul.
+ */
 const LOCK_MS = 45_000;
+const LOCK_RENEW_MS = 15_000;
 const LOCK_WAIT_MS = 30_000;
 
 export function pronoteEnabled(env: Bindings): boolean {
@@ -75,26 +79,39 @@ export async function readPronoteData(
   return row ? decryptJson<PronoteAccountData>(env.ENCRYPTION_KEY, row.data_enc) : null;
 }
 
-async function saveData(env: Bindings, userId: string, data: PronoteAccountData): Promise<void> {
-  await env.DB.prepare('UPDATE pronote_accounts SET data_enc = ?, updated_at = ? WHERE user_id = ?')
-    .bind(await encryptJson(env.ENCRYPTION_KEY, data), new Date().toISOString(), userId)
-    .run();
+/**
+ * Écritures faites sous verrou : elles ne passent que si le bail est toujours le nôtre, pour qu'un appel
+ * dont le verrou a expiré n'écrase jamais un jeton plus récent. Renvoie faux si le bail est perdu.
+ */
+async function saveData(env: Bindings, lease: Lease, data: PronoteAccountData): Promise<boolean> {
+  const enc = await encryptJson(env.ENCRYPTION_KEY, data);
+  return lease.write((until) =>
+    env.DB.prepare(
+      'UPDATE pronote_accounts SET data_enc = ?, updated_at = ? WHERE user_id = ? AND lock_until = ?',
+    )
+      .bind(enc, new Date().toISOString(), lease.userId, until)
+      .run(),
+  );
 }
 
 async function saveSession(
   env: Bindings,
-  userId: string,
+  lease: Lease,
   session: PronoteSession | null,
-): Promise<void> {
+): Promise<boolean> {
   const enc = session
     ? await encryptJson(env.ENCRYPTION_KEY, {
         saved: getPronoteClient().save(session),
         at: Date.now(),
       } satisfies StoredSession)
     : null;
-  await env.DB.prepare('UPDATE pronote_accounts SET session_enc = ? WHERE user_id = ?')
-    .bind(enc, userId)
-    .run();
+  return lease.write((until) =>
+    env.DB.prepare(
+      'UPDATE pronote_accounts SET session_enc = ? WHERE user_id = ? AND lock_until = ?',
+    )
+      .bind(enc, lease.userId, until)
+      .run(),
+  );
 }
 
 function studentsOf(login: PronoteLogin): PronoteStudent[] {
@@ -150,20 +167,36 @@ export async function storePronoteLogin(
       'Un autre compte Pronote est déjà rattaché ; détachez-le d’abord',
     );
   }
-  const previous = existing
-    ? await decryptJson<PronoteAccountData>(env.ENCRYPTION_KEY, existing.data_enc).catch(() => null)
-    : null;
-  const data = buildPronoteData(login, previous);
-  const now = new Date().toISOString();
-  await env.DB.prepare(
-    `INSERT INTO pronote_accounts (user_id, subject, label, data_enc, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT (user_id) DO UPDATE SET data_enc = excluded.data_enc, label = excluded.label,
-       updated_at = excluded.updated_at`,
-  )
-    .bind(userId, subject, login.displayName, await encryptJson(env.ENCRYPTION_KEY, data), now, now)
-    .run();
-  await saveSession(env, userId, login.session);
+  if (!existing) {
+    const now = new Date().toISOString();
+    const data = buildPronoteData(login, null);
+    await env.DB.prepare(
+      `INSERT INTO pronote_accounts (user_id, subject, label, data_enc, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (user_id) DO NOTHING`,
+    )
+      .bind(
+        userId,
+        subject,
+        login.displayName,
+        await encryptJson(env.ENCRYPTION_KEY, data),
+        now,
+        now,
+      )
+      .run();
+  }
+  // Reconnexion : sous le verrou, pour qu'un appel en cours ne réécrive pas l'ancien jeton par-dessus.
+  await withLock(env, userId, LOCK_WAIT_MS, async (lease) => {
+    const row = await getRow(env, userId);
+    const previous = row
+      ? await decryptJson<PronoteAccountData>(env.ENCRYPTION_KEY, row.data_enc).catch(() => null)
+      : null;
+    await env.DB.prepare('UPDATE pronote_accounts SET label = ? WHERE user_id = ?')
+      .bind(login.displayName, userId)
+      .run();
+    await saveData(env, lease, buildPronoteData(login, previous));
+    await saveSession(env, lease, login.session);
+  });
   return existing ? 'relinked' : 'linked';
 }
 
@@ -179,11 +212,15 @@ export async function selectPronoteStudent(
   userId: string,
   studentId: number,
 ): Promise<void> {
-  const data = await readPronoteData(env, userId);
-  if (!data) throw new HttpError(404, 'pronote_not_linked', 'Pronote non rattaché');
-  if (!data.students.some((s) => s.id === studentId))
-    throw new HttpError(404, 'not_found', 'Élève introuvable');
-  await saveData(env, userId, { ...data, selectedStudentId: studentId });
+  if (!(await getRow(env, userId)))
+    throw new HttpError(404, 'pronote_not_linked', 'Pronote non rattaché');
+  await withLock(env, userId, LOCK_WAIT_MS, async (lease) => {
+    const data = await readPronoteData(env, userId);
+    if (!data) throw new HttpError(404, 'pronote_not_linked', 'Pronote non rattaché');
+    if (!data.students.some((s) => s.id === studentId))
+      throw new HttpError(404, 'not_found', 'Élève introuvable');
+    await saveData(env, lease, { ...data, selectedStudentId: studentId });
+  });
 }
 
 export async function getPronoteStatus(env: Bindings, userId: string): Promise<PronoteStatus> {
@@ -192,6 +229,8 @@ export async function getPronoteStatus(env: Bindings, userId: string): Promise<P
     return {
       linked: false,
       url: null,
+      kind: null,
+      username: null,
       displayName: null,
       students: [],
       selectedStudentId: null,
@@ -205,6 +244,8 @@ export async function getPronoteStatus(env: Bindings, userId: string): Promise<P
   return {
     linked: true,
     url: data.credentials.url,
+    kind: data.credentials.kind,
+    username: data.credentials.username,
     displayName: data.displayName,
     students: data.students.map(({ id, name, className }) => ({ id, name, className })),
     selectedStudentId: data.selectedStudentId,
@@ -282,28 +323,88 @@ const REAUTH_CODES = new Set([
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function acquireLock(env: Bindings, userId: string): Promise<number> {
-  const deadline = Date.now() + LOCK_WAIT_MS;
+/** Compte occupé par d'autres appels : réponse réessayable (le client réessaie après `Retry-After`). */
+export function pronoteBusy(): HttpError {
+  return new HttpError(
+    503,
+    'pronote_busy',
+    'Pronote traite déjà d’autres demandes : réessayez dans un instant.',
+    { 'Retry-After': '2' },
+  );
+}
+
+/** Bail du verrou d'un compte : renouvelé pendant l'appel, il garde les écritures. */
+interface Lease {
+  userId: string;
+  /** Exécute une écriture conditionnée au bail (`AND lock_until = ?`) ; faux si le bail est perdu. */
+  write: (stmt: (until: number) => Promise<D1Result>) => Promise<boolean>;
+}
+
+async function withLock<T>(
+  env: Bindings,
+  userId: string,
+  waitMs: number,
+  run: (lease: Lease) => Promise<T>,
+): Promise<T> {
+  const deadline = Date.now() + waitMs;
+  let until: number;
   for (;;) {
     const now = Date.now();
-    const until = now + LOCK_MS;
     const r = await env.DB.prepare(
       'UPDATE pronote_accounts SET lock_until = ? WHERE user_id = ? AND lock_until < ?',
     )
-      .bind(until, userId, now)
+      .bind(now + LOCK_MS, userId, now)
       .run();
-    if (r.meta.changes > 0) return until;
-    if (Date.now() > deadline) throw pronoteHttpError(new PronoteError('unavailable', 'busy'));
+    if (r.meta.changes > 0) {
+      until = now + LOCK_MS;
+      break;
+    }
+    if (Date.now() + 150 > deadline) throw pronoteBusy();
     await sleep(150);
   }
-}
-
-async function releaseLock(env: Bindings, userId: string, until: number): Promise<void> {
-  await env.DB.prepare(
-    'UPDATE pronote_accounts SET lock_until = 0 WHERE user_id = ? AND lock_until = ?',
-  )
-    .bind(userId, until)
-    .run();
+  // Renouvellement et écritures passent dans le même ordre : une écriture voit toujours le bail courant.
+  let queue: Promise<unknown> = Promise.resolve();
+  let lost = false;
+  const serial = <R>(op: () => Promise<R>): Promise<R> => {
+    const next = queue.then(op, op);
+    queue = next.catch(() => undefined);
+    return next;
+  };
+  const lease: Lease = {
+    userId,
+    write: (stmt) =>
+      serial(async () => {
+        if (lost) return false;
+        const r = await stmt(until);
+        if (r.meta.changes === 0) lost = true;
+        return !lost;
+      }),
+  };
+  const timer = setInterval(() => {
+    void serial(async () => {
+      if (lost) return;
+      const next = Date.now() + LOCK_MS;
+      const r = await env.DB.prepare(
+        'UPDATE pronote_accounts SET lock_until = ? WHERE user_id = ? AND lock_until = ?',
+      )
+        .bind(next, userId, until)
+        .run();
+      if (r.meta.changes > 0) until = next;
+      else lost = true;
+    }).catch(() => undefined);
+  }, LOCK_RENEW_MS);
+  try {
+    return await run(lease);
+  } finally {
+    clearInterval(timer);
+    await serial(() =>
+      env.DB.prepare(
+        'UPDATE pronote_accounts SET lock_until = 0 WHERE user_id = ? AND lock_until = ?',
+      )
+        .bind(userId, until)
+        .run(),
+    ).catch(() => undefined);
+  }
 }
 
 export interface PronoteCallContext {
@@ -321,6 +422,8 @@ export async function withPronote<T>(
   env: Bindings,
   userId: string,
   run: (session: PronoteSession, ctx: PronoteCallContext) => Promise<T>,
+  /** Attente maximale du verrou (0 : abandonner tout de suite si un autre appel tourne). */
+  lockWaitMs = LOCK_WAIT_MS,
 ): Promise<T> {
   const row = await getRow(env, userId);
   if (!row) throw new HttpError(404, 'pronote_not_linked', 'Pronote non rattaché');
@@ -328,7 +431,16 @@ export async function withPronote<T>(
   if (first.needsReauth) throw pronoteReauthRequired();
   if (!first.selectedStudentId) throw new HttpError(409, 'student_required', 'Choisissez un élève');
 
-  const until = await acquireLock(env, userId);
+  return withLock(env, userId, lockWaitMs, (lease) => runPronote(env, lease, row, run));
+}
+
+async function runPronote<T>(
+  env: Bindings,
+  lease: Lease,
+  row: PronoteRow,
+  run: (session: PronoteSession, ctx: PronoteCallContext) => Promise<T>,
+): Promise<T> {
+  const userId = lease.userId;
   const client = getPronoteClient();
   try {
     // Relu sous verrou : un appel concurrent a pu renouveler le jeton et la session.
@@ -344,8 +456,8 @@ export async function withPronote<T>(
       } catch (err) {
         if (err instanceof PronoteError && REAUTH_CODES.has(err.code)) {
           data = { ...data, needsReauth: true };
-          await saveData(env, userId, data);
-          await saveSession(env, userId, null);
+          await saveData(env, lease, data);
+          await saveSession(env, lease, null);
           await writeLog(env.DB, {
             level: 'warn',
             category: 'sync',
@@ -360,7 +472,16 @@ export async function withPronote<T>(
       }
       // Le jeton est à usage unique : le nouveau est enregistré tout de suite.
       data = { ...data, credentials: login.credentials, displayName: login.displayName };
-      await saveData(env, userId, data);
+      if (!(await saveData(env, lease, data))) {
+        await writeLog(env.DB, {
+          level: 'warn',
+          category: 'sync',
+          event: 'pronote_lease_lost',
+          userId,
+          method: 'pronote',
+        });
+        throw new PronoteError('unavailable', 'lease_lost');
+      }
       return login.session;
     };
 
@@ -393,12 +514,12 @@ export async function withPronote<T>(
       client.useResource(session, student.resourceId);
       result = await run(session, ctx);
     }
-    await saveSession(env, userId, session);
-    await saveData(env, userId, { ...data, lastOkAt: new Date().toISOString() });
+    await saveSession(env, lease, session);
+    await saveData(env, lease, { ...data, lastOkAt: new Date().toISOString() });
     return result;
   } catch (err) {
     if (err instanceof PronoteError) {
-      await saveSession(env, userId, null).catch(() => undefined);
+      await saveSession(env, lease, null).catch(() => undefined);
       await writeLog(env.DB, {
         level: 'warn',
         category: 'sync',
@@ -410,7 +531,5 @@ export async function withPronote<T>(
       throw pronoteHttpError(err);
     }
     throw err;
-  } finally {
-    await releaseLock(env, userId, until);
   }
 }

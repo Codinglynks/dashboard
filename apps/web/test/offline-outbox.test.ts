@@ -104,7 +104,7 @@ describe('actions hors ligne du cahier de textes', () => {
     expect(pendingCount()).toBe(2);
   });
 
-  it('n’envoie pas à une source scolaire les devoirs cochés pour une autre', async () => {
+  it('n’envoie pas à une source scolaire les devoirs cochés pour une autre, sans les perdre', async () => {
     setOutboxSchool('pronote');
     queueHomeworkDone([7], []);
     queueTaskStatus('t1', 'done');
@@ -115,7 +115,8 @@ describe('actions hors ligne du cahier de textes', () => {
     await flushOutbox({ homework, task: sendTask, isOffline });
     expect(homework).not.toHaveBeenCalled();
     expect(sendTask).toHaveBeenCalledWith('t1', 'done');
+    // Les devoirs Pronote ne sont pas perdus : ils repartent quand Pronote est de nouveau affiché.
     setOutboxSchool('pronote');
-    expect(pendingCount()).toBe(0);
+    expect(readOutbox()).toEqual({ homework: { 7: true }, tasks: {} });
   });
 });

@@ -10,6 +10,7 @@
  *   MOCK_PRONOTE=0                                 # Pronote désactivé (DISABLE_PRONOTE) ; MOCK_PRONOTE_LINKED=1 :
  *                                                  # Pronote rattaché à `demo` (avec MOCK_ED=0 : source affichée)
  *   MOCK_PRONOTE_REAUTH=1                          # session Pronote expirée (feuille de reconnexion)
+ *   MOCK_PRONOTE_KIND=parent                       # compte Pronote rattaché en profil Parent
  *
  * Vite (`pnpm --filter @panel/web dev`) relaie /api vers ce serveur (même origine pour le navigateur).
  * Toutes les données sont inventées. Identifiants de démonstration :
@@ -34,6 +35,7 @@ const ED_SERVER = flag('MOCK_ED_SERVER');
 const PRONOTE = flag('MOCK_PRONOTE');
 const PRONOTE_LINKED = flag('MOCK_PRONOTE_LINKED', '0');
 const PRONOTE_REAUTH = flag('MOCK_PRONOTE_REAUTH', '0');
+const PRONOTE_KIND = process.env.MOCK_PRONOTE_KIND === 'parent' ? 'parent' : 'student';
 const TZ = 'Europe/Paris';
 
 // --- Dates ---------------------------------------------------------------------------------------
@@ -185,6 +187,7 @@ const userStates = {
       linked: PRONOTE && PRONOTE_LINKED,
       selectedStudentId: 1201,
       needsReauth: PRONOTE_REAUTH,
+      kind: PRONOTE_KIND,
     },
     google: { linked: GOOGLE, calendar: GOOGLE, gmail: GOOGLE, gmail_send: GOOGLE },
   }),
@@ -1565,14 +1568,15 @@ route(
 route(
   'GET',
   '/api/ecoledirecte/messages',
-  edGuard(({ query }) => {
+  edGuard(({ query, pronote }) => {
     const folder = query.get('folder') ?? 'received';
     const classeur = Number(query.get('classeur') ?? 0);
     const received = edMessages
       .filter((m) => (classeur ? m.folder === classeur : m.folder === 0 || m.folder > 0))
       .map(messageSummary);
     return {
-      classeurs: edFolders,
+      // Pronote : discussions reçues seulement, sans classeurs (comme routes/pronote.ts).
+      classeurs: pronote ? [] : edFolders,
       messages: {
         received: folder === 'received' ? received : [],
         sent:
@@ -2312,6 +2316,8 @@ function pronoteStatus() {
   return {
     linked: p.linked,
     url: p.linked ? 'https://0000000a.index-education.net/pronote' : null,
+    kind: p.linked ? (p.kind ?? 'student') : null,
+    username: p.linked ? (p.username ?? 'camille.martin') : null,
     displayName: p.linked ? 'MARTIN Camille' : null,
     students: p.linked ? [students[0]] : [],
     selectedStudentId: p.linked ? 1201 : null,
@@ -2356,6 +2362,8 @@ route(
       );
     current.pronote.linked = true;
     current.pronote.needsReauth = false;
+    current.pronote.kind = body.kind === 'parent' ? 'parent' : 'student';
+    current.pronote.username = String(body.identifiant);
     return { status: 'ok' };
   }),
 );

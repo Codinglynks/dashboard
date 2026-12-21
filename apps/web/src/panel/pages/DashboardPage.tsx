@@ -20,6 +20,7 @@ import {
 } from '../../format';
 import { useIntegrations } from '../AppShell';
 import { PanelEmpty, PanelError, PanelLoading, PanelNotice, PanelWindowBody, useLoad } from '../ui';
+import { schoolNotice } from './EdNotLinked';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Dashboard = VDashboard as ComponentType<any>;
@@ -221,19 +222,16 @@ export function DashboardPage() {
     </>
   );
 
+  const notice = schoolNotice(config, 'vos notes, le cahier de texte et l’emploi du temps');
   const edPlaceholder = (
     <Window className="panel-window panel-ed-placeholder" growthFactor={2.5}>
       <WindowHeader>
-        <h2>École Directe</h2>
+        <h2>{notice.heading}</h2>
       </WindowHeader>
       <PanelWindowBody>
-        <PanelNotice
-          title="École Directe n’est pas rattaché"
-          to="../settings#connexions"
-          linkLabel={config.edServerEnabled ? 'Rattacher École Directe' : 'Voir les paramètres'}
-        >
-          {config.edServerEnabled
-            ? 'Rattachez votre compte École Directe pour afficher vos notes, le cahier de texte et l’emploi du temps.'
+        <PanelNotice title={notice.title} to="../settings#connexions" linkLabel={notice.linkLabel}>
+          {config.edServerEnabled || config.pronoteEnabled
+            ? notice.text
             : 'Le relais École Directe n’est pas configuré sur cette instance : les notes et devoirs ne sont pas disponibles.'}
         </PanelNotice>
       </PanelWindowBody>

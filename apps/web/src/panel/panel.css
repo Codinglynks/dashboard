@@ -540,6 +540,14 @@ label.panel-slot {
   text-decoration: none;
 }
 
+/* Messagerie Pronote (lecture seule) : seules la lecture et l'impression restent proposées. */
+
+.messaging-read-only .folder-button-container:has(> .create-folder),
+.messaging-read-only .actions-container > .action-button-main:not(:first-child),
+.messaging-read-only #inbox .message-container .actions .mark-as-unread {
+  display: none;
+}
+
 /* Messagerie : dossier Gmail (mêmes fenêtres que l'Inbox et le MessageReader d'EDP) */
 
 .panel-gmail #inbox {

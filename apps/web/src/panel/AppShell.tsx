@@ -10,7 +10,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ComponentType, ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import type { EdStatus, GoogleStatus, PronoteStatus, SessionUser } from '@panel/shared';
-import { api } from '../api';
+import { api, ApiError } from '../api';
 import { useSession } from '../session';
 import { EdpProvider, useEdp } from '../edp/EdpProvider';
 import { edData, SCHOOL_NAMES, setSchoolSource, toEdpAccounts } from '../edp/data';
@@ -215,6 +215,8 @@ function ShellContent() {
           <PronoteLinkForm
             id="login-form"
             url={integrations.pronote?.url ?? ''}
+            kind={integrations.pronote?.kind}
+            identifiant={integrations.pronote?.username}
             onDone={async () => {
               await integrations.reloadEd();
               edp.setIsLoggedIn(true);
@@ -265,19 +267,46 @@ export function AppShell() {
   // Jeton expiré signalé par une réponse 409 : la feuille de reconnexion s'ouvre sans attendre le statut.
   const [reauth, setReauth] = useState(false);
 
+  // Statut illisible (hors ligne, erreur passagère) : ce n'est pas « non rattaché ». La dernière valeur
+  // connue est gardée, et la source affichée ne change pas sur une simple erreur.
+  const [statusUnknown, setStatusUnknown] = useState(false);
   const reloadEd = useCallback(async () => {
+    const unknown = Symbol('inconnu');
     const [edStatus, pronoteStatus] = await Promise.all([
-      edData.status().catch(() => null),
-      // Pronote désactivé sur l'instance (DISABLE_PRONOTE) : 404, simplement ignoré.
-      edData.pronoteStatus().catch(() => null),
+      edData.status().catch(() => unknown),
+      // Pronote désactivé sur l'instance (DISABLE_PRONOTE) : 404, sans objet.
+      edData
+        .pronoteStatus()
+        .catch((err: unknown) => (err instanceof ApiError && err.status === 404 ? null : unknown)),
     ]);
-    setEdAccount(edStatus);
-    setPronote(pronoteStatus);
+    setEdAccount((prev) => (edStatus === unknown ? (prev ?? null) : (edStatus as EdStatus)));
+    setPronote((prev) =>
+      pronoteStatus === unknown ? (prev ?? null) : (pronoteStatus as PronoteStatus | null),
+    );
+    setStatusUnknown(edStatus === unknown || pronoteStatus === unknown);
     setReauth(false);
   }, []);
 
   // École Directe reste la source par défaut ; Pronote ne la remplace que s'il est seul rattaché.
-  const school: SchoolSource = !edAccount?.linked && pronote?.linked ? 'pronote' : 'ecoledirecte';
+  const derived: SchoolSource = !edAccount?.linked && pronote?.linked ? 'pronote' : 'ecoledirecte';
+  const schoolKey = user ? `panel:school:${user.id}` : null;
+  let school = derived;
+  if (statusUnknown && schoolKey) {
+    try {
+      const stored = localStorage.getItem(schoolKey);
+      if (stored === 'pronote' || stored === 'ecoledirecte') school = stored;
+    } catch {
+      /* stockage indisponible : source déduite */
+    }
+  }
+  useEffect(() => {
+    if (!schoolKey || statusUnknown || edAccount === undefined || pronote === undefined) return;
+    try {
+      localStorage.setItem(schoolKey, derived);
+    } catch {
+      /* stockage indisponible */
+    }
+  }, [schoolKey, statusUnknown, edAccount, pronote, derived]);
   // Avant le rendu des pages : leurs requêtes partent vers la bonne source.
   setSchoolSource(school);
   const active =
@@ -368,7 +397,9 @@ export function AppShell() {
 
   return (
     <IntegrationsContext.Provider value={integrations}>
+      {/* Autre source scolaire : les données d'EDP de l'ancienne source sont oubliées (nouveau magasin). */}
       <EdpProvider
+        key={school}
         accounts={accounts}
         activeAccount={activeAccount}
         onActiveAccountChange={(index) => {

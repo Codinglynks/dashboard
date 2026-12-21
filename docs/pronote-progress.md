@@ -11,18 +11,32 @@ données dans les écrans natifs d'EDP sans les modifier.
 - **Source active** : École Directe si rattaché, sinon Pronote (`AppShell.tsx`).
 - **Identifiants** : `loginCredentials` puis `loginToken` (pawnote) ; seul le jeton est chiffré en base, jamais le mot de
   passe. Un verrou par utilisateur (`lock_until`) sérialise les appels ; la session est réutilisée 3 min.
+- **Verrou (bail)** : `withLock` (`services/pronote.ts`) prend le verrou pour 45 s et le renouvelle toutes les 15 s tant
+  que l'appel dure. Chaque écriture (`saveData`, `saveSession`) vérifie `lock_until` : un appel qui a perdu son bail
+  n'écrase plus le jeton d'un autre (`pronote_lease_lost`). Le rattachement et le choix de l'élève passent aussi par
+  le verrou. Compte occupé après 30 s : 503 `pronote_busy` avec `Retry-After`, que `api.ts` réessaie (GET seulement).
+  Avec une copie en cache, la lecture n'attend pas le verrou (copie servie, rafraîchie en arrière-plan) et la copie
+  est enregistrée sous l'élève réellement servi.
+- **Année scolaire** : les plages de dates sont bornées à `instance.firstDate`/`lastDate` (`schoolYearRange`) ; une
+  plage hors de l'année donne une liste vide plutôt qu'une erreur Pronote.
+- **Erreurs** : `AuthenticateError` (souvent temporaire côté serveur) devient `unavailable`, pas `bad_credentials`.
 - **Identifiants numériques** : les id Pronote (chaînes) sont hachés (FNV-1a) pour les composants d'EDP.
 
 ## Sécurité
 
 - **Adresses** : `pronoteFetch` (`integrations/pronote.ts`) n'accepte que HTTPS vers `*.index-education.net` et les
-  domaines de `PRONOTE_ALLOWED_HOSTS`, suit les redirections à la main en vérifiant chacune ; il sert au client
+  domaines de `PRONOTE_ALLOWED_HOSTS`, suit les redirections à la main en vérifiant chacune et refuse celles qui
+  changent d'origine (les en-têtes, dont les cookies de session, ne partent jamais ailleurs) ; il sert au client
   pawnote et au relais des pièces jointes. `/link` refuse d'emblée une autre adresse (400
-  `pronote_host_not_allowed`).
+  `pronote_host_not_allowed`). Une pièce jointe dont les en-têtes n'arrivent pas en 30 s est abandonnée.
 - **Tâches dérivées** : `homeworkRef(élève, devoir, 'pronote')` donne `pronote:{élève}:{devoir}` (API, adaptateur des
   tâches, pied de carte) ; `linkedRef` accepte ce préfixe.
-- **File hors ligne** : enregistrée avec sa source scolaire (`setOutboxSchool`) ; des devoirs cochés pour une autre
-  source ne sont ni affichés ni envoyés.
+- **File hors ligne** : une file par source scolaire (`homework` pour École Directe, `pronote` pour Pronote ;
+  `setOutboxSchool` choisit la file active). Les devoirs cochés hors ligne pour une source sont conservés quand on
+  change de source, et envoyés au retour sur celle-ci.
+- **Source inconnue** : si le statut d'École Directe ou de Pronote ne répond pas (erreur réseau, 5xx), `AppShell`
+  garde la dernière source connue (`localStorage`) au lieu de basculer sur l'autre. `EdpProvider` est remonté
+  (`key={school}`) quand la source change, pour ne pas mélanger les données des deux services.
 
 ## Interface (règle n°1)
 
@@ -30,8 +44,15 @@ données dans les écrans natifs d'EDP sans les modifier.
   `Button#submit-login` et ses états, `p.error-message`, CSS `LoginForm.css`).
 - Réglages : section « Pronote » sous « École Directe », même structure que `EdConnection` (`DropDownMenu` pour choisir
   l'élève, « Se reconnecter », « Détacher »).
-- Reconnexion : `LoginBottomSheet` d'EDP avec le formulaire Pronote.
-- Vérifié avec l'API factice : clair et sombre, 1440, 768, 390 et 375 px, sans débordement.
+- Reconnexion : `LoginBottomSheet` d'EDP avec le formulaire Pronote, prérempli avec l'adresse, l'identifiant et le
+  type de compte (élève ou parent) renvoyés par `/api/pronote/status`.
+- Accueil et pages sans compte : `schoolNotice` (`EdNotLinked.tsx`) nomme le service que l'instance propose
+  (École Directe, Pronote ou les deux), avec la même `PanelNotice` qu'avant.
+- Messagerie Pronote (lecture seule) : classe `messaging-read-only` sur la racine (les listes de dossiers d'EDP
+  s'affichent dans un portail), qui masque « Créer un dossier », les actions du lecteur sauf « Imprimer » et « Marquer
+  comme non lu ». Rien n'est retiré de la messagerie École Directe.
+- Vérifié avec l'API factice : clair et sombre, 1440, 768, 390 et 375 px, sans débordement (`MOCK_PRONOTE_KIND=parent`
+  pour la reconnexion d'un compte parent).
 
 ## Limites
 

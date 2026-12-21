@@ -66,10 +66,13 @@ const MAX_REDIRECTS = 5;
  */
 export async function pronoteFetch(url: string, init: RequestInit = {}): Promise<Response> {
   let current = new URL(url);
+  const origin = current.origin;
   let options = init;
   for (let hops = 0; ; hops++) {
     if (current.protocol !== 'https:' || !pronoteHostAllowed(current.hostname))
       throw new PronoteError('host_not_allowed');
+    // Les en-têtes de session ne quittent jamais l'espace d'origine, même vers un autre espace autorisé.
+    if (current.origin !== origin) throw new PronoteError('unavailable', 'cross_origin_redirect');
     const res = await fetch(current.href, { ...options, redirect: 'manual' });
     const location = res.headers.get('location');
     if (init.redirect === 'manual' || res.status < 300 || res.status >= 400 || !location)
@@ -117,8 +120,10 @@ export function toPronoteError(err: unknown): PronoteError {
   if (err instanceof pronote.BadCredentialsError) return new PronoteError('bad_credentials');
   if (err instanceof pronote.SecurityError) return new PronoteError('double_auth');
   if (err instanceof pronote.AccountDisabledError) return new PronoteError('account_disabled');
-  if (err instanceof pronote.AccessDeniedError || err instanceof pronote.AuthenticateError)
-    return new PronoteError('access_denied');
+  if (err instanceof pronote.AccessDeniedError) return new PronoteError('access_denied');
+  // Message de l'espace (fermé, maintenance…) : temporaire, ce n'est pas un refus des identifiants.
+  if (err instanceof pronote.AuthenticateError)
+    return new PronoteError('unavailable', 'authenticate');
   if (err instanceof pronote.SuspendedIPError) return new PronoteError('suspended_ip');
   if (err instanceof pronote.RateLimitedError) return new PronoteError('rate_limited');
   if (err instanceof pronote.SessionExpiredError) return new PronoteError('session_expired');
@@ -346,13 +351,21 @@ export const pawnoteClient: PronoteClient = {
     return { periods: found?.periods ?? [], defaultPeriod: found?.defaultPeriod };
   },
   assignments: (session, start, end) =>
-    call(() => pronote.assignmentsFromIntervals(session, start, end)),
+    call(async () => {
+      const range = schoolYearRange(session, start, end);
+      return range ? pronote.assignmentsFromIntervals(session, range.start, range.end) : [];
+    }),
   setAssignmentDone: (session, id, done) => call(() => pronote.assignmentStatus(session, id, done)),
   lessonContents: (session, start, end) =>
-    call(() => pronote.resourcesFromIntervals(session, start, end)),
+    call(async () => {
+      const range = schoolYearRange(session, start, end);
+      return range ? pronote.resourcesFromIntervals(session, range.start, range.end) : [];
+    }),
   lessons: (session, start, end) =>
     call(async () => {
-      const timetable = await pronote.timetableFromIntervals(session, start, end);
+      const range = schoolYearRange(session, start, end);
+      if (!range) return [];
+      const timetable = await pronote.timetableFromIntervals(session, range.start, range.end);
       pronote.parseTimetable(session, timetable, { withCanceledClasses: true });
       return timetable.classes.filter((c): c is pronote.TimetableClassLesson => c.is === 'lesson');
     }),
@@ -362,6 +375,20 @@ export const pawnoteClient: PronoteClient = {
   discussionMessages: (session, discussion) =>
     call(() => pronote.discussionMessages(session, discussion, true)),
 };
+
+/**
+ * Pronote compte en semaines depuis le premier lundi de l'année et pawnote ne borne pas : une fenêtre qui
+ * déborde de l'année scolaire (rentrée, fin d'année) est ramenée à l'année. Vide : rien à demander.
+ */
+export function schoolYearRange(
+  session: { instance: { firstDate: Date; lastDate: Date } },
+  start: Date,
+  end: Date,
+): { start: Date; end: Date } | null {
+  const from = start < session.instance.firstDate ? session.instance.firstDate : start;
+  const to = end > session.instance.lastDate ? session.instance.lastDate : end;
+  return from <= to ? { start: from, end: to } : null;
+}
 
 let client: PronoteClient = pawnoteClient;
 
