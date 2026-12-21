@@ -80,7 +80,7 @@ describe('cache des réponses École Directe', () => {
     failWith = 522;
     const res = await admin.get('/api/ecoledirecte/homework');
     expect(res.status).toBe(502);
-    expect(res.body.error.code).toBe('ecoledirecte_unavailable');
+    expect(res.body.error.code).toBe('ecoledirecte_relay_down');
   });
 
   it('sert la copie sans attendre un École Directe lent', async () => {

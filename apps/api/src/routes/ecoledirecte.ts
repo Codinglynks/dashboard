@@ -183,6 +183,12 @@ function mapEdError(c: Ctx, err: EdError, purpose: Purpose): HttpError {
         'ecoledirecte_blocked',
         'École Directe a refusé la requête (HTTP 403/429) : il bloque les IP Cloudflare. Configurez le relais VPS (README, ED_API_BASE).',
       );
+    case 'relay_down':
+      return new HttpError(
+        502,
+        'ecoledirecte_relay_down',
+        'Une erreur serveur est survenue. Elle vient de notre côté et l’administrateur du serveur est prévenu.',
+      );
     case 'unavailable':
       return new HttpError(502, 'ecoledirecte_unavailable', 'École Directe est indisponible');
     default:
@@ -694,7 +700,12 @@ async function callEd<T>(c: Ctx, ctx: EdContext, run: EdRun<T>): Promise<T> {
         method: 'ecoledirecte',
         detail: { reason: err.code, edCode: err.edCode, path: new URL(c.req.url).pathname },
       });
-      if (err.code === 'relay' || err.code === 'blocked' || err.code === 'unavailable')
+      if (
+        err.code === 'relay' ||
+        err.code === 'relay_down' ||
+        err.code === 'blocked' ||
+        err.code === 'unavailable'
+      )
         throw mapEdError(c, err, 'link');
       throw new HttpError(502, 'ecoledirecte_error', 'École Directe est en erreur');
     }
