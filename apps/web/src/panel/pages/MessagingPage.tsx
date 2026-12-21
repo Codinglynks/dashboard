@@ -2,7 +2,7 @@
  * Messagerie (`/messaging`) et Gmail (`/gmail`) : messagerie École Directe d'EDP (dossiers, lecture,
  * archivage, déplacement, pièces jointes) et, dans la même interface, un dossier « Gmail ».
  */
-import type { ComponentType } from 'react';
+import { useEffect, type ComponentType } from 'react';
 import { Link } from 'react-router-dom';
 import { useEdp } from '../../edp/EdpProvider';
 import VMessaging from '../../vendor/edp/components/app/Messaging/Messaging';
@@ -18,9 +18,17 @@ const Messaging = VMessaging as ComponentType<any>;
 
 export function MessagingPage({ source }: { source: 'ecoledirecte' | 'gmail' }) {
   const edp = useEdp();
-  const { ed, google } = useIntegrations();
+  const { ed, google, school, schoolName } = useIntegrations();
   const edLinked = Boolean(ed?.linked);
   const gmailAvailable = Boolean(google?.enabled && google.gmailEnabled);
+  // Messagerie Pronote : lecture seule (ni classeurs, ni archivage, ni suppression). Classe posée sur
+  // la racine, car les listes de dossiers d'EDP s'affichent dans un portail hors de la page.
+  const readOnly = source === 'ecoledirecte' && school === 'pronote';
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('messaging-read-only', readOnly);
+    return () => document.documentElement.classList.remove('messaging-read-only');
+  }, [readOnly]);
 
   // Sans École Directe ni Google : rien à afficher, message clair.
   if (!edLinked && !gmailAvailable) return <EdNotLinked page="messaging" title="Messagerie" />;
@@ -58,7 +66,7 @@ export function MessagingPage({ source }: { source: 'ecoledirecte' | 'gmail' }) 
       edFolderLink={
         edLinked ? (
           <Link to="../messaging" className="folder-button">
-            Boîte de réception École Directe
+            Boîte de réception {schoolName}
           </Link>
         ) : null
       }

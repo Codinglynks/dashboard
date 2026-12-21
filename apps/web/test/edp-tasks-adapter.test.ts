@@ -195,6 +195,28 @@ describe('fusion et tri par jour', () => {
     ]);
   });
 
+  it('avec Pronote, rattache la tâche par sa référence préfixée, jamais par celle d’École Directe', () => {
+    const linked = (linkedRef: string) =>
+      task({
+        id: linkedRef,
+        title: linkedRef,
+        linkedRef,
+        linkedDate: '2026-12-02',
+        linkedSubject: 'MATHEMATIQUES',
+      });
+    const merged = mergeTasksIntoHomeworks(
+      edHomeworks(),
+      [linked('4242:111'), linked('pronote:4242:111')],
+      { ...opts, school: 'pronote' },
+    )!;
+    expect(merged['2026-12-02']!.map((i) => i.subject)).toEqual([
+      'MATHEMATIQUES',
+      'pronote:4242:111',
+      'FRANCAIS',
+      '4242:111',
+    ]);
+  });
+
   it('affiche une tâche liée le jour du devoir même si ce jour n’est pas encore chargé', () => {
     const merged = mergeTasksIntoHomeworks(
       {},

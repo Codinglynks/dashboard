@@ -129,6 +129,8 @@ describe('étapes visibles', () => {
   it('retire ED sans serveur (sauf déjà lié), Google non configuré', () => {
     expect(visibleSteps(ctx({ edServerEnabled: false }))).not.toContain('ed');
     expect(visibleSteps(ctx({ edServerEnabled: false, edLinked: true }))).toContain('ed');
+    expect(visibleSteps(ctx({ edServerEnabled: false, pronoteEnabled: true }))).toContain('ed');
+    expect(visibleSteps(ctx({ edServerEnabled: false, pronoteLinked: true }))).toContain('ed');
     expect(visibleSteps(ctx({ googleEnabled: false }))).not.toContain('google');
   });
 
@@ -177,6 +179,7 @@ describe('détection des étapes faites', () => {
 
   it('la détection l’emporte sur « passée » : une étape passée puis faite est faite', () => {
     expect(stepStatus('ed', at('google', ['ed']), ctx({ edLinked: true }))).toBe('done');
+    expect(stepStatus('ed', at('google', ['ed']), ctx({ pronoteLinked: true }))).toBe('done');
     expect(stepStatus('ed', at('google', ['ed']), ctx())).toBe('skipped');
   });
 

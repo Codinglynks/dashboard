@@ -12,6 +12,7 @@ import {
 import { getIdentity } from '../db/users';
 import { badRequest, getIp, notFound, parseJson, unauthorized } from '../lib/http';
 import { edServerReachable } from '../integrations/ecoledirecte';
+import { pronoteEnabled } from '../services/pronote';
 import { googleEnabled } from '../lib/google-config';
 import { logEvent } from '../lib/logger';
 import { ensureCsrfToken } from '../lib/middleware';
@@ -56,6 +57,8 @@ authRoutes.get('/config', (c) =>
     contactEmail: contactEmail(c.env),
     // Connexion / rattachement École Directe : possible seulement via un relais (ED_API_BASE).
     edServerEnabled: edServerReachable({ apiBase: c.env.ED_API_BASE }),
+    // Pronote : facultatif, proposé tant que DISABLE_PRONOTE n'est pas « true ».
+    pronoteEnabled: pronoteEnabled(c.env),
   }),
 );
 

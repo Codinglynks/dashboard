@@ -16,7 +16,7 @@ import { useIntegrations } from '../AppShell';
 import { effectiveHomePage } from '../homePage';
 import { useSession } from '../../session';
 import { useAction } from '../ui';
-import { STATUS_LABEL, STEP_TITLE } from './labels';
+import { STATUS_LABEL, stepTitle } from './labels';
 import { OnboardingFrame } from './OnboardingFrame';
 import {
   DoneStep,
@@ -106,11 +106,11 @@ export function OnboardingWizard() {
   return (
     <OnboardingFrame
       ref={frameRef}
-      title={STEP_TITLE[current]}
+      title={stepTitle(current, ctx)}
       info="Cette présentation configure Panel en quelques étapes. Vous pouvez passer chacune d’elles et la relancer depuis les Paramètres."
     >
       <div className="panel-visually-hidden" role="status" aria-live="polite">
-        {`Étape ${index + 1} sur ${visible.length} : ${STEP_TITLE[current]}`}
+        {`Étape ${index + 1} sur ${visible.length} : ${stepTitle(current, ctx)}`}
       </div>
 
       <nav aria-label="Progression de la présentation">
@@ -124,7 +124,7 @@ export function OnboardingWizard() {
                 aria-current={step === current ? 'step' : undefined}
               >
                 <span className="panel-visually-hidden">
-                  {`Étape ${i + 1} : ${STEP_TITLE[step]}, ${step === current ? 'en cours' : STATUS_LABEL[s]}`}
+                  {`Étape ${i + 1} : ${stepTitle(step, ctx)}, ${step === current ? 'en cours' : STATUS_LABEL[s]}`}
                 </span>
               </li>
             );

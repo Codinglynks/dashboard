@@ -49,15 +49,18 @@ export async function writeEdCache(
   studentId: number,
   key: string,
   data: unknown,
+  /** Condition SQL (sur la même requête, donc atomique) : sinon rien n'est écrit. */
+  onlyIf?: { sql: string; binds: unknown[] },
 ): Promise<void> {
   const enc = await encryptJson(env.ENCRYPTION_KEY, data);
   if (enc.length > MAX_ENTRY_CHARS) return;
   await env.DB.prepare(
-    `INSERT INTO ed_cache (user_id, student_id, key, data_enc, fetched_at) VALUES (?, ?, ?, ?, ?)
+    `INSERT INTO ed_cache (user_id, student_id, key, data_enc, fetched_at)
+     SELECT ?, ?, ?, ?, ? WHERE ${onlyIf?.sql ?? 'true'}
      ON CONFLICT (user_id, student_id, key) DO UPDATE SET data_enc = excluded.data_enc,
        fetched_at = excluded.fetched_at`,
   )
-    .bind(userId, String(studentId), key, enc, Date.now())
+    .bind(userId, String(studentId), key, enc, Date.now(), ...(onlyIf?.binds ?? []))
     .run();
 }
 

@@ -17,13 +17,13 @@ export function PrivacyPage() {
       </Link>
       <main className="privacy-box">
         <h1>Politique de confidentialité</h1>
-        <p className="privacy-updated">Dernière mise à jour : 5 décembre 2026</p>
+        <p className="privacy-updated">Dernière mise à jour : 21 décembre 2026</p>
 
         <p>
           Panel est un tableau de bord personnel qui regroupe vos tâches, votre agenda Google, vos
-          mails Gmail et vos devoirs et notes École Directe. L&apos;accès se fait uniquement sur
-          invitation. Cette page explique quelles données sont traitées, pourquoi, et comment les
-          contrôler.
+          mails Gmail et vos devoirs et notes École Directe ou Pronote. L&apos;accès se fait
+          uniquement sur invitation. Cette page explique quelles données sont traitées, pourquoi, et
+          comment les contrôler.
         </p>
         <p>
           <strong>
@@ -96,6 +96,16 @@ export function PrivacyPage() {
             effacé si École Directe le refuse.
           </li>
           <li>
+            <strong>Pronote</strong> : uniquement si vous rattachez votre espace Pronote, ce qui est
+            facultatif. Votre mot de passe Pronote est transmis à Pronote au moment du rattachement
+            et <strong>n&apos;est jamais enregistré</strong>. Panel conserve, chiffrés,
+            l&apos;adresse de votre espace, votre identifiant Pronote, le nom des élèves du compte
+            et le jeton de reconnexion délivré par Pronote, renouvelé à chaque connexion. Vos
+            devoirs, notes, emploi du temps, vie scolaire et messages sont lus auprès de Pronote
+            quand vous les consultez ; les dernières réponses sont gardées en cache, chiffrées,
+            pendant 7 jours au plus. Tout est supprimé quand vous détachez Pronote.
+          </li>
+          <li>
             <strong>Google</strong> : si vous le connectez, votre adresse e-mail et votre
             identifiant Google, ainsi que des jetons d&apos;accès chiffrés. Pour Gmail, seuls
             l&apos;expéditeur, l&apos;objet, la date et l&apos;état lu/non lu sont mémorisés ; le
@@ -107,7 +117,8 @@ export function PrivacyPage() {
             <strong>Sécurité</strong> : adresse IP et navigateur des sessions ouvertes, journal
             technique et journal d&apos;audit des actions sensibles (connexion, invitation,
             suppression de compte). Ces journaux ne contiennent strictement aucune donnée sensible :
-            ni mot de passe, ni jeton, ni contenu de mail, ni note, devoir ou message École Directe.
+            ni mot de passe, ni jeton, ni contenu de mail, ni note, devoir ou message École Directe
+            ou Pronote.
           </li>
         </ul>
 
@@ -155,18 +166,23 @@ export function PrivacyPage() {
             ni contenu, ni identifiant, ni jeton, et ne journalise aucune information personnelle
             (ni adresse IP, ni identifiant, ni contenu).
           </li>
+          <li>
+            <strong>Pronote</strong> (Index Éducation, et l&apos;établissement qui héberge votre
+            espace), uniquement si vous le rattachez. Panel s&apos;adresse directement à
+            l&apos;adresse de votre espace Pronote, sans intermédiaire.
+          </li>
         </ul>
         <p>
-          Panel n&apos;est pas affilié à Aplim (École Directe) ni à Google. Aucune donnée n&apos;est
-          transmise à d&apos;autres tiers.
+          Panel n&apos;est pas affilié à Aplim (École Directe), à Index Éducation (Pronote) ni à
+          Google. Aucune donnée n&apos;est transmise à d&apos;autres tiers.
         </p>
 
         <h2>Sécurité</h2>
         <p>
-          Vos notes École Directe, les jetons Google et École Directe et les données de connexion
-          sont chiffrés (AES-256) par Panel avant d&apos;être enregistrés : même en lisant la base
-          de données, on ne peut pas les consulter sans la clé. La base de données, qui contient
-          aussi vos tâches et les en-têtes de vos mails, est en outre chiffrée au repos par
+          Vos notes École Directe, les jetons Google, École Directe et Pronote et les données de
+          connexion sont chiffrés (AES-256) par Panel avant d&apos;être enregistrés : même en lisant
+          la base de données, on ne peut pas les consulter sans la clé. La base de données, qui
+          contient aussi vos tâches et les en-têtes de vos mails, est en outre chiffrée au repos par
           l&apos;hébergeur. Aucun accès à vos données n&apos;est fait en dehors du fonctionnement
           normal de l&apos;application. Les échanges sont protégés par HTTPS, les sessions sont
           limitées dans le temps et la double authentification (TOTP) est disponible dans les
@@ -185,10 +201,10 @@ export function PrivacyPage() {
         <p>
           Conformément au RGPD, vous pouvez accéder à vos données, les rectifier, les effacer, vous
           opposer à leur traitement ou en demander la portabilité. Vous pouvez déjà modifier votre
-          profil, retirer une méthode de connexion ou déconnecter Google et École Directe depuis
-          l&apos;application. La suppression complète de votre compte (tâches, notes mises en cache,
-          mails, photo, méthodes de connexion) est effectuée par l&apos;administrateur sur simple
-          demande. Vous pouvez aussi révoquer l&apos;accès de Panel à tout moment depuis les
+          profil, retirer une méthode de connexion ou déconnecter Google, École Directe et Pronote
+          depuis l&apos;application. La suppression complète de votre compte (tâches, notes mises en
+          cache, mails, photo, méthodes de connexion) est effectuée par l&apos;administrateur sur
+          simple demande. Vous pouvez aussi révoquer l&apos;accès de Panel à tout moment depuis les
           paramètres de votre compte Google. En cas de désaccord, vous pouvez saisir la CNIL
           (cnil.fr).
         </p>

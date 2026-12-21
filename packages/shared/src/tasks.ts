@@ -24,7 +24,7 @@ export const taskInputSchema = z.object({
   /** Devoir École Directe auquel la tâche est liée (« Réviser pour ce contrôle »), voir `homeworkRef`. */
   linkedRef: z
     .string()
-    .regex(/^\d+:\d+$/, 'Référence de devoir invalide')
+    .regex(/^(pronote:)?\d+:\d+$/, 'Référence de devoir invalide')
     .nullable()
     .optional(),
   /** Jour du devoir lié (AAAA-MM-JJ) : la tâche s'affiche ce jour-là, juste après le devoir. */
@@ -46,9 +46,16 @@ export const derivedTaskSchema = z.object({
 });
 export type DerivedTaskInput = z.infer<typeof derivedTaskSchema>;
 
-/** Référence d'un devoir École Directe : `{élève}:{idDevoir}` (sourceRef des tâches dérivées, linkedRef). */
-export function homeworkRef(studentId: number | string, homeworkId: number | string): string {
-  return `${studentId}:${homeworkId}`;
+/**
+ * Référence d'un devoir (sourceRef des tâches dérivées, linkedRef) : `{élève}:{idDevoir}` pour École Directe,
+ * `pronote:{élève}:{idDevoir}` pour Pronote, pour que les deux sources ne se confondent jamais.
+ */
+export function homeworkRef(
+  studentId: number | string,
+  homeworkId: number | string,
+  school: 'ecoledirecte' | 'pronote' = 'ecoledirecte',
+): string {
+  return school === 'pronote' ? `pronote:${studentId}:${homeworkId}` : `${studentId}:${homeworkId}`;
 }
 
 export interface Task {

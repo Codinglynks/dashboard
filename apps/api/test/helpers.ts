@@ -8,6 +8,7 @@ const TABLES = [
   'announcement_reads',
   'announcements',
   'ed_cache',
+  'pronote_accounts',
   'app_state',
   'audit_log',
   'logs',

@@ -42,6 +42,8 @@ const LOGIN_ERRORS: Record<string, string> = {
 export interface AuthConfig {
   googleEnabled: boolean;
   edServerEnabled: boolean;
+  /** Pronote proposé dans les paramètres (DISABLE_PRONOTE absent). */
+  pronoteEnabled?: boolean;
   /** Contact de l'administrateur (variable ADMIN_CONTACT_EMAIL de l'API), ou null. */
   contactEmail: string | null;
 }
