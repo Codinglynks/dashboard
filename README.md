@@ -401,6 +401,18 @@ dont vous gérez le DNS, et les ports **80 et 443** ouverts chez l'hébergeur.
 6. Dans Panel : **Réglages → École Directe** (rattachement, QCM, synchro) ; l'onglet « École Directe » de la page de
    connexion apparaît. Le login par École Directe est **vérifié par le serveur** (le relais fait l'appel réel).
 
+### Sans VPS : relais sur Deno Deploy (gratuit)
+
+`deploy/ed-proxy/deno.mjs` sert la même logique (`handler.mjs`) sur [Deno Deploy](https://console.deno.com). Ses IP
+sont celles d'un datacenter : École Directe peut les refuser comme celles de Cloudflare (vérifier avec l'étape 4).
+
+1. Générer une clé : `openssl rand -base64 36`.
+2. <https://console.deno.com> → **New App** → dépôt GitHub du projet ; **Entrypoint** : `deploy/ed-proxy/deno.mjs`,
+   pas de commande de build. Variable d'environnement `RELAY_KEY` = la clé.
+3. Cloudflare (`panel-api`) : `ED_API_BASE` = `https://<app>.<org>.deno.net/v3` et secret `ED_RELAY_KEY` = la clé.
+4. Vérifier : `curl -s https://<app>.<org>.deno.net/v3/login.awp -H "x-relay-key: <clé>" -X POST` doit répondre un
+   JSON d'École Directe ; un 403 signifie qu'École Directe bloque Deno Deploy.
+
 ### Installation manuelle (équivalent du script)
 
 ```bash
