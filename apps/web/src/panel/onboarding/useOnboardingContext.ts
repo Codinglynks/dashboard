@@ -7,7 +7,7 @@ import { useIntegrations } from '../AppShell';
  * Sert à retirer les étapes sans objet et à détecter les étapes faites.
  */
 export function useOnboardingContext() {
-  const { config, ed, google } = useIntegrations();
+  const { config, edAccount: ed, google } = useIntegrations();
   return useMemo<OnboardingContext>(
     () => ({
       edServerEnabled: config.edServerEnabled,

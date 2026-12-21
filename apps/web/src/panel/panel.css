@@ -755,6 +755,13 @@ label.panel-slot {
   margin: var(--edp-gap-s) 0 var(--edp-pad-card);
 }
 
+/* Adresse de l'espace Pronote : une URL longue passe à la ligne au lieu de déborder sur téléphone. */
+.panel-pronote-url {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
 .button.panel-danger-button {
   color: rgb(var(--text-color-error));
 }

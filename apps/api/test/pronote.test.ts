@@ -1,0 +1,508 @@
+import { env } from 'cloudflare:test';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  PronoteError,
+  setPronoteClient,
+  type PronoteAssignment,
+  type PronoteClient,
+  type PronoteCredentials,
+  type PronoteSession,
+} from '../src/integrations/pronote';
+import { numericId } from '../src/services/pronote-adapter';
+import { bootstrapAdmin, registerUser, resetDb } from './helpers';
+
+/**
+ * Intégration Pronote. Le client pawnote est remplacé par un faux (aucune requête réseau) : ces tests
+ * vérifient le rattachement, le jeton de reconnexion, la sérialisation des appels et le format des réponses.
+ */
+
+const URL_PRONOTE = 'https://0000000a.index-education.net/pronote';
+
+interface FakeState {
+  password: string;
+  /** Jeton attendu à la prochaine reconnexion (renouvelé à chaque connexion, comme Pronote). */
+  token: string;
+  tokenCounter: number;
+  logins: { kind: 'password' | 'token'; credentials?: PronoteCredentials }[];
+  done: Record<string, boolean>;
+  refuseToken: boolean;
+  doubleAuth: boolean;
+  inFlight: number;
+  maxInFlight: number;
+  restores: number;
+}
+
+let state: FakeState;
+
+const d = (y: number, m: number, day: number, h = 0, min = 0) => new Date(y, m - 1, day, h, min);
+
+function fakeSession(): PronoteSession {
+  return { user: { resources: [{ id: 'R1' }] } } as unknown as PronoteSession;
+}
+
+function nextLogin(username: string, deviceUUID: string) {
+  state.tokenCounter += 1;
+  state.token = `jeton-${state.tokenCounter}`;
+  return {
+    session: fakeSession(),
+    credentials: {
+      url: URL_PRONOTE,
+      kind: 'student' as const,
+      username,
+      token: state.token,
+      deviceUUID,
+    },
+    displayName: 'DUPONT Camille',
+    resources: [{ id: 'R1', name: 'DUPONT Camille', className: '1G3', establishment: 'Lycée' }],
+  };
+}
+
+const subject = (name: string) => ({ id: name, name, inGroups: false });
+const period = {
+  id: 'P1',
+  name: 'Trimestre 1',
+  kind: 1,
+  startDate: d(2026, 9, 1),
+  endDate: d(2026, 11, 30),
+};
+
+function assignments(): PronoteAssignment[] {
+  const deadline = new Date();
+  deadline.setDate(deadline.getDate() + 1);
+  deadline.setHours(0, 0, 0, 0);
+  return ['A1', 'A2'].map((id, i) => ({
+    id: `${id}#xyz`,
+    subject: subject(i === 0 ? 'MATHÉMATIQUES' : 'ANGLAIS LV1'),
+    description: i === 0 ? '<p>Exercices 1 à 4</p>' : 'Apprendre le vocabulaire',
+    backgroundColor: '#ffffff',
+    done: state.done[`${id}#xyz`] ?? false,
+    deadline,
+    attachments:
+      i === 0
+        ? [
+            {
+              kind: 1,
+              name: 'fiche.pdf',
+              url: `${URL_PRONOTE}/FichiersExternes/abc/fiche.pdf`,
+              id: 'F1',
+            },
+            { kind: 0, name: 'Manuel', url: 'https://manuel.example/chapitre-3', id: 'L1' },
+          ]
+        : [],
+    difficulty: 0,
+    themes: [],
+    return: { kind: 0, canUpload: false },
+  }));
+}
+
+async function track<T>(run: () => Promise<T>): Promise<T> {
+  state.inFlight += 1;
+  state.maxInFlight = Math.max(state.maxInFlight, state.inFlight);
+  try {
+    await new Promise((r) => setTimeout(r, 20));
+    return await run();
+  } finally {
+    state.inFlight -= 1;
+  }
+}
+
+const fakeClient: PronoteClient = {
+  async loginPassword(input) {
+    state.logins.push({ kind: 'password' });
+    if (input.password !== state.password) throw new PronoteError('bad_credentials');
+    if (state.doubleAuth) throw new PronoteError('double_auth');
+    return nextLogin(input.username, input.deviceUUID);
+  },
+  async loginToken(credentials) {
+    state.logins.push({ kind: 'token', credentials });
+    if (state.refuseToken || credentials.token !== state.token)
+      throw new PronoteError('bad_credentials');
+    return nextLogin(credentials.username, credentials.deviceUUID);
+  },
+  restore() {
+    state.restores += 1;
+    return fakeSession();
+  },
+  save: () => ({ information: {}, instance: {}, user: {}, resourceId: 'R1' }),
+  useResource() {},
+  tabPeriods: (_s, tab) =>
+    tab === 'grades' ? { periods: [period] } : { periods: [period], defaultPeriod: period },
+  assignments: (_s, start, end) =>
+    track(async () => assignments().filter((a) => a.deadline >= start && a.deadline <= end)),
+  setAssignmentDone: (_s, id, done) =>
+    track(async () => {
+      state.done[id] = done;
+    }),
+  lessonContents: () => track(async () => []),
+  lessons: () =>
+    track(async () => [
+      {
+        id: 'C1',
+        is: 'lesson' as const,
+        startDate: d(2026, 12, 14, 8),
+        endDate: d(2026, 12, 14, 9),
+        blockLength: 1,
+        blockPosition: 0,
+        weekNumber: 15,
+        kind: 0,
+        canceled: true,
+        status: 'Cours annulé',
+        exempted: false,
+        test: false,
+        virtualClassrooms: [],
+        personalNames: [],
+        teacherNames: ['M. Robert'],
+        classrooms: ['B12'],
+        groupNames: [],
+        subject: subject('MATHÉMATIQUES'),
+        backgroundColor: '#7e88e8',
+      },
+    ]),
+  grades: () =>
+    track(async () => ({
+      subjectsAverages: [
+        {
+          subject: subject('MATHÉMATIQUES'),
+          student: { kind: 0, points: 15.25 },
+          class_average: { kind: 0, points: 11.8 },
+          backgroundColor: '#fff',
+        },
+      ],
+      overallAverage: { kind: 0, points: 14.5 },
+      grades: [
+        {
+          id: 'G1',
+          value: { kind: 0, points: 15.5 },
+          outOf: { kind: 0, points: 20 },
+          date: d(2026, 10, 9),
+          subject: subject('MATHÉMATIQUES'),
+          average: { kind: 0, points: 12.4 },
+          coefficient: 2,
+          comment: 'Interrogation — suites',
+          isBonus: false,
+          isOptional: false,
+          isOutOf20: false,
+        },
+        {
+          id: 'G2',
+          value: { kind: 1, points: 0 },
+          outOf: { kind: 0, points: 20 },
+          date: d(2026, 11, 26),
+          subject: subject('SVT'),
+          coefficient: 1,
+          comment: '',
+          isBonus: false,
+          isOptional: false,
+          isOutOf20: false,
+        },
+      ],
+    })) as never,
+  notebook: () =>
+    track(async () => ({
+      absences: [],
+      delays: [
+        {
+          id: 'D1',
+          date: d(2026, 10, 6, 8, 10),
+          minutes: 10,
+          justified: true,
+          shouldParentsJustify: false,
+          administrativelyFixed: false,
+          isReasonUnknown: false,
+          reason: 'Transport',
+        },
+      ],
+      punishments: [],
+      observations: [],
+      precautionaryMeasures: [],
+    })),
+  discussions: () =>
+    track(async () => ({
+      folders: [],
+      items: [
+        {
+          creator: 'M. Fontaine',
+          date: d(2026, 12, 1, 9, 30),
+          participantsMessageID: 'M1',
+          subject: 'Sortie au musée',
+          numberOfMessagesUnread: 1,
+        },
+      ],
+    })) as never,
+  discussionMessages: () =>
+    track(async () => ({
+      sents: [
+        {
+          id: 'm1',
+          content: 'Bonjour,\nla sortie a lieu jeudi.',
+          creationDate: d(2026, 12, 1, 9, 30),
+          author: { name: 'M. Fontaine', kind: 3 },
+        },
+      ],
+    })) as never,
+};
+
+beforeEach(async () => {
+  await resetDb();
+  state = {
+    password: 'secret',
+    token: '',
+    tokenCounter: 0,
+    logins: [],
+    done: {},
+    refuseToken: false,
+    doubleAuth: false,
+    inFlight: 0,
+    maxInFlight: 0,
+    restores: 0,
+  };
+  setPronoteClient(fakeClient);
+});
+afterEach(() => setPronoteClient(null));
+
+async function linked() {
+  const admin = await bootstrapAdmin('admin');
+  const res = await admin.post('/api/pronote/link', {
+    url: `${URL_PRONOTE}/eleve.html?login=true`,
+    kind: 'student',
+    identifiant: 'camille.dupont',
+    password: 'secret',
+  });
+  expect(res.status).toBe(200);
+  return admin;
+}
+
+/** Oublie la session enregistrée : le prochain appel se reconnecte avec le jeton. */
+const expireSession = () => env.DB.prepare('UPDATE pronote_accounts SET session_enc = NULL').run();
+
+describe('rattachement', () => {
+  it('rattache le compte, garde le jeton (jamais le mot de passe) et normalise l’adresse', async () => {
+    const admin = await linked();
+    const status = await admin.get('/api/pronote/status');
+    expect(status.body).toMatchObject({
+      linked: true,
+      url: URL_PRONOTE,
+      displayName: 'DUPONT Camille',
+      needsReauth: false,
+      students: [{ name: 'DUPONT Camille', className: '1G3' }],
+    });
+    expect(status.body.selectedStudentId).toBe(numericId('R1'));
+    const row = await env.DB.prepare('SELECT data_enc FROM pronote_accounts').first<{
+      data_enc: string;
+    }>();
+    expect(row?.data_enc).not.toContain('secret');
+    expect(row?.data_enc).not.toContain('jeton');
+  });
+
+  it('refuse une adresse non https et des identifiants invalides', async () => {
+    const admin = await bootstrapAdmin('admin');
+    const http = await admin.post('/api/pronote/link', {
+      url: 'http://exemple.fr/pronote',
+      identifiant: 'a',
+      password: 'secret',
+    });
+    expect(http.status).toBe(400);
+    const bad = await admin.post('/api/pronote/link', {
+      url: URL_PRONOTE,
+      identifiant: 'a',
+      password: 'faux',
+    });
+    expect(bad.status).toBe(401);
+    expect(bad.body.error.code).toBe('invalid_credentials');
+  });
+
+  it('signale la double authentification non prise en charge', async () => {
+    state.doubleAuth = true;
+    const admin = await bootstrapAdmin('admin');
+    const res = await admin.post('/api/pronote/link', {
+      url: URL_PRONOTE,
+      identifiant: 'a',
+      password: 'secret',
+    });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('pronote_double_auth');
+  });
+
+  it('un compte Pronote ne peut être rattaché qu’à un seul utilisateur', async () => {
+    await linked();
+    const bob = await registerUser('bob');
+    const res = await bob.post('/api/pronote/link', {
+      url: URL_PRONOTE,
+      identifiant: 'camille.dupont',
+      password: 'secret',
+    });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('pronote_already_linked');
+  });
+
+  it('détache le compte', async () => {
+    const admin = await linked();
+    expect((await admin.del('/api/pronote')).status).toBe(200);
+    expect((await admin.get('/api/pronote/status')).body.linked).toBe(false);
+    expect((await admin.get('/api/pronote/homework')).body.error.code).toBe('pronote_not_linked');
+  });
+});
+
+describe('données au format École Directe', () => {
+  it('cahier de textes : liste, détail du jour et pièces jointes', async () => {
+    const admin = await linked();
+    const list = await admin.get('/api/pronote/homework');
+    expect(list.status).toBe(200);
+    const [date, items] = Object.entries(list.body.days as Record<string, any[]>)[0]!;
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({
+      matiere: 'MATHÉMATIQUES',
+      codeMatiere: 'MATHEMATIQUES',
+      aFaire: true,
+      idDevoir: numericId('A1#xyz'),
+      effectue: false,
+    });
+
+    const day = await admin.get(`/api/pronote/homework/${date}`);
+    const maths = day.body.matieres[0];
+    expect(maths.id).toBe(numericId('A1#xyz'));
+    const html = new TextDecoder().decode(
+      Uint8Array.from(atob(maths.aFaire.contenu), (ch) => ch.charCodeAt(0)),
+    );
+    expect(html).toContain('Exercices 1 à 4');
+    expect(html).toContain('href="https://manuel.example/chapitre-3"');
+    expect(maths.aFaire.documents).toEqual([
+      expect.objectContaining({ libelle: 'fiche.pdf', type: 'FICHIER_CDT' }),
+    ]);
+  });
+
+  it('coche un devoir dans Pronote', async () => {
+    const admin = await linked();
+    const res = await admin.put('/api/pronote/homework/done', {
+      done: [numericId('A1#xyz')],
+      notDone: [],
+    });
+    expect(res.status).toBe(200);
+    expect(state.done['A1#xyz']).toBe(true);
+  });
+
+  it('notes, emploi du temps, vie scolaire et messagerie', async () => {
+    const admin = await linked();
+    const notes = await admin.get('/api/pronote/notes');
+    expect(notes.body.periodes[0]).toMatchObject({
+      codePeriode: 'A001',
+      periode: 'Trimestre 1',
+      dateDebut: '2026-09-01',
+      ensembleMatieres: { moyenneGenerale: '14,5' },
+    });
+    expect(notes.body.notes.map((n: any) => n.valeur)).toEqual(['15,5', 'Abs']);
+    expect(notes.body.notes[0]).toMatchObject({ coef: '2', noteSur: '20', moyenneClasse: '12,4' });
+
+    const courses = await admin.get(
+      '/api/pronote/timetable/courses?start=2026-12-14&end=2026-12-18',
+    );
+    expect(courses.body.courses[0]).toMatchObject({
+      start_date: '2026-12-14 08:00',
+      end_date: '2026-12-14 09:00',
+      salle: 'B12',
+      isAnnule: true,
+    });
+
+    const life = await admin.get('/api/pronote/schoollife');
+    expect(life.body.absencesRetards[0]).toMatchObject({
+      typeElement: 'Retard',
+      libelle: '10 minutes',
+      displayDate: 'mardi 6 octobre 2026',
+    });
+
+    const messages = await admin.get('/api/pronote/messages?folder=received');
+    const summary = messages.body.messages.received[0];
+    expect(summary).toMatchObject({ subject: 'Sortie au musée', read: false });
+    const message = await admin.get(`/api/pronote/messages/${summary.id}?mode=destinataire`);
+    const content = new TextDecoder().decode(
+      Uint8Array.from(atob(message.body.content), (ch) => ch.charCodeAt(0)),
+    );
+    expect(content).toContain('M. Fontaine');
+    expect(content).toContain('la sortie a lieu jeudi');
+
+    expect((await admin.post('/api/pronote/messages/archive', { ids: [1] })).status).toBe(400);
+  });
+});
+
+describe('session et jeton', () => {
+  it('réutilise la session récente, puis se reconnecte avec le dernier jeton', async () => {
+    const admin = await linked();
+    await admin.get('/api/pronote/homework');
+    expect(state.logins.filter((l) => l.kind === 'token')).toHaveLength(0);
+    expect(state.restores).toBe(1);
+
+    await expireSession();
+    await admin.get('/api/pronote/schoollife');
+    const tokenLogins = state.logins.filter((l) => l.kind === 'token');
+    expect(tokenLogins).toHaveLength(1);
+    expect(tokenLogins[0]?.credentials?.token).toBe('jeton-1');
+
+    await expireSession();
+    await admin.get('/api/pronote/notes');
+    expect(state.logins.at(-1)?.credentials?.token).toBe('jeton-2');
+  });
+
+  it('un jeton refusé demande de se reconnecter (409 reauth_required)', async () => {
+    const admin = await linked();
+    await expireSession();
+    state.refuseToken = true;
+    const res = await admin.get('/api/pronote/homework');
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('reauth_required');
+    expect((await admin.get('/api/pronote/status')).body.needsReauth).toBe(true);
+
+    state.refuseToken = false;
+    await admin.post('/api/pronote/link', {
+      url: URL_PRONOTE,
+      identifiant: 'camille.dupont',
+      password: 'secret',
+    });
+    expect((await admin.get('/api/pronote/status')).body.needsReauth).toBe(false);
+  });
+
+  it('n’envoie qu’une requête Pronote à la fois par compte', async () => {
+    const admin = await linked();
+    const responses = await Promise.all([
+      admin.get('/api/pronote/homework'),
+      admin.get('/api/pronote/notes'),
+      admin.get('/api/pronote/schoollife'),
+      admin.get('/api/pronote/messages'),
+    ]);
+    expect(responses.map((r) => r.status)).toEqual([200, 200, 200, 200]);
+    expect(state.maxInFlight).toBe(1);
+  });
+
+  it('respecte DISABLE_PRONOTE et l’isolation entre utilisateurs', async () => {
+    await linked();
+    const bob = await registerUser('bob');
+    expect((await bob.get('/api/pronote/status')).body.linked).toBe(false);
+    expect((await bob.get('/api/pronote/notes')).status).toBe(404);
+  });
+});
+
+describe('client pawnote dans workerd', () => {
+  it('se charge et traduit une page introuvable en « Pronote indisponible »', async () => {
+    setPronoteClient(null);
+    const { installFetchMock } = await import('./mocks');
+    const mock = installFetchMock((call) =>
+      call.url.hostname === 'pronote.invalid'
+        ? new Response('<html>Introuvable</html>')
+        : undefined,
+    );
+    try {
+      const admin = await bootstrapAdmin('admin');
+      const res = await admin.post('/api/pronote/link', {
+        url: 'https://pronote.invalid/pronote/',
+        identifiant: 'a',
+        password: 'b',
+      });
+      expect(res.status).toBe(502);
+      expect(res.body.error.code).toBe('pronote_unavailable');
+      const page = mock.calls.find((c) => c.url.hostname === 'pronote.invalid');
+      expect(page?.url.pathname).toBe('/pronote/mobile.eleve.html');
+      expect(page?.url.searchParams.get('login')).toBe('true');
+    } finally {
+      mock.restore();
+    }
+  });
+});

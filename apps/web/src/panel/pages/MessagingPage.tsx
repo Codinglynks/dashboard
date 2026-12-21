@@ -18,7 +18,7 @@ const Messaging = VMessaging as ComponentType<any>;
 
 export function MessagingPage({ source }: { source: 'ecoledirecte' | 'gmail' }) {
   const edp = useEdp();
-  const { ed, google } = useIntegrations();
+  const { ed, google, schoolName } = useIntegrations();
   const edLinked = Boolean(ed?.linked);
   const gmailAvailable = Boolean(google?.enabled && google.gmailEnabled);
 
@@ -58,7 +58,7 @@ export function MessagingPage({ source }: { source: 'ecoledirecte' | 'gmail' }) 
       edFolderLink={
         edLinked ? (
           <Link to="../messaging" className="folder-button">
-            Boîte de réception École Directe
+            Boîte de réception {schoolName}
           </Link>
         ) : null
       }

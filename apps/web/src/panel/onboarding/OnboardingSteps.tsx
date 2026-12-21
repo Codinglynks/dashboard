@@ -69,7 +69,7 @@ export function WelcomeStep() {
 /* ----------------------------- 2. École Directe ----------------------------- */
 
 export function EdStep() {
-  const { ed, config, reloadEd } = useIntegrations();
+  const { edAccount: ed, config, reloadEd } = useIntegrations();
   if (ed?.linked && !ed.needsReauth) {
     return (
       <div className="panel-onboarding-step">
@@ -178,7 +178,7 @@ export function GoogleStep() {
 /* ------------------------------ 4. Préférences ------------------------------ */
 
 export function PreferencesStep() {
-  const { user, ed, google } = useIntegrations();
+  const { user, edAccount: ed, google } = useIntegrations();
   const { updateUser } = useSession();
   const settings = useEdp().useUserSettings();
   const uid = useId();

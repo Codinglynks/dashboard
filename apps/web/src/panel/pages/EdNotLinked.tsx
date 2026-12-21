@@ -32,7 +32,12 @@ export function EdNotLinked({ page, title }: { page: string; title: string }) {
               >
                 {config.edServerEnabled
                   ? 'Rattachez votre compte École Directe dans les paramètres pour afficher cette page.'
-                  : 'Le relais École Directe n’est pas configuré sur cette instance (ED_API_BASE / ED_RELAY_KEY) : cette page n’est pas disponible.'}
+                  : config.pronoteEnabled
+                    ? 'Le relais École Directe n’est pas configuré sur cette instance : rattachez Pronote dans les paramètres pour afficher cette page.'
+                    : 'Le relais École Directe n’est pas configuré sur cette instance (ED_API_BASE / ED_RELAY_KEY) : cette page n’est pas disponible.'}
+                {config.edServerEnabled &&
+                  config.pronoteEnabled &&
+                  ' Vous pouvez aussi rattacher Pronote.'}
               </PanelNotice>
             </WindowContent>
           </Window>

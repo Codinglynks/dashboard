@@ -82,6 +82,7 @@ export function useOfflineWarmup(): void {
         '/api/auth/session',
         '/api/auth/config',
         '/api/ecoledirecte/status',
+        '/api/pronote/status',
         '/api/google/status',
         '/api/settings',
       ]) {

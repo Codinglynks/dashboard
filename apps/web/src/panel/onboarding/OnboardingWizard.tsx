@@ -35,7 +35,7 @@ import { useOnboardingContext } from './useOnboardingContext';
 const SKIPPABLE: OnboardingStep[] = ['ed', 'google', 'tour'];
 
 export function OnboardingWizard() {
-  const { user, ed, google } = useIntegrations();
+  const { user, edAccount: ed, google } = useIntegrations();
   const { logout } = useSession();
   const navigate = useNavigate();
   const edp = useEdp();

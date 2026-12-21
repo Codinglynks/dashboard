@@ -1,0 +1,535 @@
+/**
+ * Pronote (intégration facultative). Montée sur /api/pronote.
+ *
+ * Mêmes endpoints de données que /api/ecoledirecte, au format École Directe : l'interface d'Ecole Directe
+ * Plus (cahier de textes, notes, emploi du temps, vie scolaire, messagerie) les affiche sans distinction.
+ * Le navigateur n'appelle jamais Pronote et ne choisit jamais l'URL appelée (adresse enregistrée au
+ * rattachement). Le mot de passe sert une seule fois : Pronote rend un jeton de reconnexion propre à
+ * l'« appareil » Panel, seul conservé (chiffré).
+ */
+import { Hono } from 'hono';
+import type { Context } from 'hono';
+import {
+  derivedTaskSchema,
+  edCoursesQuerySchema,
+  edDateParamSchema,
+  edFileIdSchema,
+  edFileQuerySchema,
+  edFileTypeSchema,
+  edHomeworkDoneSchema,
+  edMessageIdSchema,
+  edStudentSchema,
+  homeworkRef,
+  pronoteLinkSchema,
+  type LoginResult,
+} from '@panel/shared';
+import { getSettings } from '../db/settings';
+import { toTask, upsertDerivedTask } from '../db/tasks';
+import {
+  getPronoteClient,
+  PronoteError,
+  type PronoteAssignment,
+  type PronoteSession,
+} from '../integrations/pronote';
+import { sha256Hex } from '../lib/crypto';
+import { badRequest, getIp, HttpError, notFound, parseJson } from '../lib/http';
+import { logEvent } from '../lib/logger';
+import { auth, requireAuth } from '../lib/middleware';
+import { enforceRateLimit, POLICIES, resetRateLimit } from '../lib/ratelimit';
+import { zonedToUtcMs } from '../lib/time';
+import {
+  clearEdCache,
+  ED_CACHE_FRESH_MS,
+  ED_CACHE_WAIT_MS,
+  readEdCache,
+  writeEdCache,
+} from '../services/ed-cache';
+import {
+  deletePronote,
+  getPronoteStatus,
+  pronoteEnabled,
+  pronoteHttpError,
+  readPronoteData,
+  selectPronoteStudent,
+  storePronoteLogin,
+  withPronote,
+  type PronoteCallContext,
+} from '../services/pronote';
+import {
+  discussionId,
+  localDate,
+  numericId,
+  parsePronoteFileId,
+  pronoteIsoDate,
+  toEdCourses,
+  toEdGrades,
+  toEdHomeworkDay,
+  toEdHomeworkList,
+  toEdMessage,
+  toEdMessages,
+  toEdSchoolLife,
+  type PronotePeriodGrades,
+} from '../services/pronote-adapter';
+import type { AppEnv } from '../types';
+
+type Ctx = Context<AppEnv>;
+
+/** Préfixe des réponses Pronote dans le cache des lectures (table ed_cache, services/ed-cache.ts). */
+const CACHE_PREFIX = 'pronote:';
+const API_LIMIT = { limit: 300, windowSec: 600 };
+const DOWNLOAD_LIMIT = { limit: 60, windowSec: 600 };
+const MAX_TIMETABLE_DAYS = 14;
+const DAY_MS = 86400_000;
+
+export const pronoteRoutes = new Hono<AppEnv>();
+pronoteRoutes.use('*', requireAuth);
+pronoteRoutes.use('*', async (c, next) => {
+  if (!pronoteEnabled(c.env))
+    throw new HttpError(404, 'pronote_disabled', 'Pronote est désactivé sur cette instance');
+  return next();
+});
+
+// --- Rattachement ---------------------------------------------------------------------------------------
+
+pronoteRoutes.get('/status', async (c) => c.json(await getPronoteStatus(c.env, auth(c).userId)));
+
+/** Rattache le compte Pronote (ou s'y reconnecte) : la connexion est faite par le serveur. */
+pronoteRoutes.post('/link', async (c) => {
+  const a = auth(c);
+  const ip = getIp(c);
+  const input = await parseJson(c, pronoteLinkSchema);
+  const idHash = (await sha256Hex(`${input.url}\n${input.identifiant.toLowerCase()}`)).slice(0, 24);
+  await enforceRateLimit(
+    c.env.DB,
+    `login:pronote:ip:${ip}`,
+    POLICIES.loginIp.limit,
+    POLICIES.loginIp.windowSec,
+  );
+  await enforceRateLimit(
+    c.env.DB,
+    `login:pronote:id:${idHash}`,
+    POLICIES.loginIdentifier.limit,
+    POLICIES.loginIdentifier.windowSec,
+  );
+  // L'appareil est conservé d'une reconnexion à l'autre (Pronote le reconnaît).
+  const previous = await readPronoteData(c.env, a.userId).catch(() => null);
+  const deviceUUID = previous?.credentials.deviceUUID ?? crypto.randomUUID();
+  try {
+    const login = await getPronoteClient().loginPassword({
+      url: input.url,
+      kind: input.kind,
+      username: input.identifiant,
+      password: input.password,
+      deviceUUID,
+    });
+    await resetRateLimit(c.env.DB, `login:pronote:id:${idHash}`);
+    const result = await storePronoteLogin(c.env, a.userId, login);
+    await clearEdCache(c.env, a.userId, CACHE_PREFIX);
+    logEvent(c, {
+      level: 'info',
+      category: 'auth',
+      event: result === 'linked' ? 'pronote_linked' : 'pronote_relinked',
+      userId: a.userId,
+      method: 'pronote',
+    });
+    return c.json({ status: 'ok' } satisfies LoginResult);
+  } catch (err) {
+    if (err instanceof PronoteError) {
+      logEvent(c, {
+        level: 'warn',
+        category: 'auth',
+        event: 'pronote_link_failed',
+        userId: a.userId,
+        method: 'pronote',
+        detail: { reason: err.code, detail: err.detail },
+      });
+      throw pronoteHttpError(err);
+    }
+    throw err;
+  }
+});
+
+/** Détache Pronote : le jeton, la session et les réponses en cache sont supprimés. */
+pronoteRoutes.delete('/', async (c) => {
+  const a = auth(c);
+  if (!(await deletePronote(c.env, a.userId))) throw notFound('Pronote non rattaché');
+  await clearEdCache(c.env, a.userId, CACHE_PREFIX);
+  logEvent(c, {
+    level: 'info',
+    category: 'auth',
+    event: 'pronote_unlinked',
+    userId: a.userId,
+    method: 'pronote',
+  });
+  return c.json({ ok: true });
+});
+
+pronoteRoutes.put('/student', async (c) => {
+  const a = auth(c);
+  const { studentId } = await parseJson(c, edStudentSchema);
+  await selectPronoteStudent(c.env, a.userId, studentId);
+  return c.json({ ok: true });
+});
+
+// --- Données (format École Directe) ---------------------------------------------------------------------
+
+type Run<T> = (session: PronoteSession, ctx: PronoteCallContext) => Promise<T>;
+
+async function limited(c: Ctx, limit: { limit: number; windowSec: number }): Promise<string> {
+  const userId = auth(c).userId;
+  await enforceRateLimit(
+    c.env.DB,
+    `pronote:${limit === API_LIMIT ? 'api' : 'dl'}:${userId}`,
+    limit.limit,
+    limit.windowSec,
+  );
+  return userId;
+}
+
+/** Appel Pronote ; une modification vide le cache des lectures de l'utilisateur. */
+async function call<T>(c: Ctx, run: Run<T>, limit = API_LIMIT): Promise<T> {
+  const userId = await limited(c, limit);
+  const result = await withPronote(c.env, userId, run);
+  if (c.req.method !== 'GET') await clearEdCache(c.env, userId, CACHE_PREFIX);
+  return result;
+}
+
+/** Termine une tâche après la réponse (waitUntil), ou l'attend hors Worker (tests). */
+async function inBackground(c: Ctx, p: Promise<unknown>): Promise<void> {
+  const settled = p.catch(() => undefined);
+  try {
+    c.executionCtx.waitUntil(settled);
+  } catch {
+    await settled;
+  }
+}
+
+/**
+ * Lecture mise en cache, comme pour École Directe (services/ed-cache.ts) : une réponse récente est servie
+ * sans appeler Pronote ; si Pronote tarde ou est en panne, la copie est servie et mise à jour en fond.
+ */
+async function cached<T>(c: Ctx, key: string, run: Run<T>): Promise<T> {
+  const userId = await limited(c, API_LIMIT);
+  const data = await readPronoteData(c.env, userId).catch(() => null);
+  if (!data) throw new HttpError(404, 'pronote_not_linked', 'Pronote non rattaché');
+  const studentId = data.selectedStudentId ?? 0;
+  const fullKey = `${CACHE_PREFIX}${key}`;
+  const copy = data.needsReauth ? null : await readEdCache<T>(c.env, userId, studentId, fullKey);
+  if (copy && Date.now() - copy.fetchedAt < ED_CACHE_FRESH_MS) return copy.data;
+
+  const fresh = withPronote(c.env, userId, run).then(async (result) => {
+    await inBackground(c, writeEdCache(c.env, userId, studentId, fullKey, result));
+    return result;
+  });
+  if (!copy) return fresh;
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<'slow'>((resolve) => {
+    timer = setTimeout(() => resolve('slow'), ED_CACHE_WAIT_MS);
+  });
+  try {
+    const first = await Promise.race([fresh, slow]);
+    if (first !== 'slow') return first;
+    await inBackground(c, fresh);
+    return copy.data;
+  } catch (err) {
+    if (err instanceof HttpError && err.status >= 500) return copy.data;
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function query<T>(c: Ctx, schema: { safeParse: (v: unknown) => { success: boolean; data?: T } }) {
+  const parsed = schema.safeParse(c.req.query());
+  if (!parsed.success) throw badRequest('Paramètres invalides', 'invalid_query');
+  return parsed.data as T;
+}
+
+const today = () => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+};
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+
+/** Fenêtre de devoirs où retrouver un devoir par son identifiant numérique (cocher « Effectué »). */
+const HOMEWORK_WINDOW = { before: 60, after: 120 };
+
+async function findAssignments(
+  session: PronoteSession,
+  ids: number[],
+): Promise<Map<number, PronoteAssignment>> {
+  const start = addDays(today(), -HOMEWORK_WINDOW.before);
+  const end = addDays(today(), HOMEWORK_WINDOW.after);
+  const all = await getPronoteClient().assignments(session, start, end);
+  const wanted = new Set(ids);
+  return new Map(all.filter((a) => wanted.has(numericId(a.id))).map((a) => [numericId(a.id), a]));
+}
+
+/** Pas de fil d'actualité dans Pronote : la cloche du header reste vide. */
+pronoteRoutes.get('/timeline', (c) => c.json({ timeline: [] }));
+
+/** Notes enregistrées par la synchronisation : seulement avec École Directe. */
+pronoteRoutes.get('/grades', (c) => c.json({ grades: [] }));
+
+/** Notes de chaque période de l'onglet Notes (format de notes.awp). */
+pronoteRoutes.get('/notes', async (c) =>
+  c.json(
+    await cached(c, 'notes:', async (session) => {
+      const client = getPronoteClient();
+      const { periods } = client.tabPeriods(session, 'grades');
+      const list: PronotePeriodGrades[] = [];
+      for (const period of periods) {
+        list.push({ period, overview: await client.grades(session, period) });
+      }
+      return toEdGrades(list);
+    }),
+  ),
+);
+
+/** Devoirs à venir (aujourd'hui et quatre semaines), groupés par date. */
+pronoteRoutes.get('/homework', async (c) =>
+  c.json({
+    days: await cached(c, 'homework:', async (session) => {
+      const start = today();
+      const assignments = await getPronoteClient().assignments(
+        session,
+        start,
+        localDate(pronoteIsoDate(addDays(start, 28)), true),
+      );
+      return toEdHomeworkList(assignments);
+    }),
+  }),
+);
+
+/** Détail d'un jour : devoirs pour ce jour et contenus des séances de ce jour. */
+pronoteRoutes.get('/homework/:date', async (c) => {
+  const date = edDateParamSchema.safeParse(c.req.param('date'));
+  if (!date.success) throw badRequest('Date invalide', 'invalid_date');
+  const iso = date.data;
+  return c.json(
+    await cached(c, `homework:${iso}`, async (session) => {
+      const client = getPronoteClient();
+      const start = localDate(iso);
+      const end = localDate(iso, true);
+      const assignments = await client.assignments(session, start, end);
+      // Séances du jour, et celles où les devoirs du jour ont été donnés (« Donné le »).
+      const lessons = await client.lessonContents(
+        session,
+        new Date(start.getTime() - 21 * DAY_MS),
+        end,
+      );
+      return toEdHomeworkDay(iso, assignments, lessons);
+    }),
+  );
+});
+
+/** Tâche dérivée d'un devoir (pour le planifier) : comme pour École Directe, sans appel à Pronote. */
+pronoteRoutes.post('/homework/:id/task', async (c) => {
+  const id = Number.parseInt(c.req.param('id'), 10);
+  if (!Number.isSafeInteger(id) || id <= 0) throw badRequest('Devoir invalide', 'invalid_homework');
+  const body = await parseJson(c, derivedTaskSchema);
+  const a = auth(c);
+  const data = await readPronoteData(c.env, a.userId);
+  if (!data) throw new HttpError(404, 'pronote_not_linked', 'Pronote non rattaché');
+  if (!data.selectedStudentId) throw new HttpError(409, 'student_required', 'Choisissez un élève');
+  const settings = await getSettings(c.env.DB, a.userId);
+  const dueMs = zonedToUtcMs(body.date, '23:59', settings.timezone);
+  const row = await upsertDerivedTask(c.env.DB, a.userId, {
+    sourceRef: homeworkRef(data.selectedStudentId, id),
+    title: `${body.subject} — devoir pour le ${body.date.split('-').reverse().slice(0, 2).join('/')}`,
+    dueAt: new Date(dueMs).toISOString(),
+    done: false,
+  });
+  return c.json({ task: toTask(row) });
+});
+
+/** Marque des devoirs comme faits / à faire, sur Pronote et dans les tâches dérivées. */
+pronoteRoutes.put('/homework/done', async (c) => {
+  const { done, notDone } = await parseJson(c, edHomeworkDoneSchema);
+  const studentId = await call(c, async (session, ctx) => {
+    const found = await findAssignments(session, [...done, ...notDone]);
+    const client = getPronoteClient();
+    for (const [ids, value] of [
+      [done, true],
+      [notDone, false],
+    ] as const) {
+      for (const id of ids) {
+        const a = found.get(id);
+        if (a) await client.setAssignmentDone(session, a.id, value);
+      }
+    }
+    return ctx.studentId;
+  });
+  const userId = auth(c).userId;
+  const now = new Date().toISOString();
+  const statements = [
+    ...done.map((id) =>
+      c.env.DB.prepare(
+        `UPDATE tasks SET status = 'done', completed_at = COALESCE(completed_at, ?), updated_at = ?
+         WHERE user_id = ? AND source = 'ecoledirecte' AND source_ref = ?`,
+      ).bind(now, now, userId, homeworkRef(studentId, id)),
+    ),
+    ...notDone.map((id) =>
+      c.env.DB.prepare(
+        `UPDATE tasks SET status = 'todo', completed_at = NULL, updated_at = ?
+         WHERE user_id = ? AND source = 'ecoledirecte' AND source_ref = ? AND status = 'done'`,
+      ).bind(now, userId, homeworkRef(studentId, id)),
+    ),
+  ];
+  if (statements.length) await c.env.DB.batch(statements);
+  return c.json({ ok: true });
+});
+
+/** Cours au format École Directe (emploi du temps d'EDP), 14 jours au plus. */
+pronoteRoutes.get('/timetable/courses', async (c) => {
+  const q = query(c, edCoursesQuerySchema);
+  const span = (Date.parse(q.end) - Date.parse(q.start)) / DAY_MS;
+  if (!(span >= 0 && span < MAX_TIMETABLE_DAYS)) {
+    throw badRequest('Période trop longue (14 jours maximum)', 'invalid_range');
+  }
+  return c.json({
+    courses: await cached(c, `courses:${q.start}:${q.end}`, async (session) =>
+      toEdCourses(
+        await getPronoteClient().lessons(session, localDate(q.start), localDate(q.end, true)),
+      ),
+    ),
+  });
+});
+
+/** Vie scolaire de la période par défaut de l'onglet (absences, retards, punitions, encouragements). */
+pronoteRoutes.get('/schoollife', async (c) =>
+  c.json(
+    await cached(c, 'schoollife:', async (session) => {
+      const client = getPronoteClient();
+      const { periods, defaultPeriod } = client.tabPeriods(session, 'notebook');
+      const period = defaultPeriod ?? periods[0];
+      if (!period) return toEdSchoolLife(EMPTY_NOTEBOOK);
+      return toEdSchoolLife(await client.notebook(session, period));
+    }),
+  ),
+);
+
+const EMPTY_NOTEBOOK = {
+  absences: [],
+  delays: [],
+  punishments: [],
+  observations: [],
+  precautionaryMeasures: [],
+};
+
+/** Pas de documents administratifs Pronote dans l'interface : catégories vides. */
+pronoteRoutes.get('/documents', (c) =>
+  c.json({ administratifs: [], notes: [], viescolaire: [], entreprises: [], factures: [] }),
+);
+
+/** Discussions Pronote, présentées comme les messages reçus de la messagerie d'EDP. */
+pronoteRoutes.get('/messages', async (c) => {
+  const folder = c.req.query('folder') ?? 'received';
+  if (folder !== 'received') {
+    return c.json({
+      classeurs: [],
+      messages: { received: [], sent: [], archived: [], draft: [] },
+    });
+  }
+  return c.json(
+    await cached(c, 'messages:', async (session) =>
+      toEdMessages((await getPronoteClient().discussions(session)).items),
+    ),
+  );
+});
+
+/** Une discussion et ses messages (l'ouvrir la marque comme lue dans Pronote). */
+pronoteRoutes.get('/messages/:id', async (c) => {
+  const id = edMessageIdSchema.safeParse(c.req.param('id'));
+  if (!id.success) throw badRequest('Message invalide', 'invalid_message');
+  const message = await call(c, async (session) => {
+    const client = getPronoteClient();
+    const discussion = (await client.discussions(session)).items.find(
+      (d) => discussionId(d) === id.data,
+    );
+    if (!discussion) return null;
+    return toEdMessage(discussion, await client.discussionMessages(session, discussion));
+  });
+  if (!message) throw notFound('Message introuvable');
+  await clearEdCache(c.env, auth(c).userId, `${CACHE_PREFIX}messages:`);
+  return c.json(message);
+});
+
+/** Classeurs, archivage et suppression : propres à la messagerie d'École Directe. */
+const unsupported = (c: Ctx) =>
+  c.json(
+    {
+      error: {
+        code: 'pronote_unsupported',
+        message: 'Cette action n’est pas disponible avec Pronote.',
+      },
+    },
+    400,
+  );
+for (const path of [
+  '/messages/unread',
+  '/messages/archive',
+  '/messages/unarchive',
+  '/messages/delete',
+  '/messages/move',
+  '/folders',
+]) {
+  pronoteRoutes.post(path, unsupported);
+}
+pronoteRoutes.patch('/folders/:id', unsupported);
+pronoteRoutes.delete('/folders/:id', unsupported);
+
+/** Nom de fichier sûr pour Content-Disposition (ASCII + forme encodée RFC 5987). */
+function contentDisposition(name: string | undefined): string {
+  const clean = (name ?? 'fichier').replace(/[\r\n"\\/]/g, '').slice(0, 150) || 'fichier';
+  const ascii = clean.normalize('NFD').replace(/[^\x20-\x7e]/g, '_');
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(clean)}`;
+}
+
+/** Pièce jointe d'un devoir ou d'un contenu de séance, relue dans Pronote puis relayée en streaming. */
+pronoteRoutes.get('/files/:type/:id', async (c) => {
+  const type = edFileTypeSchema.safeParse(c.req.param('type'));
+  const id = edFileIdSchema.safeParse(c.req.param('id'));
+  const file = id.success ? parsePronoteFileId(id.data) : null;
+  if (!type.success || !file) throw badRequest('Fichier invalide', 'invalid_file');
+  const q = query(c, edFileQuerySchema);
+  const upstream = await call(
+    c,
+    async (session) => {
+      const client = getPronoteClient();
+      const start = localDate(file.date);
+      const end = localDate(file.date, true);
+      let url: string | undefined;
+      if (file.source === 'd') {
+        const a = (await client.assignments(session, start, end)).find(
+          (x) => numericId(x.id) === file.owner,
+        );
+        url = a?.attachments[file.index]?.url;
+      } else {
+        for (const r of await client.lessonContents(session, start, end)) {
+          r.contents.forEach((content, ci) => {
+            if (numericId(`${r.id}:${ci}`) === file.owner) url = content.files[file.index]?.url;
+          });
+        }
+      }
+      if (!url || !/^https:\/\//.test(url)) return null;
+      const res = await fetch(url, { signal: AbortSignal.timeout(30_000) }).catch(() => null);
+      if (!res) throw new PronoteError('unavailable', 'download');
+      if (!res.ok || !res.body) throw new PronoteError('unavailable', `http_${res.status}`);
+      return res;
+    },
+    DOWNLOAD_LIMIT,
+  );
+  if (!upstream) throw notFound('Fichier introuvable');
+  const headers = new Headers({
+    'Content-Type': 'application/octet-stream',
+    'Content-Disposition': contentDisposition(q.name),
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "sandbox; default-src 'none'",
+    'Cache-Control': 'private, no-store',
+  });
+  const length = upstream.headers.get('content-length');
+  if (length) headers.set('Content-Length', length);
+  return new Response(upstream.body, { status: 200, headers });
+});

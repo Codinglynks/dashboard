@@ -13,6 +13,7 @@ import { useSession } from '../../session';
 import { useIntegrations } from '../AppShell';
 import { useConfirm } from '../ConfirmPopUp';
 import { EdLinkForm } from '../EdLinkForm';
+import { PronoteLinkForm } from '../PronoteLinkForm';
 import { PrivacyLink } from '../PrivacyLink';
 import { PanelError, PanelLoading, useAction, useLoad } from '../ui';
 import { AVATAR_ACCEPT, avatarUrl, fileToAvatarDataUrl } from './avatar';
@@ -514,7 +515,7 @@ function GoogleConnections() {
 }
 
 function EdConnection() {
-  const { ed, config, reloadEd } = useIntegrations();
+  const { edAccount: ed, config, reloadEd } = useIntegrations();
   const [reconnect, setReconnect] = useState(false);
   const [ok, setOk] = useState<string | null>(null);
   const action = useAction();
@@ -637,6 +638,113 @@ function EdConnection() {
           />
         </div>
       )}
+    </>
+  );
+}
+
+function PronoteConnection() {
+  const { pronote, edAccount, school, reloadEd } = useIntegrations();
+  const [reconnect, setReconnect] = useState(false);
+  const action = useAction();
+  const { confirm, confirmPopUp } = useConfirm();
+
+  if (!pronote) return <p className="panel-muted">Statut Pronote indisponible.</p>;
+  if (!pronote.linked) {
+    return (
+      <>
+        <p className="panel-muted">
+          Facultatif. Rattachez votre compte Pronote pour afficher son cahier de textes, ses notes,
+          son emploi du temps, sa vie scolaire et ses discussions dans Panel.
+          {edAccount?.linked && ' École Directe étant rattaché, c’est lui qui reste affiché.'}
+        </p>
+        <div className="panel-ed-link-form">
+          <PronoteLinkForm id="login-form" onDone={reloadEd} />
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="setting">
+        <span>Compte</span>
+        <strong>{pronote.displayName}</strong>
+      </div>
+      <div className="setting">
+        <span>Espace</span>
+        <span className="panel-muted panel-pronote-url">{pronote.url}</span>
+      </div>
+      {school !== 'pronote' && (
+        <p className="panel-muted">
+          École Directe est rattaché : c’est lui qui est affiché. Détachez-le pour utiliser Pronote.
+        </p>
+      )}
+      {pronote.needsReauth && (
+        <p className="panel-form-error">Session Pronote expirée : reconnectez-vous.</p>
+      )}
+      {pronote.students.length > 1 && (
+        <div className="setting">
+          <span>Élève affiché</span>
+          <DropDownMenu
+            name="panel-pronote-student"
+            options={pronote.students.map((s) => s.id)}
+            displayedOptions={pronote.students.map((s) =>
+              s.className ? `${s.name} (${s.className})` : s.name,
+            )}
+            selected={pronote.selectedStudentId ?? pronote.students[0]?.id}
+            onChange={(v: string | number) =>
+              void action.run(async () => {
+                await api.put('/api/pronote/student', { studentId: Number(v) });
+                await reloadEd();
+              })
+            }
+          />
+        </div>
+      )}
+      <div className="setting">
+        <span>
+          Dernière connexion : {pronote.lastSyncAt ? fmtDateTime(pronote.lastSyncAt) : 'jamais'}
+        </span>
+        <Button onClick={() => setReconnect(!reconnect)}>
+          {reconnect ? 'Annuler' : 'Se reconnecter'}
+        </Button>
+      </div>
+      {reconnect && (
+        <div className="panel-ed-link-form">
+          <PronoteLinkForm
+            id="login-form"
+            url={pronote.url ?? ''}
+            onDone={async () => {
+              setReconnect(false);
+              await reloadEd();
+            }}
+          />
+        </div>
+      )}
+      <div className="setting">
+        <span>Détacher Pronote</span>
+        <Button
+          className="panel-danger-button"
+          disabled={action.busy}
+          onClick={async () => {
+            if (
+              !(await confirm('Détacher Pronote de votre compte ?', {
+                confirmLabel: 'Détacher',
+                danger: true,
+              }))
+            ) {
+              return;
+            }
+            void action.run(async () => {
+              await api.del('/api/pronote');
+              await reloadEd();
+            });
+          }}
+        >
+          Détacher
+        </Button>
+      </div>
+      <Message error={action.error} />
+      {confirmPopUp}
     </>
   );
 }
@@ -855,6 +963,7 @@ function TotpPanel({ account, onDone }: { account: AccountInfo; onDone: () => vo
 // --- Assemblage --------------------------------------------------------------------------------
 
 export function PanelSettingsSections() {
+  const { config } = useIntegrations();
   const account = useLoad(() => api.get<AccountInfo>('/api/account'));
   return (
     <div className="panel-settings">
@@ -870,6 +979,12 @@ export function PanelSettingsSections() {
       <GoogleConnections />
       <SubHeading>École Directe</SubHeading>
       <EdConnection />
+      {config.pronoteEnabled && (
+        <>
+          <SubHeading>Pronote</SubHeading>
+          <PronoteConnection />
+        </>
+      )}
 
       <Heading id="temps-libre">Temps libre</Heading>
       <TimeRulesSection />

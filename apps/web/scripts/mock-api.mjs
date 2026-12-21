@@ -7,11 +7,16 @@
  *   MOCK_GOOGLE=0 MOCK_ED=0 MOCK_ED_SERVER=0      # désactive Google, École Directe, le relais ÉD
  *   MOCK_USER=u-new                                # utilisateur connecté d'office (voir ci-dessous)
  *   MOCK_ANNOUNCEMENTS=0                           # aucune annonce (sinon une de chaque niveau, non lues)
+ *   MOCK_PRONOTE=0                                 # Pronote désactivé (DISABLE_PRONOTE) ; MOCK_PRONOTE_LINKED=1 :
+ *                                                  # Pronote rattaché à `demo` (avec MOCK_ED=0 : source affichée)
+ *   MOCK_PRONOTE_REAUTH=1                          # session Pronote expirée (feuille de reconnexion)
  *
  * Vite (`pnpm --filter @panel/web dev`) relaie /api vers ce serveur (même origine pour le navigateur).
  * Toutes les données sont inventées. Identifiants de démonstration :
  *   - compte Panel : `demo` / n'importe quel mot de passe ; `totp` / … demande le code 123456 ;
  *   - École Directe : `eleve` / … ; `qcm` / … pose le QCM (bonne réponse : « Mars »).
+ *   - Pronote : toute adresse https, identifiant `eleve` / … ; `faux` refuse les identifiants, `pin`
+ *     demande une double authentification (non prise en charge). Mêmes données qu'École Directe.
  * Trois profils pour l'assistant de première connexion (état propre à chaque utilisateur) :
  *   - existant : `u-admin` (`demo`) : tout est lié, l'assistant n'est jamais proposé (`idle`) ;
  *   - neuf : `u-new` (identifiant `nouveau`) : rien n'est lié, assistant en cours (`pending`) ;
@@ -26,6 +31,9 @@ const flag = (name, def = '1') => (process.env[name] ?? def) !== '0';
 const GOOGLE = flag('MOCK_GOOGLE');
 const ED = flag('MOCK_ED');
 const ED_SERVER = flag('MOCK_ED_SERVER');
+const PRONOTE = flag('MOCK_PRONOTE');
+const PRONOTE_LINKED = flag('MOCK_PRONOTE_LINKED', '0');
+const PRONOTE_REAUTH = flag('MOCK_PRONOTE_REAUTH', '0');
 const TZ = 'Europe/Paris';
 
 // --- Dates ---------------------------------------------------------------------------------------
@@ -162,6 +170,7 @@ function reduceOnboarding(state, action) {
 }
 const newUserState = (over = {}) => ({
   ed: { linked: false, selectedStudentId: 1201, needsReauth: false },
+  pronote: { linked: false, selectedStudentId: 1201, needsReauth: false },
   google: { linked: false, calendar: false, gmail: false, gmail_send: false },
   totp: false,
   onboarding: { ...IDLE_ONBOARDING },
@@ -172,6 +181,11 @@ const newUserState = (over = {}) => ({
 const userStates = {
   'u-admin': newUserState({
     ed: { linked: ED, selectedStudentId: 1201, needsReauth: false },
+    pronote: {
+      linked: PRONOTE && PRONOTE_LINKED,
+      selectedStudentId: 1201,
+      needsReauth: PRONOTE_REAUTH,
+    },
     google: { linked: GOOGLE, calendar: GOOGLE, gmail: GOOGLE, gmail_send: GOOGLE },
   }),
   'u-sam': newUserState(),
@@ -1070,6 +1084,7 @@ const route = (method, pattern, handler) => routes.push({ method, pattern, handl
 route('GET', '/api/auth/config', () => ({
   googleEnabled: GOOGLE,
   edServerEnabled: ED_SERVER,
+  pronoteEnabled: PRONOTE,
   contactEmail: process.env.MOCK_CONTACT_EMAIL || null,
 }));
 route('GET', '/api/auth/csrf', () => ({ csrfToken: 'mock-csrf' }));
@@ -1405,6 +1420,14 @@ route(
 );
 const edGuard = (handler) =>
   needUser((ctx) => {
+    // Données Pronote : mêmes réponses (format École Directe), autre rattachement.
+    if (ctx.pronote) {
+      const p = current.pronote;
+      if (!p.linked) return err(ctx.res, 404, 'pronote_not_linked', 'Pronote non rattaché');
+      if (p.needsReauth)
+        return err(ctx.res, 409, 'reauth_required', 'Session Pronote expirée : reconnectez-vous');
+      return handler(ctx);
+    }
     if (!edState.linked) return err(ctx.res, 404, 'ed_not_linked', 'École Directe non rattaché');
     if (edState.needsReauth)
       return err(
@@ -2279,8 +2302,88 @@ route(
   }),
 );
 
+// Pronote : rattachement (les données reprennent les routes École Directe, voir le relais plus bas)
+function pronoteStatus() {
+  const p = current.pronote;
+  return {
+    linked: p.linked,
+    url: p.linked ? 'https://0000000a.index-education.net/pronote' : null,
+    displayName: p.linked ? 'MARTIN Camille' : null,
+    students: p.linked ? [students[0]] : [],
+    selectedStudentId: p.linked ? 1201 : null,
+    needsReauth: p.needsReauth,
+    passwordSaved: false,
+    lastSyncAt: p.linked ? new Date(Date.now() - 300_000).toISOString() : null,
+    lastStatus: p.linked ? 'ok' : null,
+    lastError: null,
+  };
+}
+const pronoteGuard = (handler) =>
+  needUser((ctx) =>
+    PRONOTE ? handler(ctx) : err(ctx.res, 404, 'pronote_disabled', 'Pronote est désactivé'),
+  );
+route(
+  'GET',
+  '/api/pronote/status',
+  pronoteGuard(() => pronoteStatus()),
+);
+route(
+  'POST',
+  '/api/pronote/link',
+  pronoteGuard(async ({ body, res }) => {
+    await new Promise((r) => setTimeout(r, 600));
+    if (!/^(https:\/\/)?[a-z0-9.-]+\.[a-z]{2,}/i.test(String(body.url ?? '')))
+      return err(res, 400, 'validation_error', 'Adresse Pronote invalide');
+    if (body.identifiant === 'faux')
+      return err(res, 401, 'invalid_credentials', 'Identifiants Pronote invalides');
+    if (body.identifiant === 'pin')
+      return err(
+        res,
+        409,
+        'pronote_double_auth',
+        'Ce compte Pronote demande une double authentification (code PIN ou appareil à enregistrer), que Panel ne prend pas encore en charge.',
+      );
+    current.pronote.linked = true;
+    current.pronote.needsReauth = false;
+    return { status: 'ok' };
+  }),
+);
+route(
+  'DELETE',
+  '/api/pronote',
+  pronoteGuard(() => ((current.pronote.linked = false), { ok: true })),
+);
+route(
+  'PUT',
+  '/api/pronote/student',
+  pronoteGuard(() => ({ ok: true })),
+);
+/** Actions propres à la messagerie d'École Directe, refusées par l'API pour Pronote. */
+const PRONOTE_UNSUPPORTED =
+  /^\/api\/pronote\/(messages\/(unread|archive|unarchive|delete|move)|folders)/;
+
 createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://localhost');
+  // Données Pronote : relayées vers les routes École Directe (mêmes données, garde Pronote).
+  let pronote = false;
+  const pronoteOwn = [
+    '/api/pronote/status',
+    '/api/pronote/link',
+    '/api/pronote',
+    '/api/pronote/student',
+  ];
+  if (url.pathname.startsWith('/api/pronote/') && !pronoteOwn.includes(url.pathname)) {
+    if (req.method !== 'GET' && PRONOTE_UNSUPPORTED.test(url.pathname))
+      return send(res, 400, {
+        error: {
+          code: 'pronote_unsupported',
+          message: 'Cette action n’est pas disponible avec Pronote.',
+        },
+      });
+    if (url.pathname === '/api/pronote/timeline') return send(res, 200, { timeline: [] });
+    pronote = true;
+    url.pathname = url.pathname.replace('/api/pronote/', '/api/ecoledirecte/');
+  }
   const body = req.method === 'GET' ? {} : await readBody(req);
   // Comme lib/app-refresh.ts de l'API : chaque réponse dit au client s'il doit recharger la page.
   res.setHeader('X-Panel-Refresh-Token', refreshToken);
@@ -2305,6 +2408,7 @@ createServer(async (req, res) => {
         match,
         query: url.searchParams,
         user,
+        pronote,
       });
       if (!res.headersSent && out !== undefined) send(res, 200, out);
     } catch (e) {
