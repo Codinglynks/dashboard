@@ -37,13 +37,26 @@ async function markOutdated(request: Request, res: Response, env: Env, url: URL)
   return marked;
 }
 
+/**
+ * Fichier du build absent (déploiement en cours de propagation, ancien build) : la plateforme d'assets renvoie
+ * index.html avec le cache d'un an de /assets/*, et l'application reste blanche. Vrai 404, jamais enregistré.
+ */
+function missingAsset(pathname: string, res: Response): boolean {
+  const type = res.headers.get('Content-Type') ?? '';
+  return pathname.startsWith('/assets/') && type.startsWith('text/html');
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (isApiPath(url.pathname)) {
       return markOutdated(request, await env.API.fetch(request), env, url);
     }
-    return env.ASSETS.fetch(request);
+    const res = await env.ASSETS.fetch(request);
+    if (missingAsset(url.pathname, res)) {
+      return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+    }
+    return res;
   },
 } satisfies ExportedHandler<Env>;
 
