@@ -4,14 +4,14 @@ import { Button, TextInput } from '../../edp/components';
 import { PanelModal } from '../ui';
 import './auth.css';
 
-/** Code TOTP demandé après la première étape : fenêtre PopUp d'EDP, comme le QCM École Directe. */
-export function TotpPopUp({
-  challengeId,
-  onDone,
+/** Fenêtre du code TOTP : fenêtre PopUp d'EDP, comme le QCM École Directe. L'erreur de `onSubmit` y est affichée. */
+export function TotpCodePopUp({
+  explanation = "Saisissez le code à 6 chiffres affiché par votre application d'authentification.",
+  onSubmit,
   onClose,
 }: {
-  challengeId: string;
-  onDone: () => void | Promise<void>;
+  explanation?: string;
+  onSubmit: (code: string) => Promise<void>;
   onClose: () => void;
 }) {
   const [code, setCode] = useState('');
@@ -21,8 +21,7 @@ export function TotpPopUp({
   const submit = async () => {
     setBusy(true);
     try {
-      await api.post('/api/auth/login/totp', { challengeId, code: code.trim() });
-      await onDone();
+      await onSubmit(code.trim());
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
@@ -32,9 +31,7 @@ export function TotpPopUp({
   return (
     <PanelModal className="A2F-login totp-login" onClose={onClose}>
       <h2>Authentification à deux facteurs</h2>
-      <p className="explanation">
-        Saisissez le code à 6 chiffres affiché par votre application d&apos;authentification.
-      </p>
+      <p className="explanation">{explanation}</p>
       <form
         id="totp-login-form"
         onSubmit={(e) => {
@@ -68,5 +65,26 @@ export function TotpPopUp({
         </div>
       </form>
     </PanelModal>
+  );
+}
+
+/** Code TOTP demandé à la connexion, après la première étape. */
+export function TotpPopUp({
+  challengeId,
+  onDone,
+  onClose,
+}: {
+  challengeId: string;
+  onDone: () => void | Promise<void>;
+  onClose: () => void;
+}) {
+  return (
+    <TotpCodePopUp
+      onClose={onClose}
+      onSubmit={async (code) => {
+        await api.post('/api/auth/login/totp', { challengeId, code });
+        await onDone();
+      }}
+    />
   );
 }

@@ -5,7 +5,7 @@ import type { Bindings } from './env';
 import { configureEd } from './integrations/ecoledirecte';
 import { appRefreshMiddleware } from './lib/app-refresh';
 import { gmailEnabled, googleEnabled } from './lib/google-config';
-import { HttpError, unauthorized } from './lib/http';
+import { forbidden, HttpError, unauthorized } from './lib/http';
 import { errorSummary, logEvent } from './lib/logger';
 import { writeCookie } from './lib/cookies';
 import { randomToken } from './lib/crypto';
@@ -92,6 +92,30 @@ app.use('/api/*', async (c, next) => {
       },
     },
     403,
+  );
+});
+
+// Un compte admin doit avoir la double authentification : sans elle, seuls son ajout (et la création du mot de
+// passe dont elle dépend), l'authentification et la session sont accessibles.
+const WITHOUT_TOTP = new Set([
+  'GET /api/health',
+  'GET /api/account',
+  'POST /api/account/password',
+  'POST /api/account/totp/setup',
+  'POST /api/account/totp/enable',
+  'POST /api/account/privacy/accept',
+]);
+app.use('/api/*', async (c, next) => {
+  if (
+    !c.get('auth')?.totpSetupRequired ||
+    c.req.path.startsWith('/api/auth/') ||
+    WITHOUT_TOTP.has(`${c.req.method} ${c.req.path}`)
+  ) {
+    return next();
+  }
+  throw forbidden(
+    'Un compte administrateur doit activer la double authentification pour continuer.',
+    'totp_setup_required',
   );
 });
 
