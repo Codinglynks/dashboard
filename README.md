@@ -190,8 +190,9 @@ Taille du bundle API : ≈ 335 Kio (73 Kio gzip), très en dessous des 3 Mo du p
 | `ADMIN_CONTACT_EMAIL`   | Variable   | Optionnel. Adresse de contact de l'administrateur, affichée dans la politique de confidentialité (`/privacy`) et à l'écran d'acceptation. Vide ou invalide = non affichée.        |
 | `LOG_RETENTION_DAYS`    | Variable   | Rétention des logs (défaut `90`)                                                                                                                                                  |
 | `ED_API_BASE`           | Variable   | URL du **relais École Directe** sur votre VPS, ex. `https://relais.exemple.fr/v3` (§ « École Directe »). Vide = École Directe désactivé                                           |
+| `ED_PROTOCOL`           | Variable   | Protocole École Directe : `web` (défaut) ou `mobile` (§ « Identifiants invalides »)                                                                                               |
 | `ED_RELAY_KEY`          | **Secret** | Clé partagée avec le relais (valeur de `RELAY_KEY` sur le VPS)                                                                                                                    |
-| `DISABLE_PRONOTE`       | Variable   | Optionnel. `true` désactive l'intégration **Pronote** (section des Réglages, routes `/api/pronote`) ; École Directe n'est pas concerné                                            |
+| `DISABLE_PRONOTE`       | Variable   | Optionnel. `true` désactive l'intégration **Pronote** (section des Paramètres, routes `/api/pronote`) ; École Directe n'est pas concerné                                          |
 | `PRONOTE_ALLOWED_HOSTS` | Variable   | Optionnel. Domaines Pronote acceptés en plus de `index-education.net`, séparés par des virgules (ex. `pronote.lycee.fr`), pour les établissements qui hébergent Pronote eux-mêmes |
 
 ```bash
@@ -231,15 +232,15 @@ distincts des variables de _build_.)
 4. Un **assistant de première connexion** s'ouvre : bienvenue, liaison École Directe, connexion Google (Calendar et
    Gmail), thème, densité et page d'accueil, double authentification TOTP (déjà faite pour un admin), visite guidée de
    l'interface, récapitulatif. Chaque étape peut être passée ; l'étape atteinte est enregistrée côté serveur (on
-   reprend là où on s'était arrêté) et les liaisons déjà faites sont détectées. Réglages → « Présentation et
+   reprend là où on s'était arrêté) et les liaisons déjà faites sont détectées. Paramètres → « Présentation et
    préférences » permet de le relancer (ou la visite seule).
 5. Invitez les autres (Admin → Comptes → _Générer un lien d'invitation_). Si le relais École Directe est configuré,
    le lien propose d'abord de **créer le compte avec École Directe** : identifiant et mot de passe École Directe
    (QCM compris), et le compte Panel est créé au nom de l'élève, déjà rattaché, sans identifiant Panel à retenir
-   (un mot de passe Panel peut être ajouté plus tard dans Réglages → « Méthodes de connexion »). Sinon, ou avec
+   (un mot de passe Panel peut être ajouté plus tard dans Paramètres → « Compte et sécurité »). Sinon, ou avec
    l'onglet « Compte Panel », ils choisissent un nom d'utilisateur et un mot de passe. Ils arrivent ensuite sur
-   l'assistant, qui leur fait rattacher Google et/ou École Directe (aussi possible plus tard dans Réglages →
-   « Méthodes de connexion »). Une connexion Google ou École Directe n'est acceptée que si l'identité est déjà
+   l'assistant, qui leur fait rattacher Google et/ou École Directe (aussi possible plus tard dans Paramètres →
+   « Connexions »). Une connexion Google ou École Directe n'est acceptée que si l'identité est déjà
    rattachée à un compte **actif** (pas d'inscription automatique). Admin → Comptes indique l'état de l'assistant de
    chaque compte et propose « Réinitialiser la présentation » pour le relancer.
 
@@ -255,7 +256,7 @@ distincts des variables de _build_.)
    leurs lectures).
 
 Les comptes **créés avant** l'assistant (migration `0005`) ne le voient pas de force : leur état est « jamais proposé ».
-Ils le lancent depuis les Réglages, ou un administrateur le leur relance.
+Ils le lancent depuis les Paramètres, ou un administrateur le leur relance.
 
 ### Double authentification des administrateurs
 
@@ -266,9 +267,9 @@ Ils le lancent depuis les Réglages, ou un administrateur le leur relance.
 - **Panel Admin** : les rubriques restent cachées jusqu'à la saisie d'un code, qui les ouvre toutes pendant
   **15 minutes**, pour cette session seulement. Les **invitations** restent accessibles sans code, sauf pour inviter un
   administrateur. Un code ne sert qu'une fois : après une connexion avec code, attendez le suivant.
-- **À la connexion** : le code est demandé avec toutes les méthodes. Un admin peut désactiver cette demande (Réglages →
+- **À la connexion** : le code est demandé avec toutes les méthodes. Un admin peut désactiver cette demande (Paramètres →
   « Double authentification (TOTP) » → « Demander le code à la connexion ») ; le panel Admin le demande toujours.
-- **Changer de téléphone** : Réglages → « Changer d'application » (mot de passe et code actuel).
+- **Changer de téléphone** : Paramètres → « Changer d'application » (mot de passe et code actuel).
 
 _Dépannage_ (téléphone perdu) : un autre admin crée un lien de mot de passe (Admin → Comptes), ce qui efface le TOTP.
 Pour un **admin seul**, créez ce lien directement en base, depuis `apps/api` (remplacez `IDENTIFIANT` par le nom
@@ -325,7 +326,7 @@ mobile. L'application reste **Panel** (nom, logo et textes propres). Le plan dé
 | `/app/:userId/homeworks` (`/tasks` y redirige) | Cahier de texte d'EDP : devoirs et tâches mélangés, création, planification            |
 | `/app/:userId/agenda`                          | Agenda : emploi du temps d'EDP (couche Cours) + Google Calendar, créneaux, tâches      |
 | `/app/:userId/messaging`, `/gmail`             | Messagerie École Directe d'EDP + dossier Gmail                                         |
-| `/app/:userId/settings`, `/account`, `/admin`  | Réglages, compte (méthodes de connexion, licence), administration                      |
+| `/app/:userId/settings`, `/account`, `/admin`  | Paramètres, compte (méthodes de connexion, licence), administration                    |
 
 `:userId` est l'index de l'élève (comptes parents : sélecteur de compte d'EDP, enregistré par `PUT /api/ecoledirecte/student`).
 L'ancien `/app/:userId/timetable` (« Emploi du temps » d'EDP, retiré du header) redirige vers `/app/:userId/agenda`.
@@ -337,11 +338,14 @@ messagerie, classeurs, vie scolaire, documents, téléchargements en streaming),
 `409 reauth_required` quand il expire (le frontend ouvre alors la feuille de reconnexion d'EDP). Aucun identifiant
 École Directe n'est stocké dans le navigateur ; seules les préférences d'affichage le sont (`localStorage`).
 
-**Aucune requête vers un autre domaine** : polices, Chart.js et confettis sont servis par notre origine ; le HTML des
+**Aucune ressource chargée depuis un autre domaine** : polices, Chart.js et confettis sont servis par notre origine ; le HTML des
 messages est assaini par DOMPurify, qui retire aussi les ressources externes ; les mails
 Gmail passent par le même assainissement, et leurs images distantes sont lues par l'API (`/api/gmail/image`, jeton chiffré
 lié à l'utilisateur) : le navigateur ne contacte jamais l'expéditeur, qui peut toutefois savoir que le mail a été ouvert. Le test
-`apps/web/test/no-external-domains.test.ts` vérifie qu'aucune URL absolue externe n'est présente dans `apps/web/src`.
+`apps/web/test/no-external-domains.test.ts` vérifie qu'aucune URL absolue externe n'est présente dans `apps/web/src`,
+hors liens de crédit et deux exceptions, seules requêtes externes du navigateur : le test de connectivité
+(`connectivitycheck.gstatic.com`, sans cookie ni référent, quand Panel ne répond pas) et la connexion Google par FedCM
+(`accounts.google.com`, au clic sur le bouton).
 
 ### Hors ligne
 
@@ -407,7 +411,7 @@ l'assistant du compte `demo` : redémarrer l'API factice avant `e2e-flows.mjs`.
 ## Pronote (optionnel)
 
 Pronote est une **seconde source scolaire, facultative** : École Directe reste la source par défaut. Chaque utilisateur
-peut rattacher son espace Pronote dans **Réglages → Connexions → Pronote** (adresse de l'espace, identifiant, mot de
+peut rattacher son espace Pronote dans **Paramètres → Connexions → Pronote** (adresse de l'espace, identifiant, mot de
 passe, profil Élève ou Parent). Les écrans d'EDP (Cahier de textes, Notes, Emploi du temps, Vie scolaire, Messagerie)
 affichent alors les données Pronote, converties côté API au format d'École Directe
 (`apps/api/src/services/pronote-adapter.ts`). Si École Directe et Pronote sont rattachés tous les deux, École Directe
@@ -469,9 +473,9 @@ dont vous gérez le DNS, et les ports **80 et 443** ouverts chez l'hébergeur.
    - variable `ED_API_BASE` = `https://relais.exemple.fr/v3`
    - **secret** `ED_RELAY_KEY` = la clé affichée (`sudo grep RELAY_KEY /etc/ed-proxy.env` pour la relire)
 
-   Pour que la valeur de `ED_API_BASE` survive aux déploiements Workers Builds, mettez-la aussi dans
-   `apps/api/wrangler.toml` (`[vars]`, ligne `ED_API_BASE = ""`) puis commitez : un `wrangler deploy` remplace les
-   variables non déclarées dans le fichier. Les **secrets**, eux, sont conservés.
+   `ED_API_BASE` est déclarée dans `apps/api/wrangler.toml` (`[vars]`) : mettez-y aussi la valeur puis commitez, sinon
+   chaque déploiement remplace celle du dashboard par celle du fichier. Les variables absentes du fichier
+   (`keep_vars = true`) et les **secrets** sont conservés.
 
 5. **Tester** :
    ```bash
@@ -482,7 +486,7 @@ dont vous gérez le DNS, et les ports **80 et 443** ouverts chez l'hébergeur.
      -d 'data={"identifiant":"inconnu.test","motdepasse":"x","isReLogin":false,"uuid":"","fa":[]}'
    # → {"code":505, … "Identifiant et/ou mot de passe invalide !" …}  = le relais joint bien École Directe
    ```
-6. Dans Panel : **Réglages → École Directe** (rattachement, QCM, synchro) ; l'onglet « École Directe » de la page de
+6. Dans Panel : **Paramètres → Connexions → École Directe** (rattachement, QCM, synchro) ; l'onglet « École Directe » de la page de
    connexion apparaît. Le login par École Directe est **vérifié par le serveur** (le relais fait l'appel réel).
 
 ### Sans VPS : relais sur Netlify Functions (gratuit)
@@ -581,8 +585,9 @@ aussi l'IP de votre VPS (essayez un autre hébergeur/une IP résidentielle).
   (`CHECK`) et par le schéma partagé.
 - **Logs** : jamais de mot de passe, jeton, réponse au QCM, contenu ou objet de mail (masquage par nom de champ +
   test de non-fuite sur un parcours complet).
-- **Mails** : seules les métadonnées (expéditeur, objet, date, non lu) sont mises en cache ; le corps est chargé à
-  l'ouverture et n'est jamais stocké ; rendu en texte brut (pas de HTML).
+- **Mails** : seules les métadonnées (expéditeur, destinataire, objet, date, libellés, présence de pièces jointes) sont mises en cache ; le corps est chargé à
+  l'ouverture et n'est jamais stocké ; le HTML est assaini par DOMPurify avant affichage,
+  et les images distantes passent par l'API.
 
 ## Crédits
 
@@ -613,7 +618,7 @@ Perez, CC BY 4.0).
   identifiants). Il faut un VPS dont l'IP n'est pas bloquée par École Directe.
 - **Sans mot de passe stocké**, la synchro École Directe ne fonctionne que tant que le jeton École Directe est valide ;
   à son expiration l'app l'indique (« Reconnecter ») et le cron arrête d'essayer. Un QCM est redemandé à chaque connexion
-  (hors reconnexion depuis Réglages, qui réutilise le jeton « appareil de confiance »).
+  (hors reconnexion depuis Paramètres, qui réutilise le jeton « appareil de confiance »).
 - **Plan gratuit** : 50 sous-requêtes par invocation → le cron traite `SYNC_BATCH_SIZE` (3) utilisateurs par source et
   par exécution, en rotation équitable ; 10 ms de CPU par requête (PBKDF2 natif via WebCrypto, calcul de créneaux léger).
 - Pas de Pub/Sub (Gmail est synchronisé par `history.list` toutes les 15 min), pas de découpage automatique d'une
