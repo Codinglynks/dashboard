@@ -38,6 +38,7 @@ import { TourProvider } from './onboarding/Tour';
 import { FullPageLoading, useAuthConfig } from './auth/LoginPage';
 import type { AuthConfig } from './auth/LoginPage';
 import { PrivacyConsentPage } from './auth/PrivacyConsent';
+import { TotpSetupPage } from './auth/TotpSetupPage';
 import { PRIVACY_PATH } from './PrivacyLink';
 import './panel.css';
 import './header.css';
@@ -329,11 +330,13 @@ export function AppShell() {
 
   // Tant que la politique de confidentialité n'est pas acceptée, l'API refuse tout sauf l'acceptation.
   const privacyPending = user?.privacyAccepted === false;
+  // Même chose pour un administrateur sans double authentification, jusqu'à son ajout.
+  const totpPending = user?.totpSetupRequired === true;
   useEffect(() => {
-    if (!user || privacyPending) return;
+    if (!user || privacyPending || totpPending) return;
     void reloadEd();
     void reloadGoogle();
-  }, [user, privacyPending, reloadEd, reloadGoogle]);
+  }, [user, privacyPending, totpPending, reloadEd, reloadGoogle]);
 
   // Photo de profil déposée sur le panel : elle remplace l'image d'EDP (absente) dans le header et la page Compte.
   const accounts = useMemo(() => {
@@ -387,6 +390,7 @@ export function AppShell() {
   if (!user) return <Navigate to="/login" replace />;
   // Sur /app (sans page enfant) : la mise en page de connexion d'EDP rend un <Outlet />.
   if (privacyPending) return userId ? <Navigate to="/app" replace /> : <PrivacyConsentPage />;
+  if (totpPending) return userId ? <Navigate to="/app" replace /> : <TotpSetupPage />;
   if (!integrations) return <FullPageLoading />;
   // Page d'accueil choisie (Paramètres, assistant de première connexion), si elle est disponible.
   const home = effectiveHomePage(user.homePage, ed ?? null, google ?? null);

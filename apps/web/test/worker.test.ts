@@ -52,4 +52,20 @@ describe('Worker web (relais /api/* vers le Worker API par Service Binding)', ()
     expect(current.headers.get(APP_NEED_REFRESH_HEADER)).toBeNull();
     expect(await current.text()).toBe('api');
   });
+
+  it('répond 404 sans cache quand un fichier du build manque (index.html renvoyé à sa place)', async () => {
+    const { env } = fakeEnv();
+    env.ASSETS.fetch = async () =>
+      new Response('<!doctype html>', {
+        headers: {
+          'Content-Type': 'text/html',
+          'Cache-Control': 'public, max-age=31536000, immutable',
+        },
+      });
+    const get = (path: string) => worker.fetch(new Request(`https://panel.example${path}`), env);
+    const missing = await get('/assets/index-ancien.js');
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get('Cache-Control')).toBe('no-store');
+    expect((await get('/app/0/dashboard')).status).toBe(200);
+  });
 });

@@ -405,6 +405,17 @@
     inset: -7px -12px;
   }
 
+  /* Lien seul sur sa ligne (ajout du TOTP) : 20px de texte, 44px au toucher. */
+  :root .panel-form > .panel-link {
+    position: relative;
+  }
+
+  :root .panel-form > .panel-link::before {
+    content: '';
+    position: absolute;
+    inset: -12px 0;
+  }
+
   /* Stepper des champs numériques : deux boutons empilés dans 44px de haut ne font que 22px chacun. Côte à côte
      (moins à gauche, plus à droite), chacun est une cible de 44px ; le champ garde sa largeur. */
   :root .number-input-container {

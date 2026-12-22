@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getAccessToken, GoogleAccessError } from '../src/integrations/google/tokens';
 import { createInvitation } from '../src/services/invitations';
-import { bootstrapAdmin, Client, PASSWORD, resetDb } from './helpers';
+import { bootstrapAdmin, Client, PASSWORD, registerUser, resetDb } from './helpers';
 import {
   googleOAuthHandler,
   installFetchMock,
@@ -279,13 +279,15 @@ describe('connexion avec Google', () => {
   });
 
   it('empêche de détacher la dernière méthode de connexion', async () => {
-    const admin = await linkedAdmin();
-    const info = await admin.get('/api/account');
+    const bob = await registerUser('bob', '198.51.100.13');
+    const url = await connect(bob, null);
+    await callback(bob, url.searchParams.get('state')!);
+    const info = await bob.get('/api/account');
     expect(info.body.identities).toHaveLength(2);
     const google = info.body.identities.find((i: any) => i.provider === 'google');
     const password = info.body.identities.find((i: any) => i.provider === 'password');
-    expect((await admin.del(`/api/account/identities/${google.id}`)).status).toBe(200);
-    const last = await admin.del(`/api/account/identities/${password.id}`);
+    expect((await bob.del(`/api/account/identities/${google.id}`)).status).toBe(200);
+    const last = await bob.del(`/api/account/identities/${password.id}`);
     expect(last.status).toBe(409);
     expect(last.body.error.code).toBe('last_identity');
   });

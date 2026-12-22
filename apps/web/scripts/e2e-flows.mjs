@@ -526,6 +526,26 @@ const loginWith = async (page, user) => {
     await page.fill('.panel-form input', 'Pour Morgane');
     await page.click('.panel-form button[type=submit]');
     await page.waitForSelector('.panel-link-pop-up code', { timeout: 5000 });
+    // Sans code : seules les invitations sont affichées.
+    if (await page.locator('.window-header h2:text-is("Comptes")').count())
+      throw new Error('comptes affichés sans code');
+  });
+
+  await step('admin : le code TOTP ouvre toutes les rubriques', async () => {
+    await page.goto(BASE + '/app/0/admin');
+    await page.getByRole('button', { name: 'Saisir le code' }).click();
+    await page.fill('#totp-login-form input', '000000');
+    await page.click('#totp-login-form button[type=submit]');
+    await page.waitForSelector('.A2F-error-message', { timeout: 5000 });
+    await page.fill('#totp-login-form input', '123456');
+    await page.click('#totp-login-form button[type=submit]');
+    await page.locator('.panel-task:has(h4:text-is("Sam Bernard"))').waitFor({ timeout: 8000 });
+    for (const tab of ['Annonces', 'Journaux', 'Audit', 'Synchronisations', 'Comptes']) {
+      await page.locator(`.panel-admin-tabs label:has-text("${tab}")`).click();
+      await page.waitForTimeout(200);
+      if (await page.getByRole('button', { name: 'Saisir le code' }).count())
+        throw new Error(`${tab} resté verrouillé`);
+    }
   });
 
   await step("admin : réinitialiser la présentation d'un compte", async () => {

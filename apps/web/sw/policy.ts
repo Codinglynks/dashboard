@@ -65,6 +65,11 @@ export function isStorable(status: number, type: string): boolean {
   return status === 200 && (type === 'basic' || type === 'default');
 }
 
+/** Fichier du build utilisable : index.html renvoyé à la place d'un fichier absent n'en est pas un. */
+export function isAsset(ok: boolean, contentType: string | null): boolean {
+  return ok && !contentType?.startsWith('text/html');
+}
+
 /** Session refusée par le serveur (expirée, fermée, compte désactivé) : les données enregistrées sont effacées. */
 export function isSessionRefused(status: number): boolean {
   return status === 401;
