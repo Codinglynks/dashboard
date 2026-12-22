@@ -9,6 +9,10 @@ export interface AuthContext {
   homePage: HomePage;
   avatarVersion: string | null;
   privacyAccepted: boolean;
+  /** Compte admin sans double authentification active. */
+  totpSetupRequired: boolean;
+  /** Fin du déverrouillage du panel Admin (secondes epoch), ou null. */
+  adminUnlockedUntil: number | null;
   sessionId: string;
   csrfToken: string;
 }

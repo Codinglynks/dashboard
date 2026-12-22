@@ -7,7 +7,18 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { encryptJson } from '../src/lib/crypto';
 import { currentStep, totpAt } from '../src/lib/totp';
-import { bootstrapAdmin, Client, connectGoogle, PASSWORD, registerUser, resetDb } from './helpers';
+import {
+  bootstrapAdmin,
+  bootstrapRawAdmin,
+  Client,
+  connectGoogle,
+  PASSWORD,
+  registerUser,
+  resetDb,
+  secureAdmin,
+  unlockSessions,
+  userIdOf,
+} from './helpers';
 import {
   calendarHandler,
   compose,
@@ -61,6 +72,7 @@ describe('contrôle d’accès', () => {
     expect((await admin.patch(`/api/admin/users/${bobId}/role`, { role: 'admin' })).status).toBe(
       200,
     );
+    await secureAdmin('bob');
     expect((await other.get('/api/admin/users')).status).toBe(200);
     expect((await admin.patch(`/api/admin/users/${bobId}/role`, { role: 'user' })).status).toBe(
       200,
@@ -407,7 +419,12 @@ describe('confidentialité', () => {
       ),
     );
 
-    const admin = await bootstrapAdmin('admin');
+    const admin = await bootstrapRawAdmin('admin');
+    const setup = await admin.post('/api/account/totp/setup');
+    await admin.post('/api/account/totp/enable', {
+      code: await totpAt(setup.body.secret, currentStep()),
+    });
+    await unlockSessions(await userIdOf('admin'));
     await connectGoogle(admin, 'calendar');
     await connectGoogle(admin, 'gmail');
     await admin.get('/api/gmail/threads');
@@ -435,10 +452,6 @@ describe('confidentialité', () => {
     await new Client('198.51.100.180').post('/api/auth/login', {
       username: 'admin',
       password: 'MotDePasseSecretXyz1',
-    });
-    const setup = await admin.post('/api/account/totp/setup');
-    await admin.post('/api/account/totp/enable', {
-      code: await totpAt(setup.body.secret, currentStep()),
     });
     await admin.post('/api/google/revoke');
 

@@ -3,9 +3,11 @@ import type { Bindings } from '../env';
 import {
   getIdentity,
   getIdentityBySubject,
+  getUser,
   insertIdentityStatement,
   insertUserStatement,
   isUniqueViolation,
+  replaceIdentityData,
   updateIdentityData,
   type IdentityRow,
 } from '../db/users';
@@ -17,12 +19,16 @@ import {
   randomId,
   verifyPassword,
 } from '../lib/crypto';
-import { conflict } from '../lib/http';
+import { badRequest, conflict } from '../lib/http';
+import { verifyTotp } from '../lib/totp';
+
+export type LoginMethod = 'password' | 'google' | 'ecoledirecte';
 
 /** Contenu chiffré de l'identité `password`. */
 export interface PasswordData {
   hash: string;
-  totp?: { secret: string; enabled: boolean; lastStep?: number };
+  /** `skipLogin` (comptes admin) : le code n'est plus demandé à la connexion, seulement par le panel Admin. */
+  totp?: { secret: string; enabled: boolean; lastStep?: number; skipLogin?: boolean };
 }
 
 export async function readPasswordData(
@@ -117,7 +123,12 @@ export async function authenticatePassword(
   const user = await env.DB.prepare('SELECT active FROM users WHERE id = ?')
     .bind(identity.user_id)
     .first<{ active: number }>();
-  return { userId: identity.user_id, identity, data, active: user?.active === 1 };
+  return {
+    userId: identity.user_id,
+    identity,
+    data,
+    active: user?.active === 1,
+  };
 }
 
 export async function getPasswordIdentity(
@@ -127,6 +138,48 @@ export async function getPasswordIdentity(
   const identity = await getIdentity(env.DB, userId, 'password');
   if (!identity) return null;
   return { identity, data: await readPasswordData(env, identity) };
+}
+
+/**
+ * Code TOTP à demander après la première étape de connexion : dès que la double authentification est active, sauf
+ * pour un admin qui a désactivé cette demande (le panel Admin exige toujours son code).
+ */
+export async function loginNeedsTotp(env: Bindings, userId: string): Promise<boolean> {
+  const totp = (await getPasswordIdentity(env, userId))?.data.totp;
+  if (!totp?.enabled) return false;
+  return !totp.skipLogin || (await getUser(env.DB, userId))?.role !== 'admin';
+}
+
+const totpReused = () => badRequest('Ce code a déjà servi : attendez le suivant.', 'totp_reused');
+
+/**
+ * Vérifie un code TOTP du compte connecté et le consomme (un code ne sert qu'une fois). `patch` modifie les
+ * réglages TOTP dans la même écriture.
+ */
+export async function consumeTotp(
+  env: Bindings,
+  userId: string,
+  code: string,
+  patch: { skipLogin?: boolean } = {},
+): Promise<void> {
+  const pw = await getPasswordIdentity(env, userId);
+  const totp = pw?.data.totp;
+  if (!pw || !totp?.enabled) {
+    throw badRequest("La double authentification n'est pas active", 'totp_not_enabled');
+  }
+  const step = await verifyTotp(totp.secret, code, { lastStep: totp.lastStep });
+  if (step === null) {
+    if ((await verifyTotp(totp.secret, code)) !== null) throw totpReused();
+    throw badRequest('Code invalide', 'invalid_totp');
+  }
+  // Écriture conditionnelle : le même code envoyé deux fois en même temps ne sert qu'une fois.
+  const next = await encryptJson(env.ENCRYPTION_KEY, {
+    ...pw.data,
+    totp: { ...totp, ...patch, lastStep: step },
+  } satisfies PasswordData);
+  if (!(await replaceIdentityData(env.DB, pw.identity.id, pw.identity.data_enc, next))) {
+    throw totpReused();
+  }
 }
 
 /**

@@ -11,7 +11,7 @@ import {
 } from '@panel/shared';
 import { getIdentity, replaceIdentityData } from '../db/users';
 import { encryptJson } from '../lib/crypto';
-import { badRequest, getIp, notFound, parseJson, unauthorized } from '../lib/http';
+import { badRequest, getIp, notFound, nowSec, parseJson, unauthorized } from '../lib/http';
 import { edServerReachable } from '../integrations/ecoledirecte';
 import { pronoteEnabled } from '../services/pronote';
 import { googleEnabled } from '../lib/google-config';
@@ -24,7 +24,9 @@ import {
   authenticatePassword,
   createPasswordAccount,
   getPasswordIdentity,
+  loginNeedsTotp,
   setPassword,
+  type LoginMethod,
   type PasswordData,
 } from '../services/accounts';
 import { claimBootstrap, ensureBootstrapCode } from '../services/bootstrap';
@@ -76,11 +78,18 @@ authRoutes.get('/session', (c) => {
           homePage: a.homePage,
           avatarVersion: a.avatarVersion,
           privacyAccepted: a.privacyAccepted,
+          totpSetupRequired: a.totpSetupRequired,
+          adminUnlockSeconds: Math.max(0, (a.adminUnlockedUntil ?? 0) - nowSec()),
         },
       }
     : { authenticated: false, csrfToken };
   return c.json(body);
 });
+
+/** Méthode de la première étape, gardée pendant la demande du code. */
+interface TotpChallengeData {
+  method: LoginMethod;
+}
 
 /** Finalise une connexion réussie : session + cookies + log. */
 export async function finishLogin(
@@ -92,8 +101,6 @@ export async function finishLogin(
   logEvent(c, { level: 'info', category: 'auth', event: 'login_success', userId, method });
 }
 
-type LoginMethod = 'password' | 'google' | 'ecoledirecte';
-
 /**
  * Première étape réussie, quelle que soit la méthode : ouvre la session, ou demande le code TOTP si le
  * compte a activé la double authentification.
@@ -103,8 +110,7 @@ export async function finishFirstFactor(
   userId: string,
   method: LoginMethod,
 ): Promise<Extract<LoginResult, { status: 'ok' | 'totp_required' }>> {
-  const pw = await getPasswordIdentity(c.env, userId);
-  if (pw?.data.totp?.enabled) {
+  if (await loginNeedsTotp(c.env, userId)) {
     const challengeId = await createChallenge(c.env, {
       kind: 'totp',
       purpose: 'login',
@@ -115,10 +121,6 @@ export async function finishFirstFactor(
   }
   await finishLogin(c, userId, method);
   return { status: 'ok' };
-}
-
-interface TotpChallengeData {
-  method: LoginMethod;
 }
 
 export function logLoginFailure(
