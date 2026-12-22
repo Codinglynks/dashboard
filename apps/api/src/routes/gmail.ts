@@ -3,8 +3,8 @@ import {
   modifyThreadSchema,
   sendMailSchema,
   syncMailSchema,
+  type MailboxResponse,
   type MailMessage,
-  type MailSyncResponse,
   type MailThreadDetail,
 } from '@panel/shared';
 import { createTask, toTask } from '../db/tasks';
@@ -55,9 +55,14 @@ function gmailId(raw: string): string {
   return raw;
 }
 
-async function assertLabel(c: Context<AppEnv>, userId: string, label: string): Promise<void> {
-  const known = await readLabels(c.env.DB, userId);
-  if (!known.some((l) => l.id === label)) throw notFound('Libellé introuvable', 'unknown_label');
+async function readMailbox(
+  db: D1Database,
+  userId: string,
+  label: string,
+): Promise<MailboxResponse> {
+  const labels = await readLabels(db, userId);
+  if (!labels.some((l) => l.id === label)) throw notFound('Libellé introuvable', 'unknown_label');
+  return { labels, list: await readThreads(db, userId, label) };
 }
 
 /** Fichier servi sans jamais être interprété par le navigateur dans notre origine. */
@@ -68,20 +73,12 @@ const fileHeaders = (type: string) => ({
   'Cache-Control': 'private, no-store',
 });
 
-/** Dossiers : boîte de réception, envoyés, archives et libellés de l'utilisateur. */
-gmailRoutes.get('/labels', async (c) => {
-  const a = auth(c);
-  await guardGoogle(() => ensureFresh(c.env, a.userId, 'INBOX'));
-  return c.json({ labels: await readLabels(c.env.DB, a.userId) });
-});
-
-/** Conversations d'un libellé depuis le cache de métadonnées ; relues chez Google si absentes ou anciennes. */
+/** Libellés et conversations du cache de métadonnées ; relus chez Google si absents ou anciens. */
 gmailRoutes.get('/threads', async (c) => {
   const a = auth(c);
   const label = c.req.query('label') || 'INBOX';
   await guardGoogle(() => ensureFresh(c.env, a.userId, label));
-  await assertLabel(c, a.userId, label);
-  return c.json(await readThreads(c.env.DB, a.userId, label));
+  return c.json(await readMailbox(c.env.DB, a.userId, label));
 });
 
 async function toMessage(c: Context<AppEnv>, userId: string, m: MailFull): Promise<MailMessage> {
@@ -220,12 +217,7 @@ gmailRoutes.post('/sync', async (c) => {
   await enforceRateLimit(c.env.DB, `sync:gmail:${a.userId}`, 20, 600);
   const { label } = await parseJson(c, syncMailSchema);
   await guardGoogle(() => syncGmailDirect(c.env, a.userId, label));
-  await assertLabel(c, a.userId, label);
-  const body: MailSyncResponse = {
-    labels: await readLabels(c.env.DB, a.userId),
-    list: await readThreads(c.env.DB, a.userId, label),
-  };
-  return c.json(body);
+  return c.json(await readMailbox(c.env.DB, a.userId, label));
 });
 
 /** Envoi d'un mail : exige le scope gmail.send, activé séparément et explicitement. */

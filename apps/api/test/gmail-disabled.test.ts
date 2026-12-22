@@ -71,7 +71,7 @@ describe('DISABLE_GMAIL : seul Gmail est désactivé', () => {
     const admin = await bootstrapAdmin('admin');
     for (const [method, path] of [
       ['GET', '/api/gmail/threads'],
-      ['GET', '/api/gmail/labels'],
+      ['GET', '/api/gmail/image'],
       ['POST', '/api/gmail/sync'],
     ] as const) {
       const res = await withoutGmail(admin, method, path, undefined, method === 'POST');

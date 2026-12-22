@@ -32,8 +32,8 @@ const STALE_AFTER_MS = 5 * 60_000;
 
 const SYSTEM_LABELS: MailLabel[] = [
   { id: 'INBOX', name: 'Boîte de réception', kind: 'inbox' },
-  { id: 'SENT', name: 'Messages envoyés', kind: 'sent' },
-  { id: GMAIL_ARCHIVE, name: 'Archives', kind: 'archive' },
+  { id: 'SENT', name: 'Envoyés', kind: 'sent' },
+  { id: GMAIL_ARCHIVE, name: 'Archivés', kind: 'archive' },
 ];
 /** Messages jamais affichés dans une conversation. */
 const HIDDEN_LABELS = ['TRASH', 'SPAM', 'DRAFT', 'CHAT'];
