@@ -1278,6 +1278,16 @@ route('POST', '/api/auth/ecoledirecte/login', ({ body, res }) =>
 route('POST', '/api/auth/ecoledirecte/mfa', ({ body, res }) =>
   edLoginMfa(body, res, 'login', () => send(res, 200, { status: 'ok' }, login(res, 'u-admin'))),
 );
+route('POST', '/api/auth/google/fedcm/start', () => ({
+  clientId: 'mock-client-id',
+  nonce: 'mock-nonce',
+}));
+route('POST', '/api/auth/google/fedcm', ({ res }) => {
+  if (process.env.MOCK_GOOGLE_TOTP === '1' || userStates['u-admin'].totp) {
+    return { status: 'totp_required', challengeId: totpChallenge() };
+  }
+  return send(res, 200, { status: 'ok' }, login(res, 'u-admin'));
+});
 route('GET', '/api/auth/google/login', ({ res }) => {
   if (process.env.MOCK_GOOGLE_TOTP === '1' || userStates['u-admin'].totp) {
     res.writeHead(302, { Location: `/login#totp=${totpChallenge()}` });
