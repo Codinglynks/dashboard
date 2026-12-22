@@ -90,6 +90,16 @@ export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
   return next();
 };
 
+/** Panel Admin : un code TOTP valide l'a déverrouillé pour cette session. */
+export function assertAdminUnlocked(c: Parameters<MiddlewareHandler<AppEnv>>[0]): void {
+  if (auth(c).adminUnlockedUntil === null) {
+    throw forbidden(
+      'Validez votre code de double authentification pour continuer.',
+      'admin_locked',
+    );
+  }
+}
+
 export function auth(c: Parameters<MiddlewareHandler<AppEnv>>[0]): AuthContext {
   const a = c.get('auth');
   if (!a) throw unauthorized();

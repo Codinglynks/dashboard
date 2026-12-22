@@ -1,6 +1,8 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import {
+  ADMIN_UNLOCK_SEC,
+  adminUnlockSchema,
   announcementCreateSchema,
   announcementQuerySchema,
   announcementUpdateSchema,
@@ -24,10 +26,22 @@ import {
 import { saveOnboarding } from '../db/onboarding';
 import { getIdentity, getUser, listIdentities } from '../db/users';
 import { rememberRefreshToken } from '../lib/app-refresh';
-import { badRequest, conflict, getIp, nowIso, notFound, parseJson, validate } from '../lib/http';
-import { requireAdmin, auth } from '../lib/middleware';
+import {
+  badRequest,
+  conflict,
+  getIp,
+  HttpError,
+  nowIso,
+  notFound,
+  parseJson,
+  validate,
+} from '../lib/http';
+import { logEvent } from '../lib/logger';
+import { assertAdminUnlocked, auth, requireAdmin } from '../lib/middleware';
 import { appOrigin } from '../lib/origin';
-import { revokeUserSessions } from '../lib/sessions';
+import { enforceRateLimit, POLICIES } from '../lib/ratelimit';
+import { revokeUserSessions, unlockAdmin } from '../lib/sessions';
+import { consumeTotp } from '../services/accounts';
 import {
   announcementStatus,
   compareAdminAnnouncements,
@@ -49,6 +63,13 @@ import type { AppEnv } from '../types';
  */
 export const adminRoutes = new Hono<AppEnv>();
 adminRoutes.use('*', requireAdmin);
+
+/** Accessibles sans code : le déverrouillage lui-même et les invitations (sauf inviter un administrateur). */
+const OPEN_PATH = /^\/api\/admin\/(unlock|invitations(\/[^/]+)?)$/;
+adminRoutes.use('*', async (c, next) => {
+  if (!OPEN_PATH.test(c.req.path)) assertAdminUnlocked(c);
+  return next();
+});
 
 type Ctx = Context<AppEnv>;
 
@@ -79,6 +100,35 @@ async function activeAdminCount(db: D1Database, excludingUserId?: string): Promi
     .first<{ n: number }>();
   return row?.n ?? 0;
 }
+
+// --- Déverrouillage --------------------------------------------------------------------------
+
+/** Deuxième demande du code TOTP, propre au panel Admin : ouvre toutes ses rubriques pour cette session. */
+adminRoutes.post('/unlock', async (c) => {
+  const a = auth(c);
+  await enforceRateLimit(
+    c.env.DB,
+    `mfa:user:${a.userId}`,
+    POLICIES.mfa.limit,
+    POLICIES.mfa.windowSec,
+  );
+  const { code } = await parseJson(c, adminUnlockSchema);
+  try {
+    await consumeTotp(c.env, a.userId, code);
+  } catch (err) {
+    logEvent(c, {
+      level: 'warn',
+      category: 'admin',
+      event: 'admin_unlock_failed',
+      userId: a.userId,
+      detail: { reason: err instanceof HttpError ? err.code : 'internal_error' },
+    });
+    throw err;
+  }
+  await unlockAdmin(c.env.DB, a.sessionId);
+  await audit(c, 'admin_unlocked', null);
+  return c.json({ ok: true, adminUnlockSeconds: ADMIN_UNLOCK_SEC });
+});
 
 // --- Rechargement des clients ----------------------------------------------------------------
 
@@ -315,6 +365,8 @@ adminRoutes.delete('/users/:id/identities/:identityId', async (c) => {
 
 adminRoutes.post('/invitations', async (c) => {
   const input = await parseJson(c, inviteSchema);
+  // Un nouvel administrateur choisirait son propre code : sans cette vérification, le verrou serait contournable.
+  if (input.role === 'admin') assertAdminUnlocked(c);
   const inv = await createInvitation(c.env, {
     kind: 'invite',
     createdBy: auth(c).userId,

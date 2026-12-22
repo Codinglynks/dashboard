@@ -1,14 +1,15 @@
 import type { Context } from 'hono';
-import { PRIVACY_POLICY_VERSION, type Role } from '@panel/shared';
+import { ADMIN_UNLOCK_SEC, PRIVACY_POLICY_VERSION, type Role } from '@panel/shared';
 import {
   ONBOARDING_SELECT,
   rowToHomePage,
   rowToOnboarding,
   type OnboardingColumns,
 } from '../db/onboarding';
+import type { PasswordData } from '../services/accounts';
 import type { AppEnv, AuthContext } from '../types';
 import { clearCookie, readCookie, writeCookie } from './cookies';
-import { randomToken, sha256Hex } from './crypto';
+import { decryptJson, randomToken, sha256Hex } from './crypto';
 import { getIp, nowIso, nowSec } from './http';
 
 export const SESSION_TTL_SEC = 14 * 24 * 3600;
@@ -24,6 +25,8 @@ interface SessionJoinRow extends OnboardingColumns {
   active: number;
   avatar_updated_at: string | null;
   privacy_version: string | null;
+  admin_unlocked_until_ts: number | null;
+  admin_password_enc: string | null;
 }
 
 /** Crée une session, pose les cookies `session` (HttpOnly) et `csrf` (HttpOnly, double-submit). */
@@ -60,6 +63,16 @@ export async function createSession(
   return { csrfToken };
 }
 
+/** Double authentification active ; des données illisibles valent « inactive » (l'accès reste bloqué). */
+async function hasTotp(key: string, passwordEnc: string | null): Promise<boolean> {
+  if (!passwordEnc) return false;
+  try {
+    return (await decryptJson<PasswordData>(key, passwordEnc)).totp?.enabled === true;
+  } catch {
+    return false;
+  }
+}
+
 /** Résout la session du cookie ; null si absente, expirée ou si le compte est désactivé. */
 export async function resolveSession(c: Context<AppEnv>): Promise<AuthContext | null> {
   const token = readCookie(c, 'session');
@@ -69,7 +82,11 @@ export async function resolveSession(c: Context<AppEnv>): Promise<AuthContext | 
   const row = await c.env.DB.prepare(
     `SELECT s.id, s.user_id, s.csrf_token, s.expires_at_ts, s.last_seen_ts,
             u.display_name, u.role, u.active, u.privacy_version, ${ONBOARDING_SELECT},
-            (SELECT updated_at FROM user_avatars WHERE user_id = u.id) AS avatar_updated_at
+            (SELECT updated_at FROM user_avatars WHERE user_id = u.id) AS avatar_updated_at,
+            s.admin_unlocked_until_ts,
+            CASE WHEN u.role = 'admin' THEN
+              (SELECT data_enc FROM identities WHERE user_id = u.id AND provider = 'password')
+            END AS admin_password_enc
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.id = ?`,
   )
@@ -96,9 +113,31 @@ export async function resolveSession(c: Context<AppEnv>): Promise<AuthContext | 
     homePage: rowToHomePage(row),
     avatarVersion: row.avatar_updated_at,
     privacyAccepted: row.privacy_version === PRIVACY_POLICY_VERSION,
+    totpSetupRequired:
+      row.role === 'admin' && !(await hasTotp(c.env.ENCRYPTION_KEY, row.admin_password_enc)),
+    adminUnlockedUntil:
+      row.role === 'admin' && (row.admin_unlocked_until_ts ?? 0) > now
+        ? row.admin_unlocked_until_ts
+        : null,
     sessionId: row.id,
     csrfToken: row.csrf_token,
   };
+}
+
+/** Déverrouille le panel Admin pour cette session uniquement. */
+export async function unlockAdmin(db: D1Database, sessionId: string): Promise<void> {
+  await db
+    .prepare('UPDATE sessions SET admin_unlocked_until_ts = ? WHERE id = ?')
+    .bind(nowSec() + ADMIN_UNLOCK_SEC, sessionId)
+    .run();
+}
+
+/** Reverrouille le panel Admin sur toutes les sessions du compte. */
+export async function lockAdmin(db: D1Database, userId: string): Promise<void> {
+  await db
+    .prepare('UPDATE sessions SET admin_unlocked_until_ts = NULL WHERE user_id = ?')
+    .bind(userId)
+    .run();
 }
 
 export async function destroySession(c: Context<AppEnv>): Promise<void> {

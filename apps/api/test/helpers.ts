@@ -156,8 +156,43 @@ export async function getBootstrapCode(client: Client): Promise<string> {
 
 export const PASSWORD = 'correct-horse-battery';
 
-/** Crée le premier admin via l'amorçage ; retourne le client connecté. */
+/** Secret TOTP des admins créés par `bootstrapAdmin`. */
+export const ADMIN_TOTP_SECRET = 'JBSWY3DPEHPK3PXP';
+
+/**
+ * Double authentification active, sans code à la connexion ni panel Admin verrouillé : les tests qui ne portent
+ * pas dessus partent d'un admin prêt à l'emploi.
+ */
+export async function secureAdmin(
+  username: string,
+  opts: { skipLogin?: boolean; unlock?: boolean } = {},
+): Promise<void> {
+  const { getPasswordIdentity, savePasswordData } = await import('../src/services/accounts');
+  const userId = await userIdOf(username);
+  const pw = (await getPasswordIdentity(env, userId))!;
+  await savePasswordData(env, pw.identity.id, {
+    ...pw.data,
+    totp: { secret: ADMIN_TOTP_SECRET, enabled: true, skipLogin: opts.skipLogin ?? true },
+  });
+  if (opts.unlock ?? true) await unlockSessions(userId);
+}
+
+/** Déverrouille le panel Admin sur les sessions en cours du compte. */
+export async function unlockSessions(userId: string): Promise<void> {
+  await env.DB.prepare('UPDATE sessions SET admin_unlocked_until_ts = ? WHERE user_id = ?')
+    .bind(Math.floor(Date.now() / 1000) + 900, userId)
+    .run();
+}
+
+/** Crée le premier admin via l'amorçage, prêt à l'emploi (voir `secureAdmin`) ; retourne le client connecté. */
 export async function bootstrapAdmin(username = 'admin', ip?: string): Promise<Client> {
+  const c = await bootstrapRawAdmin(username, ip);
+  await secureAdmin(username.trim().toLowerCase());
+  return c;
+}
+
+/** Premier admin tel que l'amorçage le crée : sans double authentification. */
+export async function bootstrapRawAdmin(username = 'admin', ip?: string): Promise<Client> {
   const c = new Client(ip);
   const code = await getBootstrapCode(c);
   const res = await c.post('/api/auth/bootstrap', {
