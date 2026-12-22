@@ -28,8 +28,10 @@ const NEVER_CACHED: RegExp[] = [
   /^\/api\/auth\/csrf$/,
   // Ordre de rechargement : doit refléter le serveur, jamais une copie.
   /^\/api\/app\/refresh$/,
-  // Le corps d'un mail Gmail est lu à la demande et jamais stocké (voir apps/api/src/routes/gmail.ts).
-  /^\/api\/gmail\/messages\/[^/]+$/,
+  // Le contenu des mails Gmail (texte, pièces jointes, images) est lu à la demande et jamais stocké
+  // (voir apps/api/src/routes/gmail.ts) : seule la liste des conversations l'est.
+  /^\/api\/gmail\/(threads|messages)\/./,
+  /^\/api\/gmail\/image$/,
   // Connexion Google (redirections OAuth) et liens d'invitation.
   /^\/api\/auth\/google\//,
   /^\/api\/auth\/invitation\//,

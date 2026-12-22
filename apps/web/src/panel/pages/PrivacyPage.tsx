@@ -17,7 +17,7 @@ export function PrivacyPage() {
       </Link>
       <main className="privacy-box">
         <h1>Politique de confidentialité</h1>
-        <p className="privacy-updated">Dernière mise à jour : 21 décembre 2026</p>
+        <p className="privacy-updated">Dernière mise à jour : 22 décembre 2026</p>
 
         <p>
           Panel est un tableau de bord personnel qui regroupe vos tâches, votre agenda Google, vos
@@ -108,10 +108,12 @@ export function PrivacyPage() {
           <li>
             <strong>Google</strong> : si vous le connectez, votre adresse e-mail et votre
             identifiant Google, ainsi que des jetons d&apos;accès chiffrés. Pour Gmail, seuls
-            l&apos;expéditeur, l&apos;objet, la date et l&apos;état lu/non lu sont mémorisés ; le
-            contenu d&apos;un mail est chargé à l&apos;ouverture et n&apos;est jamais stocké. Votre
-            agenda est lu pour calculer vos créneaux libres, et modifié seulement quand vous
-            planifiez une tâche.
+            l&apos;expéditeur, le destinataire, l&apos;objet, la date, l&apos;état lu/non lu, les
+            libellés et la présence de pièces jointes sont mémorisés ; le contenu d&apos;un mail est
+            chargé à l&apos;ouverture et n&apos;est jamais stocké. Ses images distantes sont lues
+            par Panel à votre place : l&apos;expéditeur ne voit pas votre adresse IP, mais peut
+            savoir que le mail a été ouvert. Votre agenda est lu pour calculer vos créneaux libres,
+            et modifié seulement quand vous planifiez une tâche.
           </li>
           <li>
             <strong>Sécurité</strong> : adresse IP et navigateur des sessions ouvertes, journal

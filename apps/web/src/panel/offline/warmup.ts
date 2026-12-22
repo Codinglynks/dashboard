@@ -95,7 +95,7 @@ export function useOfflineWarmup(): void {
       for (const monday of warmupWeeks(today)) {
         await step(() => api.get(`/api/dashboard/week?start=${localIsoDate(monday)}`));
       }
-      if (gmail) await step(() => api.get('/api/gmail/messages'));
+      if (gmail) await step(() => api.get('/api/gmail/threads?label=INBOX'));
 
       if (edReady) {
         await step(() => edData.grades());

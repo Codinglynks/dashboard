@@ -31,7 +31,7 @@ describe('service worker : stratégie par requête', () => {
       '/api/ecoledirecte/homework/2026-12-01',
       '/api/ecoledirecte/timetable/courses?start=2026-11-30&end=2026-12-06',
       '/api/dashboard/week?start=2026-11-30',
-      '/api/gmail/messages',
+      '/api/gmail/threads?label=INBOX',
       '/api/account/avatar?v=1',
     ]) {
       expect(strategyFor('GET', url(path), 'cors', ORIGIN)).toBe('data');
@@ -45,7 +45,12 @@ describe('service worker : stratégie par requête', () => {
     );
     expect(strategyFor('GET', url('/api/auth/csrf'), 'cors', ORIGIN)).toBe('network');
     expect(strategyFor('GET', url('/api/app/refresh'), 'cors', ORIGIN)).toBe('network');
-    expect(strategyFor('GET', url('/api/gmail/messages/18c2f'), 'cors', ORIGIN)).toBe('network');
+    for (const path of [
+      '/api/gmail/threads/18c2f',
+      '/api/gmail/messages/18c2f/attachments/1',
+      '/api/gmail/image?t=v1.a.b',
+    ])
+      expect(strategyFor('GET', url(path), 'cors', ORIGIN)).toBe('network');
     expect(strategyFor('GET', url('/api/auth/google/callback?code=x'), 'navigate', ORIGIN)).toBe(
       'network',
     );
