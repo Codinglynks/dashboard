@@ -36,7 +36,7 @@ import {
 } from '../integrations/pronote';
 import { sha256Hex } from '../lib/crypto';
 import { contentDisposition } from '../lib/files';
-import { badRequest, getIp, HttpError, notFound, parseJson } from '../lib/http';
+import { badRequest, clientNetwork, HttpError, notFound, parseJson } from '../lib/http';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
 import { enforceRateLimit, POLICIES, resetRateLimit } from '../lib/ratelimit';
@@ -108,7 +108,7 @@ pronoteRoutes.get('/status', async (c) => c.json(await getPronoteStatus(c.env, a
 /** Rattache le compte Pronote (ou s'y reconnecte) : la connexion est faite par le serveur. */
 pronoteRoutes.post('/link', async (c) => {
   const a = auth(c);
-  const ip = getIp(c);
+  const ip = clientNetwork(c);
   const input = await parseJson(c, pronoteLinkSchema);
   if (!pronoteHostAllowed(new URL(input.url).hostname))
     throw pronoteHttpError(new PronoteError('host_not_allowed'));

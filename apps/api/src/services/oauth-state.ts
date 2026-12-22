@@ -11,6 +11,8 @@ export interface OAuthStateData {
   features: string[];
 }
 
+const stateContext = (hash: string) => `oauth-state:${hash}`;
+
 /** Crée un `state` à usage unique lié au navigateur (cookie) ; retourne state + liaison navigateur. */
 export async function createOAuthState(
   env: Bindings,
@@ -18,16 +20,17 @@ export async function createOAuthState(
 ): Promise<{ state: string; binding: string }> {
   const state = randomToken(32);
   const binding = randomToken(32);
+  const hash = await sha256Hex(state);
   const now = nowSec();
   await env.DB.prepare(
     `INSERT INTO oauth_states (state_hash, purpose, user_id, code_verifier_enc, features, browser_binding, created_at_ts, expires_at_ts)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
-      await sha256Hex(state),
+      hash,
       data.purpose,
       data.userId,
-      await encryptJson(env.ENCRYPTION_KEY, { verifier: data.verifier }),
+      await encryptJson(env, stateContext(hash), { verifier: data.verifier }),
       JSON.stringify(data.features),
       await sha256Hex(binding),
       now,
@@ -59,7 +62,8 @@ export async function consumeOAuthState(
   if (!row || row.expires_at_ts <= nowSec()) return null;
   if (!binding || !timingSafeEqual(row.browser_binding, await sha256Hex(binding))) return null;
   const { verifier } = await decryptJson<{ verifier: string }>(
-    env.ENCRYPTION_KEY,
+    env,
+    stateContext(hash),
     row.code_verifier_enc,
   );
   return {

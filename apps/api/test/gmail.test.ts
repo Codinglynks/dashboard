@@ -419,7 +419,12 @@ describe('Gmail : lecture', () => {
     const get = async (url: string, over: object = {}) =>
       c.get(
         `/api/gmail/image?t=${encodeURIComponent(
-          await encryptJson(env.ENCRYPTION_KEY, { kind: 'gmail-image', userId, url, ...over }),
+          await encryptJson(env, `gmail-image:${userId}`, {
+            kind: 'gmail-image',
+            userId,
+            url,
+            ...over,
+          }),
         )}`,
       );
     mock.restore();

@@ -25,7 +25,7 @@ qu'une fois et ne sert qu'une fois. Les invitations en attente peuvent être ré
 
 | Action                          | Effet                                                                                                |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Changer le rôle                 | Immédiat                                                                                             |
+| Changer le rôle                 | Immédiat. Ferme les sessions de la personne.                                                         |
 | Délier une méthode de connexion | Supprime les données liées et ferme les sessions. Impossible pour la dernière méthode.               |
 | Lien de mot de passe            | Lien à usage unique, valable 24 h. **Une fois utilisé, il efface aussi la double authentification.** |
 | Réinitialiser la présentation   | Relance l'assistant à la prochaine visite                                                            |

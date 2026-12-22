@@ -63,7 +63,8 @@ Ces règles servent au calcul des créneaux libres : fuseau horaire, début et f
 ## Compte et sécurité
 
 - **Photo et nom affiché.**
-- **Méthodes de connexion** : les rattacher ou les détacher.
+- **Méthodes de connexion** : les rattacher ou les détacher. Panel redemande le mot de passe si la connexion date de plus de 15
+  minutes.
 - **Déconnecter mes autres appareils.**
 - **Mot de passe** : le créer ou le changer.
 - **Double authentification (TOTP)** : un code à 6 chiffres, avec une application comme Aegis, 1Password ou Google

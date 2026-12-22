@@ -22,6 +22,8 @@ interface ImageToken {
   url: string;
 }
 
+export const imageContext = (userId: string) => `gmail-image:${userId}`;
+
 function escapeHtml(s: string): string {
   return s
     .replace(/&/g, '&amp;')
@@ -69,7 +71,7 @@ export async function renderMailHtml(env: Bindings, userId: string, m: MailFull)
           const token: ImageToken = { kind: 'gmail-image', userId, url };
           img.setAttribute(
             'src',
-            `/api/gmail/image?t=${encodeURIComponent(await encryptJson(env.ENCRYPTION_KEY, token))}`,
+            `/api/gmail/image?t=${encodeURIComponent(await encryptJson(env, imageContext(userId), token))}`,
           );
           return;
         }
@@ -131,7 +133,7 @@ export async function fetchMailImage(
 ): Promise<{ type: string; body: ReadableStream<Uint8Array> }> {
   let token: ImageToken;
   try {
-    token = await decryptJson<ImageToken>(env.ENCRYPTION_KEY, rawToken);
+    token = await decryptJson<ImageToken>(env, imageContext(userId), rawToken);
   } catch {
     throw badRequest('Image invalide', 'invalid_image');
   }

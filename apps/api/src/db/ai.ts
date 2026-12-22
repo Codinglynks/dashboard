@@ -15,6 +15,8 @@ export interface AiAccess extends AiSettings {
   apiKey: string;
 }
 
+export const aiContext = (userId: string) => `ai:${userId}`;
+
 export async function getAiSettings(db: D1Database, userId: string): Promise<AiSettings | null> {
   return db
     .prepare('SELECT provider, model, status FROM ai_settings WHERE user_id = ?')
@@ -29,7 +31,7 @@ export async function getAiAccess(env: Bindings, userId: string): Promise<AiAcce
     .bind(userId)
     .first<AiRow>();
   if (!row) return null;
-  const { apiKey } = await decryptJson<{ apiKey: string }>(env.ENCRYPTION_KEY, row.key_enc);
+  const { apiKey } = await decryptJson<{ apiKey: string }>(env, aiContext(userId), row.key_enc);
   return { provider: row.provider, model: row.model, status: row.status, apiKey };
 }
 
@@ -38,7 +40,7 @@ export async function saveAiSettings(
   userId: string,
   s: { provider: AiProvider; model: string; apiKey: string },
 ): Promise<void> {
-  const keyEnc = await encryptJson(env.ENCRYPTION_KEY, { apiKey: s.apiKey });
+  const keyEnc = await encryptJson(env, aiContext(userId), { apiKey: s.apiKey });
   await env.DB.prepare(
     `INSERT INTO ai_settings (user_id, provider, model, key_enc, updated_at) VALUES (?, ?, ?, ?, ?)
      ON CONFLICT (user_id) DO UPDATE SET provider = excluded.provider, model = excluded.model,
