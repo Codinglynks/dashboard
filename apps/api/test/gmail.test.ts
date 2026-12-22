@@ -93,7 +93,7 @@ afterEach(() => mock.restore());
 
 const gmailCalls = () => mock.calls.filter((c) => c.url.origin === 'https://gmail.googleapis.com');
 const threadGets = () => gmailCalls().filter((c) => /\/threads\/[^/]+$/.test(c.url.pathname));
-const threadIds = (res: { body: any }) => res.body.threads.map((t: any) => t.id);
+const threadIds = (res: { body: any }) => res.body.list.threads.map((t: any) => t.id);
 const list = async (c: Client, label = 'INBOX') =>
   threadIds(await c.get(`/api/gmail/threads?label=${label}`));
 
@@ -131,7 +131,7 @@ describe('Gmail : conversations et libellés', () => {
     const c = await connected();
     const res = await c.get('/api/gmail/threads');
     expect(res.status).toBe(200);
-    expect(res.body.threads).toMatchObject([
+    expect(res.body.list.threads).toMatchObject([
       {
         id: 't-mail0001',
         author: 'Prof Martin',
@@ -158,11 +158,11 @@ describe('Gmail : conversations et libellés', () => {
   it('liste les libellés et les conversations de chaque dossier', async () => {
     gmail.mails.push(reply(), archived());
     const c = await connected();
-    const labels = await c.get('/api/gmail/labels');
+    const labels = await c.get('/api/gmail/threads');
     expect(labels.body.labels.map((l: any) => [l.id, l.name, l.kind])).toEqual([
       ['INBOX', 'Boîte de réception', 'inbox'],
-      ['SENT', 'Messages envoyés', 'sent'],
-      ['ARCHIVE', 'Archives', 'archive'],
+      ['SENT', 'Envoyés', 'sent'],
+      ['ARCHIVE', 'Archivés', 'archive'],
       ['Label_2', 'Basket', 'user'],
       ['Label_1', 'Lycée', 'user'],
     ]);
@@ -171,7 +171,7 @@ describe('Gmail : conversations et libellés', () => {
     expect(await list(c, 'Label_2')).toEqual([]);
     expect(await list(c, 'ARCHIVE')).toEqual(['t-mail0010']);
     const sent = await c.get('/api/gmail/threads?label=SENT');
-    expect(sent.body.threads).toMatchObject([{ id: 't-mail0003', author: 'Dupré, Amie' }]);
+    expect(sent.body.list.threads).toMatchObject([{ id: 't-mail0003', author: 'Dupré, Amie' }]);
     expect((await c.get('/api/gmail/threads?label=Inconnu')).status).toBe(404);
 
     // Un libellé déjà lu il y a moins de 5 min est servi depuis le cache.
@@ -186,7 +186,7 @@ describe('Gmail : conversations et libellés', () => {
     const c = await connected();
     const res = await c.get('/api/gmail/threads');
     expect(threadIds(res)).toEqual(['t-mail0002', 't-mail0003']);
-    expect(res.body.threads[1].messageCount).toBe(1);
+    expect(res.body.list.threads[1].messageCount).toBe(1);
   });
 });
 
@@ -220,7 +220,7 @@ describe('Gmail : synchronisation', () => {
     await makeStale();
     mock.calls.length = 0;
     const res = await c.get('/api/gmail/threads');
-    expect(res.body.threads.map((t: any) => [t.id, t.unread])).toEqual([
+    expect(res.body.list.threads.map((t: any) => [t.id, t.unread])).toEqual([
       ['t-mail0004', true],
       ['t-mail0001', false],
       ['t-mail0002', false],
@@ -534,7 +534,7 @@ describe('Gmail : actions', () => {
     await connectGoogle(alice, 'gmail');
     await list(alice);
     expect((await bob.get('/api/gmail/threads')).status).toBe(409);
-    expect((await bob.get('/api/gmail/labels')).status).toBe(409);
+    expect((await bob.get('/api/gmail/threads?label=SENT')).status).toBe(409);
     expect((await bob.get('/api/gmail/threads/t-mail0001')).status).toBe(409);
     expect((await bob.get('/api/gmail/messages/mail0001/attachments/0')).status).toBe(409);
     expect((await bob.post('/api/gmail/messages/mail0001/task')).status).toBe(409);

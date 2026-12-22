@@ -11,7 +11,7 @@ export interface MailSummary {
   unread: boolean;
 }
 
-/** Dossier « Archives » : Gmail n'a pas de libellé pour les conversations archivées. */
+/** Dossier « Archivés » : Gmail n'a pas de libellé pour les conversations archivées. */
 export const GMAIL_ARCHIVE = 'ARCHIVE';
 
 export type MailLabelKind = 'inbox' | 'sent' | 'archive' | 'user';
@@ -45,7 +45,8 @@ export interface MailThreadsResponse {
   lastError: string | null;
 }
 
-export interface MailSyncResponse {
+/** Libellés et conversations du dossier ouvert (affichage de la page et synchronisation). */
+export interface MailboxResponse {
   labels: MailLabel[];
   list: MailThreadsResponse;
 }
