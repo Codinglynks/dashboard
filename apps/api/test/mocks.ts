@@ -667,7 +667,8 @@ export function gmailHandler(state: GmailMockState): MockHandler {
     if (p === '/threads' && call.method === 'GET') {
       const label = query.get('labelIds');
       const match = (m: MockMail) =>
-        label ? labels(m).includes(label) : !labels(m).some((l) => ['INBOX', 'SENT'].includes(l));
+        (query.get('includeSpamTrash') === 'true' || !labels(m).includes('TRASH')) &&
+        (label ? labels(m).includes(label) : !labels(m).some((l) => ['INBOX', 'SENT'].includes(l)));
       const ids = [...state.mails]
         .sort((a, b) => b.date - a.date)
         .filter(match)

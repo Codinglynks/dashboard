@@ -681,6 +681,15 @@ label.panel-slot {
   overflow-wrap: anywhere;
 }
 
+/* Sept actions de 44px ne tiennent pas sur une ligne de téléphone : quatre puis trois. */
+@media (max-width: 767.98px) {
+  .panel-gmail .actions-container:has(> :nth-child(7)) {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    padding-block: var(--edp-gap-xs);
+  }
+}
+
 /* Seule icône du pied dessinée en aplats : même couleur que ses voisines. */
 .panel-gmail .action-button .fill-text-main {
   stroke: none;
