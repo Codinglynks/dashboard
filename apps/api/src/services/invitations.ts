@@ -54,12 +54,18 @@ export async function createInvitation(
   return { id, token, expiresAtTs: now + ttl };
 }
 
-/** Retourne l'invitation si elle existe, n'est pas utilisée et n'a pas expiré. */
+/**
+ * Retourne l'invitation si elle existe, n'est pas utilisée et n'a pas expiré. Un lien créé par un
+ * administrateur n'est valable que tant qu'il est actif et administrateur.
+ */
 export async function findValidInvitation(
   env: Bindings,
   token: string,
 ): Promise<InvitationRow | null> {
-  const row = await env.DB.prepare('SELECT * FROM invitations WHERE token_hash = ?')
+  const row = await env.DB.prepare(
+    `SELECT i.* FROM invitations i LEFT JOIN users u ON u.id = i.created_by
+      WHERE i.token_hash = ? AND (i.created_by IS NULL OR (u.active = 1 AND u.role = 'admin'))`,
+  )
     .bind(await sha256Hex(token))
     .first<InvitationRow>();
   if (!row || row.used_at_ts !== null || row.expires_at_ts <= nowSec()) return null;
@@ -74,6 +80,22 @@ export async function claimInvitation(env: Bindings, id: string): Promise<boolea
     .bind(nowSec(), id, nowSec())
     .run();
   return (res.meta.changes ?? 0) === 1;
+}
+
+/** Liens encore utilisables créés par un compte : retirés quand il n'est plus administrateur actif. */
+export function revokeInvitationsByStatement(db: D1Database, userId: string): D1PreparedStatement {
+  return db
+    .prepare('DELETE FROM invitations WHERE created_by = ? AND used_at_ts IS NULL')
+    .bind(userId);
+}
+
+/** Liens de réinitialisation encore utilisables d'un compte (nouveau lien émis, mot de passe changé). */
+export async function revokeResetLinks(env: Bindings, userId: string): Promise<void> {
+  await env.DB.prepare(
+    "DELETE FROM invitations WHERE kind = 'reset' AND target_user_id = ? AND used_at_ts IS NULL",
+  )
+    .bind(userId)
+    .run();
 }
 
 export async function releaseInvitation(env: Bindings, id: string): Promise<void> {

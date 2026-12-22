@@ -1,27 +1,22 @@
 /**
  * Page de connexion : mise en page de la page Login d'EDP, avec les trois méthodes du panel.
  *  - École Directe (QCM compris), par défaut si le relais École Directe est configuré ;
- *  - identifiant Panel + mot de passe, puis code TOTP si la double authentification est activée ;
+ *  - identifiant Panel + mot de passe ;
  *  - Google (bouton masqué si Google n'est pas configuré).
+ * Le code TOTP est demandé quelle que soit la méthode si la double authentification est activée.
  */
 import { useEffect, useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { LoginResult } from '@panel/shared';
 import { api, errorMessage } from '../../api';
 import { useSession } from '../../session';
-import {
-  GoogleLogo,
-  LoadingAnimation,
-  SegmentedControl,
-  TextInput,
-  Button,
-} from '../../edp/components';
-import { PanelModal } from '../ui';
+import { GoogleLogo, LoadingAnimation, SegmentedControl } from '../../edp/components';
 import VLogin from '../../vendor/edp/components/Login/Login';
 import VLoginForm from '../../vendor/edp/components/Login/LoginForm';
 import { EdLinkForm } from '../EdLinkForm';
 import { PrivacyLink } from '../PrivacyLink';
+import { TotpPopUp } from './TotpPopUp';
 import './auth.css';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -65,63 +60,6 @@ export function FullPageLoading() {
     <div className="panel-full-page-loading" role="status" aria-label="Chargement">
       <LoadingAnimation />
     </div>
-  );
-}
-
-/** Code TOTP demandé après le mot de passe : fenêtre PopUp d'EDP, comme le QCM École Directe. */
-function TotpPopUp({
-  onSubmit,
-  onClose,
-}: {
-  onSubmit: (code: string) => Promise<string | undefined>;
-  onClose: () => void;
-}) {
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  return (
-    <PanelModal className="A2F-login totp-login" onClose={onClose}>
-      <h2>Authentification à deux facteurs</h2>
-      <p className="explanation">
-        Saisissez le code à 6 chiffres affiché par votre application d&apos;authentification.
-      </p>
-      <form
-        id="totp-login-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (busy) return;
-          setBusy(true);
-          void onSubmit(code.trim()).then((err) => {
-            setBusy(false);
-            if (err) setError(err);
-          });
-        }}
-      >
-        <TextInput
-          className="login-input"
-          textType="text"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          enterKeyHint="go"
-          pattern="[0-9]*"
-          placeholder="Code à 6 chiffres"
-          value={code}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCode(e.target.value)}
-          isRequired={true}
-          maxLength={6}
-          autoFocus
-        />
-        {error && <p className="A2F-error-message">{error}</p>}
-        <div className="A2F-buttons">
-          <Button className="cancel-A2F" onClick={onClose}>
-            Annuler
-          </Button>
-          <Button className="submit-A2F" buttonType="submit" state={busy ? 'submitting' : ''}>
-            {busy ? 'Vérification...' : 'Valider'}
-          </Button>
-        </div>
-      </form>
-    </PanelModal>
   );
 }
 
@@ -169,17 +107,12 @@ function PasswordLogin({ onDone }: { onDone: () => Promise<void> }) {
       />
       {challenge && (
         <TotpPopUp
+          challengeId={challenge}
           onClose={() => setChallenge(null)}
-          onSubmit={async (code) => {
-            try {
-              await api.post('/api/auth/login/totp', { challengeId: challenge, code });
-              setChallenge(null);
-              setState('Connecté');
-              await onDone();
-              return undefined;
-            } catch (err) {
-              return errorMessage(err);
-            }
+          onDone={async () => {
+            setChallenge(null);
+            setState('Connecté');
+            await onDone();
           }}
         />
       )}
@@ -200,6 +133,11 @@ export function LoginPage() {
   const { user, loading, refresh } = useSession();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const { hash, pathname, search } = useLocation();
+  // Retour de Google : le jeton de l'étape TOTP arrive dans le fragment (#totp=…), aussitôt retiré de l'adresse.
+  const [googleTotp, setGoogleTotp] = useState(() =>
+    new URLSearchParams(hash.slice(1)).get('totp'),
+  );
   const config = useAuthConfig();
   const [needsSetup, setNeedsSetup] = useState<boolean | null>(null);
   const [method, setMethod] = useState<'password' | 'ecoledirecte'>('ecoledirecte');
@@ -210,6 +148,10 @@ export function LoginPage() {
       .then((r) => setNeedsSetup(r.needsBootstrap))
       .catch(() => setNeedsSetup(false));
   }, []);
+
+  useEffect(() => {
+    if (hash) navigate({ pathname, search }, { replace: true });
+  }, [hash, navigate, pathname, search]);
 
   if (loading || !config) return <FullPageLoading />;
   if (user) return <Navigate to="/app" replace />;
@@ -259,6 +201,9 @@ export function LoginPage() {
         En vous connectant, vous acceptez la <PrivacyLink>politique de confidentialité</PrivacyLink>
         .
       </p>
+      {googleTotp && (
+        <TotpPopUp challengeId={googleTotp} onClose={() => setGoogleTotp(null)} onDone={done} />
+      )}
     </Login>
   );
 }

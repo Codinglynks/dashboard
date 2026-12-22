@@ -12,12 +12,14 @@
 import {
   CACHED_AT_HEADER,
   DATA_CACHE,
+  DATA_CACHE_PREFIX,
   DATA_TIMEOUT_MS,
   FROM_CACHE_HEADER,
   LOGOUT_PATH,
   SESSION_PATH,
   SHELL_CACHE_PREFIX,
   SHELL_TIMEOUT_MS,
+  isSessionRefused,
   isStorable,
   mustPurge,
   sessionUserId,
@@ -50,7 +52,10 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       for (const name of await caches.keys()) {
-        if (name.startsWith(SHELL_CACHE_PREFIX) && name !== SHELL_CACHE) await caches.delete(name);
+        const old =
+          (name.startsWith(SHELL_CACHE_PREFIX) && name !== SHELL_CACHE) ||
+          (name.startsWith(DATA_CACHE_PREFIX) && name !== DATA_CACHE);
+        if (old) await caches.delete(name);
       }
       await self.clients.claim();
     })(),
@@ -167,6 +172,7 @@ async function store(url: URL, res: Response): Promise<void> {
     // Personne n'est connecté : rien à garder pour un usage hors ligne.
     if (next === null) return;
   }
+  if (isSessionRefused(res.status)) await caches.delete(DATA_CACHE);
   if (!isStorable(res.status, res.type)) return;
   const headers = new Headers(res.headers);
   headers.set(CACHED_AT_HEADER, new Date().toISOString());

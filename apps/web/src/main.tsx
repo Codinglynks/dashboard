@@ -12,6 +12,8 @@ import './panel/tokens.css';
 import './panel/floating.css';
 // Panel : version mobile et tactile (défilement, navigation, zones tactiles, gestes).
 import './panel/mobile.css';
+// Panel : filtre du HTML des messages, en complément de celui d'EDP.
+import './edp/sanitizer';
 import VNotifications from './vendor/edp/components/generic/PopUps/Notification';
 import { App } from './App';
 import { applyDocumentSettings, readStoredSettings } from './edp/EdpProvider';

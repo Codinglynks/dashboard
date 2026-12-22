@@ -130,7 +130,7 @@ const challenges = new Map();
 
 // --- État propre à chaque utilisateur (liaisons, TOTP, assistant de première connexion) ----------------
 /** Même valeur que `PRIVACY_POLICY_VERSION` (packages/shared/src/privacy.ts). */
-const PRIVACY_POLICY_VERSION = '2026-12-22';
+const PRIVACY_POLICY_VERSION = '2026-12-22.2';
 
 const IDLE_ONBOARDING = {
   status: 'idle',
@@ -1213,6 +1213,11 @@ route('GET', '/api/auth/bootstrap', () => ({ needsBootstrap: process.env.MOCK_BO
 route('POST', '/api/auth/bootstrap', ({ res }) =>
   send(res, 200, { status: 'ok' }, login(res, 'u-admin')),
 );
+function totpChallenge() {
+  const id = randomUUID();
+  challenges.set(id, 'totp');
+  return id;
+}
 route('POST', '/api/auth/login', ({ body, res }) => {
   if (!body.username || !body.password) return err(res, 400, 'validation', 'Champs requis');
   if (body.username === 'faux')
@@ -1220,9 +1225,7 @@ route('POST', '/api/auth/login', ({ body, res }) => {
   if (body.username === 'nouveau') return send(res, 200, { status: 'ok' }, login(res, 'u-new'));
   if (body.username === 'sam') return send(res, 200, { status: 'ok' }, login(res, 'u-sam'));
   if (body.username === 'totp' || userStates['u-admin'].totp) {
-    const id = randomUUID();
-    challenges.set(id, 'totp');
-    return { status: 'totp_required', challengeId: id };
+    return { status: 'totp_required', challengeId: totpChallenge() };
   }
   return send(res, 200, { status: 'ok' }, login(res, 'u-admin'));
 });
@@ -1266,12 +1269,21 @@ function edLoginMfa(body, res, purpose, done) {
   return done();
 }
 route('POST', '/api/auth/ecoledirecte/login', ({ body, res }) =>
-  edLoginStart(body, res, 'login', () => send(res, 200, { status: 'ok' }, login(res, 'u-admin'))),
+  edLoginStart(body, res, 'login', () =>
+    body.identifiant === 'totp' || userStates['u-admin'].totp
+      ? { status: 'totp_required', challengeId: totpChallenge() }
+      : send(res, 200, { status: 'ok' }, login(res, 'u-admin')),
+  ),
 );
 route('POST', '/api/auth/ecoledirecte/mfa', ({ body, res }) =>
   edLoginMfa(body, res, 'login', () => send(res, 200, { status: 'ok' }, login(res, 'u-admin'))),
 );
 route('GET', '/api/auth/google/login', ({ res }) => {
+  if (process.env.MOCK_GOOGLE_TOTP === '1' || userStates['u-admin'].totp) {
+    res.writeHead(302, { Location: `/login#totp=${totpChallenge()}` });
+    res.end();
+    return;
+  }
   res.writeHead(302, { Location: '/app', 'Set-Cookie': login(res, 'u-admin')['Set-Cookie'] });
   res.end();
 });

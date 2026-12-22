@@ -9,8 +9,10 @@
  */
 export type Strategy = 'shell' | 'asset' | 'data' | 'network';
 
+/** Préfixe des caches de données ; changer le numéro efface ce que les versions précédentes ont enregistré. */
+export const DATA_CACHE_PREFIX = 'panel-data-';
 /** Cache des données de l'API (vidé à la déconnexion et au changement de compte). */
-export const DATA_CACHE = 'panel-data-v1';
+export const DATA_CACHE = `${DATA_CACHE_PREFIX}v2`;
 /** Préfixe des caches de la coquille, un par build. */
 export const SHELL_CACHE_PREFIX = 'panel-shell-';
 
@@ -32,6 +34,10 @@ const NEVER_CACHED: RegExp[] = [
   // (voir apps/api/src/routes/gmail.ts) : seule la liste des conversations l'est.
   /^\/api\/gmail\/(threads|messages)\/./,
   /^\/api\/gmail\/image$/,
+  // Fichiers téléchargés (bulletins, pièces jointes) : jamais gardés en clair sur l'appareil.
+  /^\/api\/(ecoledirecte|pronote)\/files\//,
+  // Administration : comptes, adresses IP et journaux.
+  /^\/api\/admin\//,
   // Connexion Google (redirections OAuth) et liens d'invitation.
   /^\/api\/auth\/google\//,
   /^\/api\/auth\/invitation\//,
@@ -57,6 +63,11 @@ export function strategyFor(method: string, url: URL, mode: string, origin: stri
 /** Réponse de l'API qui peut remplacer l'original hors ligne (les erreurs ne sont jamais enregistrées). */
 export function isStorable(status: number, type: string): boolean {
   return status === 200 && (type === 'basic' || type === 'default');
+}
+
+/** Session refusée par le serveur (expirée, fermée, compte désactivé) : les données enregistrées sont effacées. */
+export function isSessionRefused(status: number): boolean {
+  return status === 401;
 }
 
 /** Le serveur ne répond pas utilement : la copie enregistrée est préférable (relais, panne). */
