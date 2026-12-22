@@ -163,6 +163,7 @@ describe('Gmail : conversations et libellés', () => {
       ['INBOX', 'Boîte de réception', 'inbox'],
       ['SENT', 'Envoyés', 'sent'],
       ['ARCHIVE', 'Archivés', 'archive'],
+      ['TRASH', 'Corbeille', 'trash'],
       ['Label_2', 'Basket', 'user'],
       ['Label_1', 'Lycée', 'user'],
     ]);
@@ -180,13 +181,27 @@ describe('Gmail : conversations et libellés', () => {
     expect(gmailCalls()).toHaveLength(0);
   });
 
-  it('un mail mis à la corbeille ou en brouillon n’apparaît pas', async () => {
+  it('un mail mis à la corbeille n’apparaît que dans celle-ci, un brouillon nulle part', async () => {
     gmail.mails[0]!.labels = ['TRASH'];
     gmail.mails.push({ ...reply(), id: 'mail0011', labels: ['DRAFT'] });
     const c = await connected();
     const res = await c.get('/api/gmail/threads');
     expect(threadIds(res)).toEqual(['t-mail0002', 't-mail0003']);
     expect(res.body.list.threads[1].messageCount).toBe(1);
+    expect(await list(c, 'ARCHIVE')).toEqual([]);
+    expect(await list(c, 'TRASH')).toEqual(['t-mail0001']);
+  });
+
+  it('une conversation en partie à la corbeille est séparée entre les deux dossiers', async () => {
+    gmail.mails.push({ ...reply(), labels: ['TRASH', 'SENT'] });
+    const c = await connected();
+    expect((await c.get('/api/gmail/threads')).body.list.threads[2].messageCount).toBe(1);
+    expect(await list(c, 'SENT')).toEqual([]);
+    expect(await list(c, 'TRASH')).toEqual(['t-mail0003']);
+    const opened = async (query: string) =>
+      (await c.get(`/api/gmail/threads/t-mail0003${query}`)).body.messages.map((m: any) => m.id);
+    expect(await opened('')).toEqual(['mail0003']);
+    expect(await opened('?label=TRASH')).toEqual(['mail0009']);
   });
 });
 
@@ -465,11 +480,32 @@ describe('Gmail : actions', () => {
     await c.post('/api/gmail/threads/t-mail0001/modify', { add: ['Label_2'] });
     expect(await list(c, 'Label_2')).toEqual(['t-mail0001']);
 
-    for (const add of [['TRASH'], ['SPAM'], ['Label_9'], []])
+    for (const add of [['SPAM'], ['Label_9'], []])
       expect((await c.post('/api/gmail/threads/t-mail0001/modify', { add })).status).toBe(400);
     expect((await c.post('/api/gmail/threads/inconnu01/modify', { add: ['INBOX'] })).status).toBe(
       404,
     );
+  });
+
+  it('met à la corbeille puis restaure dans la boîte de réception', async () => {
+    const c = await connected('gmail_modify');
+    await list(c);
+    expect(await list(c, 'TRASH')).toEqual([]);
+    const url = '/api/gmail/threads/t-mail0001';
+    expect((await c.post(`${url}/modify`, { add: ['TRASH'] })).status).toBe(200);
+    expect(gmail.mails[0]!.labels).toContain('TRASH');
+    expect(await list(c)).not.toContain('t-mail0001');
+    expect(await list(c, 'TRASH')).toEqual(['t-mail0001']);
+    expect((await c.get(url)).status).toBe(404);
+    expect((await c.get(`${url}?label=TRASH`)).status).toBe(200);
+    expect((await c.get('/api/dashboard/today')).body.mails.data.messages).toMatchObject([
+      { id: 'mail0003' },
+    ]);
+
+    await c.post(`${url}/modify`, { add: ['INBOX'], remove: ['TRASH'] });
+    expect(gmail.mails[0]!.labels).toEqual(['INBOX']);
+    expect(await list(c)).toContain('t-mail0001');
+    expect(await list(c, 'TRASH')).toEqual([]);
   });
 
   it('marquer comme non lu ne touche que le message demandé ; le total du tableau de bord suit', async () => {

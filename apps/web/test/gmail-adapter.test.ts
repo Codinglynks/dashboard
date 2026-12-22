@@ -56,6 +56,10 @@ describe('déplacement', () => {
       add: ['INBOX'],
       remove: [],
     });
+    expect(moveChange(label('TRASH', 'trash'), 'INBOX')).toEqual({
+      add: ['INBOX'],
+      remove: ['TRASH'],
+    });
     expect(moveChange(label('SENT', 'sent'), 'Label_1').remove).toEqual([]);
     expect(moveChange(undefined, 'Label_1').remove).toEqual([]);
   });

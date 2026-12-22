@@ -1,9 +1,11 @@
 /** Lecture d'une conversation Gmail : structure et classes du MessageReader d'EDP, un bloc par message. */
 import { useContext, useEffect, useState } from 'react';
+import { GMAIL_TRASH } from '@panel/shared';
 import type { MailAttachment, MailLabel, MailMessage, MailThreadDetail, Task } from '@panel/shared';
 import { api, errorMessage } from '../../api';
 import {
   ArchiveIcon,
+  DeleteIcon,
   DownloadIcon,
   DropDownArrow,
   EncodedHTMLDiv,
@@ -96,6 +98,8 @@ export interface ThreadReaderProps {
   onMove: (label: string) => void;
   onArchive: () => void;
   onUnarchive: () => void;
+  onDelete: () => void;
+  onRestore: () => void;
   onMarkAsUnread: (messageId: string) => void;
 }
 
@@ -109,13 +113,18 @@ export function ThreadReader({
   onMove,
   onArchive,
   onUnarchive,
+  onDelete,
+  onRestore,
   onMarkAsUnread,
 }: ThreadReaderProps) {
   const { actualDisplayTheme, useUserSettings } = useContext(AppContext);
   const streamerMode = Boolean(useUserSettings().get('isStreamerModeEnabled'));
   const thread = useLoad(
-    () => api.get<MailThreadDetail>(`/api/gmail/threads/${encodeURIComponent(id)}`),
-    [id, version],
+    () =>
+      api.get<MailThreadDetail>(
+        `/api/gmail/threads/${encodeURIComponent(id)}?label=${encodeURIComponent(label)}`,
+      ),
+    [id, label, version],
   );
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const [spoiler, setSpoiler] = useState(streamerMode);
@@ -263,13 +272,22 @@ export function ThreadReader({
                 />
               </TooltipContent>
             </Tooltip>
-            {inInbox ? (
+            {label === GMAIL_TRASH ? (
+              <Action label="Restaurer" onClick={onRestore}>
+                <InboxIcon />
+              </Action>
+            ) : inInbox ? (
               <Action label="Archiver" onClick={onArchive}>
                 <ArchiveIcon />
               </Action>
             ) : (
               <Action label="Désarchiver" onClick={onUnarchive}>
                 <InboxIcon />
+              </Action>
+            )}
+            {label !== GMAIL_TRASH && (
+              <Action label="Supprimer" onClick={onDelete}>
+                <DeleteIcon />
               </Action>
             )}
             <Action

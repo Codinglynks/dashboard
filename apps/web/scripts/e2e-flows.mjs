@@ -7,7 +7,7 @@
  *   node apps/web/scripts/e2e-flows.mjs                     # nécessite le paquet « playwright »
  *
  * Connexions (compte Panel, TOTP, École Directe avec et sans QCM, Google), invitation, ancienne page Tâches,
- * mail → tâche, Gmail (libellés, conversation, synchronisation, réponse, archivage), tâches dans le cahier de texte (création, effectuée, modification, suppression, tâche liée),
+ * mail → tâche, Gmail (libellés, conversation, synchronisation, réponse, archivage, corbeille), tâches dans le cahier de texte (création, effectuée, modification, suppression, tâche liée),
  * devoir → planification → agenda, administration, déconnexion ; assistant de première connexion (parcours complet,
  * tout passé, reprise après rechargement, relance depuis les Paramètres, mini-tour, compte existant, réinitialisation
  * par un administrateur) ; émulation mobile tactile 390×844 DPR 3 (barre du bas, feuille « Plus », tirer pour
@@ -396,6 +396,28 @@ const loginWith = async (page, user) => {
     await page.click('.folder-button:has-text("Archivés")');
     await page.waitForSelector('#MessagesTitle:text-is("Archivés")', { timeout: 5000 });
     await inboxRow('Bibliothèque municipale').waitFor({ timeout: 5000 });
+  });
+
+  await step('Gmail : supprimer, voir la corbeille, puis restaurer', async () => {
+    const openFolder = async (name) => {
+      await page.click('.folder-tooltip [data-state]');
+      await page.click(`.folder-button:has-text("${name}")`);
+      await page.waitForSelector(`#MessagesTitle:text-is("${name}")`, { timeout: 5000 });
+      // Le menu reste ouvert, par-dessus la liste, tant que la souris le survole.
+      await page.mouse.move(900, 500);
+    };
+    await openFolder('Boîte de réception');
+    await inboxRow('Conservatoire').click();
+    await page.click('button[aria-label="Supprimer"]');
+    await page.waitForSelector('text=Conversation mise à la corbeille.', { timeout: 5000 });
+    await inboxRow('Conservatoire').waitFor({ state: 'detached', timeout: 5000 });
+    await openFolder('Corbeille');
+    await inboxRow('Conservatoire').click();
+    await page.click('button[aria-label="Restaurer"]');
+    await page.waitForSelector('text=Conversation restaurée.', { timeout: 5000 });
+    await inboxRow('Conservatoire').waitFor({ state: 'detached', timeout: 5000 });
+    await openFolder('Boîte de réception');
+    await inboxRow('Conservatoire').waitFor({ timeout: 5000 });
   });
 
   const title = 'Préparer la sortie au musée';
