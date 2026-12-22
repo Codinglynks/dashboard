@@ -1,0 +1,17 @@
+version: 2
+updates:
+  # Un seul bloc à la racine : couvre tout le workspace pnpm (apps, packages, deploy).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm-minor-et-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
