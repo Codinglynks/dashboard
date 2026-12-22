@@ -7,13 +7,14 @@ on:
 permissions:
   contents: read
 
+# Actions figées sur un commit : une étiquette peut être déplacée. Mises à jour par dependabot.
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: pnpm
@@ -32,3 +33,12 @@ jobs:
         run: cd apps/api && pnpm exec wrangler deploy --dry-run --outdir=dist
       - name: Dry-run deploy web
         run: cd apps/web && pnpm exec wrangler deploy --dry-run --outdir=dist-worker
+
+  # À part : une faille publiée dans une dépendance ne doit pas masquer le résultat des tests.
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - name: Failles connues dans les dépendances
+        run: pnpm audit --audit-level=moderate
