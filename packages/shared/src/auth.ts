@@ -66,6 +66,8 @@ export const resetPasswordSchema = z.object({
   password: passwordSchema,
   /** Requis uniquement si le compte n'a pas encore de mot de passe. */
   username: usernameSchema.optional(),
+  /** Méthodes de connexion à détacher (`InvitationInfo.identities`). */
+  unlink: z.array(z.string().max(64)).max(10).optional(),
 });
 
 export const changePasswordSchema = z.object({
@@ -74,6 +76,9 @@ export const changePasswordSchema = z.object({
   /** Requis uniquement si le compte n'a pas encore de mot de passe. */
   username: usernameSchema.optional(),
 });
+
+/** Mot de passe redemandé avant une action sensible (réponse `password_confirmation_required`). */
+export const reauthSchema = z.object({ password: z.string().min(1).max(256) });
 
 export const totpEnableSchema = z.object({ code: totpCodeSchema });
 export const totpDisableSchema = z.object({
@@ -166,5 +171,7 @@ export type LoginResult =
 export interface InvitationInfo {
   kind: 'invite' | 'reset';
   needsUsername: boolean;
+  /** Réinitialisation : méthodes de connexion rattachées, hors mot de passe. */
+  identities: Pick<IdentityInfo, 'id' | 'provider' | 'label'>[];
   expiresAt: string;
 }

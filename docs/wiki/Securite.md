@@ -7,17 +7,28 @@
 - Accès sur invitation. Google et École Directe n'ouvrent que des comptes déjà rattachés.
 - Sessions de 14 jours, dans un cookie inaccessible au JavaScript. Seule leur empreinte est en base.
 - Mots de passe hachés (PBKDF2-SHA256, 100 000 itérations). Personne ne peut les lire.
+- Mots de passe courants refusés à la création (liste intégrée, rien n'est envoyé à un service externe), ainsi que les suites et
+  le nom d'utilisateur.
+- Rattacher ou détacher une méthode de connexion, ou activer la double authentification, demande une connexion de moins de 15
+  minutes : au-delà, Panel redemande le mot de passe.
+- Changer de mot de passe ferme toutes les sessions et en ouvre une nouvelle sur l'appareil utilisé. Un changement de rôle
+  ferme celles de la personne concernée.
+- Un lien de réinitialisation liste les autres méthodes de connexion du compte, pour détacher celles qui sont inconnues.
 - Double authentification facultative pour les utilisateurs, **obligatoire** pour les administrateurs, dont la page est de
   nouveau verrouillée après 15 minutes.
 - Tentatives limitées, sur une fenêtre fixe :
 
-| Action                          | Limite           |
-| ------------------------------- | ---------------- |
-| Connexion, par adresse IP       | 30 en 10 minutes |
-| Connexion, par identifiant      | 8 en 10 minutes  |
-| Code de double authentification | 10 en 10 minutes |
-| Code du premier administrateur  | 5 en 15 minutes  |
-| Création de compte              | 10 en 15 minutes |
+| Action                                             | Limite            |
+| -------------------------------------------------- | ----------------- |
+| Connexion, par réseau                              | 30 en 10 minutes  |
+| Connexion, par identifiant depuis un même réseau   | 8 en 10 minutes   |
+| Connexion, par identifiant, tous réseaux confondus | 100 en 10 minutes |
+| Confirmation du mot de passe                       | 10 en 15 minutes  |
+| Code de double authentification                    | 10 en 10 minutes  |
+| Code du premier administrateur                     | 5 en 15 minutes   |
+| Création de compte                                 | 10 en 15 minutes  |
+
+Un réseau est une adresse IPv4 ou un préfixe IPv6 /64. Une requête de plus de 1 Mo est refusée.
 
 ## Données
 
@@ -32,6 +43,9 @@
 | Mails                                 | Expéditeur, destinataire, objet, date et libellés. Jamais le contenu.  |
 | Adresse d'envoi des notifications     | Chiffrée. Effacée à la déconnexion.                                    |
 | Tâches et en-têtes de mails           | **Non chiffrés par Panel**, protégés par le chiffrement de l'hébergeur |
+
+Chaque valeur chiffrée est liée à son compte : recopiée sur un autre, elle devient illisible. La clé se change sans perte de
+données (voir [Configuration](Configuration.md#changer-la-clé-de-chiffrement)).
 
 Avec une IA reliée (facultatif), l'expéditeur, l'objet et le début des mails sont envoyés au fournisseur choisi par
 l'utilisateur. Le mail est traité comme une donnée non fiable : l'IA n'a aucun outil, et sa réponse se limite à trois valeurs
@@ -56,7 +70,8 @@ Chaque table métier porte l'identifiant de l'utilisateur, et chaque requête fi
 ## Navigateur et réseau
 
 - Toute modification exige une origine valide et un jeton CSRF lié à la session.
-- Le HTML des messages est nettoyé avant affichage, et leurs ressources externes sont retirées.
+- Le HTML des messages est nettoyé avant affichage : scripts, champs, identifiants, classes et ressources externes sont
+  retirés.
 - La politique de sécurité (CSP) n'autorise que l'origine de Panel, avec deux exceptions : la connexion Google, et un test de
   connectivité (`connectivitycheck.gstatic.com`) qui distingue une panne du serveur d'une coupure d'Internet.
 - `panel-api` n'est pas exposé sur Internet : seul `panel-web` peut le joindre.

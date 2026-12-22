@@ -7,12 +7,15 @@ import { getIdentity } from '../src/db/users';
 import { writeEdCache } from '../src/services/ed-cache';
 import {
   forgetEdPassword,
+  gradeContext,
   markEdExpired,
   persistEdImport,
   readEdData,
   saveEdToken,
 } from '../src/services/ed';
 import { createInvitation } from '../src/services/invitations';
+import { getPasswordIdentity } from '../src/services/accounts';
+import { reencrypt } from '../src/services/reencrypt';
 import {
   ADMIN_TOTP_SECRET,
   bootstrapAdmin,
@@ -23,6 +26,7 @@ import {
   resetDb,
   secureAdmin,
   userIdOf,
+  signIn,
 } from './helpers';
 import {
   compose,
@@ -176,6 +180,7 @@ describe('liens créés par un administrateur', () => {
     const eve = await registerUser('eve', '198.51.100.50');
     const id = await userIdOf('eve');
     await admin.patch(`/api/admin/users/${id}/role`, { role: 'admin' });
+    await signIn(eve, 'eve');
     await secureAdmin('eve');
     const res = await eve.post('/api/admin/invitations', { role: 'admin', ttlHours: 168 });
     return { admin, id, token: (res.body.url as string).split('/invite/')[1]! };
@@ -291,7 +296,7 @@ describe('détacher un compte supprime ses données', () => {
     await env.DB.prepare(
       "INSERT INTO ed_grades (user_id, ref, student_id, data_enc, updated_at) VALUES (?, 'x', '1', ?, '2026-01-01')",
     )
-      .bind(bob, await encryptJson(env.ENCRYPTION_KEY, {}))
+      .bind(bob, await encryptJson(env, `ed-grade:${bob}`, {}))
       .run();
     await env.DB.prepare("INSERT INTO gmail_messages (user_id, id) VALUES (?, 'm2')")
       .bind(bob)
@@ -364,5 +369,246 @@ describe('créer un premier mot de passe', () => {
     const again = new Client('198.51.100.71');
     await again.post('/api/auth/ecoledirecte/login', creds());
     expect((await again.post('/api/account/password', body)).status).toBe(200);
+  });
+});
+
+/** Copie du cookie de session, comme sur un appareil laissé ouvert ou après un vol. */
+function steal(owner: Client): Client {
+  const thief = new Client('192.0.2.66');
+  thief.cookies = new Map(owner.cookies);
+  return thief;
+}
+const ageSessions = () =>
+  env.DB.prepare(
+    'UPDATE sessions SET created_at_ts = created_at_ts - 7200, reauth_at_ts = NULL',
+  ).run();
+const refusal = (r: { status: number; body: any }) => [r.status, r.body.error?.code];
+const REAUTH = [403, 'password_confirmation_required'];
+const identityId = async (c: Client, provider: string) =>
+  (await c.get('/api/account')).body.identities.find((i: any) => i.provider === provider)?.id;
+
+describe('session volée : aucun accès durable', () => {
+  it('rattacher, détacher et activer le TOTP demandent une connexion récente', async () => {
+    const owner = await registerUser('alice');
+    await connectGoogle(owner, null);
+    await ageSessions();
+    const thief = steal(owner);
+    expect(refusal(await thief.post('/api/ecoledirecte/link', creds()))).toEqual(REAUTH);
+    expect(refusal(await thief.post('/api/account/totp/setup'))).toEqual(REAUTH);
+    expect(refusal(await thief.post('/api/account/totp/enable', { code: '123456' }))).toEqual(
+      REAUTH,
+    );
+    for (const provider of ['google', 'password']) {
+      const id = await identityId(thief, provider);
+      expect(refusal(await thief.del(`/api/account/identities/${id}`))).toEqual(REAUTH);
+    }
+    // Google déjà rattaché : ajouter une autorisation ne crée pas d'accès au compte.
+    expect((await thief.post('/api/google/connect', { feature: 'calendar' })).status).toBe(200);
+
+    const bob = await registerUser('bob');
+    await ageSessions();
+    expect(refusal(await steal(bob).post('/api/google/connect', { feature: null }))).toEqual(
+      REAUTH,
+    );
+  });
+
+  it('le mot de passe rouvre ces actions, un mauvais mot de passe non', async () => {
+    const owner = await registerUser('alice');
+    await ageSessions();
+    expect(refusal(await owner.post('/api/account/reauth', { password: 'faux' }))).toEqual([
+      400,
+      'invalid_password',
+    ]);
+    expect(refusal(await owner.post('/api/account/totp/setup'))).toEqual(REAUTH);
+    expect((await owner.post('/api/account/reauth', { password: PASSWORD })).status).toBe(200);
+    expect((await owner.post('/api/account/totp/setup')).status).toBe(200);
+    expect((await owner.post('/api/ecoledirecte/link', creds())).status).toBe(200);
+  });
+
+  it('sans mot de passe Panel : il faut se reconnecter', async () => {
+    const owner = await registerUser('alice');
+    await owner.post('/api/ecoledirecte/link', creds());
+    await owner.del(`/api/account/identities/${await identityId(owner, 'password')}`);
+    await ageSessions();
+    expect(refusal(await owner.post('/api/google/connect', { feature: null }))).toEqual([
+      403,
+      'recent_login_required',
+    ]);
+  });
+
+  it('un retour de Google trop tardif ne rattache rien', async () => {
+    const owner = await registerUser('alice');
+    const { url } = (await owner.post('/api/google/connect', { feature: null })).body;
+    await ageSessions();
+    const state = new URL(url).searchParams.get('state')!;
+    const res = await owner.raw('GET', `/api/auth/google/callback?code=x&state=${state}`);
+    expect(res.headers.get('Location')).toContain('password_confirmation_required');
+    expect(await identityId(owner, 'google')).toBeUndefined();
+  });
+
+  it('le mot de passe ne se détache pas tant que le TOTP en dépend', async () => {
+    const owner = await registerUser('alice');
+    await connectGoogle(owner, null);
+    const { secret } = (await owner.post('/api/account/totp/setup')).body;
+    await owner.post('/api/account/totp/enable', { code: await totpAt(secret, currentStep()) });
+    const id = await identityId(owner, 'password');
+    expect(refusal(await owner.del(`/api/account/identities/${id}`))).toEqual([
+      409,
+      'totp_enabled',
+    ]);
+  });
+
+  it('changer de mot de passe ferme aussi les copies de la session en cours', async () => {
+    const owner = await registerUser('alice');
+    const thief = steal(owner);
+    const change = await owner.post('/api/account/password', {
+      currentPassword: PASSWORD,
+      newPassword: 'nouveau-mot-de-passe-1',
+    });
+    expect(change.status).toBe(200);
+    expect((await owner.get('/api/account')).status).toBe(200);
+    expect((await thief.get('/api/account')).status).toBe(401);
+  });
+
+  it('changer de rôle ferme les sessions ouvertes avant', async () => {
+    const admin = await bootstrapAdmin('admin');
+    const alice = await registerUser('alice');
+    const url = `/api/admin/users/${await userIdOf('alice')}/role`;
+    expect((await admin.patch(url, { role: 'admin' })).status).toBe(200);
+    expect((await alice.get('/api/account')).status).toBe(401);
+  });
+
+  it('la réinitialisation montre les méthodes rattachées et détache celles choisies', async () => {
+    const owner = await registerUser('alice');
+    await connectGoogle(owner, null);
+    await owner.post('/api/ecoledirecte/link', creds());
+    const inv = await createInvitation(env, {
+      kind: 'reset',
+      createdBy: null,
+      targetUserId: await userIdOf('alice'),
+    });
+    const c = new Client('198.51.100.80');
+    const { identities } = (await c.get(`/api/auth/invitation/${inv.token}`)).body;
+    expect(identities.map((i: any) => i.provider).sort()).toEqual(['ecoledirecte', 'google']);
+    const reset = await c.post('/api/auth/reset-password', {
+      token: inv.token,
+      password: 'nouveau-mot-de-passe-1',
+      unlink: [identities.find((i: any) => i.provider === 'google').id],
+    });
+    expect(reset.status).toBe(200);
+    const left = await env.DB.prepare('SELECT provider FROM identities ORDER BY provider').all();
+    expect(left.results.map((r) => r.provider)).toEqual(['ecoledirecte', 'password']);
+  });
+});
+
+describe('École Directe : type de compte', () => {
+  const family = () => {
+    ed.identifiant = 'famille.martin';
+    ed.typeCompte = '1';
+    ed.students = [{ id: 9, prenom: 'Zoé', nom: 'Martin' }];
+  };
+  const login = () => new Client('198.51.100.90').post('/api/auth/ecoledirecte/login', creds());
+  const toLegacy = () =>
+    env.DB.prepare(
+      "UPDATE identities SET provider_subject = '4242' WHERE provider = 'ecoledirecte'",
+    ).run();
+  const subject = async () =>
+    (await getIdentity(env.DB, await userIdOf('alice'), 'ecoledirecte'))!.provider_subject;
+
+  it('une famille de même numéro n’ouvre pas le compte de l’élève, même sur une ancienne ligne', async () => {
+    const alice = await registerUser('alice');
+    await alice.post('/api/ecoledirecte/link', creds());
+    expect(await subject()).toBe('E:4242');
+    family();
+    expect(refusal(await login())).toEqual([401, 'ed_not_linked']);
+    await toLegacy();
+    expect(refusal(await login())).toEqual([401, 'ed_not_linked']);
+    // Les deux comptes peuvent être rattachés, chacun au sien.
+    const bob = await registerUser('bob');
+    expect((await bob.post('/api/ecoledirecte/link', creds())).status).toBe(200);
+  });
+
+  it('une ancienne ligne du même type est reconnue et mise à jour', async () => {
+    const alice = await registerUser('alice');
+    await alice.post('/api/ecoledirecte/link', creds());
+    await toLegacy();
+    expect((await login()).body.status).toBe('ok');
+    expect(await subject()).toBe('E:4242');
+    await toLegacy();
+    expect((await alice.post('/api/ecoledirecte/link', creds())).status).toBe(200);
+  });
+});
+
+describe('limites de tentatives', () => {
+  const attempt = (ip: string, username: string) =>
+    new Client(ip).post('/api/auth/login', { username, password: 'faux-faux-faux' });
+
+  it('IPv6 : tout le réseau /64 partage la même limite', async () => {
+    let last = 0;
+    for (let i = 0; i < 31; i++) last = (await attempt(`2001:db8:1:2::${i + 1}`, `u${i}`)).status;
+    expect(last).toBe(429);
+    expect((await attempt('2001:db8:1:3::1', 'u0')).status).toBe(401);
+  }, 30_000);
+
+  it('une tentative bloquée n’écrit plus rien et n’use pas la limite d’un compte', async () => {
+    const ip = '192.0.2.91';
+    for (let i = 0; i < 31; i++) await attempt(ip, `u${i}`);
+    const before = [await count('rate_limits'), await count('logs')];
+    for (let i = 0; i < 9; i++) await attempt(ip, 'alice');
+    expect([await count('rate_limits'), await count('logs')]).toEqual(before);
+  }, 30_000);
+
+  it('refuse les requêtes trop volumineuses', async () => {
+    const r = await new Client().post('/api/auth/login', {
+      username: 'a',
+      password: 'b',
+      pad: 'x'.repeat(1_100_000),
+    });
+    expect(refusal(r)).toEqual([413, 'body_too_large']);
+  });
+});
+
+describe('dernier administrateur', () => {
+  it('deux retraits simultanés en laissent un', async () => {
+    const a = await bootstrapAdmin('admin');
+    const b = await registerUser('alice');
+    const [idA, idB] = [await userIdOf('admin'), await userIdOf('alice')];
+    await env.DB.prepare("UPDATE users SET role = 'admin'").run();
+    await secureAdmin('alice');
+    await Promise.all([
+      a.patch(`/api/admin/users/${idB}/role`, { role: 'user' }),
+      b.patch(`/api/admin/users/${idA}/role`, { role: 'user' }),
+    ]);
+    const left = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1",
+    ).first<{ n: number }>();
+    expect(left?.n).toBe(1);
+  });
+});
+
+describe('changement de clé de chiffrement', () => {
+  it('rechiffre les données durables ; l’ancienne clé n’est alors plus nécessaire', async () => {
+    const alice = await registerUser('alice');
+    const userId = await userIdOf('alice');
+    await alice.post('/api/ecoledirecte/link', creds());
+    await env.DB.prepare(
+      "UPDATE identities SET provider_subject = '4242' WHERE provider = 'ecoledirecte'",
+    ).run();
+    await env.DB.prepare(
+      "INSERT INTO ed_grades (user_id, ref, student_id, data_enc, updated_at) VALUES (?, 'x', '1', ?, '2026-01-01'), (?, 'y', '1', 'v1.illisible.illisible', '2026-01-01')",
+    )
+      .bind(userId, await encryptJson(env, gradeContext(userId), { subject: 'MATHS' }), userId)
+      .run();
+
+    const next = btoa('n'.repeat(32));
+    const during = { ...env, ENCRYPTION_KEY: next, ENCRYPTION_KEY_PREVIOUS: env.ENCRYPTION_KEY };
+    expect(await reencrypt(during)).toEqual({ done: 3, unreadable: 1 });
+    expect(await reencrypt(during)).toEqual({ done: 0, unreadable: 1 });
+
+    const after = { ...env, ENCRYPTION_KEY: next };
+    const identity = (await getIdentity(env.DB, userId, 'ecoledirecte'))!;
+    expect(identity.provider_subject).toBe('E:4242');
+    expect((await readEdData(after, identity)).accountId).toBe(4242);
+    expect((await getPasswordIdentity(after, userId))?.data.hash).toMatch(/^pbkdf2/);
   });
 });

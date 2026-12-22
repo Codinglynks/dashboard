@@ -27,7 +27,9 @@ import { generateVapidKeys, sendWebPush, type VapidKeys } from '../lib/webpush';
 import { fetchUpcomingHomework } from './ed';
 import { BULK_LABELS } from './mail-replies';
 
-const VAPID_KEY = 'vapid';
+/** Ligne d'`app_state` qui garde les clés VAPID. */
+export const VAPID_KEY = 'vapid';
+export const VAPID_CONTEXT = 'push-vapid';
 const DAY_SEC = 86400;
 /** Dernière heure d'envoi du rappel : au-delà, on ne dérange plus. */
 const REMINDER_LAST_HOUR = 21;
@@ -43,7 +45,7 @@ async function readVapidKeys(
     .bind(VAPID_KEY)
     .first<{ value: string }>();
   if (!row) return null;
-  const keys = await decryptJson<VapidKeys>(env.ENCRYPTION_KEY, row.value).catch(() => null);
+  const keys = await decryptJson<VapidKeys>(env, VAPID_CONTEXT, row.value).catch(() => null);
   return { raw: row.value, keys };
 }
 
@@ -54,7 +56,7 @@ async function readVapidKeys(
 export async function vapidKeys(env: Bindings): Promise<VapidKeys> {
   const stored = await readVapidKeys(env);
   if (stored?.keys) return stored.keys;
-  const value = await encryptJson(env.ENCRYPTION_KEY, await generateVapidKeys());
+  const value = await encryptJson(env, VAPID_CONTEXT, await generateVapidKeys());
   // Deux premières requêtes simultanées : la première écrite l'emporte.
   await env.DB.prepare(
     `INSERT INTO app_state (key, value, updated_at) VALUES (?1, ?2, ?3)

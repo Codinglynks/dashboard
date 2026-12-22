@@ -35,7 +35,7 @@ export async function readEdCache<T>(
   if (!row || Date.now() - row.fetched_at > ED_CACHE_MAX_AGE_MS) return null;
   try {
     return {
-      data: await decryptJson<T>(env.ENCRYPTION_KEY, row.data_enc),
+      data: await decryptJson<T>(env, `ed-cache:${userId}`, row.data_enc),
       fetchedAt: row.fetched_at,
     };
   } catch {
@@ -52,7 +52,7 @@ export async function writeEdCache(
   /** Condition SQL (sur la même requête, donc atomique) : sinon rien n'est écrit. */
   onlyIf?: { sql: string; binds: unknown[] },
 ): Promise<void> {
-  const enc = await encryptJson(env.ENCRYPTION_KEY, data);
+  const enc = await encryptJson(env, `ed-cache:${userId}`, data);
   if (enc.length > MAX_ENTRY_CHARS) return;
   await env.DB.prepare(
     `INSERT INTO ed_cache (user_id, student_id, key, data_enc, fetched_at)

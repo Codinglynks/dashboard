@@ -93,13 +93,12 @@ async function audit(
     .run();
 }
 
-async function activeAdminCount(db: D1Database, excludingUserId?: string): Promise<number> {
-  const row = await db
-    .prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1 AND id != ?")
-    .bind(excludingUserId ?? '')
-    .first<{ n: number }>();
-  return row?.n ?? 0;
-}
+/**
+ * Condition ajoutée à l'écriture elle-même (paramètre : le compte visé) : il reste un autre administrateur actif, ou ce
+ * compte n'en était pas un. Vérifiée à part, deux requêtes simultanées pourraient retirer les deux derniers.
+ */
+const KEEPS_AN_ADMIN = `(role != 'admin' OR active != 1 OR EXISTS
+  (SELECT 1 FROM users AS o WHERE o.role = 'admin' AND o.active = 1 AND o.id != ?))`;
 
 // --- Déverrouillage --------------------------------------------------------------------------
 
@@ -201,20 +200,15 @@ adminRoutes.post('/users/:id/deactivate', async (c) => {
   const user = await targetUser(c);
   if (user.id === auth(c).userId)
     throw conflict('Vous ne pouvez pas vous désactiver vous-même', 'self_action');
-  if (
-    user.role === 'admin' &&
-    user.active === 1 &&
-    (await activeAdminCount(c.env.DB, user.id)) === 0
-  ) {
+  const res = await c.env.DB.prepare(
+    `UPDATE users SET active = 0, updated_at = ? WHERE id = ? AND ${KEEPS_AN_ADMIN}`,
+  )
+    .bind(nowIso(), user.id, user.id)
+    .run();
+  if (res.meta.changes === 0) {
     throw conflict('Impossible de désactiver le dernier administrateur actif', 'last_admin');
   }
-  await c.env.DB.batch([
-    c.env.DB.prepare('UPDATE users SET active = 0, updated_at = ? WHERE id = ?').bind(
-      nowIso(),
-      user.id,
-    ),
-    revokeInvitationsByStatement(c.env.DB, user.id),
-  ]);
+  await revokeInvitationsByStatement(c.env.DB, user.id).run();
   await revokeUserSessions(c.env.DB, user.id);
   await audit(c, 'user_deactivated', user.id);
   return c.json({ ok: true });
@@ -230,11 +224,13 @@ adminRoutes.delete('/users/:id', async (c) => {
   const user = await targetUser(c);
   if (user.id === auth(c).userId)
     throw conflict('Vous ne pouvez pas supprimer votre propre compte', 'self_action');
-  if (
-    user.role === 'admin' &&
-    user.active === 1 &&
-    (await activeAdminCount(c.env.DB, user.id)) === 0
-  ) {
+  // Désactivé d'abord, sous condition : la suite ne concerne plus un administrateur actif.
+  const res = await c.env.DB.prepare(
+    `UPDATE users SET active = 0 WHERE id = ? AND ${KEEPS_AN_ADMIN}`,
+  )
+    .bind(user.id, user.id)
+    .run();
+  if (res.meta.changes === 0) {
     throw conflict('Impossible de supprimer le dernier administrateur actif', 'last_admin');
   }
   const google = await getIdentity(c.env.DB, user.id, 'google');
@@ -262,19 +258,18 @@ adminRoutes.patch('/users/:id/role', async (c) => {
   const user = await targetUser(c);
   const { role } = await parseJson(c, roleChangeSchema);
   if (user.role === role) return c.json({ ok: true });
-  if (user.role === 'admin' && (await activeAdminCount(c.env.DB, user.id)) === 0) {
+  const res = await c.env.DB.prepare(
+    `UPDATE users SET role = ?, updated_at = ? WHERE id = ? AND ${KEEPS_AN_ADMIN}`,
+  )
+    .bind(role, nowIso(), user.id, user.id)
+    .run();
+  if (res.meta.changes === 0) {
     throw conflict('Impossible de retirer le rôle du dernier administrateur actif', 'last_admin');
   }
-  await c.env.DB.batch([
-    c.env.DB.prepare('UPDATE users SET role = ?, updated_at = ? WHERE id = ?').bind(
-      role,
-      nowIso(),
-      user.id,
-    ),
-    // Sans effet pour un nouvel administrateur : il n'a encore créé aucun lien.
-    revokeInvitationsByStatement(c.env.DB, user.id),
-  ]);
-  // Les sessions en cours relisent le rôle à chaque requête (jointure users) : effet immédiat.
+  // Sans effet pour un nouvel administrateur : il n'a encore créé aucun lien.
+  await revokeInvitationsByStatement(c.env.DB, user.id).run();
+  // Une session ouverte avant le changement ne doit pas hériter des nouveaux droits.
+  await revokeUserSessions(c.env.DB, user.id);
   await audit(c, 'role_changed', user.id, { from: user.role, to: role });
   return c.json({ ok: true });
 });

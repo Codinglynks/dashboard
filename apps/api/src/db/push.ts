@@ -17,6 +17,8 @@ export interface StoredSubscription extends PushSubscriptionInput {
   origin: string;
 }
 
+export const pushContext = (userId: string) => `push:${userId}`;
+
 export async function getPushSettings(db: D1Database, userId: string): Promise<PushSettings> {
   const row = await db
     .prepare('SELECT grades, mails, reminder FROM push_settings WHERE user_id = ?')
@@ -64,7 +66,7 @@ export async function saveSubscription(
 ): Promise<void> {
   const db = env.DB;
   const id = await sha256Hex(subscription.endpoint);
-  const dataEnc = await encryptJson(env.ENCRYPTION_KEY, subscription);
+  const dataEnc = await encryptJson(env, pushContext(userId), subscription);
   await db.batch([
     ensureSettings(db, userId),
     // Premier appareil : les mails déjà reçus ne sont pas annoncés.
@@ -124,9 +126,11 @@ export async function listSubscriptions(
     rows.results.map(async (r) => ({
       id: r.id,
       // Illisible (ENCRYPTION_KEY changée) : l'appareil se réabonne à sa prochaine ouverture.
-      subscription: await decryptJson<StoredSubscription>(env.ENCRYPTION_KEY, r.data_enc).catch(
-        () => null,
-      ),
+      subscription: await decryptJson<StoredSubscription>(
+        env,
+        pushContext(userId),
+        r.data_enc,
+      ).catch(() => null),
     })),
   );
   return devices.flatMap(({ id, subscription }) => (subscription ? [{ id, subscription }] : []));

@@ -3,6 +3,8 @@
 
 # Clé AES-256 en base64 (32 octets). Génération : openssl rand -base64 32
 ENCRYPTION_KEY=
+# Optionnel : ancienne clé, le temps d'un changement de clé (docs/wiki/Configuration.md)
+# ENCRYPTION_KEY_PREVIOUS=
 
 # Client OAuth Google de type « Application Web » — OPTIONNEL : laissez vide pour ignorer l'intégration Google
 GOOGLE_CLIENT_ID=

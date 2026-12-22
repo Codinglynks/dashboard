@@ -1,6 +1,11 @@
 import { PRIVACY_POLICY_VERSION } from '@panel/shared';
 import type { Bindings } from '../env';
-import { countUsers, insertIdentityStatement, isUniqueViolation } from '../db/users';
+import {
+  countUsers,
+  identityContext,
+  insertIdentityStatement,
+  isUniqueViolation,
+} from '../db/users';
 import {
   encryptJson,
   hashPassword,
@@ -100,7 +105,11 @@ export async function claimBootstrap(
       provider: 'password',
       subject: input.username,
       label: input.username,
-      dataEnc: await encryptJson(env.ENCRYPTION_KEY, data),
+      dataEnc: await encryptJson(
+        env,
+        identityContext({ user_id: userId, provider: 'password' }),
+        data,
+      ),
     }).run();
   } catch (err) {
     await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(userId).run();

@@ -1,27 +1,32 @@
-import { useState } from 'react';
-import { api, errorMessage } from '../../api';
+import { useEffect, useState } from 'react';
+import type { InputHTMLAttributes } from 'react';
+import { api, errorMessage, onReauthRequired } from '../../api';
 import { Button, TextInput } from '../../edp/components';
 import { PanelModal } from '../ui';
 import './auth.css';
 
-/** Fenêtre du code TOTP : fenêtre PopUp d'EDP, comme le QCM École Directe. L'erreur de `onSubmit` y est affichée. */
-export function TotpCodePopUp({
-  explanation = "Saisissez le code à 6 chiffres affiché par votre application d'authentification.",
+/** Fenêtre à un champ : fenêtre PopUp d'EDP, comme le QCM École Directe. L'erreur de `onSubmit` y est affichée. */
+function LoginStepPopUp({
+  title,
+  explanation,
+  input,
   onSubmit,
   onClose,
 }: {
-  explanation?: string;
-  onSubmit: (code: string) => Promise<void>;
+  title: string;
+  explanation: string;
+  input: InputHTMLAttributes<HTMLInputElement> & { textType: 'text' | 'password' };
+  onSubmit: (value: string) => Promise<void>;
   onClose: () => void;
 }) {
-  const [code, setCode] = useState('');
+  const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const submit = async () => {
     setBusy(true);
     try {
-      await onSubmit(code.trim());
+      await onSubmit(value);
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
@@ -30,29 +35,26 @@ export function TotpCodePopUp({
 
   return (
     <PanelModal className="A2F-login totp-login" onClose={onClose}>
-      <h2>Authentification à deux facteurs</h2>
+      <h2>{title}</h2>
       <p className="explanation">{explanation}</p>
       <form
         id="totp-login-form"
         onSubmit={(e) => {
           e.preventDefault();
+          // Rendue par un portail : l'envoi remonterait au formulaire qui a ouvert la fenêtre.
+          e.stopPropagation();
           if (busy) return;
           void submit();
         }}
       >
         <TextInput
           className="login-input"
-          textType="text"
-          inputMode="numeric"
-          autoComplete="one-time-code"
           enterKeyHint="go"
-          pattern="[0-9]*"
-          placeholder="Code à 6 chiffres"
-          value={code}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCode(e.target.value)}
+          value={value}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setValue(e.target.value)}
           isRequired={true}
-          maxLength={6}
           autoFocus
+          {...input}
         />
         {error && <p className="A2F-error-message">{error}</p>}
         <div className="A2F-buttons">
@@ -65,6 +67,74 @@ export function TotpCodePopUp({
         </div>
       </form>
     </PanelModal>
+  );
+}
+
+/** Fenêtre du code TOTP. */
+export function TotpCodePopUp({
+  explanation = "Saisissez le code à 6 chiffres affiché par votre application d'authentification.",
+  onSubmit,
+  onClose,
+}: {
+  explanation?: string;
+  onSubmit: (code: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  return (
+    <LoginStepPopUp
+      title="Authentification à deux facteurs"
+      explanation={explanation}
+      input={{
+        textType: 'text',
+        inputMode: 'numeric',
+        autoComplete: 'one-time-code',
+        pattern: '[0-9]*',
+        placeholder: 'Code à 6 chiffres',
+        maxLength: 6,
+      }}
+      onSubmit={(code) => onSubmit(code.trim())}
+      onClose={onClose}
+    />
+  );
+}
+
+/** Mot de passe redemandé avant une action sensible (réponse `password_confirmation_required` de l'API) : voir api.ts. */
+export function ReauthPopUp() {
+  const [request, setRequest] = useState<{ resolve: (confirmed: boolean) => void } | null>(null);
+
+  useEffect(() => {
+    onReauthRequired(
+      () =>
+        new Promise<boolean>((resolve) => {
+          setRequest((previous) => {
+            previous?.resolve(false);
+            return { resolve };
+          });
+        }),
+    );
+    return () => onReauthRequired(null);
+  }, []);
+
+  if (!request) return null;
+  const settle = (confirmed: boolean) => {
+    request.resolve(confirmed);
+    setRequest(null);
+  };
+  return (
+    <LoginStepPopUp
+      title="Confirmation du mot de passe"
+      explanation="Cette action concerne la sécurité de votre compte : saisissez votre mot de passe Panel pour continuer."
+      input={{
+        textType: 'password',
+        autoComplete: 'current-password',
+        placeholder: 'Mot de passe',
+      }}
+      onSubmit={async (password) => {
+        await api.post('/api/account/reauth', { password });
+        settle(true);
+      }}
+      onClose={() => settle(false)}
+    />
   );
 }
 
