@@ -548,65 +548,141 @@ label.panel-slot {
   display: none;
 }
 
-/* Messagerie : dossier Gmail (mêmes fenêtres que l'Inbox et le MessageReader d'EDP) */
+/* Gmail : fenêtres, Inbox et MessageReader d'EDP (vendor/edp/components/app/Messaging) */
 
-.panel-gmail #inbox {
+/* Deux icônes à droite du titre, à la place et au style de « Modifier le dossier » (40px, à 5px du bord). */
+.panel-gmail .panel-mail-sync {
+  right: calc(2 * var(--edp-gap-xs) + var(--control-height-md));
+}
+
+/* Titre centré entre le menu des dossiers et les deux icônes. */
+#messaging.panel-gmail .inbox-window-header {
+  padding-inline: calc(var(--edp-gap-xs) + var(--control-height-md))
+    calc(2 * (var(--edp-gap-xs) + var(--control-height-md)));
+}
+
+.panel-gmail .MessagesTitle-container {
+  max-width: 100%;
+}
+
+.panel-mail-header-button {
+  position: relative;
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
   height: 100%;
+  border: none;
+  background-color: transparent;
+  cursor: pointer;
 }
 
-/* Barre de recherche d'EDP (pleine largeur, sans bordure) puis boutons d'action avec la marge des lignes de l'`#inbox`. */
-.panel-gmail-toolbar {
-  display: flex;
-  flex-direction: column;
+.panel-mail-header-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
-.panel-gmail-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--edp-gap-s);
+.panel-mail-error {
   padding: var(--edp-gap-s);
-}
-
-.panel-gmail-buttons .button {
-  margin: 0;
-}
-
-.panel-mail-text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  color: rgb(var(--text-color-main));
-  padding: var(--edp-gap-s);
-}
-
-.panel-mail-notice {
-  min-height: 1.4em;
-  color: rgb(var(--text-color-alt));
-  font-size: var(--font-size-14);
 }
 
 .folders-container a.folder-button {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   text-decoration: none;
   color: inherit;
 }
 
+/* Icône de la messagerie d'EDP au gabarit et à la couleur des icônes de dossiers. */
 .folders-container a.folder-button .folder-icon-tooltip {
-  width: var(--icon-sm);
-  height: var(--icon-sm);
+  width: 3rem;
+  padding: var(--space-0-5);
+  box-sizing: border-box;
 }
 
-.panel-gmail .actions-container {
-  flex-wrap: wrap;
-  justify-content: flex-end;
+.folders-container a.folder-button .folder-icon-tooltip path {
+  stroke: rgb(var(--text-color-alt));
+}
+
+/* Un compte Gmail peut avoir des dizaines de libellés. */
+.panel-mail-folders {
+  max-height: 50dvh;
+  overflow-y: auto;
+}
+
+.panel-mail-folders .folder-icon-tooltip {
+  flex-shrink: 0;
+}
+
+.panel-mail-folder-name {
+  overflow-wrap: anywhere;
+}
+
+/* Conversation : un bloc par message, en-tête aux couleurs de `.email-header` d'EDP. */
+.panel-mail-message:not(:last-child) {
+  border-bottom: 1px solid rgb(var(--text-color-alt), 0.5);
+}
+
+.panel-mail-message-toggle {
+  display: flex;
+  align-items: center;
   gap: var(--edp-gap-s);
+  width: 100%;
+  padding: var(--edp-gap-s);
+  border: none;
+  background-color: transparent;
+  font-size: var(--font-size-16);
+  text-align: left;
+  cursor: pointer;
+  outline: none;
 }
 
-.panel-gmail .action-button-main {
-  width: auto;
+.panel-mail-message-toggle:is(:hover, :focus-visible) {
+  background-color: rgba(var(--background-color-0), 0.2);
+}
+
+.panel-mail-message-toggle .author {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-mail-message-toggle .send-date {
+  color: rgb(var(--text-color-alt));
+}
+
+.panel-mail-message-arrow {
+  width: var(--icon-xs);
+  flex-shrink: 0;
+  transition: 0.2s;
+}
+
+.panel-mail-message-toggle[aria-expanded='true'] .panel-mail-message-arrow {
+  transform: rotate(180deg);
+}
+
+/* Texte cité d'une réponse. */
+.panel-gmail .message-content blockquote {
+  padding-left: var(--edp-gap-s);
+  border-left: 1px solid rgb(var(--text-color-alt), 0.5);
+}
+
+.panel-gmail .message-content img {
+  max-width: 100%;
+  height: auto;
+}
+
+.panel-gmail .message-content > div {
+  overflow-wrap: anywhere;
+}
+
+/* Seule icône du pied dessinée en aplats : même couleur que ses voisines. */
+.panel-gmail .action-button .fill-text-main {
+  stroke: none;
+  fill: rgb(var(--text-color-alt));
+}
+
+.panel-mail-loading {
+  height: 100%;
 }
 
 /* Paramètres : sections du panel (structure `.setting` d'EDP : marge basse de 30px, `.split-heading` de 20px). */

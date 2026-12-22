@@ -79,7 +79,8 @@ pnpm run check   # format + lint + typecheck + tests
    - Type d'utilisateur : **Externe**. Renseignez nom de l'app, e-mail d'assistance et e-mail développeur.
    - **Champs d'application** : ajoutez `openid`, `email`, `profile`,
      `https://www.googleapis.com/auth/calendar.events`, `https://www.googleapis.com/auth/calendar.readonly`,
-     `https://www.googleapis.com/auth/gmail.readonly` et `https://www.googleapis.com/auth/gmail.send`.
+     `https://www.googleapis.com/auth/gmail.readonly`, `https://www.googleapis.com/auth/gmail.send` et
+     `https://www.googleapis.com/auth/gmail.modify` (archiver, changer de libellé, marquer lu / non lu).
    - **État de publication : passez l'application en « En production »** (bouton _Publier l'application_).
      ⚠️ En mode « Test », Google **expire les refresh tokens au bout de 7 jours** : Calendar/Gmail se déconnecteraient
      chaque semaine. Les scopes Gmail étant « restreints », l'écran affichera « application non validée » : pour un usage
@@ -99,7 +100,7 @@ pnpm run check   # format + lint + typecheck + tests
 Les scopes sont demandés **à l'activation de chaque fonctionnalité** (autorisation incrémentale,
 `include_granted_scopes=true`, `access_type=offline`, `prompt=consent`) : connexion = `openid email profile` ;
 « Connecter Google Calendar » = `calendar.events` + `calendar.readonly` ; « Connecter Gmail » = `gmail.readonly` ;
-`gmail.send` uniquement si vous activez l'envoi. Si l'utilisateur décoche un scope, l'interface le signale et la
+`gmail.send` uniquement si vous activez l'envoi, `gmail.modify` uniquement si vous activez la modification. Si l'utilisateur décoche un scope, l'interface le signale et la
 fonctionnalité reste désactivée.
 
 ## 2. Base de données D1
@@ -303,7 +304,9 @@ messagerie, classeurs, vie scolaire, documents, téléchargements en streaming),
 École Directe n'est stocké dans le navigateur ; seules les préférences d'affichage le sont (`localStorage`).
 
 **Aucune requête vers un autre domaine** : polices, Chart.js et confettis sont servis par notre origine ; le HTML des
-messages est assaini par DOMPurify, qui retire aussi les ressources externes ; Gmail est affiché en texte brut. Le test
+messages est assaini par DOMPurify, qui retire aussi les ressources externes ; les mails
+Gmail passent par le même assainissement, et leurs images distantes sont lues par l'API (`/api/gmail/image`, jeton chiffré
+lié à l'utilisateur) : le navigateur ne contacte jamais l'expéditeur, qui peut toutefois savoir que le mail a été ouvert. Le test
 `apps/web/test/no-external-domains.test.ts` vérifie qu'aucune URL absolue externe n'est présente dans `apps/web/src`.
 
 ### Hors ligne

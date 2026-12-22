@@ -45,7 +45,7 @@ describe('DISABLE_GMAIL : seul Gmail est désactivé', () => {
     expect(status.body).toMatchObject({
       enabled: true,
       gmailEnabled: false,
-      features: { gmail: false, gmail_send: false },
+      features: { gmail: false, gmail_send: false, gmail_modify: false },
     });
     expect((await admin.get('/api/google/status')).body.gmailEnabled).toBe(true);
   });
@@ -60,7 +60,7 @@ describe('DISABLE_GMAIL : seul Gmail est désactivé', () => {
       true,
     );
     expect(cal.status).toBe(200);
-    for (const feature of ['gmail', 'gmail_send']) {
+    for (const feature of ['gmail', 'gmail_send', 'gmail_modify']) {
       const res = await withoutGmail(admin, 'POST', '/api/google/connect', { feature }, true);
       expect(res.status, feature).toBe(409);
       expect(res.body.error.code).toBe('gmail_disabled');
@@ -70,7 +70,8 @@ describe('DISABLE_GMAIL : seul Gmail est désactivé', () => {
   it('les routes Gmail répondent gmail_disabled', async () => {
     const admin = await bootstrapAdmin('admin');
     for (const [method, path] of [
-      ['GET', '/api/gmail/messages'],
+      ['GET', '/api/gmail/threads'],
+      ['GET', '/api/gmail/image'],
       ['POST', '/api/gmail/sync'],
     ] as const) {
       const res = await withoutGmail(admin, method, path, undefined, method === 'POST');

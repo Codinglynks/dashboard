@@ -71,7 +71,7 @@ describe('int√©gration Google omise (GOOGLE_CLIENT_ID / SECRET absents) : ignor√
     expect(connect.status).toBe(409);
     expect(connect.body.error.code).toBe('google_disabled');
 
-    for (const path of ['/api/calendar/events', '/api/gmail/messages']) {
+    for (const path of ['/api/calendar/events', '/api/gmail/threads']) {
       const res = await withoutGoogle(admin, 'GET', path);
       expect(res.status, path).toBe(409);
       expect(res.body.error.code).toBe('google_not_connected');

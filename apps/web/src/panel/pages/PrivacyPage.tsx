@@ -112,11 +112,13 @@ export function PrivacyPage() {
           <li>
             <strong>Google</strong> : si vous le connectez, votre adresse e-mail et votre
             identifiant Google, ainsi que des jetons d&apos;accès chiffrés. Pour Gmail, seuls
-            l&apos;expéditeur, l&apos;objet, la date et l&apos;état lu/non lu sont mémorisés ; le
-            contenu d&apos;un mail est chargé à l&apos;ouverture et n&apos;est jamais stocké. Votre
-            agenda est lu pour calculer vos créneaux libres, et modifié seulement quand vous
-            planifiez une tâche. Les jetons et les en-têtes de mails sont supprimés quand vous
-            déconnectez Google.
+            l&apos;expéditeur, le destinataire, l&apos;objet, la date, l&apos;état lu/non lu, les
+            libellés et la présence de pièces jointes sont mémorisés ; le contenu d&apos;un mail est
+            chargé à l&apos;ouverture et n&apos;est jamais stocké. Ses images distantes sont lues
+            par Panel à votre place : l&apos;expéditeur ne voit pas votre adresse IP, mais peut
+            savoir que le mail a été ouvert. Votre agenda est lu pour calculer vos créneaux libres,
+            et modifié seulement quand vous planifiez une tâche. Les jetons, les libellés et les
+            en-têtes de mails sont supprimés quand vous déconnectez Google.
           </li>
           <li>
             <strong>Sécurité</strong> : adresse IP et navigateur des sessions ouvertes, journal

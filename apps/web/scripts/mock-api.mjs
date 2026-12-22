@@ -5,6 +5,7 @@
  *   node apps/web/scripts/mock-api.mjs            # écoute sur http://localhost:8787
  *   MOCK_PORT=9000 MOCK_LOGGED_IN=0 node …        # port, session initiale (1 = connecté en admin)
  *   MOCK_GOOGLE=0 MOCK_ED=0 MOCK_ED_SERVER=0      # désactive Google, École Directe, le relais ÉD
+ *   MOCK_GMAIL_READONLY=1                          # Gmail sans les autorisations « envoi » et « modification »
  *   MOCK_USER=u-new                                # utilisateur connecté d'office (voir ci-dessous)
  *   MOCK_ANNOUNCEMENTS=0                           # aucune annonce (sinon une de chaque niveau, non lues)
  *   MOCK_PRONOTE=0                                 # Pronote désactivé (DISABLE_PRONOTE) ; MOCK_PRONOTE_LINKED=1 :
@@ -30,6 +31,7 @@ import { randomUUID } from 'node:crypto';
 const PORT = Number(process.env.MOCK_PORT ?? 8787);
 const flag = (name, def = '1') => (process.env[name] ?? def) !== '0';
 const GOOGLE = flag('MOCK_GOOGLE');
+const GMAIL_WRITE = GOOGLE && !flag('MOCK_GMAIL_READONLY', '0');
 const ED = flag('MOCK_ED');
 const ED_SERVER = flag('MOCK_ED_SERVER');
 const PRONOTE = flag('MOCK_PRONOTE');
@@ -128,7 +130,7 @@ const challenges = new Map();
 
 // --- État propre à chaque utilisateur (liaisons, TOTP, assistant de première connexion) ----------------
 /** Même valeur que `PRIVACY_POLICY_VERSION` (packages/shared/src/privacy.ts). */
-const PRIVACY_POLICY_VERSION = '2026-12-22';
+const PRIVACY_POLICY_VERSION = '2026-12-22.2';
 
 const IDLE_ONBOARDING = {
   status: 'idle',
@@ -173,7 +175,7 @@ function reduceOnboarding(state, action) {
 const newUserState = (over = {}) => ({
   ed: { linked: false, selectedStudentId: 1201, needsReauth: false },
   pronote: { linked: false, selectedStudentId: 1201, needsReauth: false },
-  google: { linked: false, calendar: false, gmail: false, gmail_send: false },
+  google: { linked: false, calendar: false, gmail: false, gmail_send: false, gmail_modify: false },
   totp: false,
   onboarding: { ...IDLE_ONBOARDING },
   homePage: 'dashboard',
@@ -189,7 +191,13 @@ const userStates = {
       needsReauth: PRONOTE_REAUTH,
       kind: PRONOTE_KIND,
     },
-    google: { linked: GOOGLE, calendar: GOOGLE, gmail: GOOGLE, gmail_send: GOOGLE },
+    google: {
+      linked: GOOGLE,
+      calendar: GOOGLE,
+      gmail: GOOGLE,
+      gmail_send: GMAIL_WRITE,
+      gmail_modify: GMAIL_WRITE,
+    },
   }),
   'u-sam': newUserState(),
   'u-new': newUserState({ onboarding: freshOnboarding() }),
@@ -850,61 +858,152 @@ function freeSlots(from, to) {
   return out;
 }
 
-const mails = [
-  {
-    id: 'm1',
-    threadId: 'th1',
-    fromName: 'Lucie Dupré',
-    fromAddr: 'lucie@example.com',
-    subject: 'Projet de SVT : on se répartit les parties ?',
-    days: 0,
-    unread: true,
-    text: 'Salut ! Je propose que je fasse l’introduction et toi la partie expérience. On en parle demain ?',
-    html: null,
-  },
-  {
-    id: 'm2',
-    threadId: 'th2',
-    fromName: 'Club de basket',
-    fromAddr: 'contact@basket.example',
-    subject: 'Match de samedi : convocation',
-    days: 1,
-    unread: true,
-    text: 'Rendez-vous samedi à 13h au gymnase, maillot bleu.',
-    html: null,
-  },
-  {
-    id: 'm3',
-    threadId: 'th3',
-    fromName: 'Bibliothèque municipale',
-    fromAddr: 'biblio@ville.example',
-    subject: 'Rappel : retour de vos documents',
-    days: 2,
-    unread: false,
-    text: 'Vos documents sont à rendre avant le 3 décembre.',
-    html: null,
-  },
-  {
-    id: 'm4',
-    threadId: 'th4',
-    fromName: 'Conservatoire',
-    fromAddr: 'accueil@conservatoire.example',
-    subject: 'Audition de fin de trimestre',
-    days: 4,
-    unread: false,
-    text: 'L’audition aura lieu le 15 décembre à 18h.',
-    html: null,
-  },
+/** Libellés de l'API (services/gmail-sync.ts) : dossiers de Gmail puis libellés de l'utilisateur. */
+const mailLabels = [
+  { id: 'INBOX', name: 'Boîte de réception', kind: 'inbox' },
+  { id: 'SENT', name: 'Envoyés', kind: 'sent' },
+  { id: 'ARCHIVE', name: 'Archivés', kind: 'archive' },
+  { id: 'Label_1', name: 'Associations', kind: 'user' },
+  { id: 'Label_2', name: 'Lycée/Orientation', kind: 'user' },
+  { id: 'Label_3', name: 'Lycée/Travaux de groupe', kind: 'user' },
 ];
+const ME = { fromName: 'Alex Martin', fromAddr: 'alex.martin@example.com' };
+const LUCIE = { fromName: 'Lucie Dupré', fromAddr: 'lucie@example.com' };
+const mail = (id, threadId, from, subject, daysAgo, labels, html, attachments = []) => ({
+  id,
+  threadId,
+  ...from,
+  to: labels.includes('SENT') ? 'Lucie Dupré <lucie@example.com>' : 'alex.martin@example.com',
+  subject,
+  date: at(addDays(today, -daysAgo), 8 + daysAgo),
+  labels,
+  html,
+  attachments,
+});
+/** Du plus ancien au plus récent dans chaque conversation. */
+const mails = [
+  mail(
+    'm1a',
+    'th1',
+    LUCIE,
+    'Projet de SVT : on se répartit les parties ?',
+    2,
+    ['INBOX', 'Label_3'],
+    '<p>Salut&nbsp;!</p><p>Je propose que je fasse l’introduction et toi la partie expérience. On en parle demain&nbsp;?</p><p>Lucie</p>',
+  ),
+  mail(
+    'm1b',
+    'th1',
+    ME,
+    'Re: Projet de SVT : on se répartit les parties ?',
+    1,
+    ['SENT'],
+    '<p>Ça me va&nbsp;! Je commence le protocole ce soir et je t’envoie le brouillon.</p>',
+  ),
+  mail(
+    'm1c',
+    'th1',
+    LUCIE,
+    'Re: Projet de SVT : on se répartit les parties ?',
+    0,
+    ['INBOX', 'UNREAD', 'Label_3'],
+    '<p>Super, voici mon plan. Dis-moi ce que tu en penses&nbsp;:</p><ul><li>Introduction et problématique</li><li>Protocole de l’expérience</li><li>Résultats et conclusion</li></ul><blockquote>Je commence le protocole ce soir et je t’envoie le brouillon.</blockquote>',
+    [
+      { partId: '1', name: 'plan-projet-svt.pdf', size: 84_000 },
+      { partId: '2', name: 'photos de l’expérience au microscope.zip', size: 2_400_000 },
+    ],
+  ),
+  mail(
+    'm2a',
+    'th2',
+    { fromName: 'Club de basket', fromAddr: 'contact@basket.example' },
+    'Match de samedi : convocation',
+    1,
+    ['INBOX', 'UNREAD', 'Label_1'],
+    '<table width="100%" cellpadding="0"><tr><td><img src="/api/gmail/image?t=bandeau" alt="Club de basket" width="480" height="120"></td></tr><tr><td style="padding: 16px"><h2 style="color: #5b5bae">Convocation</h2><p>Rendez-vous <b>samedi à 13h</b> au gymnase, maillot bleu.</p><p><a href="https://basket.example/match">Voir le plan d’accès</a></p></td></tr></table>',
+  ),
+  mail(
+    'm3a',
+    'th3',
+    { fromName: 'Bibliothèque municipale', fromAddr: 'biblio@ville.example' },
+    'Rappel : retour de vos documents',
+    2,
+    ['INBOX'],
+    '<p>Bonjour,</p><p>Vos documents sont à rendre avant le 3 décembre.</p>',
+  ),
+  mail(
+    'm4a',
+    'th4',
+    { fromName: 'Conservatoire', fromAddr: 'accueil@conservatoire.example' },
+    'Audition de fin de trimestre',
+    4,
+    ['INBOX', 'Label_1'],
+    '<p>L’audition aura lieu le 15 décembre à 18h.</p>',
+    [{ partId: '1', name: 'programme.pdf', size: 52_000 }],
+  ),
+  mail(
+    'm5a',
+    'th5',
+    { fromName: 'Salon de l’étudiant', fromAddr: 'inscription@salon.example' },
+    'Votre invitation au salon de l’orientation',
+    9,
+    ['Label_2'],
+    '<p>Votre invitation est confirmée.</p>',
+  ),
+];
+const inMailLabel = (m, label) =>
+  label === 'ARCHIVE'
+    ? !m.labels.some((l) => l === 'INBOX' || l === 'SENT')
+    : m.labels.includes(label);
+const isUnread = (m) => m.labels.includes('UNREAD');
+const mailThread = (id) => mails.filter((m) => m.threadId === id);
+/** Même regroupement que `toThread` (apps/api/src/services/gmail-sync.ts). */
+function mailThreads(label) {
+  return [...new Set(mails.map((m) => m.threadId))]
+    .map((id) => {
+      const all = mailThread(id);
+      const last = all.findLast((m) => inMailLabel(m, label));
+      if (!last) return null;
+      const received = all.findLast((m) => !m.labels.includes('SENT')) ?? last;
+      return {
+        id,
+        lastMessageId: last.id,
+        author: label === 'SENT' ? last.to.replace(/ <.*/, '') : received.fromName,
+        subject: all[0].subject,
+        date: last.date.toISOString(),
+        unread: all.some(isUnread),
+        messageCount: all.length,
+        hasAttachments: all.some((m) => m.attachments.length > 0),
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+const mailbox = (label) => ({
+  labels: mailLabels,
+  list: {
+    label,
+    threads: mailThreads(label),
+    lastSyncAt: nowIso(),
+    lastStatus: 'ok',
+    lastError: null,
+  },
+});
+const unreadMails = () => mails.filter((m) => isUnread(m) && m.labels.includes('INBOX'));
 const mailSummary = (m) => ({
   id: m.id,
   threadId: m.threadId,
   fromName: m.fromName,
   fromAddr: m.fromAddr,
   subject: m.subject,
-  date: at(addDays(today, -m.days), 8 + m.days).toISOString(),
-  unread: m.unread,
+  date: m.date.toISOString(),
+  unread: isUnread(m),
 });
+/** Bandeau de démonstration renvoyé par le relais d'images. */
+const MAIL_IMAGE = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAeAAAAB4CAIAAACl9LZYAAABZ0lEQVR42u3UMQ0AMAgAQXzioOJYaqwSqoCdhEtOwQ8fmQXAQCEBgEEDYNAABg2AQQMYNAAGDYBBAxg0AAYNYNAAGDQABg1g0AAYNIBBA2DQAAYNgEEDYNAABg2AQQMYNAAGDYBBAxg0AAYNYNAAGDSAQQNg0AAYNIBBA2DQAAYNgEEDYNAABg2AQQMYNAAGDWDQKgAYNAAGDWDQABg0gEEDYNAAGDSAQQNg0AAGDYBBA2DQAAYNgEEDGDQABg1g0AAYNAAGDWDQABg0gEEDYNAAGDSAQQNg0AAGDYBBAxg0AAYNgEEDGDQABg1g0AAYNAAGDWDQABg0gEEDYNAABq0CgEEDYNAABg2AQQMYNAAGDUAz6HcPAAMZNIBBA2DQAAYNgEEDGDQABg2AQQMYNAAGDWDQABg0AAYNYNAAGDSAQQNg0AAGDYBBA2DQAAYNgEEDGDQABg2AQQMYNAAGDWDQABg0wGIfp6QawwGBiGkAAAAASUVORK5CYII=',
+  'base64',
+);
 
 const logs = [
   {
@@ -1355,6 +1454,7 @@ route(
       calendar: GOOGLE && current.google.calendar,
       gmail: GOOGLE && current.google.gmail,
       gmail_send: GOOGLE && current.google.gmail_send,
+      gmail_modify: GOOGLE && current.google.gmail_modify,
     },
     needsReauth: false,
   })),
@@ -1364,7 +1464,7 @@ route(
   '/api/google/connect',
   needUser(({ body }) => {
     // Le retour de Google est simulé : la fonctionnalité est accordée tout de suite.
-    if (['calendar', 'gmail', 'gmail_send'].includes(body.feature)) {
+    if (['calendar', 'gmail', 'gmail_send', 'gmail_modify'].includes(body.feature)) {
       current.google.linked = true;
       current.google[body.feature] = true;
     }
@@ -1934,8 +2034,8 @@ route(
         ? {
             ok: true,
             data: {
-              messages: mails.filter((m) => m.unread).map(mailSummary),
-              unreadTotal: mails.filter((m) => m.unread).length,
+              messages: unreadMails().map(mailSummary),
+              unreadTotal: unreadMails().length,
             },
           }
         : { ok: false, error: 'google_disabled' },
@@ -1970,30 +2070,74 @@ const gmailGuard = (handler) =>
   needUser((ctx) =>
     GOOGLE ? handler(ctx) : err(ctx.res, 409, 'google_disabled', 'Google n’est pas configuré'),
   );
+const unknownLabel = (label) => !mailLabels.some((l) => l.id === label);
+const mailScope = (feature, handler) =>
+  gmailGuard((ctx) =>
+    current.google[feature]
+      ? handler(ctx)
+      : err(ctx.res, 409, 'scope_missing', 'Autorisation Google manquante'),
+  );
 route(
   'GET',
-  '/api/gmail/messages',
-  gmailGuard(() => ({
-    messages: mails.map(mailSummary),
-    unreadTotal: mails.filter((m) => m.unread).length,
-    lastSyncAt: new Date(Date.now() - 600_000).toISOString(),
-    lastStatus: 'ok',
-    lastError: null,
-  })),
+  '/api/gmail/threads',
+  gmailGuard(({ query, res }) => {
+    const label = query.get('label') ?? 'INBOX';
+    if (unknownLabel(label)) return err(res, 404, 'unknown_label', 'Libellé introuvable');
+    return mailbox(label);
+  }),
 );
 route(
   'GET',
-  /^\/api\/gmail\/messages\/([^/]+)$/,
+  /^\/api\/gmail\/threads\/([^/]+)$/,
   gmailGuard(({ match, res }) => {
-    const m = mails.find((x) => x.id === match[1]);
-    if (!m) return err(res, 404, 'not_found', 'Mail introuvable');
-    m.unread = false;
+    const all = mailThread(match[1]);
+    if (!all.length) return err(res, 404, 'not_found', 'Conversation introuvable');
     return {
-      ...mailSummary(m),
-      to: 'alex.martin@example.com',
-      text: m.text,
-      hasHtmlOnly: Boolean(m.html) && !m.text,
+      id: match[1],
+      subject: all[0].subject,
+      labelIds: [...new Set(all.flatMap((m) => m.labels))],
+      messages: all.map((m) => ({
+        ...mailSummary(m),
+        replyTo: m.fromAddr,
+        to: m.to,
+        sent: m.labels.includes('SENT'),
+        html: m.html,
+        attachments: m.attachments,
+      })),
     };
+  }),
+);
+route(
+  'POST',
+  /^\/api\/gmail\/threads\/([^/]+)\/modify$/,
+  mailScope('gmail_modify', ({ match, body, res }) => {
+    const all = mailThread(match[1]).filter((m) => !body.messageId || m.id === body.messageId);
+    if (!all.length) return err(res, 404, 'not_found', 'Conversation introuvable');
+    for (const m of all)
+      m.labels = [
+        ...new Set([...m.labels.filter((l) => !body.remove?.includes(l)), ...(body.add ?? [])]),
+      ];
+    return { ok: true };
+  }),
+);
+route(
+  'GET',
+  /^\/api\/gmail\/messages\/([^/]+)\/attachments\/([\d.]+)$/,
+  gmailGuard(({ match, res }) => {
+    const file = mails
+      .find((m) => m.id === match[1])
+      ?.attachments.find((a) => a.partId === match[2]);
+    if (!file) return err(res, 404, 'not_found', 'Fichier introuvable');
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+    res.end(`Fichier de démonstration : ${file.name}`);
+  }),
+);
+route(
+  'GET',
+  '/api/gmail/image',
+  gmailGuard(({ res }) => {
+    res.writeHead(200, { 'Content-Type': 'image/png' });
+    res.end(MAIL_IMAGE);
   }),
 );
 route(
@@ -2005,7 +2149,7 @@ route(
       ...TASK_DEFAULTS,
       id: randomUUID(),
       title: body.title ?? m?.subject ?? 'Mail',
-      description: m?.text ?? null,
+      description: m ? `Mail de ${m.fromName}` : null,
       estimatedMinutes: body.estimatedMinutes ?? null,
       priority: body.priority ?? 'normal',
       dueAt: body.dueAt ?? null,
@@ -2022,15 +2166,41 @@ route(
     return { task: t };
   }),
 );
+/** Un mail arrivé depuis la dernière lecture : seule la synchronisation directe le montre. */
+let incomingMail = mail(
+  'm6a',
+  'th6',
+  { fromName: 'Vie scolaire', fromAddr: 'vie-scolaire@lycee.example' },
+  'Sortie au musée : autorisation à signer',
+  0,
+  ['INBOX', 'UNREAD'],
+  '<p>Bonjour,</p><p>Merci de rapporter l’autorisation signée avant vendredi.</p>',
+);
 route(
   'POST',
   '/api/gmail/sync',
-  gmailGuard(() => ({ ok: true, fetched: mails.length })),
+  gmailGuard(({ body, res }) => {
+    const label = body.label ?? 'INBOX';
+    if (unknownLabel(label)) return err(res, 404, 'unknown_label', 'Libellé introuvable');
+    if (incomingMail) mails.push({ ...incomingMail, date: new Date() });
+    incomingMail = null;
+    return mailbox(label);
+  }),
 );
 route(
   'POST',
   '/api/gmail/send',
-  gmailGuard(() => ({ ok: true, id: randomUUID() })),
+  mailScope('gmail_send', ({ body }) => {
+    const id = `m${randomUUID().slice(0, 8)}`;
+    const replied = mails.find((m) => m.id === body.replyToMessageId);
+    const html = `<p>${body.body.replace(/</g, '&lt;').replace(/\n/g, '<br>')}</p>`;
+    mails.push({
+      ...mail(id, replied?.threadId ?? `th${id}`, ME, body.subject, 0, ['SENT'], html),
+      to: body.to,
+      date: new Date(),
+    });
+    return { ok: true, id };
+  }),
 );
 
 // Administration
