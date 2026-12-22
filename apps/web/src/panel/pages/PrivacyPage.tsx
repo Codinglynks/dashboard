@@ -17,7 +17,7 @@ export function PrivacyPage() {
       </Link>
       <main className="privacy-box">
         <h1>Politique de confidentialité</h1>
-        <p className="privacy-updated">Dernière mise à jour : 21 décembre 2026</p>
+        <p className="privacy-updated">Dernière mise à jour : 22 décembre 2026</p>
 
         <p>
           Panel est un tableau de bord personnel qui regroupe vos tâches, votre agenda Google, vos
@@ -46,9 +46,11 @@ export function PrivacyPage() {
             l&apos;hébergeur.
           </li>
           <li>
-            <strong>Personne ne consulte vos informations.</strong> L&apos;administrateur
-            n&apos;accède en aucun cas à vos informations personnelles ni à vos données scolaires :
-            l&apos;interface d&apos;administration ne permet d&apos;ailleurs pas de les afficher.
+            <strong>Personne ne consulte vos données.</strong> L&apos;interface
+            d&apos;administration n&apos;affiche ni vos données scolaires, ni vos tâches, ni vos
+            mails. L&apos;administrateur y voit seulement de quoi gérer les comptes : votre nom, vos
+            méthodes de connexion (nom d&apos;utilisateur, adresse e-mail Google, nom École
+            Directe), votre dernière visite et les journaux de sécurité.
           </li>
           <li>
             <strong>Votre mot de passe vous appartient.</strong> Il n&apos;est conservé que sous
@@ -57,10 +59,9 @@ export function PrivacyPage() {
             uniquement à votre demande ; il ne choisit ni ne voit jamais votre nouveau mot de passe.
           </li>
           <li>
-            <strong>Un relais privé pour École Directe.</strong> Les échanges avec École Directe
-            passent par un serveur hébergé par l&apos;administrateur lui-même, sur un serveur privé
-            (VPS) protégé auquel personne d&apos;autre n&apos;a accès, et qui ne journalise aucune
-            information vous concernant.
+            <strong>Un relais pour École Directe.</strong> Les échanges avec École Directe passent
+            par un relais hébergé chez Netlify, aux États-Unis. Il les transmet sans les enregistrer
+            et ne journalise aucune information vous concernant.
           </li>
         </ul>
 
@@ -85,15 +86,18 @@ export function PrivacyPage() {
             première connexion.
           </li>
           <li>
-            <strong>École Directe</strong> : après liaison, vos devoirs, messages et emploi du temps
-            sont lus en direct auprès d&apos;École Directe et ne sont pas conservés sur le serveur.
-            Seules vos dernières notes y sont mises en cache, chiffrées. Des jetons de session sont
-            conservés, chiffrés. Votre mot de passe École Directe n&apos;est enregistré que si vous
-            cochez « Enregistrer le mot de passe » en liant votre compte, après un avertissement :
-            il est alors chiffré et sert uniquement à vous reconnecter automatiquement.
-            L&apos;administrateur ne le consulte pas et n&apos;y accède pas : il est seulement
-            enregistré. Vous pouvez l&apos;oublier à tout moment dans les paramètres ; il est aussi
-            effacé si École Directe le refuse.
+            <strong>École Directe</strong> : après liaison, vos devoirs, notes, emploi du temps, vie
+            scolaire, messages et la liste de vos documents sont lus auprès d&apos;École Directe
+            quand vous les consultez ; les dernières réponses sont gardées en cache, chiffrées,
+            pendant 7 jours au plus. Le contenu des messages et les fichiers ne sont pas conservés
+            sur le serveur. Vos dernières notes sont aussi enregistrées, chiffrées, à chaque
+            synchronisation. Des jetons de session sont conservés, chiffrés. Tout est supprimé quand
+            vous détachez École Directe. Votre mot de passe École Directe n&apos;est enregistré que
+            si vous cochez « Enregistrer le mot de passe » en liant votre compte, après un
+            avertissement : il est alors chiffré et sert uniquement à vous reconnecter
+            automatiquement. L&apos;administrateur ne le consulte pas et n&apos;y accède pas : il
+            est seulement enregistré. Vous pouvez l&apos;oublier à tout moment dans les paramètres ;
+            il est aussi effacé si École Directe le refuse.
           </li>
           <li>
             <strong>Pronote</strong> : uniquement si vous rattachez votre espace Pronote, ce qui est
@@ -111,7 +115,8 @@ export function PrivacyPage() {
             l&apos;expéditeur, l&apos;objet, la date et l&apos;état lu/non lu sont mémorisés ; le
             contenu d&apos;un mail est chargé à l&apos;ouverture et n&apos;est jamais stocké. Votre
             agenda est lu pour calculer vos créneaux libres, et modifié seulement quand vous
-            planifiez une tâche.
+            planifiez une tâche. Les jetons et les en-têtes de mails sont supprimés quand vous
+            déconnectez Google.
           </li>
           <li>
             <strong>Sécurité</strong> : adresse IP et navigateur des sessions ouvertes, journal
@@ -131,23 +136,27 @@ export function PrivacyPage() {
           informations soient à jour quand vous ouvrez l&apos;application.
         </p>
         <p>
-          <strong>L&apos;administrateur n&apos;accède jamais à vos données</strong>, pour aucune de
-          ces finalités : il ne les consulte pas, ne les exporte pas et ne les utilise pas à
-          d&apos;autres fins. Elles ne sont ni vendues, ni partagées, ni utilisées à des fins
-          publicitaires, ni analysées pour établir des profils.
+          <strong>L&apos;administrateur ne consulte pas vos données</strong> scolaires, vos tâches
+          ni vos mails, ne les exporte pas et ne les utilise pas à d&apos;autres fins. Elles ne sont
+          ni vendues, ni partagées, ni utilisées à des fins publicitaires, ni analysées pour établir
+          des profils.
         </p>
 
         <h2>Cookies et stockage local</h2>
         <p>
           Panel utilise deux cookies strictement nécessaires, propres au site : un cookie de session
           et un cookie de protection contre la falsification de requêtes (CSRF), valables 14 jours
-          au maximum. Aucun cookie publicitaire ou de mesure d&apos;audience n&apos;est déposé et
-          aucune police ou ressource externe n&apos;est chargée.
+          au maximum. Une connexion avec Google en ajoute un, valable 10 minutes. Aucun cookie
+          publicitaire ou de mesure d&apos;audience n&apos;est déposé et aucune police ou ressource
+          externe n&apos;est chargée.
         </p>
         <p>
           Pour fonctionner hors connexion, une copie de vos données récentes est enregistrée sur
-          l&apos;appareil. Elle est effacée à la déconnexion, y compris hors ligne, et quand la
-          session expire.
+          l&apos;appareil, sans chiffrement par Panel : notes, devoirs, emploi du temps, messages
+          ouverts, tâches et liste de mails. Les fichiers téléchargés n&apos;en font pas partie.
+          Cette copie est effacée à la déconnexion, y compris hors ligne, et à la première ouverture
+          de Panel en ligne après l&apos;expiration de la session. Sur un appareil partagé,
+          déconnectez-vous après utilisation.
         </p>
 
         <h2>Prestataires et destinataires</h2>
@@ -157,14 +166,25 @@ export function PrivacyPage() {
           </li>
           <li>
             <strong>Google</strong> (Gmail, Agenda, connexion Google), uniquement si vous activez
-            ces fonctions.
+            ces fonctions. Par ailleurs, quand Panel ne répond pas, votre navigateur contacte un
+            serveur de Google (connectivitycheck.gstatic.com) pour savoir si la panne vient de votre
+            connexion : cette requête ne contient aucune donnée de Panel, mais Google reçoit votre
+            adresse IP, comme pour toute visite.
           </li>
           <li>
             <strong>École Directe</strong> (Aplim), uniquement si vous liez votre compte. Les
-            échanges passent par un relais hébergé par l&apos;administrateur lui-même sur un serveur
-            privé (VPS) protégé, auquel personne d&apos;autre n&apos;a accès. Ce relais ne conserve
-            ni contenu, ni identifiant, ni jeton, et ne journalise aucune information personnelle
-            (ni adresse IP, ni identifiant, ni contenu).
+            échanges passent par le relais décrit ci-dessous.
+          </li>
+          <li>
+            <strong>Netlify</strong> héberge ce relais, uniquement pour École Directe : École
+            Directe bloque les serveurs de Cloudflare, il faut donc un intermédiaire. Votre
+            identifiant et votre mot de passe École Directe (au moment de la connexion), vos jetons
+            de session et vos données scolaires y transitent. Les échanges sont chiffrés par HTTPS
+            de part et d&apos;autre, mais le relais les traite en clair le temps de les transmettre.
+            Il fonctionne sur les serveurs de Netlify aux États-Unis (infrastructure Amazon Web
+            Services) : ces données sortent donc de l&apos;Union européenne le temps de
+            l&apos;échange. Le relais n&apos;enregistre ni contenu, ni identifiant, ni jeton, et ne
+            les journalise pas. Votre adresse IP ne lui est pas transmise.
           </li>
           <li>
             <strong>Pronote</strong> (Index Éducation, et l&apos;établissement qui héberge votre
@@ -173,25 +193,26 @@ export function PrivacyPage() {
           </li>
         </ul>
         <p>
-          Panel n&apos;est pas affilié à Aplim (École Directe), à Index Éducation (Pronote) ni à
-          Google. Aucune donnée n&apos;est transmise à d&apos;autres tiers.
+          Panel n&apos;est pas affilié à Aplim (École Directe), à Index Éducation (Pronote), à
+          Google ni à Netlify. Aucune donnée n&apos;est transmise à d&apos;autres tiers.
         </p>
 
         <h2>Sécurité</h2>
         <p>
           Vos notes École Directe, les jetons Google, École Directe et Pronote et les données de
           connexion sont chiffrés (AES-256) par Panel avant d&apos;être enregistrés : même en lisant
-          la base de données, on ne peut pas les consulter sans la clé. La base de données, qui
-          contient aussi vos tâches et les en-têtes de vos mails, est en outre chiffrée au repos par
-          l&apos;hébergeur. Aucun accès à vos données n&apos;est fait en dehors du fonctionnement
-          normal de l&apos;application. Les échanges sont protégés par HTTPS, les sessions sont
-          limitées dans le temps et la double authentification (TOTP) est disponible dans les
-          paramètres du compte.
+          la base de données, on ne peut pas les consulter sans la clé, détenue par
+          l&apos;administrateur. La base de données, qui contient aussi vos tâches et les en-têtes
+          de vos mails, est en outre chiffrée au repos par l&apos;hébergeur. Aucun accès à vos
+          données n&apos;est fait en dehors du fonctionnement normal de l&apos;application. Les
+          échanges sont protégés par HTTPS, les sessions sont limitées dans le temps et la double
+          authentification (TOTP) est disponible dans les paramètres du compte.
         </p>
 
         <h2>Durées de conservation</h2>
         <ul>
           <li>Données du compte : jusqu&apos;à la suppression du compte.</li>
+          <li>Réponses École Directe et Pronote en cache : 7 jours au plus.</li>
           <li>Sessions : 14 jours, puis suppression automatique.</li>
           <li>Journaux techniques et d&apos;audit : 90 jours.</li>
           <li>Invitations et états de connexion expirés : purgés automatiquement chaque nuit.</li>
