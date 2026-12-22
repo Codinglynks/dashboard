@@ -2,7 +2,14 @@ import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createInvitation } from '../src/services/invitations';
 import { currentStep, totpAt } from '../src/lib/totp';
-import { bootstrapAdmin, Client, getBootstrapCode, PASSWORD, resetDb } from './helpers';
+import {
+  bootstrapAdmin,
+  bootstrapRawAdmin,
+  Client,
+  getBootstrapCode,
+  PASSWORD,
+  resetDb,
+} from './helpers';
 
 beforeEach(async () => {
   await resetDb();
@@ -212,7 +219,7 @@ describe('protection CSRF', () => {
 
 describe('double authentification TOTP', () => {
   it('active le TOTP puis l’exige à la connexion', async () => {
-    const c = await bootstrapAdmin('admin');
+    const c = await bootstrapRawAdmin('admin');
     const setup = await c.post('/api/account/totp/setup');
     expect(setup.status).toBe(200);
     const secret = setup.body.secret as string;
@@ -258,7 +265,7 @@ describe('double authentification TOTP', () => {
   });
 
   it('verrouille le challenge après 5 mauvais codes', async () => {
-    const c = await bootstrapAdmin('admin');
+    const c = await bootstrapRawAdmin('admin');
     const setup = await c.post('/api/account/totp/setup');
     const secret = setup.body.secret as string;
     await c.post('/api/account/totp/enable', { code: await totpAt(secret, currentStep()) });

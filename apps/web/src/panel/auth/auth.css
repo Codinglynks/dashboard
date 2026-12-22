@@ -125,6 +125,27 @@
   margin: var(--edp-pad-section) 0;
 }
 
+/* Double authentification imposée aux administrateurs : boutons pleine largeur, comme ceux de la connexion. */
+.login-box .panel-totp-setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--edp-pad-card);
+  margin-bottom: var(--edp-pad-section);
+}
+
+.login-box .panel-totp-setup .panel-form {
+  margin-top: 0;
+}
+
+.login-box .panel-totp-setup .button {
+  width: 100%;
+  margin: 0;
+}
+
+.login-box .panel-totp-setup .panel-pop-up-buttons {
+  flex-wrap: nowrap;
+}
+
 .panel-privacy-consent {
   display: flex;
   justify-content: center;
