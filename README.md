@@ -92,7 +92,13 @@ pnpm run check   # format + lint + typecheck + tests
      - production : `https://panel.tondomaine.fr/api/auth/google/callback`
      - local (Vite) : `http://localhost:5173/api/auth/google/callback`
      - local (Worker web) : `http://localhost:8788/api/auth/google/callback`
+   - **Origines JavaScript autorisées** : l'origine de chaque environnement ci-dessus (`https://panel.tondomaine.fr`,
+     `http://localhost:5173`…). Sans elles, la connexion par FedCM échoue et le bouton revient à la redirection.
    - Notez le **ID client** et le **code secret** (→ `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`).
+
+> **Connexion** : « Se connecter avec Google » passe par FedCM (choix du compte par le navigateur, sans quitter la
+> page) pour les comptes déjà rattachés ; sans FedCM (Firefox, Safari) ou en cas d'échec, par la redirection. Le
+> rattachement et les autorisations Calendar / Gmail passent toujours par la redirection OAuth.
 
 > Les URLs de prévisualisation des branches (`*.workers.dev`) fonctionnent pour tout sauf Google (Google exige des
 > URI de redirection enregistrées à l'avance). Le login par mot de passe / École Directe y fonctionne normalement.

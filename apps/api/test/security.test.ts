@@ -34,6 +34,9 @@ const PUBLIC_POST = new Set([
   '/api/auth/ecoledirecte/register',
   '/api/auth/ecoledirecte/register/mfa',
   '/api/auth/logout',
+  // Connexion Google par FedCM : anonymes par nature (nonce à usage unique, signature vérifiée).
+  '/api/auth/google/fedcm/start',
+  '/api/auth/google/fedcm',
 ]);
 
 beforeEach(async () => {

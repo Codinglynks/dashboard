@@ -32,6 +32,14 @@ export function featuresFromScopes(scopes: string[]): Record<GoogleFeature, bool
   };
 }
 
+/** Connexion par FedCM : id_token Google remis par le navigateur. */
+export const googleFedcmSchema = z.object({ token: z.string().min(1).max(4096) });
+
+export interface GoogleFedcmStart {
+  clientId: string;
+  nonce: string;
+}
+
 export const googleConnectSchema = z.object({
   feature: googleFeatureSchema.nullable(),
 });
