@@ -121,24 +121,34 @@ describe('connexion par mot de passe', () => {
     expect(a.body).toEqual(b.body);
   });
 
-  it('applique un rate limit par identifiant', async () => {
+  it('applique un rate limit par identifiant, sans bloquer la personne sur un autre réseau', async () => {
     await bootstrapAdmin('admin');
+    const attacker = new Client('198.51.100.1');
     let last = 0;
     for (let i = 0; i < 9; i++) {
-      // IP différentes : seule la limite par identifiant s'applique.
-      const r = await new Client(`198.51.100.${i + 1}`).post('/api/auth/login', {
-        username: 'admin',
-        password: 'faux-faux-faux',
-      });
-      last = r.status;
+      last = (
+        await attacker.post('/api/auth/login', { username: 'admin', password: 'faux-faux-faux' })
+      ).status;
     }
     expect(last).toBe(429);
-    const good = await new Client('198.51.100.99').post('/api/auth/login', {
+    const good = { username: 'admin', password: PASSWORD };
+    const blocked = await attacker.post('/api/auth/login', good);
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get('Retry-After')).toBeTruthy();
+    expect((await new Client('198.51.100.99').post('/api/auth/login', good)).status).toBe(200);
+  });
+
+  it('limite aussi les essais répartis sur beaucoup de réseaux', async () => {
+    await bootstrapAdmin('admin');
+    const window = Math.floor(Date.now() / 1000);
+    await env.DB.prepare('INSERT INTO rate_limits (key, window_start_ts, count) VALUES (?, ?, 100)')
+      .bind('login:id:admin', window - (window % 600))
+      .run();
+    const r = await new Client('198.51.100.2').post('/api/auth/login', {
       username: 'admin',
-      password: PASSWORD,
+      password: 'faux-faux-faux',
     });
-    expect(good.status).toBe(429);
-    expect(good.headers.get('Retry-After')).toBeTruthy();
+    expect(r.status).toBe(429);
   });
 
   it('applique un rate limit par IP', async () => {

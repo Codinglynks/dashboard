@@ -13,16 +13,18 @@ import {
   getIdentity,
   getIdentityBySubject,
   getUser,
+  identityContext,
   insertIdentityStatement,
   isUniqueViolation,
   updateIdentityData,
 } from '../db/users';
 import { clearCookie, readCookie, writeCookie } from '../lib/cookies';
 import { encryptJson } from '../lib/crypto';
-import { badRequest, conflict, getIp, parseJson, unauthorized } from '../lib/http';
+import { badRequest, conflict, clientNetwork, parseJson, unauthorized } from '../lib/http';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
 import { enforceRateLimit, POLICIES } from '../lib/ratelimit';
+import { requireRecentAuth } from '../lib/recent-auth';
 import {
   buildAuthUrl,
   decodeIdToken,
@@ -42,7 +44,7 @@ import {
 } from '../integrations/google/tokens';
 import { effectiveFeatures, gmailDisabled, gmailEnabled, googleCreds } from '../lib/google-config';
 import { appOrigin } from '../lib/origin';
-import { consumeOAuthState, createOAuthState } from '../services/oauth-state';
+import { consumeOAuthState, createOAuthState, OAUTH_STATE_TTL_SEC } from '../services/oauth-state';
 import type { AppEnv } from '../types';
 import { clearGmailStatements } from '../services/unlink';
 import { finishFirstFactor, logLoginFailure } from './auth';
@@ -75,7 +77,7 @@ googleAuthRoutes.get('/login', async (c) => {
   if (!creds) return c.redirect('/login?error=google_disabled');
   await enforceRateLimit(
     c.env.DB,
-    `oauth:ip:${getIp(c)}`,
+    `oauth:ip:${clientNetwork(c)}`,
     POLICIES.oauthStart.limit,
     POLICIES.oauthStart.windowSec,
   );
@@ -106,7 +108,7 @@ googleAuthRoutes.post('/fedcm/start', async (c) => {
   if (!creds) throw badRequest("La connexion Google n'est pas configurée.", 'google_disabled');
   await enforceRateLimit(
     c.env.DB,
-    `oauth:ip:${getIp(c)}`,
+    `oauth:ip:${clientNetwork(c)}`,
     POLICIES.oauthStart.limit,
     POLICIES.oauthStart.windowSec,
   );
@@ -126,7 +128,7 @@ googleAuthRoutes.post('/fedcm', async (c) => {
   if (!creds) throw badRequest("La connexion Google n'est pas configurée.", 'google_disabled');
   await enforceRateLimit(
     c.env.DB,
-    `fedcm:ip:${getIp(c)}`,
+    `fedcm:ip:${clientNetwork(c)}`,
     POLICIES.loginIp.limit,
     POLICIES.loginIp.windowSec,
   );
@@ -241,17 +243,26 @@ googleAuthRoutes.get('/callback', async (c) => {
     await updateIdentityData(
       c.env.DB,
       existing.id,
-      await encryptJson(c.env.ENCRYPTION_KEY, data),
+      await encryptJson(c.env, identityContext(existing), data),
       label,
     );
   } else {
+    try {
+      await requireRecentAuth(c, OAUTH_STATE_TTL_SEC);
+    } catch {
+      return c.redirect(failTo('password_confirmation_required'));
+    }
     try {
       await insertIdentityStatement(c.env.DB, {
         userId,
         provider: 'google',
         subject: claims.sub,
         label,
-        dataEnc: await encryptJson(c.env.ENCRYPTION_KEY, data),
+        dataEnc: await encryptJson(
+          c.env,
+          identityContext({ user_id: userId, provider: 'google' }),
+          data,
+        ),
       }).run();
     } catch (err) {
       if (isUniqueViolation(err)) return c.redirect(failTo('google_already_linked'));
@@ -329,6 +340,7 @@ googleRoutes.post('/connect', async (c) => {
     throw conflict('Gmail est désactivé sur cette instance', 'gmail_disabled');
   }
   const existing = await getIdentity(c.env.DB, a.userId, 'google');
+  if (!existing) await requireRecentAuth(c);
 
   const pkce = newPkce();
   const { state, binding } = await createOAuthState(c.env, {

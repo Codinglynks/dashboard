@@ -177,23 +177,24 @@ Taille du bundle API : ≈ 335 Kio (73 Kio gzip), très en dessous des 3 Mo du p
 
 **Worker `panel-api`**
 
-| Nom                     | Type       | Description                                                                                                                                                                       |
-| ----------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DB`                    | Binding D1 | Base `panel-db` (`wrangler.toml`)                                                                                                                                                 |
-| `ENCRYPTION_KEY`        | **Secret** | Clé AES-256 en base64 (32 octets) : `openssl rand -base64 32`. **À sauvegarder : la perdre rend les jetons chiffrés illisibles.**                                                 |
-| `GOOGLE_CLIENT_ID`      | **Secret** | ID client OAuth Google                                                                                                                                                            |
-| `GOOGLE_CLIENT_SECRET`  | **Secret** | Code secret OAuth Google                                                                                                                                                          |
-| `DISABLE_GMAIL`         | Variable   | Optionnel. `true` désactive **uniquement Gmail** (menu, tableau de bord, routes `/api/gmail`, cron) ; Calendar et la connexion Google restent actifs                              |
-| `APP_URL`               | Variable   | Optionnel. Origine publique (`https://panel.tondomaine.fr`). Vide = origine de la requête                                                                                         |
-| `ALLOWED_ORIGINS`       | Variable   | Optionnel. Origines supplémentaires acceptées pour le contrôle `Origin` (CSRF)                                                                                                    |
-| `SYNC_BATCH_SIZE`       | Variable   | Utilisateurs synchronisés par exécution de cron (défaut `3`, limite de sous-requêtes du plan gratuit)                                                                             |
-| `ADMIN_CONTACT_EMAIL`   | Variable   | Optionnel. Adresse de contact de l'administrateur, affichée dans la politique de confidentialité (`/privacy`) et à l'écran d'acceptation. Vide ou invalide = non affichée.        |
-| `LOG_RETENTION_DAYS`    | Variable   | Rétention des logs (défaut `90`)                                                                                                                                                  |
-| `ED_API_BASE`           | Variable   | URL du **relais École Directe** sur votre VPS, ex. `https://relais.exemple.fr/v3` (§ « École Directe »). Vide = École Directe désactivé                                           |
-| `ED_PROTOCOL`           | Variable   | Protocole École Directe : `web` (défaut) ou `mobile` (§ « Identifiants invalides »)                                                                                               |
-| `ED_RELAY_KEY`          | **Secret** | Clé partagée avec le relais (valeur de `RELAY_KEY` sur le VPS)                                                                                                                    |
-| `DISABLE_PRONOTE`       | Variable   | Optionnel. `true` désactive l'intégration **Pronote** (section des Paramètres, routes `/api/pronote`) ; École Directe n'est pas concerné                                          |
-| `PRONOTE_ALLOWED_HOSTS` | Variable   | Optionnel. Domaines Pronote acceptés en plus de `index-education.net`, séparés par des virgules (ex. `pronote.lycee.fr`), pour les établissements qui hébergent Pronote eux-mêmes |
+| Nom                       | Type       | Description                                                                                                                                                                       |
+| ------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DB`                      | Binding D1 | Base `panel-db` (`wrangler.toml`)                                                                                                                                                 |
+| `ENCRYPTION_KEY`          | **Secret** | Clé AES-256 en base64 (32 octets) : `openssl rand -base64 32`. **À sauvegarder : la perdre rend les jetons chiffrés illisibles.**                                                 |
+| `ENCRYPTION_KEY_PREVIOUS` | **Secret** | Optionnel. Ancienne clé, le temps d'un changement de clé ([procédure](docs/wiki/Configuration.md#changer-la-clé-de-chiffrement))                                                  |
+| `GOOGLE_CLIENT_ID`        | **Secret** | ID client OAuth Google                                                                                                                                                            |
+| `GOOGLE_CLIENT_SECRET`    | **Secret** | Code secret OAuth Google                                                                                                                                                          |
+| `DISABLE_GMAIL`           | Variable   | Optionnel. `true` désactive **uniquement Gmail** (menu, tableau de bord, routes `/api/gmail`, cron) ; Calendar et la connexion Google restent actifs                              |
+| `APP_URL`                 | Variable   | Optionnel. Origine publique (`https://panel.tondomaine.fr`). Vide = origine de la requête                                                                                         |
+| `ALLOWED_ORIGINS`         | Variable   | Optionnel. Origines supplémentaires acceptées pour le contrôle `Origin` (CSRF)                                                                                                    |
+| `SYNC_BATCH_SIZE`         | Variable   | Utilisateurs synchronisés par exécution de cron (défaut `3`, limite de sous-requêtes du plan gratuit)                                                                             |
+| `ADMIN_CONTACT_EMAIL`     | Variable   | Optionnel. Adresse de contact de l'administrateur, affichée dans la politique de confidentialité (`/privacy`) et à l'écran d'acceptation. Vide ou invalide = non affichée.        |
+| `LOG_RETENTION_DAYS`      | Variable   | Rétention des logs (défaut `90`)                                                                                                                                                  |
+| `ED_API_BASE`             | Variable   | URL du **relais École Directe** sur votre VPS, ex. `https://relais.exemple.fr/v3` (§ « École Directe »). Vide = École Directe désactivé                                           |
+| `ED_PROTOCOL`             | Variable   | Protocole École Directe : `web` (défaut) ou `mobile` (§ « Identifiants invalides »)                                                                                               |
+| `ED_RELAY_KEY`            | **Secret** | Clé partagée avec le relais (valeur de `RELAY_KEY` sur le VPS)                                                                                                                    |
+| `DISABLE_PRONOTE`         | Variable   | Optionnel. `true` désactive l'intégration **Pronote** (section des Paramètres, routes `/api/pronote`) ; École Directe n'est pas concerné                                          |
+| `PRONOTE_ALLOWED_HOSTS`   | Variable   | Optionnel. Domaines Pronote acceptés en plus de `index-education.net`, séparés par des virgules (ex. `pronote.lycee.fr`), pour les établissements qui hébergent Pronote eux-mêmes |
 
 ```bash
 cd apps/api
@@ -392,7 +393,8 @@ Identifiants de démonstration : compte `demo` (tout mot de passe), `totp` (code
 Pronote : `MOCK_PRONOTE=0` (désactivé), `MOCK_PRONOTE_LINKED=1` (déjà rattaché), `MOCK_PRONOTE_REAUTH=1` (session
 expirée) ; au rattachement, l'identifiant `faux` est refusé et `pin` simule la double authentification. Les données
 Pronote factices sont celles d'École Directe. Panel Admin : verrouillé au démarrage (code `123456`) ;
-`MOCK_ADMIN_TOTP=0` affiche l'écran d'ajout du TOTP, `MOCK_ADMIN_PASSWORD=0` en plus la création du mot de passe.
+`MOCK_ADMIN_TOTP=0` affiche l'écran d'ajout du TOTP, `MOCK_ADMIN_PASSWORD=0` en plus la création du mot de passe,
+`MOCK_REAUTH=1` la confirmation du mot de passe.
 
 L'état de l'assistant est propre à chaque profil : `demo` (existant, tout est lié, assistant jamais proposé), `nouveau`
 (compte neuf, rien n'est lié, assistant en cours), l'invité créé par `/invite/invitation-demo` (assistant en cours), et
@@ -569,11 +571,14 @@ aussi l'IP de votre VPS (essayez un autre hébergeur/une IP résidentielle).
   fait par l'API : toute route `/api/admin/*` est verrouillée par défaut, sauf le déverrouillage et les invitations (un
   test énumère les routes). Un code ne sert qu'une fois. Un admin ne peut pas détacher son mot de passe, dont dépend le
   TOTP. Les déverrouillages vont au journal d'audit, les échecs dans les logs.
-- **Rate limiting** (D1) sur toutes les routes de connexion : par IP et par identifiant (login, TOTP, École Directe,
-  amorçage, invitations, OAuth).
+- **Actions sensibles** : rattacher ou détacher une méthode de connexion, activer le TOTP demandent une connexion de moins de
+  15 minutes, ou la confirmation du mot de passe (`POST /api/account/reauth`).
+- **Rate limiting** (D1) sur toutes les routes de connexion : par réseau (IPv4 ou /64 IPv6), par identifiant depuis ce
+  réseau et par identifiant (login, TOTP, École Directe, amorçage, invitations, OAuth).
 - **Mots de passe** : PBKDF2-SHA256, sel aléatoire, **100 000 itérations** (maximum accepté par Workers) ;
   **secrets** (jetons Google, jeton École Directe, secret TOTP), **notes École Directe** et **réponses École Directe**
-  mises en cache (`ed_cache`, 7 jours au plus, vidé au détachement) chiffrés en **AES-256-GCM** (`ENCRYPTION_KEY`).
+  mises en cache (`ed_cache`, 7 jours au plus, vidé au détachement) chiffrés en **AES-256-GCM** (`ENCRYPTION_KEY`),
+  chaque valeur étant liée à son compte.
 - **Mot de passe École Directe** : jamais conservé par défaut. Au rattachement, la case « Enregistrer le mot de passe »
   (opt-in, après un avertissement) le garde chiffré avec le jeton, pour une **reconnexion automatique** quand le jeton
   expire (sans QCM grâce au jeton « appareil de confiance »). Une seule tentative : refusé par École Directe, il est

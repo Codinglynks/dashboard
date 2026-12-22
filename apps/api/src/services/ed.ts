@@ -1,7 +1,13 @@
 import type { EdGradeInfo, EdStatus } from '@panel/shared';
 import type { Bindings } from '../env';
 import { getSyncState, setSyncState } from '../db/sync';
-import { getIdentity, replaceIdentityData, type IdentityRow } from '../db/users';
+import {
+  getIdentity,
+  getIdentityBySubject,
+  identityContext,
+  replaceIdentityData,
+  type IdentityRow,
+} from '../db/users';
 import {
   EdError,
   edLogin,
@@ -40,9 +46,36 @@ export interface EdIdentityData {
   credentials?: EdSavedCredentials;
 }
 
+export const gradeContext = (userId: string) => `ed-grade:${userId}`;
+
 export async function readEdData(env: Bindings, identity: IdentityRow): Promise<EdIdentityData> {
   if (!identity.data_enc) throw new Error('Identité École Directe sans données');
-  return decryptJson<EdIdentityData>(env.ENCRYPTION_KEY, identity.data_enc);
+  return decryptJson<EdIdentityData>(env, identityContext(identity), identity.data_enc);
+}
+
+/** Identifiant de l'identité : les numéros d'École Directe ne sont pas garantis uniques entre élèves et familles. */
+export const edSubject = (account: Pick<EdAccount, 'id' | 'accountType'>) =>
+  `${account.accountType}:${account.id}`;
+
+/**
+ * Identité rattachée à ce compte École Directe. Les anciennes lignes n'ont que le numéro : elles ne sont
+ * reconnues que si le type de compte enregistré est le même, et sont alors mises à jour.
+ */
+export async function findEdIdentity(
+  env: Bindings,
+  account: EdAccount,
+): Promise<IdentityRow | null> {
+  const subject = edSubject(account);
+  const identity = await getIdentityBySubject(env.DB, 'ecoledirecte', subject);
+  if (identity) return identity;
+  const legacy = await getIdentityBySubject(env.DB, 'ecoledirecte', String(account.id));
+  if (!legacy) return null;
+  const data = await readEdData(env, legacy).catch(() => null);
+  if (data?.accountType !== account.accountType) return null;
+  await env.DB.prepare('UPDATE identities SET provider_subject = ? WHERE id = ?')
+    .bind(subject, legacy.id)
+    .run();
+  return { ...legacy, provider_subject: subject };
 }
 
 const MAX_UPDATE_ATTEMPTS = 8;
@@ -62,16 +95,20 @@ export async function updateEdData(
   change: (current: EdIdentityData | undefined) => EdIdentityData | null,
 ): Promise<EdIdentityData | null> {
   for (let attempt = 0; attempt < MAX_UPDATE_ATTEMPTS; attempt++) {
-    const row = await env.DB.prepare('SELECT data_enc FROM identities WHERE id = ?')
+    const row = await env.DB.prepare(
+      'SELECT user_id, provider, data_enc FROM identities WHERE id = ?',
+    )
       .bind(identityId)
-      .first<{ data_enc: string | null }>();
+      .first<Pick<IdentityRow, 'user_id' | 'provider' | 'data_enc'>>();
     if (!row) return null;
     const current = row.data_enc
-      ? await decryptJson<EdIdentityData>(env.ENCRYPTION_KEY, row.data_enc).catch(() => undefined)
+      ? await decryptJson<EdIdentityData>(env, identityContext(row), row.data_enc).catch(
+          () => undefined,
+        )
       : undefined;
     const next = change(current);
     if (!next) return null;
-    const enc = await encryptJson(env.ENCRYPTION_KEY, next);
+    const enc = await encryptJson(env, identityContext(row), next);
     if (await replaceIdentityData(env.DB, identityId, row.data_enc, enc)) return next;
   }
   throw new EdUpdateConflict('Identité École Directe modifiée en parallèle');
@@ -149,8 +186,12 @@ export async function reloginEd(
     const result = await edLogin(credentials.identifiant, credentials.password, {
       fa: data.fa ? [data.fa] : [],
     });
-    if (result.kind !== 'ok' || String(result.account.id) !== identity.provider_subject)
+    if (
+      result.kind !== 'ok' ||
+      edSubject(result.account) !== edSubject({ id: data.accountId, accountType: data.accountType })
+    ) {
       return null;
+    }
     // `current.credentials` : le mot de passe a pu être oublié pendant la reconnexion.
     const next = await updateEdData(env, identity.id, (current) =>
       buildEdData(result.account, result.token, data.fa, current ?? data, current?.credentials),
@@ -246,7 +287,7 @@ export async function persistEdImport(
         userId,
         `${studentId}:${g.id}`,
         String(studentId),
-        await encryptJson(env.ENCRYPTION_KEY, data),
+        await encryptJson(env, gradeContext(userId), data),
         updatedAt,
         // Compte détaché pendant la synchronisation : rien n'est enregistré.
         userId,
@@ -379,7 +420,7 @@ async function readGrades(env: Bindings, userId: string): Promise<EdGradeInfo[]>
     .all<{ ref: string; data_enc: string }>();
   const grades = await Promise.all(
     rows.results.map(async (r) => {
-      const data = await decryptJson<StoredGrade>(env.ENCRYPTION_KEY, r.data_enc);
+      const data = await decryptJson<StoredGrade>(env, gradeContext(userId), r.data_enc);
       return { ...data, ref: r.ref, skills: data.skills ?? [] };
     }),
   );

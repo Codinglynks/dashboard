@@ -13,6 +13,8 @@ export interface AuthContext {
   totpSetupRequired: boolean;
   /** Fin du déverrouillage du panel Admin (secondes epoch), ou null. */
   adminUnlockedUntil: number | null;
+  /** Dernière connexion ou confirmation du mot de passe dans cette session (secondes epoch). */
+  authenticatedAt: number;
   sessionId: string;
   csrfToken: string;
 }

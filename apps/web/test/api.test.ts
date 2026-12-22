@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiError, errorMessage, setCsrfToken } from '../src/api';
+import { api, ApiError, errorMessage, onReauthRequired, setCsrfToken } from '../src/api';
 
 type Call = { url: string; init: RequestInit };
 let calls: Call[];
@@ -49,6 +49,23 @@ describe('client API', () => {
     // Le jeton est mis en cache : pas de nouvel appel /csrf.
     await api.del('/api/tasks/1');
     expect(calls.filter((c) => c.url === '/api/auth/csrf')).toHaveLength(1);
+  });
+
+  it('redemande le mot de passe puis renvoie la requête, ou laisse l’erreur si la fenêtre est fermée', async () => {
+    let confirmed = false;
+    mockFetch((url) => {
+      if (url === '/api/auth/csrf') return json({ csrfToken: 'tok' });
+      return confirmed
+        ? json({ ok: true })
+        : json({ error: { code: 'password_confirmation_required', message: 'Confirmez' } }, 403);
+    });
+    onReauthRequired(async () => false);
+    await expect(api.post('/api/account/totp/setup')).rejects.toMatchObject({
+      code: 'password_confirmation_required',
+    });
+    onReauthRequired(async () => (confirmed = true));
+    expect(await api.post('/api/account/totp/setup')).toEqual({ ok: true });
+    onReauthRequired(null);
   });
 
   it('réessaie une fois avec un nouveau jeton si le CSRF est refusé', async () => {

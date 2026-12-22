@@ -1,10 +1,10 @@
 /** Paramètres › Compte et sécurité : profil, méthodes de connexion, mot de passe, double authentification, appareils. */
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { AccountInfo, IdentityInfo } from '@panel/shared';
+import type { AccountInfo } from '@panel/shared';
 import { api } from '../../api';
 import { Button, TextInput } from '../../edp/components';
-import { fmtDateTime } from '../../format';
+import { fmtDateTime, PROVIDER_LABEL } from '../../format';
 import { useSession } from '../../session';
 import { useIntegrations } from '../AppShell';
 import { useConfirm } from '../ConfirmPopUp';
@@ -13,12 +13,6 @@ import { PanelError, PanelLoading, useAction, useLoad } from '../ui';
 import { AVATAR_ACCEPT, avatarUrl, fileToAvatarDataUrl } from './avatar';
 import { Message, PasswordForm, TotpPanel } from './SecurityForms';
 import { SubHeading } from './SettingsParts';
-
-const PROVIDER_LABEL: Record<IdentityInfo['provider'], string> = {
-  password: 'Identifiant et mot de passe',
-  google: 'Google',
-  ecoledirecte: 'École Directe',
-};
 
 /** Photo de profil stockée par l'API ; sans photo, les initiales du nom s'affichent. */
 function ProfilePhotoForm({ account, onChange }: { account: AccountInfo; onChange: () => void }) {

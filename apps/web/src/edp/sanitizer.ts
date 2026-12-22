@@ -3,6 +3,7 @@
  * Panel partagent la même instance de DOMPurify : ces crochets s'appliquent à tous ses appels.
  *
  * - un message ne peut pas recouvrir l'application ni demander une saisie (fausse page de connexion) ;
+ * - ses `id` et `class` sont retirés : ils lui donneraient les styles de l'application (fenêtre plein écran…) ;
  * - les adresses externes déguisées (`/\\exemple.com`) sont réécrites pour que le filtre d'EDP les retire.
  */
 import DOMPurify from 'dompurify';
@@ -60,6 +61,8 @@ DOMPurify.addHook('uponSanitizeElement', (_node, data) => {
 });
 
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  node.removeAttribute('id');
+  node.removeAttribute('class');
   for (const name of URL_ATTRIBUTES) {
     const value = node.getAttribute(name);
     if (value) node.setAttribute(name, normalizeUrl(value));

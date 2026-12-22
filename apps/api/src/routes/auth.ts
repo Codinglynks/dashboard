@@ -9,15 +9,22 @@ import {
   type LoginResult,
   type SessionInfo,
 } from '@panel/shared';
-import { getIdentity, replaceIdentityData } from '../db/users';
+import { getIdentity, identityContext, listIdentities, replaceIdentityData } from '../db/users';
 import { encryptJson } from '../lib/crypto';
-import { badRequest, getIp, notFound, nowSec, parseJson, unauthorized } from '../lib/http';
+import { badRequest, clientNetwork, notFound, nowSec, parseJson, unauthorized } from '../lib/http';
 import { edServerReachable } from '../integrations/ecoledirecte';
 import { pronoteEnabled } from '../services/pronote';
 import { googleEnabled } from '../lib/google-config';
 import { logEvent } from '../lib/logger';
 import { ensureCsrfToken } from '../lib/middleware';
-import { enforceRateLimit, hitRateLimit, POLICIES, resetRateLimit } from '../lib/ratelimit';
+import { assertPasswordAllowed } from '../lib/password-policy';
+import {
+  enforceLoginLimits,
+  enforceRateLimit,
+  POLICIES,
+  resetLoginLimits,
+  resetRateLimit,
+} from '../lib/ratelimit';
 import { createSession, destroySession, revokeUserSessions } from '../lib/sessions';
 import { verifyTotp } from '../lib/totp';
 import {
@@ -38,6 +45,7 @@ import {
   releaseInvitation,
   revokeResetLinks,
 } from '../services/invitations';
+import { unlinkIdentity } from '../services/unlink';
 import type { Bindings } from '../env';
 import type { AppEnv } from '../types';
 
@@ -148,7 +156,7 @@ authRoutes.get('/bootstrap', async (c) => {
 });
 
 authRoutes.post('/bootstrap', async (c) => {
-  const ip = getIp(c);
+  const ip = clientNetwork(c);
   await enforceRateLimit(
     c.env.DB,
     `bootstrap:ip:${ip}`,
@@ -156,6 +164,7 @@ authRoutes.post('/bootstrap', async (c) => {
     POLICIES.bootstrap.windowSec,
   );
   const input = await parseJson(c, bootstrapSchema);
+  await assertPasswordAllowed(input.password, input.username);
   try {
     const userId = await claimBootstrap(c.env, input);
     logEvent(c, { level: 'info', category: 'admin', event: 'bootstrap_admin_created', userId });
@@ -170,31 +179,8 @@ authRoutes.post('/bootstrap', async (c) => {
 // --- Login classique ------------------------------------------------------------------------
 
 authRoutes.post('/login', async (c) => {
-  const ip = getIp(c);
   const { username, password } = await parseJson(c, loginSchema);
-  const db = c.env.DB;
-  const ipLimit = await hitRateLimit(
-    db,
-    `login:ip:${ip}`,
-    POLICIES.loginIp.limit,
-    POLICIES.loginIp.windowSec,
-  );
-  const idKey = `login:id:${username}`;
-  const idLimit = await hitRateLimit(
-    db,
-    idKey,
-    POLICIES.loginIdentifier.limit,
-    POLICIES.loginIdentifier.windowSec,
-  );
-  if (!ipLimit.allowed || !idLimit.allowed) {
-    logLoginFailure(c, 'password', 'rate_limited');
-    const retry = Math.max(ipLimit.retryAfter, idLimit.retryAfter);
-    return c.json(
-      { error: { code: 'rate_limited', message: 'Trop de tentatives. Réessayez plus tard.' } },
-      429,
-      { 'Retry-After': String(retry) },
-    );
-  }
+  await enforceLoginLimits(c, 'login', username);
 
   const result = await authenticatePassword(c.env, username, password);
   if (!result) {
@@ -206,12 +192,12 @@ authRoutes.post('/login', async (c) => {
     throw unauthorized('Identifiants invalides', 'invalid_credentials');
   }
   const login = await finishFirstFactor(c, result.userId, 'password');
-  if (login.status === 'ok') await resetRateLimit(db, idKey);
+  if (login.status === 'ok') await resetLoginLimits(c, 'login', username);
   return c.json(login satisfies LoginResult);
 });
 
 authRoutes.post('/login/totp', async (c) => {
-  const ip = getIp(c);
+  const ip = clientNetwork(c);
   await enforceRateLimit(c.env.DB, `mfa:ip:${ip}`, POLICIES.mfa.limit, POLICIES.mfa.windowSec);
   const { challengeId, code } = await parseJson(c, totpLoginSchema);
   const challenge = await claimTotpAttempt<TotpChallengeData>(c.env, challengeId);
@@ -232,7 +218,7 @@ authRoutes.post('/login/totp', async (c) => {
     throw unauthorized('Code invalide ou expiré', 'invalid_totp');
   }
   // Écriture conditionnelle : le même code envoyé deux fois en même temps n'ouvre qu'une session.
-  const next = await encryptJson(c.env.ENCRYPTION_KEY, {
+  const next = await encryptJson(c.env, identityContext(pw.identity), {
     ...pw.data,
     totp: { ...totp, lastStep: step },
   } satisfies PasswordData);
@@ -242,7 +228,7 @@ authRoutes.post('/login/totp', async (c) => {
   await deleteChallenge(c.env, challenge.id);
   await resetRateLimit(c.env.DB, userKey);
   if (method === 'password') {
-    await resetRateLimit(c.env.DB, `login:id:${pw.identity.provider_subject}`);
+    await resetLoginLimits(c, 'login', pw.identity.provider_subject);
   }
   await finishLogin(c, challenge.userId, method);
   return c.json({ status: 'ok' } satisfies LoginResult);
@@ -260,7 +246,7 @@ authRoutes.post('/logout', async (c) => {
 authRoutes.get('/invitation/:token', async (c) => {
   await enforceRateLimit(
     c.env.DB,
-    `invite:ip:${getIp(c)}`,
+    `invite:ip:${clientNetwork(c)}`,
     POLICIES.register.limit * 3,
     POLICIES.register.windowSec,
   );
@@ -270,9 +256,17 @@ authRoutes.get('/invitation/:token', async (c) => {
     inv.kind === 'reset' && inv.target_user_id
       ? !(await getIdentity(c.env.DB, inv.target_user_id, 'password'))
       : false;
+  // Réinitialisation : les autres méthodes de connexion, pour retirer celles que la personne ne reconnaît pas.
+  const identities =
+    inv.kind === 'reset' && inv.target_user_id
+      ? (await listIdentities(c.env.DB, inv.target_user_id))
+          .filter((i) => i.provider !== 'password')
+          .map((i) => ({ id: i.id, provider: i.provider, label: i.label }))
+      : [];
   const body: InvitationInfo = {
     kind: inv.kind,
     needsUsername,
+    identities,
     expiresAt: new Date(inv.expires_at_ts * 1000).toISOString(),
   };
   return c.json(body);
@@ -281,11 +275,12 @@ authRoutes.get('/invitation/:token', async (c) => {
 authRoutes.post('/register', async (c) => {
   await enforceRateLimit(
     c.env.DB,
-    `register:ip:${getIp(c)}`,
+    `register:ip:${clientNetwork(c)}`,
     POLICIES.register.limit,
     POLICIES.register.windowSec,
   );
   const input = await parseJson(c, registerSchema);
+  await assertPasswordAllowed(input.password, input.username);
   const inv = await findValidInvitation(c.env, input.token);
   if (!inv || inv.kind !== 'invite')
     throw notFound('Lien invalide ou expiré', 'invalid_invitation');
@@ -319,7 +314,7 @@ authRoutes.post('/register', async (c) => {
 authRoutes.post('/reset-password', async (c) => {
   await enforceRateLimit(
     c.env.DB,
-    `register:ip:${getIp(c)}`,
+    `register:ip:${clientNetwork(c)}`,
     POLICIES.register.limit,
     POLICIES.register.windowSec,
   );
@@ -332,6 +327,7 @@ authRoutes.post('/reset-password', async (c) => {
   const hasPassword = await getIdentity(c.env.DB, targetId, 'password');
   if (!hasPassword && !input.username)
     throw badRequest("Nom d'utilisateur requis", 'username_required');
+  await assertPasswordAllowed(input.password, hasPassword?.provider_subject ?? input.username);
   if (!(await claimInvitation(c.env, inv.id))) {
     throw notFound('Lien invalide ou expiré', 'invalid_invitation');
   }
@@ -344,6 +340,17 @@ authRoutes.post('/reset-password', async (c) => {
   await markInvitationUsedBy(c.env, inv.id, targetId);
   await revokeResetLinks(c.env, targetId);
   await revokeUserSessions(c.env.DB, targetId);
+  for (const identity of await listIdentities(c.env.DB, targetId)) {
+    if (identity.provider === 'password' || !input.unlink?.includes(identity.id)) continue;
+    await unlinkIdentity(c.env, identity);
+    logEvent(c, {
+      level: 'info',
+      category: 'auth',
+      event: 'identity_unlinked',
+      userId: targetId,
+      method: identity.provider,
+    });
+  }
   logEvent(c, { level: 'info', category: 'auth', event: 'password_reset', userId: targetId });
   return c.json({ ok: true });
 });

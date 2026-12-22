@@ -2,6 +2,8 @@ export type Bindings = {
   DB: D1Database;
   /** Secret obligatoire : sans lui l'API répond 503 `misconfigured`. */
   ENCRYPTION_KEY: string;
+  /** Ancienne clé, le temps que le nettoyage quotidien ait tout rechiffré avec la nouvelle. */
+  ENCRYPTION_KEY_PREVIOUS?: string;
   /** Optionnels : sans eux, l'intégration Google est simplement désactivée (ignorée). */
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;

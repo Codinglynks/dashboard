@@ -5,7 +5,7 @@ import type { AppEnv } from '../types';
 
 export class HttpError extends Error {
   constructor(
-    public status: 400 | 401 | 403 | 404 | 409 | 410 | 422 | 429 | 500 | 502 | 503,
+    public status: 400 | 401 | 403 | 404 | 409 | 410 | 413 | 422 | 429 | 500 | 502 | 503,
     public code: string,
     message: string,
     public headers?: Record<string, string>,
@@ -75,6 +75,32 @@ export function getIp(c: Context<AppEnv>): string {
     c.req.header('X-Forwarded-For')?.split(',')[0]?.trim() ??
     'unknown'
   );
+}
+
+/** Groupes d'une adresse IPv6, ou null (IPv4, adresse illisible). */
+function ipv6Groups(ip: string): string[] | null {
+  const [head = '', tail, extra] = ip.split('::');
+  if (!ip.includes(':') || extra !== undefined) return null;
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const missing = tail === undefined ? 0 : 8 - left.length - right.length;
+  return [...left, ...Array<string>(Math.max(0, missing)).fill('0'), ...right];
+}
+
+/**
+ * Adresse à retenir pour les limites de tentatives : l'IPv4, ou le réseau /64 en IPv6 (un seul abonné y dispose de
+ * milliards d'adresses).
+ */
+export function clientNetwork(c: Context<AppEnv>): string {
+  const ip = getIp(c).toLowerCase();
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(ip);
+  if (mapped) return mapped[1]!;
+  const groups = ipv6Groups(ip);
+  if (!groups) return ip;
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, ''))
+    .join(':')}::/64`;
 }
 
 export function nowIso(): string {

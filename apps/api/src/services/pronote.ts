@@ -76,12 +76,15 @@ async function getRow(env: Bindings, userId: string): Promise<PronoteRow | null>
     .first<PronoteRow>();
 }
 
+export const pronoteContext = (userId: string) => `pronote:${userId}`;
+const sessionContext = (userId: string) => `pronote-session:${userId}`;
+
 export async function readPronoteData(
   env: Bindings,
   userId: string,
 ): Promise<PronoteAccountData | null> {
   const row = await getRow(env, userId);
-  return row ? decryptJson<PronoteAccountData>(env.ENCRYPTION_KEY, row.data_enc) : null;
+  return row ? decryptJson<PronoteAccountData>(env, pronoteContext(userId), row.data_enc) : null;
 }
 
 /**
@@ -89,7 +92,7 @@ export async function readPronoteData(
  * dont le verrou a expiré n'écrase jamais un jeton plus récent. Renvoie faux si le bail est perdu.
  */
 async function saveData(env: Bindings, lease: Lease, data: PronoteAccountData): Promise<boolean> {
-  const enc = await encryptJson(env.ENCRYPTION_KEY, data);
+  const enc = await encryptJson(env, pronoteContext(lease.userId), data);
   return lease.write((until) =>
     env.DB.prepare(
       'UPDATE pronote_accounts SET data_enc = ?, updated_at = ? WHERE user_id = ? AND lock_until = ?',
@@ -105,7 +108,7 @@ async function saveSession(
   session: PronoteSession | null,
 ): Promise<boolean> {
   const enc = session
-    ? await encryptJson(env.ENCRYPTION_KEY, {
+    ? await encryptJson(env, sessionContext(lease.userId), {
         saved: getPronoteClient().save(session),
         at: Date.now(),
       } satisfies StoredSession)
@@ -193,7 +196,7 @@ export async function storePronoteLogin(
          VALUES (?, ?, ?, ?, ?)
          ON CONFLICT (user_id) DO NOTHING`,
       )
-        .bind(userId, subject, await encryptJson(env.ENCRYPTION_KEY, data), now, now)
+        .bind(userId, subject, await encryptJson(env, pronoteContext(userId), data), now, now)
         .run();
     } catch (err) {
       if (!String(err).includes('UNIQUE')) throw err;
@@ -206,7 +209,9 @@ export async function storePronoteLogin(
     if (!row) throw new HttpError(404, 'pronote_not_linked', 'Pronote non rattaché');
     if (row.subject !== subject) throw accountMismatch();
     const previous = row
-      ? await decryptJson<PronoteAccountData>(env.ENCRYPTION_KEY, row.data_enc).catch(() => null)
+      ? await decryptJson<PronoteAccountData>(env, pronoteContext(userId), row.data_enc).catch(
+          () => null,
+        )
       : null;
     await saveData(env, lease, buildPronoteData(login, previous));
     await saveSession(env, lease, login.session);
@@ -446,7 +451,7 @@ export async function withPronote<T>(
 ): Promise<T> {
   const row = await getRow(env, userId);
   if (!row) throw new HttpError(404, 'pronote_not_linked', 'Pronote non rattaché');
-  const first = await decryptJson<PronoteAccountData>(env.ENCRYPTION_KEY, row.data_enc);
+  const first = await decryptJson<PronoteAccountData>(env, pronoteContext(userId), row.data_enc);
   if (first.needsReauth) throw pronoteReauthRequired();
   if (!first.selectedStudentId) throw new HttpError(409, 'student_required', 'Choisissez un élève');
 
@@ -476,7 +481,7 @@ async function runPronote<T>(
   try {
     // Relu sous verrou : un appel concurrent a pu renouveler le jeton et la session.
     const locked = (await getRow(env, userId)) ?? row;
-    let data = await decryptJson<PronoteAccountData>(env.ENCRYPTION_KEY, locked.data_enc);
+    let data = await decryptJson<PronoteAccountData>(env, pronoteContext(userId), locked.data_enc);
     // Jeton refusé pendant l'attente du verrou : pas de nouvel essai avec ce jeton.
     if (data.needsReauth) throw pronoteReauthRequired();
     let student = data.students.find((s) => s.id === data.selectedStudentId);
@@ -518,9 +523,11 @@ async function runPronote<T>(
 
     let session: PronoteSession | null = null;
     if (locked.session_enc) {
-      const stored = await decryptJson<StoredSession>(env.ENCRYPTION_KEY, locked.session_enc).catch(
-        () => null,
-      );
+      const stored = await decryptJson<StoredSession>(
+        env,
+        sessionContext(userId),
+        locked.session_enc,
+      ).catch(() => null);
       if (stored && Date.now() - stored.at < SESSION_REUSE_MS) {
         try {
           session = client.restore(stored.saved);
