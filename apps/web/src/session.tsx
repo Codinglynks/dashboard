@@ -4,6 +4,7 @@ import type { SessionInfo, SessionUser } from '@panel/shared';
 import { api, isOfflineError, onAccessRefused, setCsrfToken } from './api';
 import { setOutboxUser } from './edp/outbox';
 import { clearOfflineData } from './panel/offline/register';
+import { releasePushDevice } from './panel/push/device';
 
 interface SessionState {
   loading: boolean;
@@ -44,7 +45,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!isOfflineError(err)) throw err;
     } finally {
       setCsrfToken(null);
-      await clearOfflineData();
+      await Promise.all([clearOfflineData(), releasePushDevice()]);
       await refresh();
     }
   }, [refresh]);

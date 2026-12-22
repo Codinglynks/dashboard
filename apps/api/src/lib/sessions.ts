@@ -168,25 +168,27 @@ export async function lockAdmin(db: D1Database, userId: string): Promise<void> {
 export async function destroySession(c: Context<AppEnv>): Promise<void> {
   const token = readCookie(c, 'session');
   if (token) {
-    await c.env.DB.prepare('DELETE FROM sessions WHERE id = ?')
-      .bind(await sha256Hex(token))
-      .run();
+    const id = await sha256Hex(token);
+    await c.env.DB.batch([
+      c.env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(id),
+      c.env.DB.prepare('DELETE FROM push_subscriptions WHERE session_id = ?').bind(id),
+    ]);
   }
   clearCookie(c, 'session');
   clearCookie(c, 'csrf');
 }
 
+/** Ferme les sessions du compte (sauf `exceptSessionId`) et coupe les notifications de leurs appareils. */
 export async function revokeUserSessions(
   db: D1Database,
   userId: string,
   exceptSessionId?: string,
 ): Promise<void> {
-  if (exceptSessionId) {
-    await db
-      .prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?')
-      .bind(userId, exceptSessionId)
-      .run();
-  } else {
-    await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
-  }
+  const except = exceptSessionId ?? '';
+  await db.batch([
+    db.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').bind(userId, except),
+    db
+      .prepare('DELETE FROM push_subscriptions WHERE user_id = ? AND session_id != ?')
+      .bind(userId, except),
+  ]);
 }

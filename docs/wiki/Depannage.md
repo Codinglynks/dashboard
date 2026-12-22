@@ -29,6 +29,13 @@ enregistrer le mot de passe évite de le refaire à chaque fois.
 
 Vérifier la pastille « Hors ligne ». Sinon, l'établissement répond mal et Panel affiche sa dernière copie : réessayer plus tard.
 
+### Aucune notification n'arrive
+
+Dans **Paramètres → Notifications**, toucher **Tester**. Si rien ne s'affiche, vérifier que les notifications de Panel ou du
+navigateur sont autorisées dans les réglages du téléphone, et que l'économie de batterie ne les bloque pas. Si l'essai arrive
+mais pas les nouvelles notes, se reconnecter à École Directe : les alertes demandent une session valide ou le mot de passe
+enregistré.
+
 ### Aucun créneau libre
 
 Vérifier que Google Calendar est connecté, puis les règles de **Paramètres → Temps libre** : durée minimale, pauses, jours

@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 import type { ComponentType } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { BackArrow, ClockIcon, ExtensionIcon, PadlockIcon, SunIcon } from '../../edp/components';
-import { KeyboardIcon, SettingsIcon, SlidersIcon } from '../icons';
+import { BellIcon, KeyboardIcon, SettingsIcon, SlidersIcon } from '../icons';
 import { useIsMobileLayout } from '../mobile/MobileNav';
 import { PrivacyLink } from '../PrivacyLink';
 import { AccountSection } from '../settings/AccountSection';
@@ -14,6 +14,7 @@ import { AdvancedSection } from '../settings/AdvancedSection';
 import { ConnectionsSection } from '../settings/ConnectionsSection';
 import { DisplaySection } from '../settings/DisplaySection';
 import { GeneralSection } from '../settings/GeneralSection';
+import { NotificationsSection } from '../settings/NotificationsSection';
 import { SETTINGS_SECTIONS, findSection, sectionFromHash } from '../settings/sections';
 import type { SettingsSectionId } from '../settings/sections';
 import { ShortcutsSection } from '../settings/ShortcutsSection';
@@ -27,6 +28,7 @@ const CONTENT: Record<
 > = {
   affichage: { Icon: SunIcon, Section: DisplaySection },
   general: { Icon: SettingsIcon, Section: GeneralSection },
+  notifications: { Icon: BellIcon, Section: NotificationsSection },
   connexions: { Icon: ExtensionIcon, Section: ConnectionsSection },
   'temps-libre': { Icon: ClockIcon, Section: TimeRulesSection },
   securite: { Icon: PadlockIcon, Section: AccountSection },

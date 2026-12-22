@@ -749,7 +749,7 @@ label.panel-slot {
   flex-direction: column;
 }
 
-.panel-settings .panel-muted + .split-heading {
+.panel-settings :is(.panel-muted, .panel-form-ok, .panel-form-error) + .split-heading {
   margin-top: var(--edp-pad-section);
 }
 

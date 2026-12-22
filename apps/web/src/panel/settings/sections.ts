@@ -2,6 +2,7 @@
 export const SETTINGS_SECTIONS = [
   { id: 'affichage', title: 'Affichage' },
   { id: 'general', title: 'Général' },
+  { id: 'notifications', title: 'Notifications' },
   { id: 'connexions', title: 'Connexions' },
   { id: 'temps-libre', title: 'Temps libre' },
   { id: 'securite', title: 'Compte et sécurité' },

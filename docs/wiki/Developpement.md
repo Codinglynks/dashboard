@@ -24,14 +24,15 @@ pnpm --filter @panel/web run dev         # terminal 2 : http://localhost:5173
 
 Quelques variables utiles, à placer avant `node` :
 
-| Variable                | Effet                 |
-| ----------------------- | --------------------- |
-| `MOCK_LOGGED_IN=0`      | Démarrer déconnecté   |
-| `MOCK_GOOGLE=0`         | Sans Google           |
-| `MOCK_ED=0`             | Sans École Directe    |
-| `MOCK_PRONOTE_LINKED=1` | Pronote déjà rattaché |
-| `MOCK_BOOTSTRAP=1`      | Première installation |
-| `MOCK_ANNOUNCEMENTS=0`  | Sans annonce          |
+| Variable                | Effet                            |
+| ----------------------- | -------------------------------- |
+| `MOCK_LOGGED_IN=0`      | Démarrer déconnecté              |
+| `MOCK_GOOGLE=0`         | Sans Google                      |
+| `MOCK_ED=0`             | Sans École Directe               |
+| `MOCK_PRONOTE_LINKED=1` | Pronote déjà rattaché            |
+| `MOCK_BOOTSTRAP=1`      | Première installation            |
+| `MOCK_ANNOUNCEMENTS=0`  | Sans annonce                     |
+| `MOCK_PUSH=fail`        | Échec de la notification d'essai |
 
 Liste complète :
 [README § 8](../../README.md#développer-sans-cloudflare-google-ni-école-directe).

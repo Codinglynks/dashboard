@@ -4,6 +4,8 @@ export interface RecordedCall {
   url: URL;
   method: string;
   body: string;
+  /** Corps brut, pour un contenu binaire (notification chiffrée). */
+  bytes: Uint8Array;
   headers: Headers;
 }
 
@@ -19,13 +21,13 @@ export function installFetchMock(handler: MockHandler) {
   const calls: RecordedCall[] = [];
   const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const req = new Request(input as RequestInfo, init);
+    const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
+    const bytes = new Uint8Array(hasBody ? await req.arrayBuffer() : []);
     const call: RecordedCall = {
       url: new URL(req.url),
       method: req.method,
-      body:
-        req.method === 'GET' || req.method === 'HEAD'
-          ? ''
-          : new TextDecoder().decode(await req.arrayBuffer()),
+      body: new TextDecoder().decode(bytes),
+      bytes,
       headers: req.headers,
     };
     calls.push(call);
