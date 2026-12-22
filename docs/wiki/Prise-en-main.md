@@ -23,7 +23,7 @@ guidée, récapitulatif.
 - Les étapes de connexion, la sécurité et la visite peuvent être passées. « Quitter la présentation » est toujours disponible.
 - La progression est enregistrée sur le compte : on reprend où l'on s'était arrêté.
 - Les étapes sans objet sur l'instance (Google non configuré, par exemple) n'apparaissent pas.
-- Pour le relancer : **Paramètres → Présentation et préférences → Revoir la présentation**, ou **Revoir le tour** pour la
+- Pour le relancer : **Paramètres → Général → Revoir la présentation**, ou **Revoir le tour** pour la
   visite seule.
 
 ## Se connecter

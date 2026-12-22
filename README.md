@@ -233,8 +233,8 @@ distincts des variables de _build_.)
 4. Un **assistant de première connexion** s'ouvre : bienvenue, liaison École Directe, connexion Google (Calendar et
    Gmail), thème, densité et page d'accueil, double authentification TOTP (déjà faite pour un admin), visite guidée de
    l'interface, récapitulatif. Chaque étape peut être passée ; l'étape atteinte est enregistrée côté serveur (on
-   reprend là où on s'était arrêté) et les liaisons déjà faites sont détectées. Paramètres → « Présentation et
-   préférences » permet de le relancer (ou la visite seule).
+   reprend là où on s'était arrêté) et les liaisons déjà faites sont détectées. Paramètres → « Général »
+   permet de le relancer (ou la visite seule).
 5. Invitez les autres (Admin → Comptes → _Générer un lien d'invitation_). Si le relais École Directe est configuré,
    le lien propose d'abord de **créer le compte avec École Directe** : identifiant et mot de passe École Directe
    (QCM compris), et le compte Panel est créé au nom de l'élève, déjà rattaché, sans identifiant Panel à retenir
@@ -319,15 +319,15 @@ licence MIT) : mise en page en fenêtres, header et navigation, animations, thè
 mobile. L'application reste **Panel** (nom, logo et textes propres). Le plan détaillé est dans
 [`docs/edp-refonte.md`](docs/edp-refonte.md).
 
-| Route                                          | Contenu                                                                                |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `/login`, `/invite/:token`, `/setup`           | Connexion (compte Panel + TOTP, École Directe + QCM, Google), invitation, installation |
-| `/app/:userId/dashboard`                       | Accueil d'EDP + agenda du jour, créneaux libres, tâches prioritaires, mails non lus    |
-| `/app/:userId/grades`                          | Notes d'EDP (périodes réelles, simulation, graphiques, points forts, série)            |
-| `/app/:userId/homeworks` (`/tasks` y redirige) | Cahier de texte d'EDP : devoirs et tâches mélangés, création, planification            |
-| `/app/:userId/agenda`                          | Agenda : emploi du temps d'EDP (couche Cours) + Google Calendar, créneaux, tâches      |
-| `/app/:userId/messaging`, `/gmail`             | Messagerie École Directe d'EDP + dossier Gmail                                         |
-| `/app/:userId/settings`, `/account`, `/admin`  | Paramètres, compte (méthodes de connexion, licence), administration                    |
+| Route                                                   | Contenu                                                                                |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `/login`, `/invite/:token`, `/setup`                    | Connexion (compte Panel + TOTP, École Directe + QCM, Google), invitation, installation |
+| `/app/:userId/dashboard`                                | Accueil d'EDP + agenda du jour, créneaux libres, tâches prioritaires, mails non lus    |
+| `/app/:userId/grades`                                   | Notes d'EDP (périodes réelles, simulation, graphiques, points forts, série)            |
+| `/app/:userId/homeworks` (`/tasks` y redirige)          | Cahier de texte d'EDP : devoirs et tâches mélangés, création, planification            |
+| `/app/:userId/agenda`                                   | Agenda : emploi du temps d'EDP (couche Cours) + Google Calendar, créneaux, tâches      |
+| `/app/:userId/messaging`, `/gmail`                      | Messagerie École Directe d'EDP + dossier Gmail                                         |
+| `/app/:userId/settings/:section?`, `/account`, `/admin` | Paramètres (une sous-page par catégorie), compte (profil, licence), administration     |
 
 `:userId` est l'index de l'élève (comptes parents : sélecteur de compte d'EDP, enregistré par `PUT /api/ecoledirecte/student`).
 L'ancien `/app/:userId/timetable` (« Emploi du temps » d'EDP, retiré du header) redirige vers `/app/:userId/agenda`.

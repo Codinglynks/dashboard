@@ -68,7 +68,7 @@ faite. Les étapes sans objet sont retirées (ED sans serveur, Google non config
   `--ui-density` (retirée en normal). Page d'accueil : `panel/homePage.ts` (libellés, `effectiveHomePage`),
   `HomeRedirect` à l'index de `/app/:userId`, redirection d'`AppShell` (`/app`, `/app/N`) vers la page choisie, avec
   repli sur le tableau de bord. `useOnboardingActions` (mise à jour optimiste avec `reduceOnboarding`, retour arrière
-  sur erreur). Section « Présentation et préférences » des Paramètres (`PresentationSection`, ancre `#presentation`) :
+  sur erreur). Paramètres › Affichage et Général (à l’origine `PresentationSection`, ancre `#presentation`) :
   densité, page d'accueil, « Revoir la présentation » (le bouton du tour viendra avec le tour). Administration : pastille
   d'état et bouton « Réinitialiser la présentation » (confirmation, comptes actifs autres que le sien). L'invitation
   redirige vers `/app`. 5 tests (`onboarding-preferences.test.ts`), web 56 / 56.
@@ -140,7 +140,7 @@ faite. Les étapes sans objet sont retirées (ED sans serveur, Google non config
   Non réutilisé tel quel : le composant `Login` (il rend un `<Outlet />`), `PanelModal` (pas de rôle de dialogue ni de
   focus géré), `ToggleSwitch` (pas accessible au clavier). **`vendor/edp` n'est pas modifié.**
 - **Comptes existants** : la migration ne touche aucune ligne ; elles valent `idle` (« jamais proposé ») et
-  l'assistant ne s'ouvre pas de force. Ils le lancent depuis Paramètres → « Présentation et préférences », ou un
+  l'assistant ne s'ouvre pas de force. Ils le lancent depuis Paramètres → « Général », ou un
   administrateur le leur relance.
 - **Choix faits sans te demander** : `dismissed` distinct de `completed` ; densité 0.9 / 1 / 1.12 ; étapes sans objet
   retirées ; Gmail « envoi » reste dans les Paramètres ; bouton admin absent de son propre compte ; pas de test de

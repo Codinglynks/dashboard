@@ -62,7 +62,7 @@ export function EdNotLinked({ page, title }: { page: string; title: string }) {
             <WindowContent>
               <PanelNotice
                 title={notice.title}
-                to="../settings#connexions"
+                to="../settings/connexions"
                 linkLabel={notice.linkLabel}
               >
                 {notice.text}

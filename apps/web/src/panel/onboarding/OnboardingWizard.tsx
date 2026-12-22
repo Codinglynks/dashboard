@@ -144,8 +144,8 @@ export function OnboardingWizard() {
         {current === 'done' && (
           <DoneStep
             items={buildRecap(state, ctx, visible)}
-            onOpenSettings={(hash) =>
-              void action.run(() => finish(`/app/${edp.activeAccount}/settings#${hash}`))
+            onOpenSettings={(section) =>
+              void action.run(() => finish(`/app/${edp.activeAccount}/settings/${section}`))
             }
           />
         )}

@@ -278,7 +278,7 @@ export function DashboardPage() {
         <h2>{notice.heading}</h2>
       </WindowHeader>
       <PanelWindowBody>
-        <PanelNotice title={notice.title} to="../settings#connexions" linkLabel={notice.linkLabel}>
+        <PanelNotice title={notice.title} to="../settings/connexions" linkLabel={notice.linkLabel}>
           {config.edServerEnabled || config.pronoteEnabled
             ? notice.text
             : 'Le relais École Directe n’est pas configuré sur cette instance : les notes et devoirs ne sont pas disponibles.'}

@@ -1,4 +1,5 @@
 import { stepStatus } from '@panel/shared';
+import type { SettingsSectionId } from '../settings/sections';
 import { schoolStepTitle } from './labels';
 import type { OnboardingContext, OnboardingState, OnboardingStep, StepStatus } from '@panel/shared';
 
@@ -9,8 +10,8 @@ export interface RecapItem {
   status: StepStatus;
   /** Détail affiché à côté de la pastille. */
   detail?: string;
-  /** Ancre des Paramètres pour terminer plus tard (absente si l'étape est faite). */
-  settingsHash?: string;
+  /** Sous-page des Paramètres pour terminer plus tard (absente si l'étape est faite). */
+  settingsSection?: SettingsSectionId;
 }
 
 export function buildRecap(
@@ -25,7 +26,7 @@ export function buildRecap(
       step: 'ed',
       label: ctx.edLinked ? 'École Directe' : ctx.pronoteLinked ? 'Pronote' : schoolStepTitle(ctx),
       status: status('ed'),
-      settingsHash: 'connexions',
+      settingsSection: 'connexions',
     });
   }
   if (visible.includes('google')) {
@@ -33,14 +34,14 @@ export function buildRecap(
       step: 'google',
       label: 'Google Agenda',
       status: ctx.googleCalendar ? 'done' : 'todo',
-      settingsHash: 'connexions',
+      settingsSection: 'connexions',
     });
     if (ctx.googleGmailEnabled !== false)
       items.push({
         step: 'google',
         label: 'Gmail',
         status: ctx.googleGmail ? 'done' : 'todo',
-        settingsHash: 'connexions',
+        settingsSection: 'connexions',
       });
   }
   return items;

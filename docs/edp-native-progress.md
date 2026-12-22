@@ -200,3 +200,13 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
 - **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375 px, thèmes clair et sombre : écran d'ajout (avec
   et sans mot de passe, erreur), panel verrouillé et ouvert, fenêtre du code (connexion, Admin avec erreur, réglage),
   Paramètres ; aucun débordement.
+
+## Paramètres en sous-menus
+
+- **Navigation** : route `settings/:section?`, catégories dans `panel/settings/sections.ts` ; les anciennes ancres
+  (`#connexions`, `#presentation`…) redirigent. Sous 768px, `settings` affiche le menu seul.
+- **Modèles** : balisage et classes de `Settings.jsx`, cadre `#advanced-settings` pour chaque sous-page, dossiers de la
+  Messagerie (`.folder-button`, `.selected-folder`) pour le menu, `BackArrow` / `.go-back-arrow` pour le retour.
+- **Écarts voulus** : EDP n'a pas de sous-menus dans ses Paramètres. « Canal développeur » et « chargement dynamique »,
+  sans effet dans Panel, sont retirés. Icônes `KeyboardIcon` et `SlidersIcon` dessinées dans `panel/icons.tsx`.
+- `Settings.jsx` n'est plus rendu : à chaque mise à jour d'EDP, reporter ses nouveaux réglages dans `panel/settings/`.

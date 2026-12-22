@@ -146,3 +146,7 @@ Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache dis
 
 Les autres fichiers sont repris sans modification de fond. Les modifications sont signalées par un
 commentaire « Panel : » dans le code.
+
+- **Paramètres** : `Settings/Settings.jsx` n'est plus rendu, seul `Settings.css` est utilisé. Ses réglages sont recomposés
+  en sous-pages dans `apps/web/src/panel/settings/`, avec les mêmes `id` et classes ; lors d'une mise à jour d'EDP, y
+  reporter les réglages ajoutés.

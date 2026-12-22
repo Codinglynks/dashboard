@@ -231,6 +231,21 @@
   }
 }
 
+/* - - - Paramètres : menu pleine largeur, puis sous-page - - - */
+
+@media (max-width: 767.98px) {
+  :root .panel-settings-layout {
+    display: block;
+  }
+
+  /* `#settings-box h1` d'EDP : centré, marge basse de 50px. */
+  #settings #settings-box .panel-settings-back h1 {
+    margin: 0;
+    font-size: var(--font-size-24);
+    text-align: left;
+  }
+}
+
 /* - - - Zones de sécurité et fenêtres (étape 3) - - - */
 
 @media (pointer: coarse) {
@@ -275,6 +290,7 @@
     .header-button,
     .mobile-tab,
     .panel-more-link,
+    .folder-button,
     .task,
     .task-footer-button,
     .check-box,
@@ -357,6 +373,8 @@
       .panel-gmail .action-button,
       .panel-mail-message-toggle,
       .panel-mail-folders .folder-button,
+      .panel-settings-menu .folder-button,
+      #diverse-links a,
       .number-input-container
     ) {
     min-height: 44px;

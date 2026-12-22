@@ -1,29 +1,17 @@
 /**
  * Compte : page Compte d'EDP (profil, documents administratifs, vie scolaire) et cadres du panel :
- * méthodes de connexion rattachées au compte Panel, et « À propos » (licence de l'interface).
+ * lien vers Paramètres › Compte et sécurité (méthodes de connexion), et « À propos » (licence de l'interface).
  */
 import edpLicense from '../../vendor/edp/LICENSE.md?raw';
 import type { ComponentType } from 'react';
 import { Link } from 'react-router-dom';
-import type { AccountInfo, IdentityInfo } from '@panel/shared';
-import { api } from '../../api';
 import { useEdp } from '../../edp/EdpProvider';
-import { Button } from '../../edp/components';
 import VAccount from '../../vendor/edp/components/app/Account/Account';
-import { fmtDateTime } from '../../format';
 import { useIntegrations } from '../AppShell';
-import { useConfirm } from '../ConfirmPopUp';
-import { PanelError, PanelLoading, useAction, useLoad } from '../ui';
 import { PrivacyLink } from '../PrivacyLink';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Account = VAccount as ComponentType<any>;
-
-const PROVIDER_LABEL: Record<IdentityInfo['provider'], string> = {
-  password: 'Identifiant et mot de passe',
-  google: 'Google',
-  ecoledirecte: 'École Directe',
-};
 
 /** Dépôt de l'interface d'origine (lien de crédit, ouvert seulement au clic). */
 const EDP_REPOSITORY = 'https://github.com/Magic-Fish-Labs/Ecole-Directe-Plus';
@@ -35,86 +23,18 @@ const EDP_LICENSE = edpLicense
   .map((paragraph) => paragraph.replace(/\s*\n\s*/g, ' '));
 
 function LoginMethods() {
-  const { config } = useIntegrations();
-  const account = useLoad(() => api.get<AccountInfo>('/api/account'));
-  const action = useAction();
-  const { confirm, confirmPopUp } = useConfirm();
-  const a = account.data;
-
   return (
     <section className="frame panel-frame" id="login-methods">
       <h2 className="frame-heading">Méthodes de connexion</h2>
-      {account.loading && !a ? (
-        <PanelLoading />
-      ) : account.error || !a ? (
-        <PanelError error={account.error} onRetry={() => void account.reload()} />
-      ) : (
-        <>
-          <p className="panel-muted">
-            Toutes ces méthodes ouvrent le même compte Panel. Seules les méthodes rattachées
-            permettent de se connecter.
-          </p>
-          <ul className="panel-identities">
-            {a.identities.map((i) => (
-              <li key={i.id} className="panel-identity">
-                <div>
-                  <strong>{PROVIDER_LABEL[i.provider]}</strong>
-                  <span className="panel-muted">
-                    {i.label ? `${i.label} · ` : ''}ajoutée le {fmtDateTime(i.createdAt)}
-                  </span>
-                </div>
-                <Button
-                  className="panel-danger-button"
-                  disabled={a.identities.length <= 1 || action.busy}
-                  onClick={async () => {
-                    if (
-                      !(await confirm(
-                        `Détacher « ${PROVIDER_LABEL[i.provider]} » de votre compte ?`,
-                        { confirmLabel: 'Détacher', danger: true },
-                      ))
-                    ) {
-                      return;
-                    }
-                    void action.run(async () => {
-                      await api.del(`/api/account/identities/${i.id}`);
-                      await account.reload();
-                    });
-                  }}
-                >
-                  Détacher
-                </Button>
-              </li>
-            ))}
-          </ul>
-          {action.error && <p className="panel-form-error">{action.error}</p>}
-          <div className="panel-pop-up-buttons panel-left">
-            {config.googleEnabled && !a.identities.some((i) => i.provider === 'google') && (
-              <Button
-                disabled={action.busy}
-                onClick={() =>
-                  void action.run(async () => {
-                    const { url } = await api.post<{ url: string }>('/api/google/connect', {
-                      feature: null,
-                    });
-                    window.location.assign(url);
-                  })
-                }
-              >
-                Rattacher Google
-              </Button>
-            )}
-            {!a.identities.some((i) => i.provider === 'ecoledirecte') && config.edServerEnabled && (
-              <Link className="button" to="../settings#connexions">
-                Rattacher École Directe
-              </Link>
-            )}
-            <Link className="button" to="../settings#securite">
-              Mot de passe et double authentification
-            </Link>
-          </div>
-        </>
-      )}
-      {confirmPopUp}
+      <p className="panel-muted">
+        Les méthodes de connexion, le mot de passe et la double authentification se gèrent dans les
+        Paramètres.
+      </p>
+      <div className="panel-pop-up-buttons panel-left">
+        <Link className="button" to="../settings/securite">
+          Compte et sécurité
+        </Link>
+      </div>
     </section>
   );
 }
