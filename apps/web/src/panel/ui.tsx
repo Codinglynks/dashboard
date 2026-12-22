@@ -158,21 +158,26 @@ export function PanelError({ error, onRetry }: { error: unknown; onRetry?: () =>
   );
 }
 
-/** Message affiché quand une fonctionnalité n'est pas disponible (intégration non rattachée…). */
+/** Message affiché quand une fonctionnalité n'est pas disponible (intégration non rattachée, panel verrouillé…). */
 export function PanelNotice({
   title,
   children,
   to,
   linkLabel,
+  icon,
+  action,
 }: {
   title: string;
   children: ReactNode;
   to?: string;
   linkLabel?: string;
+  /** Remplace l'illustration d'état vide. */
+  icon?: ReactNode;
+  action?: ReactNode;
 }) {
   return (
     <div className="panel-notice">
-      <EmptyStateIllustration className="panel-empty-illustration" />
+      {icon ?? <EmptyStateIllustration className="panel-empty-illustration" />}
       <h3>{title}</h3>
       <p>{children}</p>
       {to && (
@@ -180,6 +185,7 @@ export function PanelNotice({
           {linkLabel ?? 'Ouvrir les paramètres'}
         </Link>
       )}
+      {action}
     </div>
   );
 }
