@@ -100,6 +100,8 @@ export default function Inbox({ selectedMessage, setSelectedMessage, selectedFol
                                     hour: "2-digit",
                                     minute: "2-digit"
                                 })}</p>
+                                {/* Panel : badge « À répondre », comme `task.panelBadge` (Homeworks/Task.jsx) */}
+                                {message.panelBadge && <span className={`interrogation-alert ${message.panelBadgeClass ?? ""}`}>{message.panelBadge}</span>}
                             </li>)}
                         </ul>
                     </ScrollShadedDiv>
