@@ -28,9 +28,11 @@ en `_ts` sont en secondes ; les autres dates sont en ISO 8601 UTC, sauf quelques
 | `ai_settings`        | IA reliée : fournisseur, modèle, clé API chiffrée, état               |
 | `gmail_labels`       | Libellés Gmail                                                        |
 | `sync_state`         | Dernière synchronisation, par utilisateur et par source               |
+| `push_subscriptions` | Appareils abonnés aux notifications, adresse d'envoi chiffrée         |
+| `push_settings`      | Alertes choisies, derniers mails et rappel annoncés                   |
 | `announcements`      | Annonces                                                              |
 | `announcement_reads` | Lectures des annonces                                                 |
-| `app_state`          | État global, dont l'ordre de rechargement                             |
+| `app_state`          | État global : ordre de rechargement, clés VAPID chiffrées             |
 | `logs`, `audit_log`  | Journal technique, journal d'audit                                    |
 
 Une tâche a une origine (`source`) : `manual`, `gmail` ou `ecoledirecte`. Cette dernière est créée seulement quand on

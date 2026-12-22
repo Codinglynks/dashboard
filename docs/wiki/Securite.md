@@ -30,11 +30,16 @@
 | Mot de passe École Directe            | Non enregistré, sauf choix explicite. Alors chiffré.                   |
 | Mot de passe Pronote                  | Jamais enregistré                                                      |
 | Mails                                 | Expéditeur, destinataire, objet, date et libellés. Jamais le contenu.  |
+| Adresse d'envoi des notifications     | Chiffrée. Effacée à la déconnexion.                                    |
 | Tâches et en-têtes de mails           | **Non chiffrés par Panel**, protégés par le chiffrement de l'hébergeur |
 
 Avec une IA reliée (facultatif), l'expéditeur, l'objet et le début des mails sont envoyés au fournisseur choisi par
 l'utilisateur. Le mail est traité comme une donnée non fiable : l'IA n'a aucun outil, et sa réponse se limite à trois valeurs
 vérifiées (réponse attendue, minutes, date).
+
+Les notifications passent par le service du navigateur (Google, Mozilla, Apple ou Microsoft), qui ne reçoit qu'un contenu
+chiffré pour l'appareil. Panel n'envoie que vers les domaines connus de ces services. Le texte peut s'afficher sur un écran
+verrouillé : une nouvelle note est annoncée sans sa valeur.
 
 Chaque table métier porte l'identifiant de l'utilisateur, et chaque requête filtre dessus.
 

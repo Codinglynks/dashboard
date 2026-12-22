@@ -209,7 +209,7 @@ distincts des variables de _build_.)
 `apps/web/wrangler.toml`). Aucun secret.
 
 **Cron Triggers** (`apps/api/wrangler.toml`, UTC) : `*/15 * * * *` (Gmail), `5,20,35,50 * * * *` (analyse des mails
-à répondre par l'IA de l'utilisateur, si elle est reliée), `7,37 * * * *` (École Directe),
+à répondre par l'IA de l'utilisateur, si elle est reliée, et rappel du soir en notification), `7,37 * * * *` (École Directe),
 `30 3 * * *` (purge : logs et audit > 90 jours, sessions, états OAuth et rate limits expirés).
 
 ## 5. Domaine personnalisé et Cloudflare Access
@@ -373,6 +373,21 @@ L'application s'ouvre et reste consultable sans connexion (service worker `apps/
 Le service worker n'est actif qu'en production (`pnpm --filter @panel/web build` puis `vite preview`, qui relaie aussi
 `/api` vers l'API factice).
 
+### Notifications
+
+Notifications push de l'application installée (Android, ordinateur, iPhone et iPad une fois Panel sur l'écran d'accueil),
+activées appareil par appareil dans **Paramètres → Notifications** :
+
+- **Alertes** : nouvelles notes (matière et intitulé, jamais la note), nouveaux mails Gmail non lus, rappel du soir à
+  partir de 18 h (contrôles, devoirs et tâches du lendemain). Elles sont envoyées par les Cron Triggers : elles peuvent
+  donc arriver avec du retard. Celles d'École Directe demandent une session valide ou le mot de passe enregistré.
+  Pronote n'a pas de synchronisation planifiée : ni ses notes ni ses devoirs ne sont annoncés.
+- **Fonctionnement** : Web Push standard (`apps/api/src/lib/webpush.ts`), sans compte Firebase ni variable à définir. Les
+  clés VAPID sont créées au premier usage et gardées chiffrées en base. Le contenu est chiffré pour l'appareil : le
+  service du navigateur (Google, Mozilla, Apple, Microsoft) ne peut pas le lire.
+- **Déconnexion** : l'appareil n'est plus abonné dès qu'il se déconnecte, est déconnecté à distance ou que le compte est
+  désactivé.
+
 ### Développer sans Cloudflare, Google ni École Directe
 
 `apps/web/scripts/mock-api.mjs` est une API factice (données inventées) :
@@ -388,7 +403,8 @@ pnpm --filter @panel/web run dev                                  # http://local
 Identifiants de démonstration : compte `demo` (tout mot de passe), `totp` (code `123456`) ; École Directe `eleve`, ou
 `qcm` (bonne réponse : « Mars »). Variables : `MOCK_LOGGED_IN=0` (démarrer déconnecté), `MOCK_GOOGLE=0`, `MOCK_ED=0`,
 `MOCK_ED_SERVER=0` (fonctionnalités désactivées), `MOCK_BOOTSTRAP=1` (première installation), `MOCK_ANNOUNCEMENTS=0`
-(aucune annonce ; sinon une annonce non lue de chaque niveau, plus une expirée et une désactivée dans l'admin).
+(aucune annonce ; sinon une annonce non lue de chaque niveau, plus une expirée et une désactivée dans l'admin),
+`MOCK_PUSH=fail` (échec de la notification d'essai).
 Pronote : `MOCK_PRONOTE=0` (désactivé), `MOCK_PRONOTE_LINKED=1` (déjà rattaché), `MOCK_PRONOTE_REAUTH=1` (session
 expirée) ; au rattachement, l'identifiant `faux` est refusé et `pin` simule la double authentification. Les données
 Pronote factices sont celles d'École Directe. Panel Admin : verrouillé au démarrage (code `123456`) ;

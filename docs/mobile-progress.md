@@ -151,3 +151,14 @@ champs de `vendor/edp` (recherche Messagerie), vérification sur appareil réel 
 
 - Fenêtre du code en bottom sheet (règle commune des `PanelModal`), clavier numérique et `one-time-code` ; écran d'ajout
   sur la mise en page de la connexion, qui défile à 375×667. Vérifié à 375, 390 et 768 px.
+
+## Notifications push
+
+- **Réglage** : `panel/settings/NotificationsSection.tsx`, sur le modèle de `Settings.jsx` (`.setting`, `.setting-label`,
+  `.split-heading`) avec `CheckBox`, `InfoButton` et `Button`. `BellIcon` est dessinée dans `panel/icons.tsx` : EDP n'a
+  pas de cloche.
+- **Appareil** : `panel/push/device.ts` (abonnement, réabonnement après reconnexion du même compte, jamais pour un
+  autre). Réception et toucher dans `sw/service-worker.ts` ; la page s'ouvre dans la fenêtre existante. L'icône de la
+  barre d'état Android est `public/icons/badge-96.png` (silhouette blanche).
+- **Vérifié** : clair et sombre à 1440, 768, 390 et 375 px, états bloqué, non pris en charge et erreur ; réception et
+  toucher avec le vrai service worker dans Chromium. Pas encore essayé sur un vrai téléphone Android.

@@ -17,6 +17,11 @@ Compte.
 Dans le Cahier, un glissement commencé sur une carte agit sur la carte. Pour changer de jour, glisser depuis l'en-tête du
 jour, utiliser les flèches, ou désactiver le geste dans les Paramètres.
 
+## Notifications
+
+Une fois Panel installé, les notifications s'activent dans **Paramètres → Notifications**. En toucher une ouvre la page
+concernée. Voir [Paramètres](Parametres.md#notifications).
+
 ## Sans connexion
 
 Panel s'ouvre et affiche les dernières données enregistrées sur l'appareil. Une pastille **Hors ligne** indique leur date.
