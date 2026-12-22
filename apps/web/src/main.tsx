@@ -30,7 +30,8 @@ registerServiceWorker();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Notifications>
-      <BrowserRouter>
+      {/* Comme react-router 6 : une navigation s’affiche aussitôt, sans `startTransition`. */}
+      <BrowserRouter useTransitions={false}>
         <SessionProvider>
           <App />
         </SessionProvider>
