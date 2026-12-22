@@ -11,12 +11,12 @@ export class GoogleApiError extends Error {
   }
 }
 
-/** Appel JSON d'une API Google avec jeton Bearer. Ne journalise jamais le contenu. */
-export async function googleJson<T>(
+/** Appel d'une API Google avec jeton Bearer ; lève GoogleApiError. Ne journalise jamais le contenu. */
+export async function googleFetch(
   token: string,
   url: string,
   init: { method?: string; body?: unknown } = {},
-): Promise<T | null> {
+): Promise<Response> {
   const res = await fetch(url, {
     method: init.method ?? 'GET',
     headers: {
@@ -25,14 +25,24 @@ export async function googleJson<T>(
     },
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
   });
-  if (res.status === 204) return null;
-  const data = (await res.json().catch(() => null)) as
-    (T & { error?: { message?: string; errors?: { reason?: string }[] } }) | null;
   if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as {
+      error?: { errors?: { reason?: string }[] };
+    } | null;
     const reason = data?.error?.errors?.[0]?.reason ?? `http_${res.status}`;
     throw new GoogleApiError(res.status, reason);
   }
-  return data;
+  return res;
+}
+
+export async function googleJson<T>(
+  token: string,
+  url: string,
+  init: { method?: string; body?: unknown } = {},
+): Promise<T | null> {
+  const res = await googleFetch(token, url, init);
+  if (res.status === 204) return null;
+  return (await res.json().catch(() => null)) as T | null;
 }
 
 /**

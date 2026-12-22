@@ -41,5 +41,7 @@ export function effectiveFeatures(
   env: Pick<Bindings, 'DISABLE_GMAIL'>,
   features: Record<GoogleFeature, boolean>,
 ): Record<GoogleFeature, boolean> {
-  return gmailDisabled(env) ? { ...features, gmail: false, gmail_send: false } : features;
+  return gmailDisabled(env)
+    ? { ...features, gmail: false, gmail_send: false, gmail_modify: false }
+    : features;
 }

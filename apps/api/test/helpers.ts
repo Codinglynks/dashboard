@@ -175,7 +175,7 @@ export async function bootstrapAdmin(username = 'admin', ip?: string): Promise<C
 /** Active une fonctionnalité Google en simulant l'aller-retour OAuth (fetch Google mocké). */
 export async function connectGoogle(
   client: Client,
-  feature: 'calendar' | 'gmail' | 'gmail_send' | null,
+  feature: 'calendar' | 'gmail' | 'gmail_send' | 'gmail_modify' | null,
 ): Promise<string | null> {
   const res = await client.post('/api/google/connect', { feature });
   const state = new URL(res.body.url).searchParams.get('state')!;

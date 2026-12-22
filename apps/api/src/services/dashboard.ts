@@ -11,7 +11,7 @@ import { mapGoogleError } from '../lib/google-errors';
 import { addDays, localDateStr, startOfLocalDay, weekdayOf } from '../lib/time';
 import { getEvents, getFreeSlots, toSlot } from './agenda';
 import { getEdStatus, listGrades } from './ed';
-import { readCachedMail, syncGmail } from './gmail-sync';
+import { isStale, readUnreadMail, syncGmail } from './gmail-sync';
 
 async function section<T>(fn: () => Promise<T>): Promise<Section<T>> {
   try {
@@ -21,8 +21,6 @@ async function section<T>(fn: () => Promise<T>): Promise<Section<T>> {
     return { ok: false, error: mapped?.code ?? 'unavailable' };
   }
 }
-
-const STALE_MS = 5 * 60_000;
 
 export async function buildToday(env: Bindings, userId: string): Promise<TodayView> {
   const settings = await getSettings(env.DB, userId);
@@ -36,7 +34,7 @@ export async function buildToday(env: Bindings, userId: string): Promise<TodayVi
     googleIdentity && googleEnabled(env) ? await readGoogleData(env, googleIdentity) : null;
   const features = gdata
     ? effectiveFeatures(env, featuresOf(gdata))
-    : { calendar: false, gmail: false, gmail_send: false };
+    : { calendar: false, gmail: false, gmail_send: false, gmail_modify: false };
   const ed = await getEdStatus(env, userId);
 
   const notConnected = { ok: false, error: 'google_not_connected' } as const;
@@ -59,11 +57,8 @@ export async function buildToday(env: Bindings, userId: string): Promise<TodayVi
     features.gmail
       ? section(async () => {
           const state = await getSyncState(env.DB, userId, 'gmail');
-          const stale =
-            !state?.last_sync_at || Date.now() - Date.parse(state.last_sync_at) > STALE_MS;
-          if (stale) await syncGmail(env, userId);
-          const cached = await readCachedMail(env.DB, userId, { unreadOnly: true, limit: 8 });
-          return { messages: cached.messages, unreadTotal: cached.unreadTotal };
+          if (isStale(state?.last_sync_at)) await syncGmail(env, userId);
+          return readUnreadMail(env.DB, userId, 8);
         })
       : Promise.resolve(notConnected),
   ]);

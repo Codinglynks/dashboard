@@ -8,9 +8,10 @@ export const GOOGLE_SCOPES = {
   ],
   gmail: ['https://www.googleapis.com/auth/gmail.readonly'],
   gmail_send: ['https://www.googleapis.com/auth/gmail.send'],
+  gmail_modify: ['https://www.googleapis.com/auth/gmail.modify'],
 } as const;
 
-export const googleFeatureSchema = z.enum(['calendar', 'gmail', 'gmail_send']);
+export const googleFeatureSchema = z.enum(['calendar', 'gmail', 'gmail_send', 'gmail_modify']);
 export type GoogleFeature = z.infer<typeof googleFeatureSchema>;
 
 /** Scopes nécessaires pour considérer une fonctionnalité comme active. */
@@ -18,11 +19,17 @@ export const FEATURE_REQUIRED_SCOPES: Record<GoogleFeature, string[]> = {
   calendar: ['https://www.googleapis.com/auth/calendar.events'],
   gmail: ['https://www.googleapis.com/auth/gmail.readonly'],
   gmail_send: ['https://www.googleapis.com/auth/gmail.send'],
+  gmail_modify: ['https://www.googleapis.com/auth/gmail.modify'],
 };
 
 export function featuresFromScopes(scopes: string[]): Record<GoogleFeature, boolean> {
   const has = (f: GoogleFeature) => FEATURE_REQUIRED_SCOPES[f].every((s) => scopes.includes(s));
-  return { calendar: has('calendar'), gmail: has('gmail'), gmail_send: has('gmail_send') };
+  return {
+    calendar: has('calendar'),
+    gmail: has('gmail'),
+    gmail_send: has('gmail_send'),
+    gmail_modify: has('gmail_modify'),
+  };
 }
 
 export const googleConnectSchema = z.object({

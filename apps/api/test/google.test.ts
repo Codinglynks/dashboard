@@ -30,7 +30,10 @@ async function callback(client: Client, state: string, extra = 'code=auth-code')
   return client.raw('GET', `/api/auth/google/callback?${extra}&state=${encodeURIComponent(state)}`);
 }
 
-async function connect(client: Client, feature: 'calendar' | 'gmail' | 'gmail_send' | null) {
+async function connect(
+  client: Client,
+  feature: 'calendar' | 'gmail' | 'gmail_send' | 'gmail_modify' | null,
+) {
   const res = await client.post('/api/google/connect', { feature });
   expect(res.status).toBe(200);
   return stateFromUrl(res.body.url);
@@ -75,7 +78,7 @@ describe('autorisation incrémentale Google', () => {
     expect(status.body).toMatchObject({
       linked: true,
       email: 'alice@example.com',
-      features: { calendar: true, gmail: false, gmail_send: false },
+      features: { calendar: true, gmail: false, gmail_send: false, gmail_modify: false },
       needsReauth: false,
     });
 
@@ -86,7 +89,7 @@ describe('autorisation incrémentale Google', () => {
     expect(dump).not.toContain('access-1');
   });
 
-  it('Gmail ne demande que gmail.readonly ; gmail.send seulement à la demande', async () => {
+  it('Gmail ne demande que gmail.readonly ; gmail.send et gmail.modify seulement à la demande', async () => {
     const admin = await bootstrapAdmin('admin');
     const gm = await connect(admin, 'gmail');
     expect(gm.searchParams.get('scope')).toContain(SCOPE.gmailReadonly);
@@ -94,6 +97,10 @@ describe('autorisation incrémentale Google', () => {
     const send = await connect(admin, 'gmail_send');
     expect(send.searchParams.get('scope')).toContain(SCOPE.gmailSend);
     expect(send.searchParams.get('scope')).not.toContain(SCOPE.gmailReadonly);
+    expect(gm.searchParams.get('scope')).not.toContain(SCOPE.gmailModify);
+    const modify = await connect(admin, 'gmail_modify');
+    expect(modify.searchParams.get('scope')).toContain(SCOPE.gmailModify);
+    expect(modify.searchParams.get('scope')).not.toContain(SCOPE.gmailSend);
   });
 
   it('le simple rattachement ne demande que openid email profile', async () => {
