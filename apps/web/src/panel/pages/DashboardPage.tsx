@@ -1,11 +1,19 @@
 /**
  * Accueil : tableau de bord d'EDP (dernières notes, devoirs surveillés, cahier de texte) et, dans la colonne
- * de droite, les fenêtres du panel : agenda du jour, créneaux libres, tâches prioritaires, mails non lus
+ * de droite, les fenêtres du panel : agenda du jour, créneaux libres, tâches prioritaires, mails à répondre et non lus
  * (`/api/dashboard/today`).
  */
 import type { ComponentType } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { CalendarEvent, MailSummary, Section, Slot, Task, TodayView } from '@panel/shared';
+import type {
+  CalendarEvent,
+  MailSummary,
+  MailToReply,
+  Section,
+  Slot,
+  Task,
+  TodayView,
+} from '@panel/shared';
 import { api } from '../../api';
 import { useEdp } from '../../edp/EdpProvider';
 import { mailHash } from '../../edp/gmail-adapter';
@@ -18,6 +26,7 @@ import {
   fmtTime,
   PRIORITY_LABEL,
   relativeDue,
+  replyDetails,
 } from '../../format';
 import { useIntegrations } from '../AppShell';
 import { PanelEmpty, PanelError, PanelLoading, PanelNotice, PanelWindowBody, useLoad } from '../ui';
@@ -158,6 +167,44 @@ function TasksWindow({ today, tz }: { today: TodayView | undefined; tz: string }
   );
 }
 
+/** Masquée quand aucun mail n'attend de réponse. */
+function ReplyWindow({ today, tz }: { today: TodayView | undefined; tz: string }) {
+  const navigate = useNavigate();
+  // `toReply` manque dans une réponse gardée hors ligne avant son ajout.
+  const mails: MailToReply[] = (today?.mails.ok && today.mails.data.toReply) || [];
+  if (!today?.mails.ok || mails.length === 0) return null;
+  return (
+    <Window className="panel-window panel-reply-window" growthFactor={mails.length > 1 ? 2 : 1}>
+      <WindowHeader onClick={() => navigate('../gmail')}>
+        <h2>Mails à répondre ({today.mails.data.toReplyTotal})</h2>
+      </WindowHeader>
+      <PanelWindowBody>
+        <ul className="panel-task-list is-compact">
+          {mails.map((m) => {
+            const { label, soon } = replyDetails(m.reply, tz);
+            return (
+              <li key={m.id}>
+                <button
+                  type="button"
+                  className="panel-task panel-task-compact panel-task-button detailed-task"
+                  onClick={() => navigate(`../gmail${mailHash('INBOX', m.threadId ?? m.id)}`)}
+                >
+                  <h4>{m.subject || '(sans objet)'}</h4>
+                  <span className={`add-date${soon ? ' is-overdue' : ''}`}>
+                    {[m.fromName || m.fromAddr, label || (m.date && fmtDayShort(m.date, tz))]
+                      .filter(Boolean)
+                      .join(' • ')}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </PanelWindowBody>
+    </Window>
+  );
+}
+
 function MailWindow({ today, tz }: { today: TodayView | undefined; tz: string }) {
   const navigate = useNavigate();
   const mails: MailSummary[] = today?.mails.ok ? today.mails.data.messages.slice(0, 5) : [];
@@ -216,6 +263,7 @@ export function DashboardPage() {
           </PanelWindowBody>
         </Window>
       ) : null}
+      {gmailEnabled && <ReplyWindow today={today.data} tz={tz} />}
       {googleEnabled && <AgendaWindow today={today.data} tz={tz} />}
       <SlotsWindow today={today.data} tz={tz} />
       <TasksWindow today={today.data} tz={tz} />

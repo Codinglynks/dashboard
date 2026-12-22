@@ -1,4 +1,5 @@
 import { addDays, localDateStr, zonedToUtcMs } from '@panel/shared';
+import type { MailReply } from '@panel/shared';
 
 export const DEFAULT_TZ = 'Europe/Paris';
 
@@ -90,6 +91,15 @@ export function relativeDue(
   if (due === today) return { label: "Aujourd'hui", overdue: false };
   if (due === addDays(today, 1)) return { label: 'Demain', overdue: false };
   return { label: fmtDayShort(due), overdue: false };
+}
+
+/** Date limite et temps de rédaction d'un mail à répondre : « Demain • 5 min ». */
+export function replyDetails(reply: MailReply, tz = DEFAULT_TZ): { label: string; soon: boolean } {
+  const due = relativeDue(reply.dueDate && `${reply.dueDate}T12:00:00Z`, tz);
+  return {
+    label: [due?.label, reply.minutes && fmtDuration(reply.minutes)].filter(Boolean).join(' • '),
+    soon: Boolean(reply.dueDate && reply.dueDate <= todayStr(tz)),
+  };
 }
 
 export const PRIORITY_LABEL = {

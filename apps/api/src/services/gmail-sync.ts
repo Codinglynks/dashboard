@@ -2,12 +2,15 @@ import {
   GMAIL_ARCHIVE,
   GMAIL_TRASH,
   type MailLabel,
+  type MailReply,
   type MailSummary,
   type MailThread,
   type MailThreadsResponse,
+  type MailToReply,
 } from '@panel/shared';
 import type { Bindings } from '../env';
 import { getSyncState, setSyncState } from '../db/sync';
+import { getIdentity } from '../db/users';
 import { withGoogle } from '../integrations/google/api';
 import {
   getInboxUnreadTotal,
@@ -22,6 +25,14 @@ import {
 } from '../integrations/google/gmail';
 import { GoogleAccessError } from '../integrations/google/tokens';
 import { writeLog } from '../lib/logger';
+import { canAnalyze } from '../db/ai';
+import {
+  isExcluded,
+  needsReply,
+  REPLY_MAX_AGE_SEC,
+  replySignals,
+  type ReplySignals,
+} from './mail-replies';
 
 /** Conversations relues par synchro automatique (limite de sous-requêtes du plan gratuit). */
 export const MAX_THREADS_AUTO = 12;
@@ -54,11 +65,12 @@ export const visibleIn = <T>(mails: T[], label: string, labelsOf: (m: T) => stri
 const GOOGLE_LINKED = `EXISTS (SELECT 1 FROM identities WHERE user_id = ? AND provider = 'google')`;
 
 /** Remplace en une requête tous les messages en cache des fils donnés. */
-function replaceThreads(
+async function replaceThreads(
   db: D1Database,
   userId: string,
   threads: { id: string; messages: MailMeta[] }[],
-): D1PreparedStatement[] {
+): Promise<D1PreparedStatement[]> {
+  const me = (await getIdentity(db, userId, 'google'))?.label ?? null;
   const rows = threads.flatMap((t) =>
     t.messages.filter(isVisible).map((m) => ({
       id: m.id,
@@ -71,6 +83,7 @@ function replaceThreads(
       unread: m.labelIds.includes('UNREAD') ? 1 : 0,
       labels: JSON.stringify(m.labelIds),
       files: m.hasAttachments ? 1 : 0,
+      signals: JSON.stringify(replySignals(m, me)),
     })),
   );
   return [
@@ -83,9 +96,10 @@ function replaceThreads(
     db
       .prepare(
         `INSERT OR REPLACE INTO gmail_messages (user_id, id, thread_id, from_name, from_addr, to_addr,
-           subject, date_ts, unread, label_ids, has_attachments, cached_at)
+           subject, date_ts, unread, label_ids, has_attachments, reply_signals, cached_at)
          SELECT ?, value ->> 'id', value ->> 'thread', value ->> 'name', value ->> 'addr', value ->> 'to',
-           value ->> 'subject', value ->> 'date', value ->> 'unread', value ->> 'labels', value ->> 'files', ?
+           value ->> 'subject', value ->> 'date', value ->> 'unread', value ->> 'labels', value ->> 'files',
+           value ->> 'signals', ?
          FROM json_each(?) WHERE ${GOOGLE_LINKED}`,
       )
       .bind(userId, Date.now(), JSON.stringify(rows), userId),
@@ -146,6 +160,7 @@ interface CachedRow {
   unread: number;
   label_ids: string;
   has_attachments: number;
+  reply_signals: string | null;
 }
 
 interface CachedMail {
@@ -208,7 +223,7 @@ async function pullLabel(
     )
     .map(([id]) => ({ id, messages: [] }));
   await db.batch([
-    ...replaceThreads(db, userId, [...threads, ...gone]),
+    ...(await replaceThreads(db, userId, [...threads, ...gone])),
     db
       .prepare('UPDATE gmail_labels SET synced_at = ? WHERE user_id = ? AND id = ?')
       .bind(new Date().toISOString(), userId, label),
@@ -356,7 +371,7 @@ export async function syncGmail(env: Bindings, userId: string): Promise<GmailSyn
         // Trop de conversations à relire : une synchro complète plutôt que d'en oublier.
         if (ids.length <= MAX_THREADS_AUTO) {
           const threads = await fetchThreads(token, ids);
-          if (threads.length > 0) await env.DB.batch(replaceThreads(env.DB, userId, threads));
+          if (threads.length > 0) await env.DB.batch(await replaceThreads(env.DB, userId, threads));
           return {
             mode: 'incremental' as const,
             fetched: threads.length,
@@ -425,7 +440,140 @@ export async function readLabels(db: D1Database, userId: string): Promise<MailLa
 
 const toIso = (ts: number | null) => (ts ? new Date(ts * 1000).toISOString() : null);
 
-function toThread(id: string, all: CachedMail[], label: string): MailThread | null {
+interface ReplyRow {
+  message_id: string;
+  analyzed: number;
+  needs_reply: number | null;
+  minutes: number | null;
+  due_date: string | null;
+  dismissed: number;
+}
+
+async function readReplies(db: D1Database, userId: string): Promise<Map<string, ReplyRow>> {
+  const rows = await db
+    .prepare('SELECT * FROM gmail_replies WHERE user_id = ?')
+    .bind(userId)
+    .all<ReplyRow>();
+  return new Map(rows.results.map((r) => [r.message_id, r]));
+}
+
+/**
+ * Dernier message d'une conversation de la boîte de réception, s'il peut attendre une réponse : reçu
+ * récemment, d'une personne, et l'utilisateur n'a pas répondu depuis.
+ */
+function replyCandidate(all: CachedMail[]): { mail: CachedMail; signals: ReplySignals } | null {
+  const mails = visibleIn(all, 'INBOX', (m) => m.labels);
+  const mail = mails.at(-1);
+  if (!mail?.row.reply_signals || !mails.some((m) => m.labels.includes('INBOX'))) return null;
+  if ((mail.row.date_ts ?? 0) < Date.now() / 1000 - REPLY_MAX_AGE_SEC) return null;
+  const signals = JSON.parse(mail.row.reply_signals) as ReplySignals;
+  return isExcluded(signals, mail.labels) ? null : { mail, signals };
+}
+
+/** Réponse attendue : avis de l'IA s'il existe, sinon les règles. */
+function replyOf(
+  all: CachedMail[],
+  replies: Map<string, ReplyRow>,
+): Pick<MailThread, 'reply' | 'replyDismissed'> {
+  const none = { reply: null, replyDismissed: false };
+  const candidate = replyCandidate(all);
+  if (!candidate) return none;
+  const row = replies.get(candidate.mail.row.id);
+  if (row?.dismissed) return { reply: null, replyDismissed: true };
+  if (row && row.needs_reply !== null) {
+    if (!row.needs_reply) return none;
+    const reply: MailReply = { source: 'ai', minutes: row.minutes, dueDate: row.due_date };
+    return { reply, replyDismissed: false };
+  }
+  const participated = visibleIn(all, 'INBOX', (m) => m.labels).some((m) =>
+    m.labels.includes('SENT'),
+  );
+  if (!needsReply(candidate.signals, participated)) return none;
+  return { reply: { source: 'rules', minutes: null, dueDate: null }, replyDismissed: false };
+}
+
+/** Mails à répondre d'abord, par date limite, puis les plus récents. */
+function byReply(
+  a: { reply: MailReply | null; date: string | null },
+  b: { reply: MailReply | null; date: string | null },
+): number {
+  if (!a.reply !== !b.reply) return a.reply ? -1 : 1;
+  const due = (r: MailReply | null) => r?.dueDate ?? '9999';
+  return due(a.reply).localeCompare(due(b.reply)) || (b.date ?? '').localeCompare(a.date ?? '');
+}
+
+/** Mails que l'IA n'a pas encore analysés, du plus récent au plus ancien. */
+export async function mailsToAnalyze(
+  db: D1Database,
+  userId: string,
+): Promise<{ id: string; dateTs: number | null }[]> {
+  return pendingAnalysis(await readCache(db, userId), await readReplies(db, userId));
+}
+
+function pendingAnalysis(cache: Map<string, CachedMail[]>, replies: Map<string, ReplyRow>) {
+  return [...cache.values()]
+    .map(replyCandidate)
+    .filter((c) => c !== null)
+    .filter(({ mail }) => {
+      const row = replies.get(mail.row.id);
+      return !row?.analyzed && !row?.dismissed;
+    })
+    .map(({ mail }) => ({ id: mail.row.id, dateTs: mail.row.date_ts }))
+    .sort((a, b) => (b.dateTs ?? 0) - (a.dateTs ?? 0));
+}
+
+/** « Pas de réponse à donner » sur le dernier message du fil, ou annulation ; faux si le fil est inconnu. */
+export async function setReplyNeeded(
+  db: D1Database,
+  userId: string,
+  threadId: string,
+  needed: boolean,
+): Promise<boolean> {
+  const candidate = replyCandidate((await readCache(db, userId)).get(threadId) ?? []);
+  if (!candidate) return false;
+  await db
+    .prepare(
+      `INSERT INTO gmail_replies (user_id, message_id, dismissed, created_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (user_id, message_id) DO UPDATE SET dismissed = excluded.dismissed`,
+    )
+    .bind(userId, candidate.mail.row.id, needed ? 0 : 1, new Date().toISOString())
+    .run();
+  return true;
+}
+
+/** Mails qui attendent une réponse (tableau de bord). */
+export async function readMailToReply(
+  db: D1Database,
+  userId: string,
+  limit: number,
+): Promise<{ toReply: MailToReply[]; toReplyTotal: number }> {
+  const replies = await readReplies(db, userId);
+  const all = [...(await readCache(db, userId)).values()]
+    .flatMap((mails): MailToReply[] => {
+      const { reply } = replyOf(mails, replies);
+      const row = visibleIn(mails, 'INBOX', (m) => m.labels).at(-1)?.row;
+      return reply && row ? [{ ...toSummary(row), reply }] : [];
+    })
+    .sort(byReply);
+  return { toReply: all.slice(0, limit), toReplyTotal: all.length };
+}
+
+const toSummary = (r: CachedRow): MailSummary => ({
+  id: r.id,
+  threadId: r.thread_id,
+  fromName: r.from_name,
+  fromAddr: r.from_addr,
+  subject: r.subject,
+  date: toIso(r.date_ts),
+  unread: r.unread === 1,
+});
+
+function toThread(
+  id: string,
+  all: CachedMail[],
+  label: string,
+  replies: Map<string, ReplyRow>,
+): MailThread | null {
   const mails = visibleIn(all, label, (m) => m.labels);
   const shown = inLabel(mails, label);
   const last = shown.at(-1);
@@ -441,6 +589,7 @@ function toThread(id: string, all: CachedMail[], label: string): MailThread | nu
     unread: mails.some((m) => m.row.unread === 1),
     messageCount: mails.length,
     hasAttachments: mails.some((m) => m.row.has_attachments === 1),
+    ...(label === 'INBOX' ? replyOf(all, replies) : { reply: null, replyDismissed: false }),
   };
 }
 
@@ -449,10 +598,12 @@ export async function readThreads(
   userId: string,
   label: string,
 ): Promise<MailThreadsResponse> {
-  const threads = [...(await readCache(db, userId))]
-    .map(([id, mails]) => toThread(id, mails, label))
+  const cache = await readCache(db, userId);
+  const replies = await readReplies(db, userId);
+  const threads = [...cache]
+    .map(([id, mails]) => toThread(id, mails, label, replies))
     .filter((t): t is MailThread => t !== null)
-    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+    .sort(byReply);
   const state = await getSyncState(db, userId, 'gmail');
   return {
     label,
@@ -460,6 +611,10 @@ export async function readThreads(
     lastSyncAt: state?.last_sync_at ?? null,
     lastStatus: state?.last_status ?? null,
     lastError: state?.last_error ?? null,
+    analysisPending:
+      label === 'INBOX' &&
+      (await canAnalyze(db, userId)) &&
+      pendingAnalysis(cache, replies).length > 0,
   };
 }
 
@@ -504,15 +659,7 @@ export async function readUnreadMail(
     }
   }
   return {
-    messages: rows.results.map((r) => ({
-      id: r.id,
-      threadId: r.thread_id,
-      fromName: r.from_name,
-      fromAddr: r.from_addr,
-      subject: r.subject,
-      date: toIso(r.date_ts),
-      unread: true,
-    })),
+    messages: rows.results.map(toSummary),
     unreadTotal,
   };
 }

@@ -146,7 +146,7 @@ describe('Gmail : conversations et libellés', () => {
     expect(threadGets()).toHaveLength(3);
     for (const g of threadGets()) {
       expect(g.url.searchParams.get('fields')).toBeTruthy();
-      expect(g.url.searchParams.get('fields')).not.toMatch(/body|snippet/);
+      expect(g.url.searchParams.get('fields')).not.toMatch(/body/);
     }
     const dump = JSON.stringify(
       (await env.DB.prepare('SELECT * FROM gmail_messages').all()).results,

@@ -11,7 +11,7 @@ import { mapGoogleError } from '../lib/google-errors';
 import { addDays, localDateStr, startOfLocalDay, weekdayOf } from '../lib/time';
 import { getEvents, getFreeSlots, toSlot } from './agenda';
 import { getEdStatus, listGrades } from './ed';
-import { isStale, readUnreadMail, syncGmail } from './gmail-sync';
+import { isStale, readMailToReply, readUnreadMail, syncGmail } from './gmail-sync';
 
 async function section<T>(fn: () => Promise<T>): Promise<Section<T>> {
   try {
@@ -58,7 +58,10 @@ export async function buildToday(env: Bindings, userId: string): Promise<TodayVi
       ? section(async () => {
           const state = await getSyncState(env.DB, userId, 'gmail');
           if (isStale(state?.last_sync_at)) await syncGmail(env, userId);
-          return readUnreadMail(env.DB, userId, 8);
+          return {
+            ...(await readUnreadMail(env.DB, userId, 8)),
+            ...(await readMailToReply(env.DB, userId, 5)),
+          };
         })
       : Promise.resolve(notConnected),
   ]);

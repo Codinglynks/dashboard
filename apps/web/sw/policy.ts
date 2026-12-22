@@ -36,6 +36,8 @@ const NEVER_CACHED: RegExp[] = [
   /^\/api\/gmail\/image$/,
   // Fichiers téléchargés (bulletins, pièces jointes) : jamais gardés en clair sur l'appareil.
   /^\/api\/(ecoledirecte|pronote)\/files\//,
+  // IA reliée : état et liste des modèles lus en direct.
+  /^\/api\/ai(\/|$)/,
   // Administration : comptes, adresses IP et journaux.
   /^\/api\/admin\//,
   // Connexion Google (redirections OAuth) et liens d'invitation.

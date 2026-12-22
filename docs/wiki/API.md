@@ -92,10 +92,14 @@ Pour Pronote, `/timeline`, `/grades` et `/documents` renvoient des listes vides.
 | `POST /api/google/connect`, `/revoke`             | Autoriser une fonction, révoquer l'accès |
 | `GET /api/gmail/threads`, `/threads/:id`          | Conversations                            |
 | `POST /api/gmail/threads/:id/modify`              | Archiver, déplacer, corbeille, marquer   |
+| `POST /api/gmail/threads/:id/reply`               | « Pas de réponse à donner », ou annuler  |
+| `POST /api/gmail/replies/analyze`                 | Analyser les mails avec l'IA reliée      |
 | `GET /api/gmail/messages/:id/attachments/:partId` | Pièce jointe                             |
 | `GET /api/gmail/image`                            | Image distante d'un mail                 |
 | `POST /api/gmail/messages/:id/task`               | Créer une tâche depuis un mail           |
 | `POST /api/gmail/sync`, `/send`                   | Synchroniser, envoyer                    |
+| `GET`, `PUT`, `PATCH`, `DELETE /api/ai`           | IA reliée (la clé n'est jamais renvoyée) |
+| `GET /api/ai/models`                              | Modèles accessibles avec la clé          |
 
 ### Annonces et administration
 

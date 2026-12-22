@@ -7,8 +7,8 @@
  *   node apps/web/scripts/e2e-flows.mjs                     # nécessite le paquet « playwright »
  *
  * Connexions (compte Panel, TOTP, École Directe avec et sans QCM, Google), invitation, ancienne page Tâches,
- * mail → tâche, Gmail (libellés, conversation, synchronisation, réponse, archivage, corbeille), tâches dans le cahier de texte (création, effectuée, modification, suppression, tâche liée),
- * devoir → planification → agenda, administration, déconnexion ; assistant de première connexion (parcours complet,
+ * mail → tâche, Gmail (libellés, conversation, synchronisation, mails à répondre, réponse, archivage, corbeille), tâches dans le cahier de texte (création, effectuée, modification, suppression, tâche liée),
+ * assistant IA (clé, analyse, suppression), devoir → planification → agenda, administration, déconnexion ; assistant de première connexion (parcours complet,
  * tout passé, reprise après rechargement, relance depuis les Paramètres, mini-tour, compte existant, réinitialisation
  * par un administrateur) ; émulation mobile tactile 390×844 DPR 3 (barre du bas, feuille « Plus », tirer pour
  * rafraîchir, glisser pour marquer fait puis annuler, réglage des gestes) ; signale toute requête externe.
@@ -378,6 +378,42 @@ const loginWith = async (page, user) => {
     await inboxRow('Vie scolaire').waitFor({ timeout: 5000 });
   });
 
+  const badge = (name) => inboxRow(name).locator('.interrogation-alert');
+  await step(
+    'Gmail : mails à répondre en tête, « Pas de réponse à donner » puis annulation',
+    async () => {
+      const first = page.locator('#inbox li .author-name').first();
+      if (!/Vie scolaire|Lucie Dupré/.test(await first.textContent()))
+        throw new Error(`premier mail : ${await first.textContent()}`);
+      await inboxRow('Vie scolaire').click();
+      await page.click('button[aria-label="Pas de réponse à donner"]');
+      await badge('Vie scolaire').waitFor({ state: 'detached', timeout: 5000 });
+      await page.click('button[aria-label="Remettre à répondre"]');
+      await badge('Vie scolaire').waitFor({ timeout: 5000 });
+    },
+  );
+
+  await step('Assistant IA : clé refusée, enregistrée, analyse, puis supprimée', async () => {
+    await page.goto(BASE + '/app/0/settings#connexions');
+    const save = async (key) => {
+      await page.fill('#panel-ai-key input', key);
+      await page.click('#panel-ai-key button[type=submit]');
+    };
+    await save('cle-refusee-refus');
+    await page.waitForSelector('text=refusée par le fournisseur', { timeout: 5000 });
+    await save('cle-de-demonstration');
+    await page.waitForSelector('text=Clé enregistrée.', { timeout: 5000 });
+    await page.goto(BASE + '/app/0/gmail');
+    await badge('Conservatoire').filter({ hasText: 'Demain • 5 min' }).waitFor({ timeout: 5000 });
+    await page.goto(BASE + '/app/0/dashboard');
+    await page.waitForSelector('h2:has-text("Mails à répondre (3)")', { timeout: 8000 });
+    await page.goto(BASE + '/app/0/settings#connexions');
+    await page.click('.setting:has-text("Supprimer la clé et les analyses") button');
+    await page.click('.panel-pop-up-buttons button:has-text("Supprimer")');
+    await page.waitForSelector('text=Clé supprimée.', { timeout: 5000 });
+    await page.goto(BASE + '/app/0/gmail');
+  });
+
   await step('Gmail : répondre dans la conversation', async () => {
     await inboxRow('Lucie Dupré').click();
     await page.click('button[aria-label="Répondre"]');
@@ -385,6 +421,7 @@ const loginWith = async (page, user) => {
     await page.click('.panel-compose-pop-up button[type=submit]');
     await page.waitForSelector('text=Mail envoyé.', { timeout: 5000 });
     await inboxRow('Lucie Dupré (4)').waitFor({ timeout: 5000 });
+    if (await badge('Lucie Dupré').count()) throw new Error('encore à répondre après la réponse');
   });
 
   await step('Gmail : archiver, puis retrouver la conversation dans « Archivés »', async () => {

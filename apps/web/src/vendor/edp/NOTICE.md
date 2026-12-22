@@ -93,6 +93,10 @@ Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache dis
   la grille de `Timetable.jsx` (appliquées en rem) et les largeurs de référence de `Notebook.jsx` (multipliées par
   l'échelle) ont été adaptées.
 
+- **Mails à répondre** : `Messaging/Inbox.jsx`, badge `message.panelBadge` (classe `.interrogation-alert`) après la date,
+  comme `task.panelBadge` ; l'Inbox n'affiche que du texte et n'a pas d'autre point d'entrée. À réappliquer lors d'une
+  mise à jour d'EDP. Son style est dans `apps/web/src/panel/panel.css`.
+
 - **Tâches du panel dans le Cahier de textes** : les tâches sont converties en « devoirs » et fusionnées dans
   `sortedHomeworks` par `apps/web/src/edp/EdpProvider.tsx` (voir `apps/web/src/edp/tasks-adapter.ts`) ; le tri et
   l'affichage d'EDP sont inchangés. Points d'extension ajoutés (à réappliquer lors d'une mise à jour d'EDP) :

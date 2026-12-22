@@ -3,6 +3,7 @@
  * `messageFolders`).
  */
 import type { MailLabel, MailThread } from '@panel/shared';
+import { replyDetails } from '../format';
 
 export interface EdpMail {
   id: string;
@@ -14,10 +15,14 @@ export interface EdpMail {
   /** L'Inbox n'affiche que leur présence ; leurs noms sont connus à l'ouverture. */
   files: { name: string }[];
   content: null;
+  /** « À répondre », avec la date limite et le temps estimés par l'IA. */
+  panelBadge?: string;
+  panelBadgeClass?: string;
 }
 
 /** Une conversation est une ligne : nom de l'expéditeur, puis nombre de messages s'il y en a plusieurs. */
 export function toEdpMail(thread: MailThread, label: string): EdpMail {
+  const reply = thread.reply ? replyDetails(thread.reply) : null;
   const author = thread.author ?? 'Expéditeur inconnu';
   return {
     id: thread.id,
@@ -31,6 +36,8 @@ export function toEdpMail(thread: MailThread, label: string): EdpMail {
     read: !thread.unread,
     files: thread.hasAttachments ? [{ name: '' }] : [],
     content: null,
+    panelBadge: reply ? ['À répondre', reply.label].filter(Boolean).join(' • ') : undefined,
+    panelBadgeClass: reply?.soon ? undefined : 'panel-badge-high',
   };
 }
 

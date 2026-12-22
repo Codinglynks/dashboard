@@ -208,7 +208,8 @@ distincts des variables de _build_.)
 **Worker `panel-web`** : binding de service `API` → `panel-api` et binding `ASSETS` (déclarés dans
 `apps/web/wrangler.toml`). Aucun secret.
 
-**Cron Triggers** (`apps/api/wrangler.toml`, UTC) : `*/15 * * * *` (Gmail), `7,37 * * * *` (École Directe),
+**Cron Triggers** (`apps/api/wrangler.toml`, UTC) : `*/15 * * * *` (Gmail), `5,20,35,50 * * * *` (analyse des mails
+à répondre par l'IA de l'utilisateur, si elle est reliée), `7,37 * * * *` (École Directe),
 `30 3 * * *` (purge : logs et audit > 90 jours, sessions, états OAuth et rate limits expirés).
 
 ## 5. Domaine personnalisé et Cloudflare Access
@@ -355,7 +356,7 @@ L'application s'ouvre et reste consultable sans connexion (service worker `apps/
 - **Coquille** (HTML, JS, CSS, polices, icônes) enregistrée à l'installation ; navigation réseau d'abord, repli sur la copie.
 - **Données** : chaque lecture `GET /api/*` réussie est enregistrée (réseau d'abord, repli sur la copie si le réseau
   échoue, met plus de 10 s ou si le serveur répond 5xx). Ne sont **jamais** enregistrés : le jeton CSRF, l'ordre de
-  rechargement, les redirections OAuth, les invitations, le **corps des mails Gmail** (comme côté serveur), les
+  rechargement, les redirections OAuth, les invitations, l'état de l'**IA reliée**, le **corps des mails Gmail** (comme côté serveur), les
   **fichiers téléchargés** et l'**administration**.
 - **Préchargement** (`src/panel/offline/warmup.ts`, au plus toutes les 30 min, en fond) : session et intégrations,
   accueil, tâches, agenda des semaines −1 à +3, mails (liste), notes, cahier de textes (jours à venir et semaine en
