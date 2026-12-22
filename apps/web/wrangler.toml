@@ -6,6 +6,12 @@ compatibility_date = "2025-10-01"
 [observability]
 enabled = true
 
+# Pas de journal par requête : il contient l'URL complète, donc les jetons d'invitation et codes OAuth.
+# Les console.* et les erreurs restent journalisés, ainsi que les événements de la table `logs`.
+[observability.logs]
+enabled = true
+invocation_logs = false
+
 # Assets statiques du frontend (build Vite -> ./dist).
 # Seules les requêtes /api/* passent par le Worker (relais vers l'API) ; le reste
 # est servi directement par la plateforme d'assets (fallback SPA pour le routeur).

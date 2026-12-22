@@ -14,6 +14,12 @@ keep_vars = true
 [observability]
 enabled = true
 
+# Pas de journal par requête : il contient l'URL complète, donc les jetons d'invitation et codes OAuth.
+# Les console.* et les erreurs restent journalisés, ainsi que les événements de la table `logs`.
+[observability.logs]
+enabled = true
+invocation_logs = false
+
 [[d1_databases]]
 binding = "DB"
 database_name = "panel-db"
