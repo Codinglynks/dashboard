@@ -19,6 +19,7 @@ import {
   SESSION_PATH,
   SHELL_CACHE_PREFIX,
   SHELL_TIMEOUT_MS,
+  isAsset,
   isSessionRefused,
   isStorable,
   mustPurge,
@@ -41,7 +42,15 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(SHELL_CACHE);
-      await cache.addAll([APP_PAGE, ...manifest.files]);
+      await Promise.all([
+        cache.add(APP_PAGE),
+        ...manifest.files.map(async (file) => {
+          const res = await fetchAsset(file);
+          // Déploiement en cours de propagation : l'installation échoue et sera retentée.
+          if (!usable(res)) throw new Error(`Fichier indisponible : ${file}`);
+          await cache.put(file, res);
+        }),
+      ]);
       // La page se recharge déjà d'elle-même après un déploiement (src/panel/appRefresh.ts).
       await self.skipWaiting();
     })(),
@@ -117,12 +126,22 @@ async function shell(request: Request, event: FetchEvent): Promise<Response> {
   return cached ?? network;
 }
 
+function usable(res: Response): boolean {
+  return isAsset(res.ok, res.headers.get('Content-Type'));
+}
+
+/** Fichier du build ; si le cache du navigateur a gardé une page à sa place, il est redemandé au serveur. */
+async function fetchAsset(request: Request | string): Promise<Response> {
+  const res = await fetch(request);
+  return usable(res) ? res : fetch(request, { cache: 'reload' });
+}
+
 async function asset(request: Request): Promise<Response> {
   // `ignoreVary` : les scripts modules envoient `Origin`, absent des requêtes de l’installation.
   const cached = await caches.match(request, { ignoreVary: true });
-  if (cached) return cached;
-  const res = await fetch(request);
-  if (res.ok) {
+  if (cached && usable(cached)) return cached;
+  const res = await fetchAsset(request);
+  if (usable(res)) {
     const cache = await caches.open(SHELL_CACHE);
     await cache.put(request, res.clone());
   }
