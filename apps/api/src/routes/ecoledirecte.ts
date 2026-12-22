@@ -72,6 +72,7 @@ import {
   type FaToken,
 } from '../integrations/ecoledirecte';
 import { encryptJson, sha256Hex } from '../lib/crypto';
+import { contentDisposition } from '../lib/files';
 import {
   badRequest,
   conflict,
@@ -991,13 +992,6 @@ edRoutes.get('/documents', async (c) => {
     }),
   );
 });
-
-/** Nom de fichier sûr pour Content-Disposition (ASCII + forme encodée RFC 5987). */
-function contentDisposition(name: string | undefined): string {
-  const clean = (name ?? 'fichier').replace(/[\r\n"\\/]/g, '').slice(0, 150) || 'fichier';
-  const ascii = clean.normalize('NFD').replace(/[^\x20-\x7e]/g, '_');
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(clean)}`;
-}
 
 /** Téléchargement d'un fichier École Directe, relayé en streaming (jamais mis en mémoire). */
 edRoutes.get('/files/:type/:id', async (c) => {

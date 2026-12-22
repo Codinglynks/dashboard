@@ -24,6 +24,10 @@ export function mapGoogleError(err: unknown): HttpError | null {
     }
   }
   if (err instanceof GoogleApiError) {
+    // Gmail signale aussi ses quotas par un 403 (rateLimitExceeded, userRateLimitExceeded…).
+    if (/(rateLimit|quota)Exceeded/i.test(err.reason)) {
+      return new HttpError(502, 'google_quota', 'Quota Google dépassé, réessayez plus tard');
+    }
     if (err.status === 403 || err.status === 401) {
       return new HttpError(
         409,

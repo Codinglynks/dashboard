@@ -217,7 +217,7 @@ googleRoutes.get('/status', async (c) => {
       gmailEnabled: false,
       linked: false,
       email: null,
-      features: { calendar: false, gmail: false, gmail_send: false },
+      features: { calendar: false, gmail: false, gmail_send: false, gmail_modify: false },
       needsReauth: false,
     } satisfies GoogleStatus);
   }
@@ -228,7 +228,7 @@ googleRoutes.get('/status', async (c) => {
       gmailEnabled: gmailEnabled(c.env),
       linked: false,
       email: null,
-      features: { calendar: false, gmail: false, gmail_send: false },
+      features: { calendar: false, gmail: false, gmail_send: false, gmail_modify: false },
       needsReauth: false,
     } satisfies GoogleStatus);
   }
@@ -253,7 +253,7 @@ googleRoutes.post('/connect', async (c) => {
   const a = auth(c);
   await enforceRateLimit(c.env.DB, `oauth:user:${a.userId}`, 20, 600);
   const { feature } = await parseJson(c, googleConnectSchema);
-  if ((feature === 'gmail' || feature === 'gmail_send') && gmailDisabled(c.env)) {
+  if (feature?.startsWith('gmail') && gmailDisabled(c.env)) {
     throw conflict('Gmail est désactivé sur cette instance', 'gmail_disabled');
   }
   const existing = await getIdentity(c.env.DB, a.userId, 'google');
@@ -273,7 +273,9 @@ googleRoutes.post('/connect', async (c) => {
         ? [...GOOGLE_SCOPES.gmail]
         : feature === 'gmail_send'
           ? [...GOOGLE_SCOPES.gmail_send]
-          : [];
+          : feature === 'gmail_modify'
+            ? [...GOOGLE_SCOPES.gmail_modify]
+            : [];
   const url = buildAuthUrl({
     clientId: creds.clientId,
     redirectUri: redirectUri(c),
