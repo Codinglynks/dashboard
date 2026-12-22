@@ -713,15 +713,86 @@ label.panel-slot {
 
 /* Paramètres : sections du panel (structure `.setting` d'EDP : marge basse de 30px, `.split-heading` de 20px). */
 
+.panel-settings-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--edp-pad-section);
+}
+
+.panel-settings-menu {
+  flex: 0 0 24rem;
+}
+
+/* Entrées du menu : dossiers de la Messagerie d'EDP (`.folder-button`), en liens. */
+.panel-settings-menu .folder-button {
+  color: rgb(var(--text-color-main));
+  text-decoration: none;
+}
+
+.panel-settings-menu .folder-icon-tooltip {
+  flex-shrink: 0;
+  width: 3rem;
+}
+
+.panel-settings-menu .stroke-text-main {
+  stroke: rgb(var(--text-color-alt));
+}
+
+.panel-settings-menu .fill-text-main {
+  fill: rgb(var(--text-color-alt));
+}
+
 .panel-settings {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
 }
 
-.panel-settings .panel-settings-heading {
+.panel-settings .panel-muted + .split-heading {
   margin-top: var(--edp-pad-section);
+}
+
+.panel-settings .panel-login-methods {
+  display: flex;
+  flex-direction: column;
+  gap: var(--edp-gap-s);
+  margin-bottom: var(--edp-pad-page);
+}
+
+/* Téléphone : retour et titre de la sous-page sur une ligne. */
+.panel-settings-back {
+  display: flex;
+  align-items: center;
   margin-bottom: var(--edp-pad-section);
-  scroll-margin-top: var(--edp-pad-section);
+}
+
+.panel-settings-back .go-back-arrow {
+  flex: none;
+  display: flex;
+  margin: 0 var(--edp-gap-s) 0 0;
+}
+
+.panel-settings-back .go-back-arrow svg {
+  width: var(--icon-lg);
+  height: 100%;
+}
+
+/* `#advanced-settings` d'EDP n'a pas de marge basse : elle vient du dernier élément, quel qu'il soit. */
+#advanced-settings.panel-settings > :last-child {
+  margin-bottom: var(--edp-pad-card);
+}
+
+.panel-settings > .panel-muted + .setting {
+  margin-top: var(--edp-gap-s);
+}
+
+.panel-settings #display-density-sc {
+  flex: 1 1 26rem;
+}
+
+.panel-settings .panel-identity .button {
+  margin: 0;
 }
 
 .panel-settings .setting {

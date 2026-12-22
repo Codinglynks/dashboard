@@ -20,6 +20,15 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const BASE = process.env.E2E_BASE ?? 'http://localhost:5173';
+const SETTINGS_PAGES = [
+  'affichage',
+  'general',
+  'connexions',
+  'temps-libre',
+  'securite',
+  'raccourcis',
+  'avance',
+];
 const results = [];
 async function step(name, fn) {
   try {
@@ -174,7 +183,7 @@ const loginWith = async (page, user) => {
       // Google : l'autorisation redirige, la porte réaffiche l'étape Google avec les services connectés.
       await waitTitle(page, 'Google');
       await page.getByRole('button', { name: 'Connecter Google Agenda' }).click();
-      await page.waitForURL(/google=connected/, { timeout: 8000 });
+      await page.waitForURL(/\/settings\/connexions$/, { timeout: 8000 });
       await waitTitle(page, 'Google');
       await page.waitForSelector('button[aria-label="Reconnecter Google Agenda"]', {
         timeout: 8000,
@@ -234,7 +243,7 @@ const loginWith = async (page, user) => {
     'assistant : relance depuis les Paramètres, étape faite détectée, reprise, précédent',
     async () => {
       const { page } = nina;
-      await page.goto(BASE + '/app/0/settings#presentation');
+      await page.goto(BASE + '/app/0/settings/general');
       await page.getByRole('button', { name: 'Revoir la présentation' }).click();
       await waitTitle(page, 'Bienvenue');
       await page.getByRole('button', { name: 'Commencer' }).click();
@@ -291,7 +300,7 @@ const loginWith = async (page, user) => {
       const links = await page.locator('text=Terminer dans les Paramètres').count();
       if (links !== 3) throw new Error(`${links} lien(s) vers les Paramètres, 3 attendus`);
       await page.locator('text=Terminer dans les Paramètres').first().click();
-      await page.waitForURL(/\/app\/0\/settings#connexions/, { timeout: 8000 });
+      await page.waitForURL(/\/app\/0\/settings\/connexions/, { timeout: 8000 });
       await page.waitForSelector('#onboarding-title', { state: 'detached' });
       const end = await stateOf(page);
       if (end.status !== 'completed') throw new Error(`état serveur : ${end.status}`);
@@ -308,7 +317,7 @@ const loginWith = async (page, user) => {
       // Compte existant : l'assistant n'est jamais proposé de lui-même.
       if (await page.locator('#onboarding-title').count()) throw new Error('assistant forcé');
       if ((await stateOf(page)).status !== 'idle') throw new Error('état serveur modifié');
-      await page.goto(BASE + '/app/0/settings#presentation');
+      await page.goto(BASE + '/app/0/settings/general');
       await page.getByRole('button', { name: 'Revoir le tour' }).click();
       await page.waitForSelector('.panel-tour-bubble', { timeout: 8000 });
       await page.keyboard.press('Control+Alt+ArrowRight');
@@ -393,8 +402,28 @@ const loginWith = async (page, user) => {
     },
   );
 
+  await step('Paramètres : menu, lien direct, ancienne ancre, retour de Google', async () => {
+    const selected = (title) =>
+      page.waitForSelector(`.panel-settings-menu a[aria-current="page"]:has-text("${title}")`);
+    await page.goto(BASE + '/app/0/settings');
+    await selected('Affichage');
+    for (const id of SETTINGS_PAGES) {
+      await page.click(`.panel-settings-menu a[href$="/settings/${id}"]`);
+      await page.waitForURL(new RegExp(`/app/0/settings/${id}$`));
+      await page.waitForSelector('#advanced-settings .heading');
+    }
+    await page.goto(BASE + '/app/0/settings/temps-libre');
+    await page.waitForSelector('#panel-day-start');
+    await page.goto(BASE + '/app/0/settings#securite');
+    await page.waitForURL(/\/settings\/securite$/);
+    await page.goto(BASE + '/settings?google=ok');
+    await page.waitForURL(/\/app\/0\/settings\/connexions$/);
+    await page.goto(BASE + '/app/0/settings/inconnu');
+    await page.waitForURL(/\/app\/0\/settings$/);
+  });
+
   await step('Assistant IA : clé refusée, enregistrée, analyse, puis supprimée', async () => {
-    await page.goto(BASE + '/app/0/settings#connexions');
+    await page.goto(BASE + '/app/0/settings/connexions');
     const save = async (key) => {
       await page.fill('#panel-ai-key input', key);
       await page.click('#panel-ai-key button[type=submit]');
@@ -407,7 +436,7 @@ const loginWith = async (page, user) => {
     await badge('Conservatoire').filter({ hasText: 'Demain • 5 min' }).waitFor({ timeout: 5000 });
     await page.goto(BASE + '/app/0/dashboard');
     await page.waitForSelector('h2:has-text("Mails à répondre (3)")', { timeout: 8000 });
-    await page.goto(BASE + '/app/0/settings#connexions');
+    await page.goto(BASE + '/app/0/settings/connexions');
     await page.click('.setting:has-text("Supprimer la clé et les analyses") button');
     await page.click('.panel-pop-up-buttons button:has-text("Supprimer")');
     await page.waitForSelector('text=Clé supprimée.', { timeout: 5000 });
@@ -763,8 +792,23 @@ const loginWith = async (page, user) => {
       await mp.waitForTimeout(600);
       if ((await checked()) !== before) throw new Error('annulation sans effet');
     });
-    await step('mobile : glisser désactivé dans les Paramètres, la case reste', async () => {
+    await step('mobile : Paramètres, menu puis sous-page et retour', async () => {
       await mp.goto(BASE + '/app/0/settings');
+      await mp.waitForSelector('.panel-settings-menu');
+      if (await mp.locator('#advanced-settings').count()) throw new Error('sous-page déjà ouverte');
+      for (const id of SETTINGS_PAGES) {
+        await mp.tap(`.panel-settings-menu a[href$="/settings/${id}"]`);
+        await mp.waitForSelector('#advanced-settings');
+        if (await mp.locator('.panel-settings-menu').count()) throw new Error('menu resté affiché');
+        await mp.waitForTimeout(500);
+        const over = await mp.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        if (over > 0) throw new Error(`${id} : débordement de ${over}px`);
+        await mp.tap('a[aria-label="Retour aux paramètres"]');
+        await mp.waitForURL(/\/app\/0\/settings$/);
+      }
+    });
+    await step('mobile : glisser désactivé dans les Paramètres, la case reste', async () => {
+      await mp.goto(BASE + '/app/0/settings/general');
       await mp.waitForTimeout(1200);
       await mp.locator('#touch-gestures label.check-box').tap();
       await mp.goto(BASE + '/app/0/dashboard');

@@ -1,43 +1,109 @@
 /**
- * Paramètres : réglages d'affichage d'EDP (thème, mode d'affichage, barème, filtres, police Luciole…),
- * puis les réglages du panel (connexions Google / École Directe, temps libre, compte et sécurité).
+ * Paramètres : une sous-page par catégorie (`settings/:section`), avec le style des Paramètres d'EDP. Sur ordinateur,
+ * le menu reste à gauche du contenu ; sous 768px, `settings` affiche le menu seul et chaque sous-page a son retour.
  */
 import { useEffect } from 'react';
 import type { ComponentType } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { useEdp } from '../../edp/EdpProvider';
-import VSettings from '../../vendor/edp/components/app/Settings/Settings';
-import { getCurrentSchoolYear } from '../../vendor/edp/utils/date';
-import { PanelSettingsSections } from '../settings/PanelSettings';
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
+import { BackArrow, ClockIcon, ExtensionIcon, PadlockIcon, SunIcon } from '../../edp/components';
+import { KeyboardIcon, SettingsIcon, SlidersIcon } from '../icons';
+import { useIsMobileLayout } from '../mobile/MobileNav';
 import { PrivacyLink } from '../PrivacyLink';
+import { AccountSection } from '../settings/AccountSection';
+import { AdvancedSection } from '../settings/AdvancedSection';
+import { ConnectionsSection } from '../settings/ConnectionsSection';
+import { DisplaySection } from '../settings/DisplaySection';
+import { GeneralSection } from '../settings/GeneralSection';
+import { SETTINGS_SECTIONS, findSection, sectionFromHash } from '../settings/sections';
+import type { SettingsSectionId } from '../settings/sections';
+import { ShortcutsSection } from '../settings/ShortcutsSection';
+import { TimeRulesSection } from '../settings/TimeRulesSection';
+import '../../vendor/edp/components/app/Settings/Settings.css';
+import '../../vendor/edp/components/generic/buttons/GoBackArrow.css';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const Settings = VSettings as ComponentType<any>;
+const CONTENT: Record<
+  SettingsSectionId,
+  { Icon: ComponentType<{ className?: string }>; Section: ComponentType }
+> = {
+  affichage: { Icon: SunIcon, Section: DisplaySection },
+  general: { Icon: SettingsIcon, Section: GeneralSection },
+  connexions: { Icon: ExtensionIcon, Section: ConnectionsSection },
+  'temps-libre': { Icon: ClockIcon, Section: TimeRulesSection },
+  securite: { Icon: PadlockIcon, Section: AccountSection },
+  raccourcis: { Icon: KeyboardIcon, Section: ShortcutsSection },
+  avance: { Icon: SlidersIcon, Section: AdvancedSection },
+};
+
+function SettingsMenu({ current }: { current?: SettingsSectionId }) {
+  return (
+    <nav className="panel-settings-menu" aria-label="Catégories des paramètres">
+      <ul className="folders-container">
+        {SETTINGS_SECTIONS.map(({ id, title }) => {
+          const { Icon } = CONTENT[id];
+          return (
+            <li key={id} className="folder-button-container">
+              <Link
+                to={`../settings/${id}`}
+                className={`folder-button${id === current ? ' selected-folder' : ''}`}
+                aria-current={id === current ? 'page' : undefined}
+              >
+                <Icon className="folder-icon-tooltip" />
+                {title}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <div id="diverse-links">
+        <Link to="../account">Compte</Link> •{' '}
+        <Link to="../account#a-propos">À propos de Panel</Link> • <PrivacyLink />
+      </div>
+    </nav>
+  );
+}
 
 export function SettingsPage() {
-  const edp = useEdp();
-  const location = useLocation();
+  const params = useParams();
+  const { hash } = useLocation();
+  const mobile = useIsMobileLayout();
+  const requested = findSection(params.section);
+  const section = requested ?? (mobile ? undefined : SETTINGS_SECTIONS[0]);
 
-  // Lien direct vers une section (ex. #connexions depuis un message « non rattaché »).
   useEffect(() => {
-    if (!location.hash) return;
-    const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [location.hash]);
+    document.title = `${section?.title ?? 'Paramètres'} • Panel`;
+    document.querySelector('main.content')?.scrollTo(0, 0);
+  }, [section]);
 
+  if (!requested) {
+    const anchored = sectionFromHash(hash);
+    if (anchored) return <Navigate to={`../settings/${anchored}`} replace />;
+    if (params.section) return <Navigate to="../settings" replace />;
+  }
+
+  const Section = section && CONTENT[section.id].Section;
   return (
-    <Settings
-      usersSettings={{}}
-      accountsList={edp.accountsListState}
-      getCurrentSchoolYear={getCurrentSchoolYear}
-      resetUserData={edp.refreshApp}
-      panelSections={<PanelSettingsSections />}
-      footerLinks={
-        <>
-          <Link to="../account">Compte et méthodes de connexion</Link> •{' '}
-          <Link to="../account#a-propos">À propos de Panel</Link> • <PrivacyLink />
-        </>
-      }
-    />
+    <div id="settings">
+      <div id="settings-box">
+        {mobile && section ? (
+          <div className="panel-settings-back">
+            <Link to="../settings" className="go-back-arrow" aria-label="Retour aux paramètres">
+              <BackArrow />
+            </Link>
+            <h1>{section.title}</h1>
+          </div>
+        ) : (
+          <h1>Paramètres</h1>
+        )}
+        <div className="panel-settings-layout">
+          {!(mobile && section) && <SettingsMenu current={section?.id} />}
+          {section && Section && (
+            <section id="advanced-settings" className="panel-settings" aria-label={section.title}>
+              {!mobile && <h2 className="heading">{section.title}</h2>}
+              <Section />
+            </section>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
