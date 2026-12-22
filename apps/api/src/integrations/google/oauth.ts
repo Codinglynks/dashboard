@@ -125,6 +125,7 @@ export interface IdTokenClaims {
   email?: string;
   email_verified?: boolean;
   name?: string;
+  nonce?: string;
 }
 
 /**
@@ -158,5 +159,48 @@ export function decodeIdToken(idToken: string, clientId: string): IdTokenClaims 
     email: typeof payload.email === 'string' ? payload.email : undefined,
     email_verified: payload.email_verified === true,
     name: typeof payload.name === 'string' ? payload.name : undefined,
+    nonce: typeof payload.nonce === 'string' ? payload.nonce : undefined,
   };
+}
+
+export const GOOGLE_CERTS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
+
+function b64UrlDecode(value: string): Uint8Array {
+  return Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), (ch) =>
+    ch.charCodeAt(0),
+  );
+}
+
+/**
+ * id_token remis par le navigateur (FedCM) : contrairement à l'échange du code, il n'arrive pas
+ * directement de Google, sa signature RS256 est donc vérifiée avec les clés publiques de Google.
+ */
+export async function verifyIdToken(idToken: string, clientId: string): Promise<IdTokenClaims> {
+  const [header = '', payload = '', signature = ''] = idToken.split('.');
+  let valid = false;
+  try {
+    const { alg, kid } = JSON.parse(new TextDecoder().decode(b64UrlDecode(header))) as {
+      alg?: string;
+      kid?: string;
+    };
+    if (alg !== 'RS256' || !kid) throw new GoogleOAuthError('invalid_id_token', 400);
+    const res = await fetch(GOOGLE_CERTS_URL);
+    if (!res.ok) throw new GoogleOAuthError('certs_unavailable', res.status);
+    const { keys } = (await res.json()) as { keys: (JsonWebKey & { kid?: string })[] };
+    const jwk = keys.find((k) => k.kid === kid);
+    if (!jwk) throw new GoogleOAuthError('unknown_key', 400);
+    const algorithm = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
+    const key = await crypto.subtle.importKey('jwk', jwk, algorithm, false, ['verify']);
+    valid = await crypto.subtle.verify(
+      algorithm,
+      key,
+      b64UrlDecode(signature),
+      new TextEncoder().encode(`${header}.${payload}`),
+    );
+  } catch (err) {
+    if (err instanceof GoogleOAuthError) throw err;
+    throw new GoogleOAuthError('invalid_id_token', 400);
+  }
+  if (!valid) throw new GoogleOAuthError('invalid_signature', 400);
+  return decodeIdToken(idToken, clientId);
 }
