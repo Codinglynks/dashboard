@@ -6,7 +6,7 @@
  * Le code TOTP est demandé quelle que soit la méthode si la double authentification est activée.
  */
 import { useEffect, useState } from 'react';
-import type { ComponentType, ReactNode } from 'react';
+import type { ComponentType, MouseEvent, ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { LoginResult } from '@panel/shared';
 import { api, errorMessage } from '../../api';
@@ -16,6 +16,7 @@ import VLogin from '../../vendor/edp/components/Login/Login';
 import VLoginForm from '../../vendor/edp/components/Login/LoginForm';
 import { EdLinkForm } from '../EdLinkForm';
 import { PrivacyLink } from '../PrivacyLink';
+import { fedcmSupported, loginWithFedcm } from './googleFedcm';
 import { TotpPopUp } from './TotpPopUp';
 import './auth.css';
 
@@ -120,6 +121,62 @@ function PasswordLogin({ onDone }: { onDone: () => Promise<void> }) {
   );
 }
 
+/**
+ * Bouton « Se connecter avec Google » : FedCM quand le navigateur le permet, sinon le lien vers la
+ * redirection OAuth. Après un échec de FedCM, le clic suivant suit le lien.
+ */
+function GoogleButton({
+  onDone,
+  onTotp,
+  onError,
+}: {
+  onDone: () => Promise<void>;
+  onTotp: (challengeId: string) => void;
+  onError: (message: string) => void;
+}) {
+  const [pending, setPending] = useState(false);
+  const [redirect, setRedirect] = useState(() => !fedcmSupported());
+
+  const click = async (event: MouseEvent) => {
+    if (redirect) return;
+    event.preventDefault();
+    if (pending) return;
+    setPending(true);
+    onError('');
+    try {
+      const res = await loginWithFedcm();
+      if (!res) {
+        setRedirect(true);
+        onError(
+          "La connexion Google n'a pas abouti. Cliquez à nouveau pour passer par la page de Google.",
+        );
+      } else if (res.status === 'totp_required') {
+        onTotp(res.challengeId);
+      } else {
+        await onDone();
+      }
+    } catch (err) {
+      // Jeton refusé (format changé, autre compte…) : la redirection reste disponible au clic suivant.
+      setRedirect(true);
+      onError(errorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <a
+      className="button panel-google-button"
+      href="/api/auth/google/login"
+      aria-busy={pending}
+      onClick={(event) => void click(event)}
+    >
+      <GoogleLogo className="panel-google-logo" />
+      <span>{pending ? 'Connexion...' : 'Se connecter avec Google'}</span>
+    </a>
+  );
+}
+
 /** Pied de page commun aux pages d'authentification, toujours suivi du lien vers la politique de confidentialité. */
 export function AuthFooter({ children }: { children?: ReactNode }) {
   return (
@@ -139,6 +196,8 @@ export function LoginPage() {
     new URLSearchParams(hash.slice(1)).get('totp'),
   );
   const config = useAuthConfig();
+  // Message de la connexion par FedCM, qui reste sur la page (null : celui de l'adresse s'applique).
+  const [googleError, setGoogleError] = useState<string | null>(null);
   const [needsSetup, setNeedsSetup] = useState<boolean | null>(null);
   const [method, setMethod] = useState<'password' | 'ecoledirecte'>('ecoledirecte');
 
@@ -162,12 +221,14 @@ export function LoginPage() {
     navigate('/app', { replace: true });
   };
   const urlError = params.get('error');
+  const alert =
+    googleError ?? (urlError ? (LOGIN_ERRORS[urlError] ?? 'Connexion impossible.') : '');
 
   return (
     <Login footer={<AuthFooter />}>
-      {urlError && (
+      {alert && (
         <p className="panel-auth-alert" role="alert">
-          {LOGIN_ERRORS[urlError] ?? 'Connexion impossible.'}
+          {alert}
         </p>
       )}
       {config.edServerEnabled && (
@@ -191,10 +252,7 @@ export function LoginPage() {
           <div className="panel-login-divider">
             <span>ou</span>
           </div>
-          <a className="button panel-google-button" href="/api/auth/google/login">
-            <GoogleLogo className="panel-google-logo" />
-            <span>Se connecter avec Google</span>
-          </a>
+          <GoogleButton onDone={done} onTotp={setGoogleTotp} onError={setGoogleError} />
         </>
       )}
       <p className="panel-login-consent">

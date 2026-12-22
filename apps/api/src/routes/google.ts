@@ -4,7 +4,10 @@ import {
   FEATURE_REQUIRED_SCOPES,
   GOOGLE_SCOPES,
   googleConnectSchema,
+  googleFedcmSchema,
+  type GoogleFedcmStart,
   type GoogleStatus,
+  type LoginResult,
 } from '@panel/shared';
 import {
   getIdentity,
@@ -16,7 +19,7 @@ import {
 } from '../db/users';
 import { clearCookie, readCookie, writeCookie } from '../lib/cookies';
 import { encryptJson } from '../lib/crypto';
-import { conflict, getIp, parseJson } from '../lib/http';
+import { badRequest, conflict, getIp, parseJson, unauthorized } from '../lib/http';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
 import { enforceRateLimit, POLICIES } from '../lib/ratelimit';
@@ -28,6 +31,7 @@ import {
   newPkce,
   pkceChallenge,
   revokeToken,
+  verifyIdToken,
 } from '../integrations/google/oauth';
 import {
   featuresOf,
@@ -44,6 +48,24 @@ import { clearGmailStatements } from '../services/unlink';
 import { finishFirstFactor, logLoginFailure } from './auth';
 
 const redirectUri = (c: Context<AppEnv>) => `${appOrigin(c)}/api/auth/google/callback`;
+
+/**
+ * Connexion (redirection ou FedCM). Identification par `sub` uniquement, jamais par l'e-mail ; pas
+ * d'inscription automatique. Retourne null si aucun compte actif n'est rattaché.
+ */
+async function loginBySubject(c: Context<AppEnv>, sub: string) {
+  const identity = await getIdentityBySubject(c.env.DB, 'google', sub);
+  if (!identity) {
+    logLoginFailure(c, 'google', 'not_whitelisted');
+    return null;
+  }
+  const user = await getUser(c.env.DB, identity.user_id);
+  if (!user || user.active !== 1) {
+    logLoginFailure(c, 'google', 'inactive_account', identity.user_id);
+    return null;
+  }
+  return finishFirstFactor(c, user.id, 'google');
+}
 
 /** Routes publiques : connexion par Google + callback OAuth unique. Montées sur /api/auth/google. */
 export const googleAuthRoutes = new Hono<AppEnv>();
@@ -75,6 +97,63 @@ googleAuthRoutes.get('/login', async (c) => {
       prompt: 'select_account',
     }),
   );
+});
+
+// --- Connexion par FedCM (comptes déjà rattachés ; les autorisations restent en OAuth) ------
+
+googleAuthRoutes.post('/fedcm/start', async (c) => {
+  const creds = googleCreds(c.env);
+  if (!creds) throw badRequest("La connexion Google n'est pas configurée.", 'google_disabled');
+  await enforceRateLimit(
+    c.env.DB,
+    `oauth:ip:${getIp(c)}`,
+    POLICIES.oauthStart.limit,
+    POLICIES.oauthStart.windowSec,
+  );
+  // Le `state` sert de nonce : usage unique, lié à ce navigateur par le cookie.
+  const { state, binding } = await createOAuthState(c.env, {
+    purpose: 'login',
+    userId: null,
+    verifier: '',
+    features: [],
+  });
+  writeCookie(c, 'oauth', binding, 600);
+  return c.json({ clientId: creds.clientId, nonce: state } satisfies GoogleFedcmStart);
+});
+
+googleAuthRoutes.post('/fedcm', async (c) => {
+  const creds = googleCreds(c.env);
+  if (!creds) throw badRequest("La connexion Google n'est pas configurée.", 'google_disabled');
+  await enforceRateLimit(
+    c.env.DB,
+    `fedcm:ip:${getIp(c)}`,
+    POLICIES.loginIp.limit,
+    POLICIES.loginIp.windowSec,
+  );
+  const { token } = await parseJson(c, googleFedcmSchema);
+  const binding = readCookie(c, 'oauth');
+  clearCookie(c, 'oauth');
+
+  let claims;
+  try {
+    claims = await verifyIdToken(token, creds.clientId);
+  } catch (err) {
+    logLoginFailure(c, 'google', err instanceof GoogleOAuthError ? err.code : 'google_error');
+    throw unauthorized('Erreur lors de la connexion Google, réessayez.', 'google_error');
+  }
+  const st = claims.nonce ? await consumeOAuthState(c.env, claims.nonce, binding) : null;
+  if (st?.purpose !== 'login') {
+    logLoginFailure(c, 'google', 'invalid_state');
+    throw unauthorized('La connexion Google a expiré, réessayez.', 'invalid_state');
+  }
+  const login = await loginBySubject(c, claims.sub);
+  if (!login) {
+    throw unauthorized(
+      "Ce compte Google n'est rattaché à aucun compte Panel. Connectez-vous autrement puis rattachez-le dans les paramètres.",
+      'google_not_linked',
+    );
+  }
+  return c.json(login satisfies LoginResult);
 });
 
 googleAuthRoutes.get('/callback', async (c) => {
@@ -127,18 +206,8 @@ googleAuthRoutes.get('/callback', async (c) => {
 
   // --- Connexion ---------------------------------------------------------------------------
   if (st.purpose === 'login') {
-    // Identification par `sub` uniquement, jamais par l'e-mail ; pas d'inscription automatique.
-    const identity = await getIdentityBySubject(c.env.DB, 'google', claims.sub);
-    if (!identity) {
-      logLoginFailure(c, 'google', 'not_whitelisted');
-      return c.redirect('/login?error=google_not_linked');
-    }
-    const user = await getUser(c.env.DB, identity.user_id);
-    if (!user || user.active !== 1) {
-      logLoginFailure(c, 'google', 'inactive_account', identity.user_id);
-      return c.redirect('/login?error=google_not_linked');
-    }
-    const login = await finishFirstFactor(c, user.id, 'google');
+    const login = await loginBySubject(c, claims.sub);
+    if (!login) return c.redirect('/login?error=google_not_linked');
     // Dans le fragment : il n'est jamais envoyé au serveur, donc absent des journaux de requêtes.
     if (login.status === 'totp_required') return c.redirect(`/login#totp=${login.challengeId}`);
     return c.redirect('/');
