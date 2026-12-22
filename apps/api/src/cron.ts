@@ -4,6 +4,7 @@ import { configureEd } from './integrations/ecoledirecte';
 import { writeLog } from './lib/logger';
 import { ANNOUNCEMENT_RETENTION_DAYS } from './services/announcements';
 import { ED_CACHE_MAX_AGE_MS } from './services/ed-cache';
+import { reencrypt } from './services/reencrypt';
 import {
   CRON_AI,
   CRON_CLEANUP,
@@ -48,7 +49,12 @@ export async function runScheduled(controller: ScheduledController, env: Binding
     switch (controller.cron) {
       case CRON_CLEANUP:
         await cleanup(env);
-        await writeLog(env.DB, { level: 'info', category: 'sync', event: 'cleanup_done' });
+        await writeLog(env.DB, {
+          level: 'info',
+          category: 'sync',
+          event: 'cleanup_done',
+          detail: { reencrypted: await reencrypt(env) },
+        });
         break;
       case CRON_GMAIL:
         await runGmailSync(env);

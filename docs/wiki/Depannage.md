@@ -10,7 +10,8 @@ Le lien a expiré ou a déjà servi. En demander un nouveau à l'administrateur.
 
 ### Mot de passe oublié
 
-L'administrateur crée un **lien de mot de passe**, valable 24 heures.
+L'administrateur crée un **lien de mot de passe**, valable 24 heures. La page liste aussi les autres méthodes de connexion du
+compte : décocher celles qu'on ne reconnaît pas les détache.
 
 ### Téléphone perdu (double authentification)
 

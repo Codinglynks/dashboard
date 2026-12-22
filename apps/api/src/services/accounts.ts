@@ -4,6 +4,7 @@ import {
   getIdentity,
   getIdentityBySubject,
   getUser,
+  identityContext,
   insertIdentityStatement,
   insertUserStatement,
   isUniqueViolation,
@@ -36,15 +37,19 @@ export async function readPasswordData(
   identity: IdentityRow,
 ): Promise<PasswordData> {
   if (!identity.data_enc) throw new Error('Identité password sans données');
-  return decryptJson<PasswordData>(env.ENCRYPTION_KEY, identity.data_enc);
+  return decryptJson<PasswordData>(env, identityContext(identity), identity.data_enc);
 }
 
 export async function savePasswordData(
   env: Bindings,
-  identityId: string,
+  identity: IdentityRow,
   data: PasswordData,
 ): Promise<void> {
-  await updateIdentityData(env.DB, identityId, await encryptJson(env.ENCRYPTION_KEY, data));
+  await updateIdentityData(
+    env.DB,
+    identity.id,
+    await encryptJson(env, identityContext(identity), data),
+  );
 }
 
 /** Crée un compte avec une identité `password`, atomiquement (batch). */
@@ -62,7 +67,11 @@ export async function createPasswordAccount(
         provider: 'password',
         subject: input.username,
         label: input.username,
-        dataEnc: await encryptJson(env.ENCRYPTION_KEY, data),
+        dataEnc: await encryptJson(
+          env,
+          identityContext({ user_id: userId, provider: 'password' }),
+          data,
+        ),
       }),
     ]);
   } catch (err) {
@@ -87,7 +96,11 @@ export async function createEdAccount(
         provider: 'ecoledirecte',
         subject: input.subject,
         label: input.label,
-        dataEnc: await encryptJson(env.ENCRYPTION_KEY, input.data),
+        dataEnc: await encryptJson(
+          env,
+          identityContext({ user_id: userId, provider: 'ecoledirecte' }),
+          input.data,
+        ),
       }),
     ]);
   } catch (err) {
@@ -173,7 +186,7 @@ export async function consumeTotp(
     throw badRequest('Code invalide', 'invalid_totp');
   }
   // Écriture conditionnelle : le même code envoyé deux fois en même temps ne sert qu'une fois.
-  const next = await encryptJson(env.ENCRYPTION_KEY, {
+  const next = await encryptJson(env, identityContext(pw.identity), {
     ...pw.data,
     totp: { ...totp, ...patch, lastStep: step },
   } satisfies PasswordData);
@@ -198,7 +211,7 @@ export async function setPassword(
   if (existing) {
     const next: PasswordData = { hash };
     if (opts.keepTotp && existing.data.totp) next.totp = existing.data.totp;
-    await savePasswordData(env, existing.identity.id, next);
+    await savePasswordData(env, existing.identity, next);
     return;
   }
   if (!username) throw conflict("Un nom d'utilisateur est requis", 'username_required');
@@ -208,7 +221,9 @@ export async function setPassword(
       provider: 'password',
       subject: username,
       label: username,
-      dataEnc: await encryptJson(env.ENCRYPTION_KEY, { hash } satisfies PasswordData),
+      dataEnc: await encryptJson(env, identityContext({ user_id: userId, provider: 'password' }), {
+        hash,
+      } satisfies PasswordData),
     }).run();
   } catch (err) {
     if (isUniqueViolation(err))

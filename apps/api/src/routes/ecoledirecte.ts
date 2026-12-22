@@ -38,9 +38,9 @@ import {
 } from '@panel/shared';
 import {
   getIdentity,
-  getIdentityBySubject,
   type IdentityRow,
   getUser,
+  identityContext,
   insertIdentityStatement,
   isUniqueViolation,
 } from '../db/users';
@@ -76,7 +76,7 @@ import { contentDisposition } from '../lib/files';
 import {
   badRequest,
   conflict,
-  getIp,
+  clientNetwork,
   HttpError,
   notFound,
   parseJson,
@@ -87,9 +87,11 @@ import { toTask, upsertDerivedTask } from '../db/tasks';
 import { zonedToUtcMs } from '../lib/time';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
-import { enforceRateLimit, POLICIES, resetRateLimit } from '../lib/ratelimit';
+import { requireRecentAuth } from '../lib/recent-auth';
+import { enforceLoginLimits, enforceRateLimit, POLICIES, resetLoginLimits } from '../lib/ratelimit';
 import { createEdAccount, ED_ALREADY_REGISTERED } from '../services/accounts';
 import {
+  CHALLENGE_TTL_SEC,
   createChallenge,
   deleteChallenge,
   getChallenge,
@@ -103,7 +105,9 @@ import {
 } from '../services/invitations';
 import {
   buildEdData,
+  edSubject,
   EdSyncError,
+  findEdIdentity,
   forgetEdPassword,
   getEdStatus,
   listGrades,
@@ -214,8 +218,8 @@ async function register(
   token: string,
   fa?: FaToken,
 ): Promise<Response> {
-  const subject = String(account.id);
-  if (await getIdentityBySubject(c.env.DB, 'ecoledirecte', subject)) {
+  const subject = edSubject(account);
+  if (await findEdIdentity(c.env, account)) {
     throw conflict(ED_ALREADY_REGISTERED, 'ed_already_linked');
   }
   const inv = await findInvite(c, invitationToken);
@@ -260,13 +264,12 @@ async function complete(
 ): Promise<Response> {
   const keep = (previous?: EdIdentityData) =>
     credentialsToKeep(purpose, login.identifiant, login.password, login.remember, previous);
-  const subject = String(account.id);
   if (purpose === 'register') {
     if (!invitationToken) throw notFound('Lien invalide ou expiré', 'invalid_invitation');
     return register(c, invitationToken, account, token, fa);
   }
   if (purpose === 'login') {
-    const identity = await getIdentityBySubject(c.env.DB, 'ecoledirecte', subject);
+    const identity = await findEdIdentity(c.env, account);
     if (!identity) {
       logLoginFailure(c, 'ecoledirecte', 'not_whitelisted');
       throw unauthorized(
@@ -288,15 +291,15 @@ async function complete(
   // Rattachement à l'utilisateur de la session.
   const a = auth(c);
   if (userId !== a.userId) throw unauthorized();
+  const other = await findEdIdentity(c.env, account);
   const existing = await getIdentity(c.env.DB, a.userId, 'ecoledirecte');
-  const other = await getIdentityBySubject(c.env.DB, 'ecoledirecte', subject);
   if (other && other.user_id !== a.userId) {
     throw conflict(
       'Ce compte École Directe est déjà rattaché à un autre utilisateur',
       'ed_already_linked',
     );
   }
-  if (existing && existing.provider_subject !== subject) {
+  if (existing && existing.id !== other?.id) {
     throw conflict(
       'Un autre compte École Directe est déjà rattaché ; détachez-le d’abord',
       'ed_account_mismatch',
@@ -307,14 +310,17 @@ async function complete(
       buildEdData(account, token, fa, previous, keep(previous)),
     );
   } else {
+    // Revérifié à la fin : la question de sécurité a pu prendre quelques minutes.
+    await requireRecentAuth(c, CHALLENGE_TTL_SEC);
     try {
       await insertIdentityStatement(c.env.DB, {
         userId: a.userId,
         provider: 'ecoledirecte',
-        subject,
+        subject: edSubject(account),
         label: account.displayName,
         dataEnc: await encryptJson(
-          c.env.ENCRYPTION_KEY,
+          c.env,
+          identityContext({ user_id: a.userId, provider: 'ecoledirecte' }),
           buildEdData(account, token, fa, undefined, keep()),
         ),
       }).run();
@@ -335,13 +341,12 @@ async function complete(
 }
 
 async function startLogin(c: Ctx, purpose: Purpose): Promise<Response> {
-  const ip = getIp(c);
   let invitationToken: string | undefined;
   let credentials: { identifiant: string; password: string; rememberPassword?: boolean };
   if (purpose === 'register') {
     await enforceRateLimit(
       c.env.DB,
-      `register:ip:${ip}`,
+      `register:ip:${clientNetwork(c)}`,
       POLICIES.register.limit,
       POLICIES.register.windowSec,
     );
@@ -355,29 +360,19 @@ async function startLogin(c: Ctx, purpose: Purpose): Promise<Response> {
   }
   const { identifiant, password, rememberPassword } = credentials;
   const idHash = (await sha256Hex(identifiant.toLowerCase())).slice(0, 24);
-  await enforceRateLimit(
-    c.env.DB,
-    `login:ed:ip:${ip}`,
-    POLICIES.loginIp.limit,
-    POLICIES.loginIp.windowSec,
-  );
-  await enforceRateLimit(
-    c.env.DB,
-    `login:ed:id:${idHash}`,
-    POLICIES.loginIdentifier.limit,
-    POLICIES.loginIdentifier.windowSec,
-  );
+  await enforceLoginLimits(c, 'login:ed', idHash);
   const userId = purpose === 'link' ? auth(c).userId : null;
   let fa: FaToken | undefined;
   if (userId) {
     const existing = await getIdentity(c.env.DB, userId, 'ecoledirecte');
-    if (existing) fa = (await readEdData(c.env, existing).catch(() => undefined))?.fa;
+    if (!existing) await requireRecentAuth(c);
+    else fa = (await readEdData(c.env, existing).catch(() => undefined))?.fa;
   }
 
   try {
     const result = await edLogin(identifiant, password, { fa: fa ? [fa] : [] });
     if (result.kind === 'ok') {
-      await resetRateLimit(c.env.DB, `login:ed:id:${idHash}`);
+      await resetLoginLimits(c, 'login:ed', idHash);
       return await complete(
         c,
         purpose,
@@ -418,8 +413,12 @@ async function startLogin(c: Ctx, purpose: Purpose): Promise<Response> {
 }
 
 async function answerMfa(c: Ctx, purpose: Purpose): Promise<Response> {
-  const ip = getIp(c);
-  await enforceRateLimit(c.env.DB, `mfa:ed:ip:${ip}`, POLICIES.mfa.limit, POLICIES.mfa.windowSec);
+  await enforceRateLimit(
+    c.env.DB,
+    `mfa:ed:ip:${clientNetwork(c)}`,
+    POLICIES.mfa.limit,
+    POLICIES.mfa.windowSec,
+  );
   const { challengeId, choice, password, rememberPassword } = await parseJson(c, edMfaSchema);
   const challenge = await getChallenge<EdChallengeData>(c.env, challengeId, 'ecoledirecte');
   if (!challenge || challenge.purpose !== purpose) {
