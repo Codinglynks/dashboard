@@ -23,6 +23,7 @@ import { useIntegrations } from '../AppShell';
 import { HOME_PAGE_LABEL, effectiveHomePage, homePageContext } from '../homePage';
 import { useAction } from '../ui';
 import { PrivacyLink } from '../PrivacyLink';
+import type { SettingsSectionId } from '../settings/sections';
 import type { RecapItem } from './recap';
 
 function Callout({ kind, children }: { kind: 'ok' | 'warn' | 'info'; children: ReactNode }) {
@@ -337,7 +338,7 @@ export function DoneStep({
   onOpenSettings,
 }: {
   items: RecapItem[];
-  onOpenSettings: (hash: string) => void;
+  onOpenSettings: (section: SettingsSectionId) => void;
 }) {
   return (
     <div className="panel-onboarding-step">
@@ -350,13 +351,13 @@ export function DoneStep({
             <li key={item.label}>
               <span className="panel-onboarding-recap-label">{item.label}</span>
               <Pill ok={pill.ok}>{pill.text}</Pill>
-              {!done && item.settingsHash && (
+              {!done && item.settingsSection && (
                 <a
                   className="panel-link"
-                  href={`/settings#${item.settingsHash}`}
+                  href={`/app/0/settings/${item.settingsSection}`}
                   onClick={(e) => {
                     e.preventDefault();
-                    onOpenSettings(item.settingsHash!);
+                    onOpenSettings(item.settingsSection!);
                   }}
                 >
                   Terminer dans les Paramètres
@@ -368,7 +369,7 @@ export function DoneStep({
       </ul>
       <p className="panel-muted">
         Retrouvez « Revoir la présentation » et la visite guidée dans les Paramètres, section «
-        Présentation et préférences ».
+        Général ».
       </p>
     </div>
   );

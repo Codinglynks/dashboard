@@ -313,7 +313,7 @@ export function TimetablePage() {
       {!weekError && edLinked && layers.courses && !coursesReady && !ed?.needsReauth && (
         <div className="panel-floating-error" role="status">
           <p>Cours : choisissez l’élève dans les paramètres pour afficher l’emploi du temps.</p>
-          <Button onClick={() => navigate('../settings#connexions')}>Paramètres</Button>
+          <Button onClick={() => navigate('../settings/connexions')}>Paramètres</Button>
         </div>
       )}
       {weekError && (

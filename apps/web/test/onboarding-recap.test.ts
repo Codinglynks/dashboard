@@ -22,7 +22,7 @@ describe('récapitulatif de fin', () => {
       ['Google Agenda', 'todo'],
       ['Gmail', 'todo'],
     ]);
-    expect(items.map((i) => i.settingsHash)).toEqual(['connexions', 'connexions', 'connexions']);
+    expect(items.map((i) => i.settingsSection)).toEqual(['connexions', 'connexions', 'connexions']);
   });
 
   it('tout connecté : chaque ligne est faite', () => {
