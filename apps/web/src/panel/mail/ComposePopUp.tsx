@@ -103,7 +103,7 @@ const PERMISSIONS: Record<MailPermission, { title: string; text: string }> = {
   },
   modify: {
     title: 'La modification des mails n’est pas activée',
-    text: 'Autorisez « Gmail (modification) » dans les paramètres pour archiver, déplacer et marquer vos mails.',
+    text: 'Autorisez « Gmail (modification) » dans les paramètres pour archiver, déplacer, supprimer et marquer vos mails.',
   },
 };
 
