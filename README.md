@@ -83,7 +83,7 @@ pnpm run check   # format + lint + typecheck + tests
    - **Champs d'application** : ajoutez `openid`, `email`, `profile`,
      `https://www.googleapis.com/auth/calendar.events`, `https://www.googleapis.com/auth/calendar.readonly`,
      `https://www.googleapis.com/auth/gmail.readonly`, `https://www.googleapis.com/auth/gmail.send` et
-     `https://www.googleapis.com/auth/gmail.modify` (archiver, changer de libellé, marquer lu / non lu).
+     `https://www.googleapis.com/auth/gmail.modify` (archiver, changer de libellé, mettre à la corbeille, marquer lu / non lu).
    - **État de publication : passez l'application en « En production »** (bouton _Publier l'application_).
      ⚠️ En mode « Test », Google **expire les refresh tokens au bout de 7 jours** : Calendar/Gmail se déconnecteraient
      chaque semaine. Les scopes Gmail étant « restreints », l'écran affichera « application non validée » : pour un usage

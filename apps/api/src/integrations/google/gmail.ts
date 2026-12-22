@@ -1,4 +1,4 @@
-import { GMAIL_ARCHIVE } from '@panel/shared';
+import { GMAIL_ARCHIVE, GMAIL_TRASH } from '@panel/shared';
 import { b64UrlToBytes, bytesToB64, bytesToB64Url } from '../../lib/crypto';
 import { GoogleApiError, googleFetch, googleJson } from './api';
 
@@ -149,6 +149,7 @@ export async function listThreads(
   const q = new URLSearchParams({ maxResults: String(maxResults) });
   if (label === GMAIL_ARCHIVE) q.set('q', '-in:inbox -in:sent -in:drafts');
   else q.set('labelIds', label);
+  if (label === GMAIL_TRASH) q.set('includeSpamTrash', 'true');
   const data = await googleJson<{ threads?: { id: string }[] }>(token, `${BASE}/threads?${q}`);
   return (data?.threads ?? []).map((t) => t.id);
 }

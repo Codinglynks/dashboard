@@ -1,12 +1,13 @@
 /** Libellés Gmail présentés comme la liste des dossiers de la messagerie d'EDP. */
 import type { ReactNode } from 'react';
 import type { MailLabel, MailLabelKind } from '@panel/shared';
-import { ArchiveIcon, FolderIcon, InboxIcon, SendIcon } from '../../edp/components';
+import { ArchiveIcon, DeleteIcon, FolderIcon, InboxIcon, SendIcon } from '../../edp/components';
 
 const ICONS: Record<MailLabelKind, typeof FolderIcon> = {
   inbox: InboxIcon,
   sent: SendIcon,
   archive: ArchiveIcon,
+  trash: DeleteIcon,
   user: FolderIcon,
 };
 
