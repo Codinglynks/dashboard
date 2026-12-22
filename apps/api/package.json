@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@panel/shared": "workspace:*",
-    "hono": "^4.10.0",
+    "hono": "^4.13.28",
     "pawnote": "1.6.2",
     "zod": "^4.6.7"
   },

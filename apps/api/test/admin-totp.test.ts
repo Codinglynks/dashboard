@@ -14,6 +14,7 @@ import {
   resetDb,
   secureAdmin,
   userIdOf,
+  signIn,
 } from './helpers';
 import {
   compose,
@@ -85,6 +86,7 @@ describe('double authentification obligatoire des admins', () => {
     expect((await sessionUser(bob)).totpSetupRequired).toBe(false);
     expect((await bob.get('/api/tasks')).status).toBe(200);
     await admin.patch(`/api/admin/users/${await userIdOf('bob')}/role`, { role: 'admin' });
+    await signIn(bob, 'bob');
     expect((await bob.get('/api/tasks')).body.error.code).toBe('totp_setup_required');
   });
 

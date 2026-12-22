@@ -6,6 +6,8 @@ import {
   rowToOnboarding,
   type OnboardingColumns,
 } from '../db/onboarding';
+import type { Bindings } from '../env';
+import { identityContext } from '../db/users';
 import type { PasswordData } from '../services/accounts';
 import type { AppEnv, AuthContext } from '../types';
 import { clearCookie, readCookie, writeCookie } from './cookies';
@@ -26,6 +28,7 @@ interface SessionJoinRow extends OnboardingColumns {
   avatar_updated_at: string | null;
   privacy_version: string | null;
   admin_unlocked_until_ts: number | null;
+  authenticated_at_ts: number;
   admin_password_enc: string | null;
 }
 
@@ -64,10 +67,22 @@ export async function createSession(
 }
 
 /** Double authentification active ; des données illisibles valent « inactive » (l'accès reste bloqué). */
-async function hasTotp(key: string, passwordEnc: string | null): Promise<boolean> {
+async function hasTotp(
+  env: Bindings,
+  userId: string,
+  passwordEnc: string | null,
+): Promise<boolean> {
   if (!passwordEnc) return false;
   try {
-    return (await decryptJson<PasswordData>(key, passwordEnc)).totp?.enabled === true;
+    return (
+      (
+        await decryptJson<PasswordData>(
+          env,
+          identityContext({ user_id: userId, provider: 'password' }),
+          passwordEnc,
+        )
+      ).totp?.enabled === true
+    );
   } catch {
     return false;
   }
@@ -84,6 +99,7 @@ export async function resolveSession(c: Context<AppEnv>): Promise<AuthContext | 
             u.display_name, u.role, u.active, u.privacy_version, ${ONBOARDING_SELECT},
             (SELECT updated_at FROM user_avatars WHERE user_id = u.id) AS avatar_updated_at,
             s.admin_unlocked_until_ts,
+            COALESCE(s.reauth_at_ts, s.created_at_ts) AS authenticated_at_ts,
             CASE WHEN u.role = 'admin' THEN
               (SELECT data_enc FROM identities WHERE user_id = u.id AND provider = 'password')
             END AS admin_password_enc
@@ -114,14 +130,23 @@ export async function resolveSession(c: Context<AppEnv>): Promise<AuthContext | 
     avatarVersion: row.avatar_updated_at,
     privacyAccepted: row.privacy_version === PRIVACY_POLICY_VERSION,
     totpSetupRequired:
-      row.role === 'admin' && !(await hasTotp(c.env.ENCRYPTION_KEY, row.admin_password_enc)),
+      row.role === 'admin' && !(await hasTotp(c.env, row.user_id, row.admin_password_enc)),
     adminUnlockedUntil:
       row.role === 'admin' && (row.admin_unlocked_until_ts ?? 0) > now
         ? row.admin_unlocked_until_ts
         : null,
+    authenticatedAt: row.authenticated_at_ts,
     sessionId: row.id,
     csrfToken: row.csrf_token,
   };
+}
+
+/** Mot de passe confirmé : les actions sensibles sont permises un moment (lib/recent-auth.ts). */
+export async function markReauthenticated(db: D1Database, sessionId: string): Promise<void> {
+  await db
+    .prepare('UPDATE sessions SET reauth_at_ts = ? WHERE id = ?')
+    .bind(nowSec(), sessionId)
+    .run();
 }
 
 /** Déverrouille le panel Admin pour cette session uniquement. */

@@ -21,6 +21,10 @@ export interface IdentityRow {
   updated_at: string;
 }
 
+/** Contexte de chiffrement de `data_enc` : lie les données à leur compte et à leur méthode de connexion. */
+export const identityContext = (i: { user_id: string; provider: Provider }) =>
+  `identity:${i.provider}:${i.user_id}`;
+
 export async function countUsers(db: D1Database): Promise<number> {
   const row = await db.prepare('SELECT COUNT(*) AS n FROM users').first<{ n: number }>();
   return row?.n ?? 0;

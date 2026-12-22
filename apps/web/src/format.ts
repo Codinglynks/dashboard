@@ -1,5 +1,5 @@
 import { addDays, localDateStr, zonedToUtcMs } from '@panel/shared';
-import type { MailReply } from '@panel/shared';
+import type { IdentityInfo, MailReply } from '@panel/shared';
 
 export const DEFAULT_TZ = 'Europe/Paris';
 
@@ -101,6 +101,13 @@ export function replyDetails(reply: MailReply, tz = DEFAULT_TZ): { label: string
     soon: Boolean(reply.dueDate && reply.dueDate <= todayStr(tz)),
   };
 }
+
+/** Méthodes de connexion d'un compte. */
+export const PROVIDER_LABEL: Record<IdentityInfo['provider'], string> = {
+  password: 'Identifiant et mot de passe',
+  google: 'Google',
+  ecoledirecte: 'École Directe',
+};
 
 export const PRIORITY_LABEL = {
   urgent: 'Urgente',

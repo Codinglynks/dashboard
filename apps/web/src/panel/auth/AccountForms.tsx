@@ -8,8 +8,16 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import type { InvitationInfo } from '@panel/shared';
 import { api, errorMessage } from '../../api';
 import { useSession } from '../../session';
-import { AccountIcon, Button, KeyIcon, SegmentedControl, TextInput } from '../../edp/components';
+import {
+  AccountIcon,
+  Button,
+  CheckBox,
+  KeyIcon,
+  SegmentedControl,
+  TextInput,
+} from '../../edp/components';
 import VLogin from '../../vendor/edp/components/Login/Login';
+import { PROVIDER_LABEL } from '../../format';
 import { EdLinkForm } from '../EdLinkForm';
 import { AuthFooter, FullPageLoading, useAuthConfig } from './LoginPage';
 import { PrivacyCheckBox } from './PrivacyConsent';
@@ -110,6 +118,7 @@ export function InvitePage() {
   const [info, setInfo] = useState<InvitationInfo | null | undefined>(undefined);
   const [form, setForm] = useState({ displayName: '', username: '', password: '' });
   const [acceptPrivacy, setAcceptPrivacy] = useState(false);
+  const [unlink, setUnlink] = useState<string[]>([]);
   const [finished, setFinished] = useState(false);
   const [method, setMethod] = useState<'ecoledirecte' | 'password'>('ecoledirecte');
   const config = useAuthConfig();
@@ -203,6 +212,7 @@ export function InvitePage() {
               await api.post('/api/auth/reset-password', {
                 token,
                 password: form.password,
+                unlink,
                 ...(info.needsUsername ? { username: form.username } : {}),
               });
               setFinished(true);
@@ -240,6 +250,27 @@ export function InvitePage() {
             icon={<KeyIcon />}
             hint="8 caractères minimum."
           />
+          {info.identities.length > 0 && (
+            <fieldset className="panel-auth-identities">
+              <legend className="panel-auth-hint">
+                Autres méthodes de connexion à ce compte : décochez celles que vous ne reconnaissez
+                pas.
+              </legend>
+              {info.identities.map((i) => (
+                <CheckBox
+                  key={i.id}
+                  id={`keep-${i.id}`}
+                  checked={!unlink.includes(i.id)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                    setUnlink(
+                      e.target.checked ? unlink.filter((id) => id !== i.id) : [...unlink, i.id],
+                    )
+                  }
+                  label={[PROVIDER_LABEL[i.provider], i.label].filter(Boolean).join(' · ')}
+                />
+              ))}
+            </fieldset>
+          )}
           {!reset && (
             <PrivacyCheckBox
               id="register-privacy"

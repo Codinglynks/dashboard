@@ -5,6 +5,7 @@ import {
   changePasswordSchema,
   preferencesSchema,
   profileSchema,
+  reauthSchema,
   totpDisableSchema,
   totpEnableSchema,
   totpLoginSettingSchema,
@@ -17,18 +18,18 @@ import {
   badRequest,
   conflict,
   forbidden,
-  HttpError,
   notFound,
   nowIso,
-  nowSec,
   parseJson,
   unauthorized,
 } from '../lib/http';
 import { decodeAvatar } from '../services/avatar';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
+import { assertPasswordAllowed } from '../lib/password-policy';
 import { enforceRateLimit, POLICIES } from '../lib/ratelimit';
-import { lockAdmin, revokeUserSessions } from '../lib/sessions';
+import { requireRecentAuth } from '../lib/recent-auth';
+import { createSession, lockAdmin, markReauthenticated, revokeUserSessions } from '../lib/sessions';
 import { generateTotpSecret, otpauthUri, verifyTotp } from '../lib/totp';
 import {
   consumeTotp,
@@ -150,26 +151,18 @@ accountRoutes.patch('/preferences', async (c) => {
   return c.json({ ok: true, homePage });
 });
 
-/** Ancienneté maximale de la session pour créer un premier mot de passe. */
-const RECENT_LOGIN_SEC = 15 * 60;
-
-/**
- * Sans mot de passe actuel à vérifier, seule une connexion récente prouve que c'est bien la personne : une
- * session laissée ouverte (ou volée) ne suffit pas pour ajouter un accès durable au compte.
- */
-async function requireRecentLogin(db: D1Database, sessionId: string): Promise<void> {
-  const row = await db
-    .prepare('SELECT created_at_ts FROM sessions WHERE id = ?')
-    .bind(sessionId)
-    .first<{ created_at_ts: number }>();
-  if (!row || nowSec() - row.created_at_ts > RECENT_LOGIN_SEC) {
-    throw new HttpError(
-      403,
-      'recent_login_required',
-      'Pour créer un mot de passe, déconnectez-vous puis reconnectez-vous',
-    );
+/** Confirme le mot de passe avant une action sensible (réponse `password_confirmation_required`). */
+accountRoutes.post('/reauth', async (c) => {
+  const a = auth(c);
+  await enforceRateLimit(c.env.DB, `reauth:user:${a.userId}`, 10, 900);
+  const { password } = await parseJson(c, reauthSchema);
+  const pw = await getPasswordIdentity(c.env, a.userId);
+  if (!pw || !(await verifyPassword(password, pw.data.hash))) {
+    throw badRequest('Mot de passe incorrect', 'invalid_password');
   }
-}
+  await markReauthenticated(c.env.DB, a.sessionId);
+  return c.json({ ok: true });
+});
 
 accountRoutes.post('/password', async (c) => {
   const a = auth(c);
@@ -181,11 +174,14 @@ accountRoutes.post('/password', async (c) => {
       throw unauthorized('Mot de passe actuel incorrect', 'invalid_credentials');
     }
   } else {
-    await requireRecentLogin(c.env.DB, a.sessionId);
+    await requireRecentAuth(c);
   }
+  await assertPasswordAllowed(input.newPassword, pw?.identity.provider_subject ?? input.username);
   await setPassword(c.env, a.userId, input.newPassword, input.username, { keepTotp: true });
   await revokeResetLinks(c.env, a.userId);
-  await revokeUserSessions(c.env.DB, a.userId, a.sessionId);
+  // Nouvelle session pour cet appareil aussi : une copie de l'ancien cookie ne vaut plus rien.
+  await revokeUserSessions(c.env.DB, a.userId);
+  await createSession(c, a.userId, 'password');
   logEvent(c, { level: 'info', category: 'auth', event: 'password_changed', userId: a.userId });
   return c.json({ ok: true });
 });
@@ -194,12 +190,13 @@ accountRoutes.post('/password', async (c) => {
 
 accountRoutes.post('/totp/setup', async (c) => {
   const a = auth(c);
+  await requireRecentAuth(c);
   const pw = await getPasswordIdentity(c.env, a.userId);
   if (!pw) throw badRequest("Définissez d'abord un mot de passe", 'password_required');
   if (pw.data.totp?.enabled)
     throw badRequest('La double authentification est déjà active', 'totp_already_enabled');
   const secret = generateTotpSecret();
-  await savePasswordData(c.env, pw.identity.id, { ...pw.data, totp: { secret, enabled: false } });
+  await savePasswordData(c.env, pw.identity, { ...pw.data, totp: { secret, enabled: false } });
   return c.json({ secret, otpauthUri: otpauthUri(secret, pw.identity.provider_subject) });
 });
 
@@ -211,6 +208,7 @@ accountRoutes.post('/totp/enable', async (c) => {
     POLICIES.mfa.limit,
     POLICIES.mfa.windowSec,
   );
+  await requireRecentAuth(c);
   const { code } = await parseJson(c, totpEnableSchema);
   const pw = await getPasswordIdentity(c.env, a.userId);
   const totp = pw?.data.totp;
@@ -218,7 +216,7 @@ accountRoutes.post('/totp/enable', async (c) => {
     throw badRequest('Aucune configuration en attente', 'no_pending_totp');
   const step = await verifyTotp(totp.secret, code);
   if (step === null) throw badRequest('Code invalide', 'invalid_totp');
-  await savePasswordData(c.env, pw.identity.id, {
+  await savePasswordData(c.env, pw.identity, {
     ...pw.data,
     totp: { secret: totp.secret, enabled: true, lastStep: step },
   });
@@ -245,7 +243,7 @@ accountRoutes.post('/totp/disable', async (c) => {
   if ((await verifyTotp(totp.secret, code, { lastStep: totp.lastStep })) === null) {
     throw badRequest('Code invalide', 'invalid_totp');
   }
-  await savePasswordData(c.env, pw.identity.id, { hash: pw.data.hash });
+  await savePasswordData(c.env, pw.identity, { hash: pw.data.hash });
   await lockAdmin(c.env.DB, a.userId);
   logEvent(c, { level: 'info', category: 'auth', event: 'totp_disabled', userId: a.userId });
   return c.json({ ok: true });
@@ -265,7 +263,7 @@ accountRoutes.patch('/totp/login', async (c) => {
   if (required) {
     const pw = await getPasswordIdentity(c.env, a.userId);
     if (pw?.data.totp) {
-      await savePasswordData(c.env, pw.identity.id, {
+      await savePasswordData(c.env, pw.identity, {
         ...pw.data,
         totp: { ...pw.data.totp, skipLogin: false },
       });
@@ -306,6 +304,17 @@ accountRoutes.delete('/identities/:id', async (c) => {
   const all = await listIdentities(c.env.DB, a.userId);
   if (all.length <= 1) {
     throw conflict('Impossible de supprimer la dernière méthode de connexion', 'last_identity');
+  }
+  await requireRecentAuth(c);
+  // Le code dépend du mot de passe : le détacher la désactiverait sans demander de code.
+  if (
+    identity.provider === 'password' &&
+    (await getPasswordIdentity(c.env, a.userId))?.data.totp?.enabled
+  ) {
+    throw conflict(
+      "Désactivez d'abord la double authentification : elle dépend de ce mot de passe.",
+      'totp_enabled',
+    );
   }
   await unlinkIdentity(c.env, identity);
   logEvent(c, {

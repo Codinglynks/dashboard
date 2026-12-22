@@ -6,12 +6,13 @@ Tout se règle sur le Worker **`panel-api`**. `panel-web` n'a aucun secret.
 
 ## Secrets
 
-| Nom                    | Obligatoire | Rôle                                                |
-| ---------------------- | ----------- | --------------------------------------------------- |
-| `ENCRYPTION_KEY`       | Oui         | Clé AES-256 en base64. Sans elle, l'API répond 503. |
-| `GOOGLE_CLIENT_ID`     | Non         | Client OAuth Google                                 |
-| `GOOGLE_CLIENT_SECRET` | Non         | Code secret OAuth Google                            |
-| `ED_RELAY_KEY`         | Non         | Clé partagée avec le relais École Directe           |
+| Nom                       | Obligatoire | Rôle                                                |
+| ------------------------- | ----------- | --------------------------------------------------- |
+| `ENCRYPTION_KEY`          | Oui         | Clé AES-256 en base64. Sans elle, l'API répond 503. |
+| `ENCRYPTION_KEY_PREVIOUS` | Non         | Ancienne clé, le temps d'un changement de clé       |
+| `GOOGLE_CLIENT_ID`        | Non         | Client OAuth Google                                 |
+| `GOOGLE_CLIENT_SECRET`    | Non         | Code secret OAuth Google                            |
+| `ED_RELAY_KEY`            | Non         | Clé partagée avec le relais École Directe           |
 
 ## Variables
 
@@ -33,6 +34,17 @@ déploiement. Une variable absente du fichier est conservée, grâce à `keep_va
 dans le dépôt.
 
 En local, les valeurs vont dans `apps/api/.dev.vars`, à copier depuis `.dev.vars.example`.
+
+## Changer la clé de chiffrement
+
+1. Définir le secret `ENCRYPTION_KEY_PREVIOUS` avec la clé actuelle.
+2. Définir `ENCRYPTION_KEY` avec une nouvelle clé (`openssl rand -base64 32`).
+3. Attendre que le nettoyage quotidien ait tout rechiffré (200 lignes par table et par jour) : dans Admin → Journaux,
+   l'entrée `cleanup_done` indique `done: 0`. `unreadable` compte les valeurs qu'aucune des deux clés ne peut lire.
+4. Supprimer `ENCRYPTION_KEY_PREVIOUS`.
+
+Dans l'autre ordre, les données sont illisibles jusqu'à ce que l'ancienne clé soit définie. Les caches et les connexions en
+cours ne sont pas rechiffrés : ils expirent d'eux-mêmes, en 7 jours au plus.
 
 ## Tâches planifiées
 

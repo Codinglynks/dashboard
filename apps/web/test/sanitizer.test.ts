@@ -50,6 +50,11 @@ describe('assainissement du HTML (DOMPurify)', () => {
     expect(out).toContain('font-weight: bold');
   });
 
+  it('retire les identifiants et classes, qui prendraient les styles de l’application', () => {
+    const out = sanitizeHTML('<div id="pop-up" class="panel-modal"><b class="x">Bonjour</b></div>');
+    expect(out).toBe('<div><b>Bonjour</b></div>');
+  });
+
   it('garde les liens, ouverts dans un nouvel onglet sans référent', () => {
     const out = sanitizeHTML('<a href="https://www.example.org/page">lien</a>');
     expect(out).toContain('href="https://www.example.org/page"');

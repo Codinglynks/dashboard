@@ -28,6 +28,13 @@ export function onAccessRefused(listener: ((code: AccessCode) => void) | null): 
   accessRefusedListener = listener;
 }
 
+let reauthHandler: (() => Promise<boolean>) | null = null;
+
+/** Redemande le mot de passe quand l'API l'exige (`password_confirmation_required`) ; `true` : la requête est renvoyée. */
+export function onReauthRequired(handler: (() => Promise<boolean>) | null): void {
+  reauthHandler = handler;
+}
+
 export function setCsrfToken(token: string | null): void {
   csrfToken = token;
 }
@@ -117,6 +124,13 @@ async function request<T>(
     if (retry && err instanceof ApiError && err.status === 403 && err.code === 'csrf') {
       csrfToken = null;
       return request<T>(method, path, body, false);
+    }
+    if (
+      err instanceof ApiError &&
+      err.code === 'password_confirmation_required' &&
+      (await reauthHandler?.())
+    ) {
+      return request<T>(method, path, body);
     }
     const retryAfter = Number(res.headers.get('Retry-After'));
     if (

@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { runScheduled } from '../src/cron';
 import { CRON_CLEANUP } from '../src/services/cron-sync';
-import { bootstrapAdmin, Client, registerUser, resetDb, secureAdmin } from './helpers';
+import { bootstrapAdmin, Client, registerUser, resetDb, secureAdmin, signIn } from './helpers';
 
 beforeEach(() => resetDb());
 
@@ -290,6 +290,7 @@ describe('annonces : administration', () => {
     const users = (await admin.get('/api/admin/users')).body.users;
     const chefId = users.find((u: any) => u.displayName === 'chef').id;
     await admin.patch(`/api/admin/users/${chefId}/role`, { role: 'admin' });
+    await signIn(other, 'chef');
     await secureAdmin('chef');
     const id = await create(other, { title: 'de chef' });
     await other.post(`/api/announcements/${id}/read`);
