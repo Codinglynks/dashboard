@@ -7,3 +7,13 @@ onlyBuiltDependencies:
   - esbuild
   - workerd
   - sharp
+
+# Correctifs de sécurité de dépendances indirectes que leurs paquets parents figent.
+# Chaque ligne reste dans la même version majeure ; à retirer quand le parent est à jour.
+overrides:
+  cross-spawn@7: ^7.1.2
+  minimatch@11: ^11.0.10
+  sharp@<0.35.5: ^0.35.5
+  undici@7: ^7.30.1
+  ws@8: ^8.23.0
+  zod@4: ^4.6.6
