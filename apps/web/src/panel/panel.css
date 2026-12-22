@@ -42,6 +42,12 @@
   height: auto;
 }
 
+/* Panel Admin verrouillé : cadenas d'EDP à la place de l'illustration d'état vide. */
+.panel-notice .panel-lock-icon {
+  width: var(--icon-xl);
+  height: var(--icon-xl);
+}
+
 .panel-notice h3 {
   color: rgb(var(--text-color-main));
   font-size: var(--font-size-20);
