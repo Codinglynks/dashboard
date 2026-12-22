@@ -18,11 +18,14 @@ export class ApiError extends Error {
 }
 
 let csrfToken: string | null = null;
-let privacyRefusedListener: (() => void) | null = null;
+/** Refus qui changent l'écran affiché (page à valider, panel Admin verrouillé), et non une simple erreur. */
+const ACCESS_CODES = ['privacy_not_accepted', 'totp_setup_required', 'admin_locked'] as const;
+export type AccessCode = (typeof ACCESS_CODES)[number];
+let accessRefusedListener: ((code: AccessCode) => void) | null = null;
 
-/** Appelé quand l'API refuse une requête faute d'acceptation de la politique de confidentialité. */
-export function onPrivacyRefused(listener: (() => void) | null): void {
-  privacyRefusedListener = listener;
+/** Appelé quand l'API refuse une requête tant qu'une étape n'est pas validée (voir `ACCESS_CODES`). */
+export function onAccessRefused(listener: ((code: AccessCode) => void) | null): void {
+  accessRefusedListener = listener;
 }
 
 export function setCsrfToken(token: string | null): void {
@@ -126,8 +129,10 @@ async function request<T>(
       await new Promise((resolve) => setTimeout(resolve, Math.min(retryAfter, 10) * 1000));
       return request<T>(method, path, body, retry, busyRetries - 1);
     }
-    if (err instanceof ApiError && err.status === 403 && err.code === 'privacy_not_accepted') {
-      privacyRefusedListener?.();
+    if (err instanceof ApiError && err.status === 403) {
+      const { code } = err;
+      const refused = ACCESS_CODES.find((c) => c === code);
+      if (refused) accessRefusedListener?.(refused);
     }
     throw err;
   }

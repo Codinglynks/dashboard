@@ -13,9 +13,13 @@
  *   MOCK_PRONOTE_REAUTH=1                          # session Pronote expirée (feuille de reconnexion)
  *   MOCK_PRONOTE_KIND=parent                       # compte Pronote rattaché en profil Parent
  *
+ *   MOCK_ADMIN_TOTP=0                              # admin sans double authentification (écran d'ajout imposé) ;
+ *                                                  # avec MOCK_ADMIN_PASSWORD=0 : sans mot de passe non plus
+ *
  * Vite (`pnpm --filter @panel/web dev`) relaie /api vers ce serveur (même origine pour le navigateur).
  * Toutes les données sont inventées. Identifiants de démonstration :
  *   - compte Panel : `demo` / n'importe quel mot de passe ; `totp` / … demande le code 123456 ;
+ *   - panel Admin (verrouillé au départ) : code 123456 ;
  *   - École Directe : `eleve` / … ; `qcm` / … pose le QCM (bonne réponse : « Mars »).
  *   - Pronote : toute adresse https, identifiant `eleve` / … ; `faux` refuse les identifiants, `pin`
  *     demande une double authentification (non prise en charge). Mêmes données qu'École Directe.
@@ -177,6 +181,9 @@ const newUserState = (over = {}) => ({
   pronote: { linked: false, selectedStudentId: 1201, needsReauth: false },
   google: { linked: false, calendar: false, gmail: false, gmail_send: false, gmail_modify: false },
   totp: false,
+  totpLogin: true,
+  hasPassword: true,
+  adminUnlockedUntil: 0,
   onboarding: { ...IDLE_ONBOARDING },
   homePage: 'dashboard',
   privacyAccepted: true,
@@ -184,6 +191,10 @@ const newUserState = (over = {}) => ({
 });
 const userStates = {
   'u-admin': newUserState({
+    totp: flag('MOCK_ADMIN_TOTP'),
+    // Demande à la connexion désactivée : `demo` se connecte directement (`totp` montre la demande).
+    totpLogin: false,
+    hasPassword: flag('MOCK_ADMIN_PASSWORD'),
     ed: { linked: ED, selectedStudentId: 1201, needsReauth: false },
     pronote: {
       linked: PRONOTE && PRONOTE_LINKED,
@@ -1192,6 +1203,9 @@ route('GET', '/api/auth/config', () => ({
 route('GET', '/api/auth/csrf', () => ({ csrfToken: 'mock-csrf' }));
 let refreshToken = '0';
 route('GET', '/api/app/refresh', () => ({ token: refreshToken }));
+const needsTotp = (user) => user.role === 'admin' && !userStates[user.id]?.totp;
+const unlockSeconds = () =>
+  Math.max(0, Math.round((current.adminUnlockedUntil - Date.now()) / 1000));
 route('GET', '/api/auth/session', ({ user }) =>
   user
     ? {
@@ -1205,6 +1219,8 @@ route('GET', '/api/auth/session', ({ user }) =>
           homePage: userStates[user.id]?.homePage ?? 'dashboard',
           avatarVersion: null,
           privacyAccepted: userStates[user.id]?.privacyAccepted ?? true,
+          totpSetupRequired: needsTotp(user),
+          adminUnlockSeconds: unlockSeconds(),
         },
       }
     : { authenticated: false, csrfToken: 'mock-csrf' },
@@ -1213,6 +1229,7 @@ route('GET', '/api/auth/bootstrap', () => ({ needsBootstrap: process.env.MOCK_BO
 route('POST', '/api/auth/bootstrap', ({ res }) =>
   send(res, 200, { status: 'ok' }, login(res, 'u-admin')),
 );
+const adminLoginTotp = () => userStates['u-admin'].totp && userStates['u-admin'].totpLogin;
 function totpChallenge() {
   const id = randomUUID();
   challenges.set(id, 'totp');
@@ -1224,7 +1241,7 @@ route('POST', '/api/auth/login', ({ body, res }) => {
     return err(res, 401, 'invalid_credentials', 'Identifiants invalides');
   if (body.username === 'nouveau') return send(res, 200, { status: 'ok' }, login(res, 'u-new'));
   if (body.username === 'sam') return send(res, 200, { status: 'ok' }, login(res, 'u-sam'));
-  if (body.username === 'totp' || userStates['u-admin'].totp) {
+  if (body.username === 'totp' || adminLoginTotp()) {
     return { status: 'totp_required', challengeId: totpChallenge() };
   }
   return send(res, 200, { status: 'ok' }, login(res, 'u-admin'));
@@ -1270,7 +1287,7 @@ function edLoginMfa(body, res, purpose, done) {
 }
 route('POST', '/api/auth/ecoledirecte/login', ({ body, res }) =>
   edLoginStart(body, res, 'login', () =>
-    body.identifiant === 'totp' || userStates['u-admin'].totp
+    body.identifiant === 'totp' || adminLoginTotp()
       ? { status: 'totp_required', challengeId: totpChallenge() }
       : send(res, 200, { status: 'ok' }, login(res, 'u-admin')),
   ),
@@ -1279,7 +1296,7 @@ route('POST', '/api/auth/ecoledirecte/mfa', ({ body, res }) =>
   edLoginMfa(body, res, 'login', () => send(res, 200, { status: 'ok' }, login(res, 'u-admin'))),
 );
 route('GET', '/api/auth/google/login', ({ res }) => {
-  if (process.env.MOCK_GOOGLE_TOTP === '1' || userStates['u-admin'].totp) {
+  if (process.env.MOCK_GOOGLE_TOTP === '1' || adminLoginTotp()) {
     res.writeHead(302, { Location: `/login#totp=${totpChallenge()}` });
     res.end();
     return;
@@ -1352,7 +1369,8 @@ route(
     user: { id: user.id, displayName: user.displayName, role: user.role },
     identities: identities[user.id] ?? [],
     totpEnabled: current.totp,
-    hasPassword: true,
+    totpLoginRequired: current.totp && current.totpLogin,
+    hasPassword: current.hasPassword,
   })),
 );
 route(
@@ -1402,7 +1420,7 @@ route(
 route(
   'POST',
   '/api/account/password',
-  needUser(() => ({ ok: true })),
+  needUser(() => ((current.hasPassword = true), { ok: true })),
 );
 route(
   'POST',
@@ -1417,14 +1435,23 @@ route(
   '/api/account/totp/enable',
   needUser(({ body, res }) =>
     body.code === '123456'
-      ? ((current.totp = true), { ok: true })
+      ? ((current.totp = true), (current.totpLogin = true), { ok: true })
       : err(res, 400, 'invalid_code', 'Code invalide'),
   ),
 );
 route(
   'POST',
   '/api/account/totp/disable',
-  needUser(() => ((current.totp = false), { ok: true })),
+  needUser(() => ((current.totp = false), (current.adminUnlockedUntil = 0), { ok: true })),
+);
+route(
+  'PATCH',
+  '/api/account/totp/login',
+  needUser(({ body, res }) =>
+    body.required || body.code === '123456'
+      ? ((current.totpLogin = body.required), { ok: true })
+      : err(res, 400, 'invalid_totp', 'Code invalide'),
+  ),
 );
 route(
   'POST',
@@ -2204,10 +2231,24 @@ route(
 );
 
 // Administration
-const adminOnly = (handler) =>
+/** Accessible sans code : déverrouillage et invitations. */
+const adminOpen = (handler) =>
   needUser((ctx) =>
     ctx.user.role === 'admin' ? handler(ctx) : err(ctx.res, 403, 'forbidden', 'Accès refusé'),
   );
+const lockedError = (res) =>
+  err(res, 403, 'admin_locked', 'Validez votre code de double authentification pour continuer.');
+const adminOnly = (handler) =>
+  adminOpen((ctx) => (unlockSeconds() > 0 ? handler(ctx) : lockedError(ctx.res)));
+route(
+  'POST',
+  '/api/admin/unlock',
+  adminOpen(({ body, res }) => {
+    if (body.code !== '123456') return err(res, 400, 'invalid_totp', 'Code invalide');
+    current.adminUnlockedUntil = Date.now() + 15 * 60_000;
+    return { ok: true, adminUnlockSeconds: 15 * 60 };
+  }),
+);
 route(
   'GET',
   '/api/admin/users',
@@ -2305,7 +2346,8 @@ route(
 route(
   'POST',
   '/api/admin/invitations',
-  adminOnly(({ body }) => {
+  adminOpen(({ body, res }) => {
+    if (body.role === 'admin' && unlockSeconds() <= 0) return lockedError(res);
     const inv = {
       id: randomUUID(),
       kind: 'invite',
@@ -2325,12 +2367,12 @@ route(
 route(
   'GET',
   '/api/admin/invitations',
-  adminOnly(() => ({ invitations })),
+  adminOpen(() => ({ invitations })),
 );
 route(
   'DELETE',
   /^\/api\/admin\/invitations\/([^/]+)$/,
-  adminOnly(
+  adminOpen(
     ({ match }) => ((invitations = invitations.filter((i) => i.id !== match[1])), { ok: true }),
   ),
 );

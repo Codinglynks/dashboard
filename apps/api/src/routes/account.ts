@@ -7,6 +7,7 @@ import {
   profileSchema,
   totpDisableSchema,
   totpEnableSchema,
+  totpLoginSettingSchema,
   type AccountInfo,
   type IdentityInfo,
 } from '@panel/shared';
@@ -15,6 +16,7 @@ import { verifyPassword } from '../lib/crypto';
 import {
   badRequest,
   conflict,
+  forbidden,
   HttpError,
   notFound,
   nowIso,
@@ -26,9 +28,14 @@ import { decodeAvatar } from '../services/avatar';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
 import { enforceRateLimit, POLICIES } from '../lib/ratelimit';
-import { revokeUserSessions } from '../lib/sessions';
+import { lockAdmin, revokeUserSessions } from '../lib/sessions';
 import { generateTotpSecret, otpauthUri, verifyTotp } from '../lib/totp';
-import { getPasswordIdentity, savePasswordData, setPassword } from '../services/accounts';
+import {
+  consumeTotp,
+  getPasswordIdentity,
+  savePasswordData,
+  setPassword,
+} from '../services/accounts';
 import { revokeResetLinks } from '../services/invitations';
 import { unlinkIdentity } from '../services/unlink';
 import type { AppEnv } from '../types';
@@ -55,6 +62,7 @@ accountRoutes.get('/', async (c) => {
     user: { id: user.id, displayName: user.display_name, role: user.role },
     identities,
     totpEnabled: pw?.data.totp?.enabled === true,
+    totpLoginRequired: pw?.data.totp?.enabled === true && !pw.data.totp.skipLogin,
     hasPassword: pw !== null,
     avatarVersion: avatar?.updated_at ?? null,
   };
@@ -238,7 +246,40 @@ accountRoutes.post('/totp/disable', async (c) => {
     throw badRequest('Code invalide', 'invalid_totp');
   }
   await savePasswordData(c.env, pw.identity.id, { hash: pw.data.hash });
+  await lockAdmin(c.env.DB, a.userId);
   logEvent(c, { level: 'info', category: 'auth', event: 'totp_disabled', userId: a.userId });
+  return c.json({ ok: true });
+});
+
+/** Comptes admin : demander ou non le code à la connexion. Le panel Admin, lui, le demande toujours. */
+accountRoutes.patch('/totp/login', async (c) => {
+  const a = auth(c);
+  if (a.role !== 'admin') throw forbidden('Réservé aux administrateurs');
+  await enforceRateLimit(
+    c.env.DB,
+    `mfa:user:${a.userId}`,
+    POLICIES.mfa.limit,
+    POLICIES.mfa.windowSec,
+  );
+  const { required, code } = await parseJson(c, totpLoginSettingSchema);
+  if (required) {
+    const pw = await getPasswordIdentity(c.env, a.userId);
+    if (pw?.data.totp) {
+      await savePasswordData(c.env, pw.identity.id, {
+        ...pw.data,
+        totp: { ...pw.data.totp, skipLogin: false },
+      });
+    }
+  } else {
+    if (!code) throw badRequest('Code à 6 chiffres requis', 'totp_code_required');
+    await consumeTotp(c.env, a.userId, code, { skipLogin: true });
+  }
+  logEvent(c, {
+    level: 'info',
+    category: 'auth',
+    event: required ? 'totp_login_required' : 'totp_login_skipped',
+    userId: a.userId,
+  });
   return c.json({ ok: true });
 });
 
@@ -255,6 +296,13 @@ accountRoutes.delete('/identities/:id', async (c) => {
     .bind(c.req.param('id'), a.userId)
     .first<IdentityRow>();
   if (!identity) throw notFound('Méthode de connexion introuvable');
+  // Sans cela, une session volée pourrait effacer le TOTP, recréer un mot de passe et ajouter son propre code.
+  if (a.role === 'admin' && identity.provider === 'password') {
+    throw conflict(
+      'Un compte administrateur doit garder son mot de passe : la double authentification en dépend.',
+      'admin_password_required',
+    );
+  }
   const all = await listIdentities(c.env.DB, a.userId);
   if (all.length <= 1) {
     throw conflict('Impossible de supprimer la dernière méthode de connexion', 'last_identity');

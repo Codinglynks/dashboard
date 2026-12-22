@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { SessionInfo, SessionUser } from '@panel/shared';
-import { api, isOfflineError, onPrivacyRefused, setCsrfToken } from './api';
+import { api, isOfflineError, onAccessRefused, setCsrfToken } from './api';
 import { setOutboxUser } from './edp/outbox';
 import { clearOfflineData } from './panel/offline/register';
 
@@ -49,11 +49,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [refresh]);
 
-  // Nouvelle version de la politique publiée pendant que l'application est ouverte : page d'acceptation.
+  // Changement survenu pendant que l'application est ouverte : nouvelle version de la politique, compte passé
+  // administrateur sans double authentification, panel Admin reverrouillé.
   useEffect(() => {
-    onPrivacyRefused(() => updateUser({ privacyAccepted: false }));
-    return () => onPrivacyRefused(null);
+    onAccessRefused((code) => {
+      if (code === 'privacy_not_accepted') updateUser({ privacyAccepted: false });
+      else if (code === 'totp_setup_required') updateUser({ totpSetupRequired: true });
+      else updateUser({ adminUnlockSeconds: 0 });
+    });
+    return () => onAccessRefused(null);
   }, [updateUser]);
+
+  // Le panel Admin se reverrouille de lui-même à la fin du délai.
+  const adminUnlockSeconds = user?.adminUnlockSeconds ?? 0;
+  useEffect(() => {
+    if (adminUnlockSeconds <= 0) return;
+    const timer = setTimeout(
+      () => updateUser({ adminUnlockSeconds: 0 }),
+      adminUnlockSeconds * 1000,
+    );
+    return () => clearTimeout(timer);
+  }, [adminUnlockSeconds, updateUser]);
 
   // File des actions hors ligne (cahier de textes) : propre à chaque compte.
   useEffect(() => setOutboxUser(user?.id ?? null), [user?.id]);

@@ -216,9 +216,11 @@ distincts des variables de _build_.)
    **logs du Worker API** : `pnpm exec wrangler tail panel-api` (puis rechargez /setup), ou dashboard Cloudflare →
    Workers → `panel-api` → **Logs** ; cherchez la ligne `[BOOTSTRAP] Code d'accès du premier administrateur : XXXX-XXXX-XXXX`.
    Seul son hash est stocké en base ; il n'est jamais écrit dans la table `logs`.
-3. Saisissez le code, un nom d'utilisateur et un mot de passe (8 caractères minimum) → vous êtes admin et connecté.
+3. Saisissez le code, un nom d'utilisateur et un mot de passe (8 caractères minimum) → vous êtes admin et connecté. Ajoutez
+   aussitôt la **double authentification (TOTP)**, obligatoire pour un admin (voir « Double authentification des
+   administrateurs »).
 4. Un **assistant de première connexion** s'ouvre : bienvenue, liaison École Directe, connexion Google (Calendar et
-   Gmail), thème, densité et page d'accueil, double authentification TOTP (fortement recommandée), visite guidée de
+   Gmail), thème, densité et page d'accueil, double authentification TOTP (déjà faite pour un admin), visite guidée de
    l'interface, récapitulatif. Chaque étape peut être passée ; l'étape atteinte est enregistrée côté serveur (on
    reprend là où on s'était arrêté) et les liaisons déjà faites sont détectées. Réglages → « Présentation et
    préférences » permet de le relancer (ou la visite seule).
@@ -246,9 +248,32 @@ distincts des variables de _build_.)
 Les comptes **créés avant** l'assistant (migration `0005`) ne le voient pas de force : leur état est « jamais proposé ».
 Ils le lancent depuis les Réglages, ou un administrateur le leur relance.
 
-_Dépannage_ (TOTP perdu, admin verrouillé) : un autre admin peut réinitialiser le mot de passe (ce qui efface le TOTP).
-En dernier recours : `pnpm exec wrangler d1 execute DB --remote --command "DELETE FROM users"` repasse l'instance en
-mode « premier admin » (⚠️ supprime tout).
+### Double authentification des administrateurs
+
+- **Obligatoire** : un admin sans TOTP (nouveau, promu, ou déjà connecté lors de la mise à jour) voit l'écran « Double
+  authentification » à la place de l'application tant qu'il ne l'a pas ajoutée. S'il n'a pas de mot de passe Panel
+  (compte créé avec École Directe), il en crée d'abord un ; si sa connexion date de plus de 15 minutes, il doit se
+  reconnecter avant.
+- **Panel Admin** : les rubriques restent cachées jusqu'à la saisie d'un code, qui les ouvre toutes pendant
+  **15 minutes**, pour cette session seulement. Les **invitations** restent accessibles sans code, sauf pour inviter un
+  administrateur. Un code ne sert qu'une fois : après une connexion avec code, attendez le suivant.
+- **À la connexion** : le code est demandé avec toutes les méthodes. Un admin peut désactiver cette demande (Réglages →
+  « Double authentification (TOTP) » → « Demander le code à la connexion ») ; le panel Admin le demande toujours.
+- **Changer de téléphone** : Réglages → « Changer d'application » (mot de passe et code actuel).
+
+_Dépannage_ (téléphone perdu) : un autre admin crée un lien de mot de passe (Admin → Comptes), ce qui efface le TOTP.
+Pour un **admin seul**, créez ce lien directement en base, depuis `apps/api` (remplacez `IDENTIFIANT` par le nom
+d'utilisateur, en minuscules) :
+
+```bash
+TOKEN=$(openssl rand -hex 32)
+HASH=$(printf %s "$TOKEN" | sha256sum | cut -d' ' -f1)   # macOS : shasum -a 256
+pnpm exec wrangler d1 execute DB --remote --command "INSERT INTO invitations (id, token_hash, kind, target_user_id, created_at_ts, expires_at_ts) SELECT '$HASH', '$HASH', 'reset', user_id, unixepoch(), unixepoch() + 3600 FROM identities WHERE provider = 'password' AND provider_subject = 'IDENTIFIANT'"
+echo "https://panel.tondomaine.fr/invite/$TOKEN"
+```
+
+Ouvrez le lien affiché (valable 1 h, à usage unique), choisissez un nouveau mot de passe, connectez-vous et ajoutez de
+nouveau le TOTP. Aucune donnée n'est perdue.
 
 ## 7. Lancer en local
 
@@ -352,7 +377,8 @@ Identifiants de démonstration : compte `demo` (tout mot de passe), `totp` (code
 (aucune annonce ; sinon une annonce non lue de chaque niveau, plus une expirée et une désactivée dans l'admin).
 Pronote : `MOCK_PRONOTE=0` (désactivé), `MOCK_PRONOTE_LINKED=1` (déjà rattaché), `MOCK_PRONOTE_REAUTH=1` (session
 expirée) ; au rattachement, l'identifiant `faux` est refusé et `pin` simule la double authentification. Les données
-Pronote factices sont celles d'École Directe.
+Pronote factices sont celles d'École Directe. Panel Admin : verrouillé au démarrage (code `123456`) ;
+`MOCK_ADMIN_TOTP=0` affiche l'écran d'ajout du TOTP, `MOCK_ADMIN_PASSWORD=0` en plus la création du mot de passe.
 
 L'état de l'assistant est propre à chaque profil : `demo` (existant, tout est lié, assistant jamais proposé), `nouveau`
 (compte neuf, rien n'est lié, assistant en cours), l'invité créé par `/invite/invitation-demo` (assistant en cours), et
@@ -525,6 +551,10 @@ aussi l'IP de votre VPS (essayez un autre hébergeur/une IP résidentielle).
   hachée (SHA-256), expiration 14 jours, déconnexion qui détruit la session, désactivation d'un compte = sessions coupées.
 - **CSRF** sur **toutes** les mutations : contrôle d'`Origin` + double-submit (`X-CSRF-Token` = cookie) + liaison à la
   session. Un test énumère automatiquement toutes les routes pour le vérifier.
+- **TOTP des administrateurs** : obligatoire, et redemandé par le panel Admin (15 minutes, par session). Le contrôle est
+  fait par l'API : toute route `/api/admin/*` est verrouillée par défaut, sauf le déverrouillage et les invitations (un
+  test énumère les routes). Un code ne sert qu'une fois. Un admin ne peut pas détacher son mot de passe, dont dépend le
+  TOTP. Les déverrouillages vont au journal d'audit, les échecs dans les logs.
 - **Rate limiting** (D1) sur toutes les routes de connexion : par IP et par identifiant (login, TOTP, École Directe,
   amorçage, invitations, OAuth).
 - **Mots de passe** : PBKDF2-SHA256, sel aléatoire, **100 000 itérations** (maximum accepté par Workers) ;

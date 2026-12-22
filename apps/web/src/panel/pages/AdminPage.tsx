@@ -5,6 +5,7 @@
  *    réinitialisation du mot de passe, méthodes de connexion détachables) ;
  *  - Annonces diffusées à tous les utilisateurs (panel/announcements/AdminAnnouncements.tsx) ;
  *  - Journaux techniques (filtres, pagination), journal d'audit, état des synchronisations.
+ * Un code TOTP déverrouille l'ensemble pour 15 minutes ; sans lui, seules les invitations sont accessibles.
  */
 import { useState } from 'react';
 import {
@@ -22,6 +23,7 @@ import { api } from '../../api';
 import {
   Button,
   DropDownMenu,
+  PadlockIcon,
   Tabs,
   TextInput,
   Tooltip,
@@ -36,6 +38,7 @@ import {
 import { fmtDateTime } from '../../format';
 import { AnnouncementsTab } from '../announcements/AdminAnnouncements';
 import { useIntegrations } from '../AppShell';
+import { useAdminUnlock } from '../auth/useAdminUnlock';
 import { useConfirm } from '../ConfirmPopUp';
 import { PrivacyLink } from '../PrivacyLink';
 import {
@@ -43,6 +46,7 @@ import {
   PanelError,
   PanelLoading,
   PanelModal,
+  PanelNotice,
   PanelToolbar,
   PanelWindowBody,
   useAction,
@@ -55,6 +59,35 @@ const PROVIDER: Record<string, string> = {
   ecoledirecte: 'École Directe',
 };
 const ROLE_LABEL: Record<Role, string> = { user: 'Utilisateur', admin: 'Administrateur' };
+const ROLES: Role[] = ['user', 'admin'];
+/**
+ * Valeurs des options d'un DropDownMenu : EDP s'en sert comme `id`. « admin » est déjà celui de la page, et chaque
+ * compte a son menu : on préfixe par le nom du menu (comme les niveaux d'annonce).
+ */
+const roleOption = (menu: string, role: Role) => `${menu}-${role}`;
+const roleFromOption = (menu: string, option: string) =>
+  ROLES.find((r) => option === roleOption(menu, r)) ?? 'user';
+
+/** Choix du rôle (invitation, compte). */
+function RoleMenu({
+  name,
+  role,
+  onChange,
+}: {
+  name: string;
+  role: Role;
+  onChange: (role: Role) => void;
+}) {
+  return (
+    <DropDownMenu
+      name={name}
+      options={ROLES.map((r) => roleOption(name, r))}
+      displayedOptions={ROLES.map((r) => ROLE_LABEL[r])}
+      selected={roleOption(name, role)}
+      onChange={(v: string) => onChange(roleFromOption(name, v))}
+    />
+  );
+}
 const ONBOARDING_LABEL: Record<OnboardingStatus, string> = {
   idle: 'Présentation jamais proposée',
   pending: 'Présentation en cours',
@@ -95,9 +128,40 @@ function LinkPopUp({
   );
 }
 
-function UsersTab() {
+/** Remplace les fenêtres protégées tant que le code n'est pas validé. */
+function LockedWindow({ onUnlock }: { onUnlock: () => void }) {
+  return (
+    <Window className="panel-window" growthFactor={2}>
+      <WindowHeader>
+        <h2>Accès protégé</h2>
+      </WindowHeader>
+      <PanelWindowBody>
+        <PanelNotice
+          title="Validez votre code"
+          icon={<PadlockIcon className="panel-lock-icon" />}
+          action={<Button onClick={onUnlock}>Saisir le code</Button>}
+        >
+          Le code de votre application d’authentification ouvre toute l’administration pendant 15
+          minutes.
+        </PanelNotice>
+      </PanelWindowBody>
+    </Window>
+  );
+}
+
+function UsersTab({
+  unlocked,
+  requestUnlock,
+}: {
+  unlocked: boolean;
+  requestUnlock: () => Promise<boolean>;
+}) {
   const { user: me } = useIntegrations();
-  const users = useLoad(() => api.get<{ users: AdminUser[] }>('/api/admin/users'));
+  const users = useLoad(
+    () =>
+      unlocked ? api.get<{ users: AdminUser[] }>('/api/admin/users') : Promise.resolve(undefined),
+    [unlocked],
+  );
   const invitations = useLoad(() =>
     api.get<{ invitations: AdminInvitation[] }>('/api/admin/invitations'),
   );
@@ -112,279 +176,300 @@ function UsersTab() {
       await Promise.all([users.reload(), invitations.reload()]);
     });
 
+  // EDP fixe l'ordre des fenêtres au montage du conteneur et retient leur disposition par nom : un conteneur par état.
+  const container = unlocked ? 'admin-users' : 'admin-users-locked';
   return (
-    <WindowsLayout direction="row" ultimateContainer={true}>
-      <WindowsLayout direction="column">
-        <Window className="panel-window" growthFactor={1.5}>
-          <WindowHeader>
-            <h2>Inviter quelqu’un</h2>
-          </WindowHeader>
-          <PanelWindowBody>
-            <form
-              className="panel-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void action.run(async () => {
-                  const res = await api.post<LinkResponse>('/api/admin/invitations', {
-                    role,
-                    note: note.trim() || undefined,
-                    ttlHours: 72,
-                  });
-                  setNote('');
-                  setLink({ title: 'Lien d’invitation', link: res });
-                  await invitations.reload();
-                });
-              }}
-            >
-              <label className="panel-field">
-                <span>Note (facultatif, ex. le prénom)</span>
-                <TextInput
-                  textType="text"
-                  value={note}
-                  enterKeyHint="done"
-                  maxLength={120}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNote(e.target.value)}
-                />
-              </label>
-              <div className="panel-field">
-                <span>Rôle</span>
-                <DropDownMenu
-                  name="invite-role"
-                  options={['user', 'admin']}
-                  displayedOptions={['Utilisateur', 'Administrateur']}
-                  selected={role}
-                  onChange={(v: Role) => setRole(v)}
-                />
-              </div>
-              <Button buttonType="submit" state={action.busy ? 'submitting' : ''}>
-                Créer le lien (72 h)
-              </Button>
-            </form>
-          </PanelWindowBody>
-        </Window>
-        <Window className="panel-window">
-          <WindowHeader>
-            <h2>Invitations en attente</h2>
-          </WindowHeader>
-          <PanelWindowBody>
-            {invitations.loading && !invitations.data ? (
-              <PanelLoading />
-            ) : invitations.error ? (
-              <PanelError error={invitations.error} onRetry={() => void invitations.reload()} />
-            ) : (invitations.data?.invitations ?? []).length === 0 ? (
-              <PanelEmpty>Aucune invitation en attente.</PanelEmpty>
-            ) : (
-              <ul className="panel-task-list">
-                {invitations.data!.invitations.map((i) => (
-                  <li key={i.id} className="panel-task panel-card-row">
-                    <div className="panel-card-row-text">
-                      <h4>
-                        {i.kind === 'reset'
-                          ? `Réinitialisation — ${i.targetUserName ?? 'compte'}`
-                          : `Invitation ${ROLE_LABEL[i.role].toLowerCase()}${i.note ? ` — ${i.note}` : ''}`}
-                      </h4>
-                      <span className="add-date">Expire le {fmtDateTime(i.expiresAt)}</span>
-                    </div>
-                    <Button
-                      onClick={() => void act(() => api.del(`/api/admin/invitations/${i.id}`))}
-                    >
-                      Révoquer
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </PanelWindowBody>
-        </Window>
-        <Window className="panel-window">
-          <WindowHeader>
-            <h2>Politique de confidentialité</h2>
-          </WindowHeader>
-          <PanelWindowBody>
-            <p className="panel-muted">
-              Tous les comptes, y compris le vôtre, devront accepter de nouveau la politique de
-              confidentialité, dès leur prochaine action.
-            </p>
-            <p className="panel-muted">
-              <PrivacyLink>Lire la politique de confidentialité</PrivacyLink>
-            </p>
-            <Button
-              state={action.busy ? 'submitting' : ''}
-              onClick={async () =>
-                (await confirm(
-                  'Réafficher la politique de confidentialité à tous les comptes ? Chacun devra l’accepter de nouveau.',
-                  { confirmLabel: 'Réafficher' },
-                )) && void act(() => api.post('/api/admin/privacy/reset'))
-              }
-            >
-              Réafficher à tous
-            </Button>
-          </PanelWindowBody>
-        </Window>
-      </WindowsLayout>
-      <Window className="panel-window" growthFactor={2}>
-        <WindowHeader>
-          <h2>Comptes</h2>
-        </WindowHeader>
-        <PanelWindowBody>
-          {action.error && <p className="panel-form-error">{action.error}</p>}
-          {users.loading && !users.data ? (
-            <PanelLoading />
-          ) : users.error ? (
-            <PanelError error={users.error} onRetry={() => void users.reload()} />
-          ) : (
-            <ul className="panel-task-list">
-              {users.data!.users.map((u) => (
-                <li key={u.id} className={`panel-task detailed-task${u.active ? '' : ' done'}`}>
-                  <div className="task-header">
-                    <h4 className="panel-task-name">{u.displayName}</h4>
-                    <div className="panel-admin-badges">
-                      <span className="panel-status">{ROLE_LABEL[u.role]}</span>
-                      {!u.active && <span className="panel-status ko">Désactivé</span>}
-                      <span
-                        className={`panel-status${u.onboardingStatus === 'completed' ? ' ok' : ''}`}
-                      >
-                        {ONBOARDING_LABEL[u.onboardingStatus]}
-                      </span>
-                      {u.privacyVersion !== PRIVACY_POLICY_VERSION && (
-                        <span className="panel-status ko">Confidentialité à accepter</span>
-                      )}
-                      {u.id === me.id && <span className="panel-status ok">Vous</span>}
-                    </div>
+    <>
+      <WindowsContainer key={container} name={container}>
+        <WindowsLayout direction="row" ultimateContainer={true}>
+          <WindowsLayout direction="column">
+            <Window className="panel-window" growthFactor={1.5}>
+              <WindowHeader>
+                <h2>Inviter quelqu’un</h2>
+              </WindowHeader>
+              <PanelWindowBody>
+                <form
+                  className="panel-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void action.run(async () => {
+                      // Inviter un administrateur demande le code, contrairement aux autres invitations.
+                      if (role === 'admin' && !unlocked && !(await requestUnlock())) return;
+                      const res = await api.post<LinkResponse>('/api/admin/invitations', {
+                        role,
+                        note: note.trim() || undefined,
+                        ttlHours: 72,
+                      });
+                      setNote('');
+                      setLink({ title: 'Lien d’invitation', link: res });
+                      await invitations.reload();
+                    });
+                  }}
+                >
+                  <label className="panel-field">
+                    <span>Note (facultatif, ex. le prénom)</span>
+                    <TextInput
+                      textType="text"
+                      value={note}
+                      enterKeyHint="done"
+                      maxLength={120}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNote(e.target.value)}
+                    />
+                  </label>
+                  <div className="panel-field">
+                    <span>Rôle</span>
+                    <RoleMenu name="invite-role" role={role} onChange={setRole} />
                   </div>
-                  <div className="panel-admin-dates">
-                    <span className="add-date">Créé le {fmtDateTime(u.createdAt)}</span>
-                    <span className="add-date">
-                      {u.lastSeenAt
-                        ? `Dernière activité le ${fmtDateTime(u.lastSeenAt)}`
-                        : 'Aucune activité enregistrée'}
-                    </span>
-                    <span className="add-date">
-                      {u.privacyAcceptedAt
-                        ? `Politique de confidentialité acceptée le ${fmtDateTime(u.privacyAcceptedAt)} (version ${u.privacyVersion ?? 'inconnue'})`
-                        : 'Politique de confidentialité jamais acceptée'}
-                    </span>
-                  </div>
-                  <div className="panel-admin-identities">
-                    {u.identities.length === 0 && (
-                      <span className="add-date">Aucune méthode de connexion</span>
-                    )}
-                    {u.identities.map((i) => (
-                      <Tooltip key={i.id} placement="top">
-                        <TooltipTrigger>
-                          <button
-                            type="button"
-                            className="panel-identity-chip"
-                            aria-label={`Délier ${PROVIDER[i.provider]} de ${u.displayName}`}
-                            onClick={async () =>
-                              (await confirm(
-                                `Délier « ${PROVIDER[i.provider]} » de ${u.displayName} ?`,
-                                { confirmLabel: 'Délier', danger: true },
-                              )) &&
-                              void act(() => api.del(`/api/admin/users/${u.id}/identities/${i.id}`))
-                            }
-                          >
-                            {PROVIDER[i.provider]}
-                            {i.label ? ` · ${i.label}` : ''}
-                            <TrashIcon className="panel-identity-chip-icon" />
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent>Délier cette méthode de connexion</TooltipContent>
-                      </Tooltip>
+                  {!unlocked && action.error && <p className="panel-form-error">{action.error}</p>}
+                  <Button buttonType="submit" state={action.busy ? 'submitting' : ''}>
+                    Créer le lien (72 h)
+                  </Button>
+                </form>
+              </PanelWindowBody>
+            </Window>
+            <Window className="panel-window">
+              <WindowHeader>
+                <h2>Invitations en attente</h2>
+              </WindowHeader>
+              <PanelWindowBody>
+                {invitations.loading && !invitations.data ? (
+                  <PanelLoading />
+                ) : invitations.error ? (
+                  <PanelError error={invitations.error} onRetry={() => void invitations.reload()} />
+                ) : (invitations.data?.invitations ?? []).length === 0 ? (
+                  <PanelEmpty>Aucune invitation en attente.</PanelEmpty>
+                ) : (
+                  <ul className="panel-task-list">
+                    {invitations.data!.invitations.map((i) => (
+                      <li key={i.id} className="panel-task panel-card-row">
+                        <div className="panel-card-row-text">
+                          <h4>
+                            {i.kind === 'reset'
+                              ? `Réinitialisation — ${i.targetUserName ?? 'compte'}`
+                              : `Invitation ${ROLE_LABEL[i.role].toLowerCase()}${i.note ? ` — ${i.note}` : ''}`}
+                          </h4>
+                          <span className="add-date">Expire le {fmtDateTime(i.expiresAt)}</span>
+                        </div>
+                        <Button
+                          onClick={() => void act(() => api.del(`/api/admin/invitations/${i.id}`))}
+                        >
+                          Révoquer
+                        </Button>
+                      </li>
                     ))}
-                  </div>
-                  {u.id !== me.id && (
-                    <div className="panel-admin-actions">
-                      <DropDownMenu
-                        name={`role-${u.id}`}
-                        options={['user', 'admin']}
-                        displayedOptions={['Utilisateur', 'Administrateur']}
-                        selected={u.role}
-                        onChange={(v: Role) =>
-                          void act(() => api.patch(`/api/admin/users/${u.id}/role`, { role: v }))
-                        }
-                      />
-                      <Button
-                        onClick={() =>
-                          void action.run(async () => {
-                            const res = await api.post<LinkResponse>(
-                              `/api/admin/users/${u.id}/reset-password`,
-                            );
-                            setLink({ title: `Réinitialisation — ${u.displayName}`, link: res });
-                            await invitations.reload();
-                          })
-                        }
+                  </ul>
+                )}
+              </PanelWindowBody>
+            </Window>
+            {unlocked && (
+              <Window className="panel-window">
+                <WindowHeader>
+                  <h2>Politique de confidentialité</h2>
+                </WindowHeader>
+                <PanelWindowBody>
+                  <p className="panel-muted">
+                    Tous les comptes, y compris le vôtre, devront accepter de nouveau la politique
+                    de confidentialité, dès leur prochaine action.
+                  </p>
+                  <p className="panel-muted">
+                    <PrivacyLink>Lire la politique de confidentialité</PrivacyLink>
+                  </p>
+                  <Button
+                    state={action.busy ? 'submitting' : ''}
+                    onClick={async () =>
+                      (await confirm(
+                        'Réafficher la politique de confidentialité à tous les comptes ? Chacun devra l’accepter de nouveau.',
+                        { confirmLabel: 'Réafficher' },
+                      )) && void act(() => api.post('/api/admin/privacy/reset'))
+                    }
+                  >
+                    Réafficher à tous
+                  </Button>
+                </PanelWindowBody>
+              </Window>
+            )}
+          </WindowsLayout>
+          {unlocked ? (
+            <Window className="panel-window" growthFactor={2}>
+              <WindowHeader>
+                <h2>Comptes</h2>
+              </WindowHeader>
+              <PanelWindowBody>
+                {action.error && <p className="panel-form-error">{action.error}</p>}
+                {!users.data && (users.loading || !users.error) ? (
+                  <PanelLoading />
+                ) : users.error ? (
+                  <PanelError error={users.error} onRetry={() => void users.reload()} />
+                ) : (
+                  <ul className="panel-task-list">
+                    {users.data!.users.map((u) => (
+                      <li
+                        key={u.id}
+                        className={`panel-task detailed-task${u.active ? '' : ' done'}`}
                       >
-                        Lien de mot de passe
-                      </Button>
-                      {u.active && (
-                        <Button
-                          onClick={async () =>
-                            (await confirm(
-                              `Relancer la présentation pour ${u.displayName} ? Elle s’affichera à sa prochaine visite.`,
-                              { confirmLabel: 'Relancer' },
-                            )) &&
-                            void act(() => api.post(`/api/admin/users/${u.id}/onboarding/reset`))
-                          }
-                        >
-                          Réinitialiser la présentation
-                        </Button>
-                      )}
-                      {u.active && u.privacyVersion !== null && (
-                        <Button
-                          onClick={async () =>
-                            (await confirm(
-                              `Réafficher la politique de confidentialité à ${u.displayName} ? Il faudra l’accepter de nouveau pour continuer.`,
-                              { confirmLabel: 'Réafficher' },
-                            )) && void act(() => api.post(`/api/admin/users/${u.id}/privacy/reset`))
-                          }
-                        >
-                          Réafficher la confidentialité
-                        </Button>
-                      )}
-                      {u.active ? (
-                        <Button
-                          className="panel-danger-button"
-                          onClick={async () =>
-                            (await confirm(
-                              `Désactiver ${u.displayName} ? Ses sessions seront fermées.`,
-                              { confirmLabel: 'Désactiver', danger: true },
-                            )) && void act(() => api.post(`/api/admin/users/${u.id}/deactivate`))
-                          }
-                        >
-                          Désactiver
-                        </Button>
-                      ) : (
-                        <Button
-                          onClick={() =>
-                            void act(() => api.post(`/api/admin/users/${u.id}/reactivate`))
-                          }
-                        >
-                          Réactiver
-                        </Button>
-                      )}
-                      <Button
-                        className="panel-danger-button"
-                        onClick={async () =>
-                          (await confirm(
-                            `Supprimer définitivement le compte de ${u.displayName} ? Toutes ses données (tâches, notes, mails, agenda, photo, méthodes de connexion) seront effacées. Cette action est irréversible.`,
-                            { confirmLabel: 'Supprimer définitivement', danger: true },
-                          )) && void act(() => api.del(`/api/admin/users/${u.id}`))
-                        }
-                      >
-                        Supprimer définitivement
-                      </Button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
+                        <div className="task-header">
+                          <h4 className="panel-task-name">{u.displayName}</h4>
+                          <div className="panel-admin-badges">
+                            <span className="panel-status">{ROLE_LABEL[u.role]}</span>
+                            {!u.active && <span className="panel-status ko">Désactivé</span>}
+                            <span
+                              className={`panel-status${u.onboardingStatus === 'completed' ? ' ok' : ''}`}
+                            >
+                              {ONBOARDING_LABEL[u.onboardingStatus]}
+                            </span>
+                            {u.privacyVersion !== PRIVACY_POLICY_VERSION && (
+                              <span className="panel-status ko">Confidentialité à accepter</span>
+                            )}
+                            {u.id === me.id && <span className="panel-status ok">Vous</span>}
+                          </div>
+                        </div>
+                        <div className="panel-admin-dates">
+                          <span className="add-date">Créé le {fmtDateTime(u.createdAt)}</span>
+                          <span className="add-date">
+                            {u.lastSeenAt
+                              ? `Dernière activité le ${fmtDateTime(u.lastSeenAt)}`
+                              : 'Aucune activité enregistrée'}
+                          </span>
+                          <span className="add-date">
+                            {u.privacyAcceptedAt
+                              ? `Politique de confidentialité acceptée le ${fmtDateTime(u.privacyAcceptedAt)} (version ${u.privacyVersion ?? 'inconnue'})`
+                              : 'Politique de confidentialité jamais acceptée'}
+                          </span>
+                        </div>
+                        <div className="panel-admin-identities">
+                          {u.identities.length === 0 && (
+                            <span className="add-date">Aucune méthode de connexion</span>
+                          )}
+                          {u.identities.map((i) => (
+                            <Tooltip key={i.id} placement="top">
+                              <TooltipTrigger>
+                                <button
+                                  type="button"
+                                  className="panel-identity-chip"
+                                  aria-label={`Délier ${PROVIDER[i.provider]} de ${u.displayName}`}
+                                  onClick={async () =>
+                                    (await confirm(
+                                      `Délier « ${PROVIDER[i.provider]} » de ${u.displayName} ?`,
+                                      { confirmLabel: 'Délier', danger: true },
+                                    )) &&
+                                    void act(() =>
+                                      api.del(`/api/admin/users/${u.id}/identities/${i.id}`),
+                                    )
+                                  }
+                                >
+                                  {PROVIDER[i.provider]}
+                                  {i.label ? ` · ${i.label}` : ''}
+                                  <TrashIcon className="panel-identity-chip-icon" />
+                                </button>
+                              </TooltipTrigger>
+                              <TooltipContent>Délier cette méthode de connexion</TooltipContent>
+                            </Tooltip>
+                          ))}
+                        </div>
+                        {u.id !== me.id && (
+                          <div className="panel-admin-actions">
+                            <RoleMenu
+                              name={`role-${u.id}`}
+                              role={u.role}
+                              onChange={(v) =>
+                                void act(() =>
+                                  api.patch(`/api/admin/users/${u.id}/role`, { role: v }),
+                                )
+                              }
+                            />
+                            <Button
+                              onClick={() =>
+                                void action.run(async () => {
+                                  const res = await api.post<LinkResponse>(
+                                    `/api/admin/users/${u.id}/reset-password`,
+                                  );
+                                  setLink({
+                                    title: `Réinitialisation — ${u.displayName}`,
+                                    link: res,
+                                  });
+                                  await invitations.reload();
+                                })
+                              }
+                            >
+                              Lien de mot de passe
+                            </Button>
+                            {u.active && (
+                              <Button
+                                onClick={async () =>
+                                  (await confirm(
+                                    `Relancer la présentation pour ${u.displayName} ? Elle s’affichera à sa prochaine visite.`,
+                                    { confirmLabel: 'Relancer' },
+                                  )) &&
+                                  void act(() =>
+                                    api.post(`/api/admin/users/${u.id}/onboarding/reset`),
+                                  )
+                                }
+                              >
+                                Réinitialiser la présentation
+                              </Button>
+                            )}
+                            {u.active && u.privacyVersion !== null && (
+                              <Button
+                                onClick={async () =>
+                                  (await confirm(
+                                    `Réafficher la politique de confidentialité à ${u.displayName} ? Il faudra l’accepter de nouveau pour continuer.`,
+                                    { confirmLabel: 'Réafficher' },
+                                  )) &&
+                                  void act(() => api.post(`/api/admin/users/${u.id}/privacy/reset`))
+                                }
+                              >
+                                Réafficher la confidentialité
+                              </Button>
+                            )}
+                            {u.active ? (
+                              <Button
+                                className="panel-danger-button"
+                                onClick={async () =>
+                                  (await confirm(
+                                    `Désactiver ${u.displayName} ? Ses sessions seront fermées.`,
+                                    { confirmLabel: 'Désactiver', danger: true },
+                                  )) &&
+                                  void act(() => api.post(`/api/admin/users/${u.id}/deactivate`))
+                                }
+                              >
+                                Désactiver
+                              </Button>
+                            ) : (
+                              <Button
+                                onClick={() =>
+                                  void act(() => api.post(`/api/admin/users/${u.id}/reactivate`))
+                                }
+                              >
+                                Réactiver
+                              </Button>
+                            )}
+                            <Button
+                              className="panel-danger-button"
+                              onClick={async () =>
+                                (await confirm(
+                                  `Supprimer définitivement le compte de ${u.displayName} ? Toutes ses données (tâches, notes, mails, agenda, photo, méthodes de connexion) seront effacées. Cette action est irréversible.`,
+                                  { confirmLabel: 'Supprimer définitivement', danger: true },
+                                )) && void act(() => api.del(`/api/admin/users/${u.id}`))
+                              }
+                            >
+                              Supprimer définitivement
+                            </Button>
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </PanelWindowBody>
+            </Window>
+          ) : (
+            <LockedWindow onUnlock={() => void requestUnlock()} />
           )}
-        </PanelWindowBody>
-      </Window>
+        </WindowsLayout>
+      </WindowsContainer>
       {link && <LinkPopUp title={link.title} link={link.link} onClose={() => setLink(null)} />}
       {confirmPopUp}
-    </WindowsLayout>
+    </>
   );
 }
 
@@ -677,6 +762,7 @@ function SyncTab() {
 
 export function AdminPage() {
   const [tab, setTab] = useState<Tab>('users');
+  const { unlocked, requestUnlock, unlockPopUp } = useAdminUnlock();
   return (
     <div id="admin" className="panel-page">
       <div className="panel-admin-tabs">
@@ -692,26 +778,33 @@ export function AdminPage() {
           }
         />
       </div>
-      <WindowsContainer name={`admin-${tab}`}>
-        {tab === 'users' ? (
-          <UsersTab />
-        ) : tab === 'announcements' ? (
-          <AnnouncementsTab />
-        ) : (
-          <WindowsLayout direction="row" ultimateContainer={true}>
-            {tab === 'logs' ? (
-              <LogsTab />
-            ) : tab === 'audit' ? (
-              <AuditTab />
-            ) : (
-              <>
-                <SyncTab />
-                <RefreshWindow />
-              </>
-            )}
-          </WindowsLayout>
-        )}
-      </WindowsContainer>
+      {tab === 'users' ? (
+        <UsersTab unlocked={unlocked} requestUnlock={requestUnlock} />
+      ) : (
+        <WindowsContainer key={String(unlocked)} name={unlocked ? `admin-${tab}` : 'admin-locked'}>
+          {!unlocked ? (
+            <WindowsLayout direction="row" ultimateContainer={true}>
+              <LockedWindow onUnlock={() => void requestUnlock()} />
+            </WindowsLayout>
+          ) : tab === 'announcements' ? (
+            <AnnouncementsTab />
+          ) : (
+            <WindowsLayout direction="row" ultimateContainer={true}>
+              {tab === 'logs' ? (
+                <LogsTab />
+              ) : tab === 'audit' ? (
+                <AuditTab />
+              ) : (
+                <>
+                  <SyncTab />
+                  <RefreshWindow />
+                </>
+              )}
+            </WindowsLayout>
+          )}
+        </WindowsContainer>
+      )}
+      {unlockPopUp}
     </div>
   );
 }

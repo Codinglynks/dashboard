@@ -14,12 +14,14 @@ import {
 } from '../src/services/ed';
 import { createInvitation } from '../src/services/invitations';
 import {
+  ADMIN_TOTP_SECRET,
   bootstrapAdmin,
   Client,
   connectGoogle,
   PASSWORD,
   registerUser,
   resetDb,
+  secureAdmin,
   userIdOf,
 } from './helpers';
 import {
@@ -46,32 +48,29 @@ const creds = () => ({ identifiant: ed.identifiant, password: ed.password });
 const count = async (table: string) =>
   (await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>())!.n;
 
-async function enableTotp(client: Client): Promise<string> {
-  const { secret } = (await client.post('/api/account/totp/setup')).body;
-  const res = await client.post('/api/account/totp/enable', {
-    code: await totpAt(secret, currentStep()),
-  });
-  expect(res.status).toBe(200);
-  return secret;
+/** Admin avec TOTP, demandé aussi à la connexion (`bootstrapAdmin` désactive cette demande). */
+async function askTotpAtLogin(): Promise<string> {
+  await secureAdmin('admin', { skipLogin: false });
+  return ADMIN_TOTP_SECRET;
 }
 
 describe('double authentification : exigée par toutes les méthodes de connexion', () => {
   it('École Directe', async () => {
     const admin = await bootstrapAdmin('admin');
     await admin.post('/api/ecoledirecte/link', creds());
-    const secret = await enableTotp(admin);
+    const secret = await askTotpAtLogin();
 
     const c = new Client('198.51.100.10');
     const first = await c.post('/api/auth/ecoledirecte/login', creds());
     expect(first.body.status).toBe('totp_required');
-    expect((await c.get('/api/admin/users')).status).toBe(401);
+    expect((await c.get('/api/account')).status).toBe(401);
 
     const ok = await c.post('/api/auth/login/totp', {
       challengeId: first.body.challengeId,
       code: await totpAt(secret, currentStep() + 1),
     });
     expect(ok.body.status).toBe('ok');
-    expect((await c.get('/api/admin/users')).status).toBe(200);
+    expect((await c.get('/api/account')).status).toBe(200);
     const session = await env.DB.prepare(
       'SELECT method FROM sessions ORDER BY created_at_ts DESC, rowid DESC',
     ).first<{ method: string }>();
@@ -81,7 +80,7 @@ describe('double authentification : exigée par toutes les méthodes de connexio
   it('École Directe après un QCM', async () => {
     const admin = await bootstrapAdmin('admin');
     await admin.post('/api/ecoledirecte/link', creds());
-    await enableTotp(admin);
+    await askTotpAtLogin();
     ed.requireMfa = true;
     const c = new Client('198.51.100.11');
     const start = await c.post('/api/auth/ecoledirecte/login', creds());
@@ -97,7 +96,7 @@ describe('double authentification : exigée par toutes les méthodes de connexio
   it('Google : jeton de l’étape dans le fragment, jamais dans l’URL envoyée au serveur', async () => {
     const admin = await bootstrapAdmin('admin');
     await connectGoogle(admin, null);
-    const secret = await enableTotp(admin);
+    const secret = await askTotpAtLogin();
 
     const c = new Client('198.51.100.12');
     const start = await c.raw('GET', '/api/auth/google/login');
@@ -121,8 +120,8 @@ describe('codes TOTP : nombre d’essais', () => {
       .challengeId as string;
 
   it('des essais en parallèle ne dépassent pas le maximum', async () => {
-    const admin = await bootstrapAdmin('admin');
-    await enableTotp(admin);
+    await bootstrapAdmin('admin');
+    await askTotpAtLogin();
     const challengeId = await login('198.51.100.20');
     const clients = await Promise.all(
       Array.from({ length: 20 }, async (_, i) => {
@@ -141,8 +140,8 @@ describe('codes TOTP : nombre d’essais', () => {
   });
 
   it('limite par compte, même en changeant d’adresse IP et d’étape', async () => {
-    const admin = await bootstrapAdmin('admin');
-    await enableTotp(admin);
+    await bootstrapAdmin('admin');
+    await askTotpAtLogin();
     const statuses: number[] = [];
     for (let round = 0; round < 3; round++) {
       const challengeId = await login(`198.51.100.${30 + round}`);
@@ -158,8 +157,8 @@ describe('codes TOTP : nombre d’essais', () => {
   });
 
   it('un même code envoyé deux fois en même temps n’ouvre qu’une session', async () => {
-    const admin = await bootstrapAdmin('admin');
-    const secret = await enableTotp(admin);
+    await bootstrapAdmin('admin');
+    const secret = await askTotpAtLogin();
     const code = await totpAt(secret, currentStep() + 1);
     const ids = [await login('198.51.100.40'), await login('198.51.100.41')];
     const clients = [new Client('198.51.100.42'), new Client('198.51.100.43')];
@@ -177,6 +176,7 @@ describe('liens créés par un administrateur', () => {
     const eve = await registerUser('eve', '198.51.100.50');
     const id = await userIdOf('eve');
     await admin.patch(`/api/admin/users/${id}/role`, { role: 'admin' });
+    await secureAdmin('eve');
     const res = await eve.post('/api/admin/invitations', { role: 'admin', ttlHours: 168 });
     return { admin, id, token: (res.body.url as string).split('/invite/')[1]! };
   }

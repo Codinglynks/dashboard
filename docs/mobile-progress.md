@@ -146,3 +146,8 @@ champs de `vendor/edp` (recherche Messagerie), vérification sur appareil réel 
 - Bandeau des annonces « Urgent » au-dessus du contenu, hors de la barre du bas, 44px de haut au moins, titre seul sous
   767.98px. Formulaire admin : niveau et expiration l'un sous l'autre. Vérifié à 375, 390 et 768 (y compris un vrai
   glissement tactile : il ferme une annonce « Information », pas une « Urgent »).
+
+## Double authentification des admins (2026-12-22)
+
+- Fenêtre du code en bottom sheet (règle commune des `PanelModal`), clavier numérique et `one-time-code` ; écran d'ajout
+  sur la mise en page de la connexion, qui défile à 375×667. Vérifié à 375, 390 et 768 px.

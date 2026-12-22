@@ -81,6 +81,17 @@ export const totpDisableSchema = z.object({
   code: totpCodeSchema,
 });
 
+/** Code TOTP demandé pour déverrouiller le panel Admin. */
+export const adminUnlockSchema = z.object({ code: totpCodeSchema });
+/** Durée de déverrouillage du panel Admin après un code valide. */
+export const ADMIN_UNLOCK_SEC = 15 * 60;
+
+/** Demande du code à la connexion d'un compte admin ; la désactiver exige un code. */
+export const totpLoginSettingSchema = z.object({
+  required: z.boolean(),
+  code: totpCodeSchema.optional(),
+});
+
 export const profileSchema = z.object({ displayName: displayNameSchema });
 
 /** Photo de profil déposée sur le panel : JPEG, PNG ou WebP, 256 Ko au plus (recadrée à 256 px côté navigateur). */
@@ -112,6 +123,10 @@ export interface SessionUser {
   avatarVersion: string | null;
   /** Politique de confidentialité en vigueur acceptée ; sinon l'application bloque l'accès jusqu'à l'acceptation. */
   privacyAccepted: boolean;
+  /** Compte admin sans double authentification : l'application bloque l'accès jusqu'à son ajout. */
+  totpSetupRequired: boolean;
+  /** Secondes restantes avant le verrouillage du panel Admin (0 = verrouillé). */
+  adminUnlockSeconds: number;
 }
 
 /** Identité d'un compte sans les préférences de session (page Compte). */
@@ -136,6 +151,8 @@ export interface AccountInfo {
   user: AccountUser;
   identities: IdentityInfo[];
   totpEnabled: boolean;
+  /** Comptes admin : le code est demandé à la connexion (le panel Admin le demande toujours). */
+  totpLoginRequired: boolean;
   hasPassword: boolean;
   /** Version de la photo de profil du panel, ou null sans photo. */
   avatarVersion: string | null;
