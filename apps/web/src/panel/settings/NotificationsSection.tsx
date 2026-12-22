@@ -122,6 +122,16 @@ export function NotificationsSection() {
           </div>
         </div>
       )}
+      {edAccount?.linked && (
+        <div className="setting" id="push-homework-setting">
+          <div className="setting-label">
+            {kindBox('homework', 'Nouveaux devoirs')}
+            <InfoButton className="setting-tooltip">
+              Devoirs et contrôles ajoutés au cahier de textes, avec la matière et l’échéance.
+            </InfoButton>
+          </div>
+        </div>
+      )}
       {google?.features.gmail && (
         <div className="setting" id="push-mails-setting">
           <div className="setting-label">

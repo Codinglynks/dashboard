@@ -1,6 +1,6 @@
 /**
- * Notifications push : nouvelles notes et nouveaux mails trouvés par le cron, rappel du soir. Rien n'est envoyé
- * pour une synchro demandée depuis l'application, où l'utilisateur voit déjà le résultat.
+ * Notifications push : nouvelles notes, nouveaux devoirs et nouveaux mails trouvés par le cron, rappel du soir. Rien
+ * n'est envoyé pour une synchro demandée depuis l'application, où l'utilisateur voit déjà le résultat.
  */
 import {
   PUSH_REMINDER_HOUR,
@@ -168,6 +168,43 @@ export async function notifyNewGrades(
     const recent = grades.filter((g) => !g.date || g.date >= oldest);
     if (recent.length === 0 || !(await wantsPush(env.DB, userId, 'grades'))) return;
     await sendPush(env, userId, 'grades', gradesMessage(recent));
+  });
+}
+
+/** « mardi 1 décembre » */
+const longDay = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString('fr-FR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  });
+
+export function homeworkMessage(
+  homework: Pick<EdHomework, 'subject' | 'dueDate' | 'test'>[],
+): PushMessage {
+  const [first] = homework;
+  const noun = homework.every((h) => h.test) ? 'contrôle' : 'devoir';
+  return {
+    title: homework.length === 1 ? `Nouveau ${noun}` : `${homework.length} nouveaux ${noun}s`,
+    body:
+      homework.length === 1
+        ? `${first!.subject} : pour le ${longDay(first!.dueDate)}`
+        : unique(homework.map((h) => h.subject)),
+    url: page('homeworks'),
+  };
+}
+
+export async function notifyNewHomework(
+  env: Bindings,
+  userId: string,
+  homework: EdHomework[],
+): Promise<void> {
+  await guarded(env, userId, async () => {
+    // Déjà coché : l'élève l'a vu avant le passage du cron.
+    const todo = homework.filter((h) => !h.done);
+    if (todo.length === 0 || !(await wantsPush(env.DB, userId, 'homework'))) return;
+    await sendPush(env, userId, 'homework', homeworkMessage(todo));
   });
 }
 

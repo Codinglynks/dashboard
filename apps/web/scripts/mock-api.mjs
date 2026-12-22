@@ -2261,7 +2261,7 @@ const AI_MODELS = {
   mistral: ['mistral-small-latest', 'mistral-large-latest'],
 };
 // Notifications push : l'abonnement est accepté, rien n'est envoyé. Clé publique inventée (point P-256 valide).
-const pushSettings = { grades: true, mails: true, reminder: true };
+const pushSettings = { grades: true, homework: true, mails: true, reminder: true };
 const pushStatus = () => ({
   publicKey:
     'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8',

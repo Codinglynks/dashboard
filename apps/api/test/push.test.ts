@@ -6,7 +6,13 @@ import { b64UrlToBytes, bytesToB64Url } from '../src/lib/crypto';
 import { encryptPayload } from '../src/lib/webpush';
 import { CRON_AI, CRON_ED, CRON_GMAIL } from '../src/services/cron-sync';
 import { listSubscriptions } from '../src/db/push';
-import { gradesMessage, mailsMessage, reminderMessage, vapidKeys } from '../src/services/push';
+import {
+  gradesMessage,
+  homeworkMessage,
+  mailsMessage,
+  reminderMessage,
+  vapidKeys,
+} from '../src/services/push';
 import { reencrypt } from '../src/services/reencrypt';
 import {
   bootstrapAdmin,
@@ -304,11 +310,17 @@ describe('abonnement', () => {
     const c = await bootstrapAdmin();
     expect((await c.get('/api/push')).body.settings).toEqual({
       grades: true,
+      homework: true,
       mails: true,
       reminder: true,
     });
     const res = await c.patch('/api/push/settings', { mails: false });
-    expect(res.body.settings).toEqual({ grades: true, mails: false, reminder: true });
+    expect(res.body.settings).toEqual({
+      grades: true,
+      homework: true,
+      mails: false,
+      reminder: true,
+    });
     expect((await c.patch('/api/push/settings', {})).status).toBe(400);
   });
 });
@@ -369,6 +381,93 @@ describe('nouvelles notes', () => {
     await runScheduled(controller(CRON_ED), env);
     notes.push(grade(2, 'ANGLAIS'));
     await runScheduled(controller(CRON_ED), env);
+    expect(push.deliveries).toHaveLength(0);
+  });
+});
+
+describe('nouveaux devoirs', () => {
+  const homework = (idDevoir: number, matiere: string, over = {}) => ({
+    matiere,
+    idDevoir,
+    effectue: false,
+    ...over,
+  });
+
+  async function setup() {
+    const ed = newEdState({ homework: { '2099-12-01': [homework(1, 'MATHS')] } });
+    push.install(edHandler(ed));
+    const c = await bootstrapAdmin('alice');
+    await c.post('/api/ecoledirecte/link', { identifiant: ed.identifiant, password: ed.password });
+    await subscribe(c, 'phone');
+    return { c, ed };
+  }
+  const sync = () => runScheduled(controller(CRON_ED), env);
+
+  it('annonce les devoirs ajoutés depuis la synchro précédente, une seule fois', async () => {
+    const { ed } = await setup();
+    await sync();
+    expect(push.deliveries).toHaveLength(0); // première synchro : point de départ
+    ed.homework['2099-12-01']!.push(homework(2, 'ANGLAIS'));
+    await sync();
+    await sync();
+    expect(push.deliveries.map((d) => d.message)).toEqual([
+      {
+        title: 'Nouveau devoir',
+        body: 'ANGLAIS : pour le mardi 1 décembre',
+        url: '/app/-/homeworks',
+      },
+    ]);
+    const logs = await env.DB.prepare("SELECT detail FROM logs WHERE event = 'push_sent'").all();
+    expect(JSON.stringify(logs.results)).not.toContain('ANGLAIS');
+  });
+
+  it('n’annonce ni un devoir déplacé, ni un devoir retiré puis remis', async () => {
+    const { ed } = await setup();
+    await sync();
+    const [maths] = ed.homework['2099-12-01']!;
+    ed.homework = { '2099-12-08': [maths!] };
+    await sync();
+    ed.homework = {};
+    await sync();
+    ed.homework = { '2099-12-08': [maths!] };
+    await sync();
+    expect(push.deliveries).toHaveLength(0);
+  });
+
+  it('ignore un devoir passé ou déjà coché', async () => {
+    const { ed } = await setup();
+    await sync();
+    ed.homework['2020-01-06'] = [homework(2, 'LATIN')];
+    ed.homework['2099-12-02'] = [homework(3, 'SVT', { effectue: true })];
+    await sync();
+    expect(push.deliveries).toHaveLength(0);
+  });
+
+  it('n’annonce rien à la première synchro après la mise à jour ou un changement d’élève', async () => {
+    const { ed } = await setup();
+    await sync();
+    const setMeta = (meta: object) =>
+      env.DB.prepare("UPDATE sync_state SET meta = ? WHERE kind = 'ecoledirecte'")
+        .bind(JSON.stringify(meta))
+        .run();
+    const row = await env.DB.prepare(
+      "SELECT meta FROM sync_state WHERE kind = 'ecoledirecte'",
+    ).first<{ meta: string }>();
+    const { studentId } = JSON.parse(row!.meta) as { studentId: number };
+    ed.homework['2099-12-01']!.push(homework(2, 'ANGLAIS'));
+    await setMeta({ studentId });
+    await sync();
+    await setMeta({ studentId: studentId + 1, homework: {} });
+    await sync();
+    expect(push.deliveries).toHaveLength(0);
+  });
+
+  it('n’envoie rien si l’alerte est désactivée', async () => {
+    const { c, ed } = await setup();
+    await c.patch('/api/push/settings', { homework: false });
+    await sync();
+    ed.homework['2099-12-01']!.push(homework(2, 'ANGLAIS'));
+    await sync();
     expect(push.deliveries).toHaveLength(0);
   });
 });
@@ -497,6 +596,11 @@ describe('textes', () => {
       ]),
     ).toMatchObject({ title: '3 nouvelles notes', body: 'SVT, EPS' });
     expect(gradesMessage([{ subject: 'SVT', title: '' }]).body).toBe('SVT');
+    const homework = (subject: string, test = false) => ({ subject, test, dueDate: '2026-12-01' });
+    expect(
+      homeworkMessage([homework('SVT'), homework('SVT', true), homework('EPS')]),
+    ).toMatchObject({ title: '3 nouveaux devoirs', body: 'SVT, EPS' });
+    expect(homeworkMessage([homework('SVT', true)]).title).toBe('Nouveau contrôle');
     expect(
       mailsMessage([
         { from: 'A', subject: 'x' },
