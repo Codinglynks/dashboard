@@ -167,6 +167,21 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
   Messagerie d'EDP ; liste, dossiers, conversation, mail HTML avec image, envoi, réponse ; vide, chargement, erreur et
   sans autorisation à 1440 (clair) et 375 (sombre). Non vérifié : vrai compte Gmail, appareil réel.
 
+## Mails à répondre et assistant IA (2026-12-22)
+
+- **Modèles EDP** : badge « Contrôle » de `Homeworks/Task.jsx` (`.interrogation-alert`) dans l'`Inbox` ; actions du
+  `MessageReader` ; fenêtre « Mails non lus » pour l'accueil ; structure `.setting` des Paramètres (`DropDownMenu`,
+  `TextInput`, `Button`).
+- **Liste** : les mails à répondre passent en premier (date limite, puis plus récents). Badge « À répondre • Demain •
+  5 min » : orange comme « prioritaire », rouge comme « Contrôle » si la date limite est atteinte.
+- **Accueil** : « Mails à répondre (n) » en haut de la colonne de droite, masquée si vide, double hauteur dès deux mails.
+- **Conversation** : « Pas de réponse à donner » (`MailCheckIcon`, `panel/icons.tsx`) ou « Remettre à répondre »
+  (`MessagingIcon`) ; huit actions au plus, sur deux lignes de quatre sous 768px.
+- **Paramètres › Assistant IA** : jamais dans l'onboarding. Le texte sur l'usage des données suit l'IA choisie, avant tout
+  enregistrement ; il est daté et regroupé dans `packages/shared/src/ai.ts`.
+- **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375, thèmes clair et sombre ; IA reliée, clé refusée,
+  quota épuisé. Non vérifié : appels réels aux fournisseurs, vrai compte Gmail, appareil réel.
+
 ## Double authentification des admins et verrou du panel (2026-12-22)
 
 - **Modèles EDP** : `A2FLogin` (fenêtre du code), `Login` (écran d'ajout imposé), `Window` (« Accès protégé »),

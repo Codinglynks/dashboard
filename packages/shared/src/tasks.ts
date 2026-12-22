@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { EdGradeInfo } from './ecoledirecte';
-import type { MailSummary } from './gmail';
+import type { MailSummary, MailToReply } from './gmail';
 
 export const prioritySchema = z.enum(['low', 'normal', 'high', 'urgent']);
 export type Priority = z.infer<typeof prioritySchema>;
@@ -173,7 +173,12 @@ export interface TodayView {
   events: Section<CalendarEvent[]>;
   freeSlots: Section<Slot[]>;
   tasks: Task[];
-  mails: Section<{ messages: MailSummary[]; unreadTotal: number | null }>;
+  mails: Section<{
+    messages: MailSummary[];
+    unreadTotal: number | null;
+    toReply: MailToReply[];
+    toReplyTotal: number;
+  }>;
   grades: EdGradeInfo[];
 }
 

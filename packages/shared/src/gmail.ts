@@ -11,6 +11,21 @@ export interface MailSummary {
   unread: boolean;
 }
 
+/** Réponse attendue par le dernier message d'une conversation. */
+export interface MailReply {
+  /** Règles de filtrage, ou analyse par l'IA reliée dans les paramètres. */
+  source: 'rules' | 'ai';
+  /** Temps estimé pour écrire la réponse (IA uniquement). */
+  minutes: number | null;
+  /** Date limite indiquée dans le mail, AAAA-MM-JJ (IA uniquement). */
+  dueDate: string | null;
+}
+
+/** Mail de l'accueil qui attend une réponse. */
+export interface MailToReply extends MailSummary {
+  reply: MailReply;
+}
+
 /** Dossier « Archivés » : Gmail n'a pas de libellé pour les conversations archivées. */
 export const GMAIL_ARCHIVE = 'ARCHIVE';
 
@@ -38,6 +53,10 @@ export interface MailThread {
   unread: boolean;
   messageCount: number;
   hasAttachments: boolean;
+  /** Réponse attendue (boîte de réception uniquement). */
+  reply: MailReply | null;
+  /** Marquée « Pas de réponse à donner » par l'utilisateur. */
+  replyDismissed: boolean;
 }
 
 export interface MailThreadsResponse {
@@ -46,6 +65,8 @@ export interface MailThreadsResponse {
   lastSyncAt: string | null;
   lastStatus: 'ok' | 'error' | null;
   lastError: string | null;
+  /** Des mails attendent l'analyse de l'IA (`POST /api/gmail/replies/analyze`). */
+  analysisPending: boolean;
 }
 
 /** Libellés et conversations du dossier ouvert (affichage de la page et synchronisation). */
@@ -96,6 +117,9 @@ export const modifyThreadSchema = z
     messageId: gmailId.optional(),
   })
   .refine((v) => v.add.length + v.remove.length > 0, 'Aucune modification demandée');
+
+/** « Pas de réponse à donner » (`false`), ou annulation (`true`). */
+export const replyNeededSchema = z.object({ needed: z.boolean() });
 
 export const syncMailSchema = z.object({ label: gmailId.default('INBOX') });
 

@@ -18,6 +18,7 @@ import { EdLinkForm } from '../EdLinkForm';
 import { PronoteLinkForm } from '../PronoteLinkForm';
 import { PrivacyLink } from '../PrivacyLink';
 import { PanelError, PanelLoading, useAction, useLoad } from '../ui';
+import { AiSection } from './AiSection';
 import { AVATAR_ACCEPT, avatarUrl, fileToAvatarDataUrl } from './avatar';
 import { PresentationSection } from './PresentationSection';
 import { Message, PasswordForm, TotpPanel } from './SecurityForms';
@@ -767,7 +768,7 @@ function PronoteConnection() {
 // --- Assemblage --------------------------------------------------------------------------------
 
 export function PanelSettingsSections() {
-  const { config } = useIntegrations();
+  const { config, google } = useIntegrations();
   const account = useLoad(() => api.get<AccountInfo>('/api/account'));
   return (
     <div className="panel-settings">
@@ -787,6 +788,12 @@ export function PanelSettingsSections() {
         <>
           <SubHeading>Pronote</SubHeading>
           <PronoteConnection />
+        </>
+      )}
+      {google?.enabled && google.gmailEnabled && (
+        <>
+          <SubHeading>Assistant IA</SubHeading>
+          <AiSection />
         </>
       )}
 

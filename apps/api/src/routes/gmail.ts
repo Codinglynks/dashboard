@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono';
 import {
   GMAIL_TRASH,
   modifyThreadSchema,
+  replyNeededSchema,
   sendMailSchema,
   syncMailSchema,
   type MailboxResponse,
@@ -34,9 +35,11 @@ import {
   readLabels,
   readThreads,
   refreshUnreadTotal,
+  setReplyNeeded,
   syncGmailDirect,
   visibleIn,
 } from '../services/gmail-sync';
+import { analyzeMails } from '../services/mail-analysis';
 import { fetchMailImage, RASTER_IMAGE, renderMailHtml } from '../services/mail-html';
 import type { AppEnv } from '../types';
 
@@ -149,6 +152,25 @@ gmailRoutes.post('/threads/:id/modify', async (c) => {
     ).catch(() => undefined);
   }
   return c.json({ ok: true });
+});
+
+/** « Pas de réponse à donner », ou annulation : propre à Panel, rien n'est modifié dans Gmail. */
+gmailRoutes.post('/threads/:id/reply', async (c) => {
+  const a = auth(c);
+  const threadId = gmailId(c.req.param('id'));
+  const { needed } = await parseJson(c, replyNeededSchema);
+  if (!(await setReplyNeeded(c.env.DB, a.userId, threadId, needed))) {
+    throw notFound('Conversation introuvable');
+  }
+  return c.json({ ok: true });
+});
+
+/** Analyse les mails suivants avec l'IA reliée ; sans effet s'il n'y en a pas ou si elle est en pause. */
+gmailRoutes.post('/replies/analyze', async (c) => {
+  const a = auth(c);
+  await enforceRateLimit(c.env.DB, `gmail:analyze:${a.userId}`, 30, 600);
+  await analyzeMails(c.env, a.userId);
+  return c.json(await readMailbox(c.env.DB, a.userId, 'INBOX'));
 });
 
 /** Pièce jointe, relue dans Gmail puis relayée en streaming. `inline=1` : image intégrée au contenu. */
