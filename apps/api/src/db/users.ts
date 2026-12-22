@@ -112,6 +112,23 @@ export async function updateIdentityData(
   }
 }
 
+/**
+ * Remplace `data_enc` seulement s'il n'a pas changé depuis sa lecture (`previous`). Retourne false si une
+ * autre requête l'a modifié entre-temps, ou si l'identité a été supprimée.
+ */
+export async function replaceIdentityData(
+  db: D1Database,
+  identityId: string,
+  previous: string | null,
+  next: string,
+): Promise<boolean> {
+  const res = await db
+    .prepare('UPDATE identities SET data_enc = ?, updated_at = ? WHERE id = ? AND data_enc IS ?')
+    .bind(next, nowIso(), identityId, previous)
+    .run();
+  return (res.meta.changes ?? 0) === 1;
+}
+
 /** Violation de contrainte d'unicité D1/SQLite. */
 export function isUniqueViolation(err: unknown): boolean {
   return err instanceof Error && /UNIQUE constraint failed/i.test(err.message);

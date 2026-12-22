@@ -40,7 +40,8 @@ import { effectiveFeatures, gmailDisabled, gmailEnabled, googleCreds } from '../
 import { appOrigin } from '../lib/origin';
 import { consumeOAuthState, createOAuthState } from '../services/oauth-state';
 import type { AppEnv } from '../types';
-import { finishLogin, logLoginFailure } from './auth';
+import { clearGmailStatements } from '../services/unlink';
+import { finishFirstFactor, logLoginFailure } from './auth';
 
 const redirectUri = (c: Context<AppEnv>) => `${appOrigin(c)}/api/auth/google/callback`;
 
@@ -137,7 +138,9 @@ googleAuthRoutes.get('/callback', async (c) => {
       logLoginFailure(c, 'google', 'inactive_account', identity.user_id);
       return c.redirect('/login?error=google_not_linked');
     }
-    await finishLogin(c, user.id, 'google');
+    const login = await finishFirstFactor(c, user.id, 'google');
+    // Dans le fragment : il n'est jamais envoyé au serveur, donc absent des journaux de requêtes.
+    if (login.status === 'totp_required') return c.redirect(`/login#totp=${login.challengeId}`);
     return c.redirect('/');
   }
 
@@ -298,6 +301,7 @@ googleRoutes.post('/revoke', async (c) => {
     const token = data.refreshToken ?? data.accessToken;
     if (token) await revokeToken(token);
     await saveGoogleData(c.env, identity, { scopes: [], email: data.email });
+    await c.env.DB.batch(clearGmailStatements(c.env.DB, a.userId));
     logEvent(c, {
       level: 'info',
       category: 'auth',

@@ -12,17 +12,25 @@ import {
 } from '@panel/shared';
 import { getUser, listIdentities, type IdentityRow } from '../db/users';
 import { verifyPassword } from '../lib/crypto';
-import { badRequest, conflict, notFound, nowIso, parseJson, unauthorized } from '../lib/http';
+import {
+  badRequest,
+  conflict,
+  HttpError,
+  notFound,
+  nowIso,
+  nowSec,
+  parseJson,
+  unauthorized,
+} from '../lib/http';
 import { decodeAvatar } from '../services/avatar';
-import { readGoogleData } from '../integrations/google/tokens';
-import { revokeToken } from '../integrations/google/oauth';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
 import { enforceRateLimit, POLICIES } from '../lib/ratelimit';
 import { revokeUserSessions } from '../lib/sessions';
 import { generateTotpSecret, otpauthUri, verifyTotp } from '../lib/totp';
 import { getPasswordIdentity, savePasswordData, setPassword } from '../services/accounts';
-import { clearEdCache } from '../services/ed-cache';
+import { revokeResetLinks } from '../services/invitations';
+import { unlinkIdentity } from '../services/unlink';
 import type { AppEnv } from '../types';
 
 export const accountRoutes = new Hono<AppEnv>();
@@ -134,6 +142,27 @@ accountRoutes.patch('/preferences', async (c) => {
   return c.json({ ok: true, homePage });
 });
 
+/** Ancienneté maximale de la session pour créer un premier mot de passe. */
+const RECENT_LOGIN_SEC = 15 * 60;
+
+/**
+ * Sans mot de passe actuel à vérifier, seule une connexion récente prouve que c'est bien la personne : une
+ * session laissée ouverte (ou volée) ne suffit pas pour ajouter un accès durable au compte.
+ */
+async function requireRecentLogin(db: D1Database, sessionId: string): Promise<void> {
+  const row = await db
+    .prepare('SELECT created_at_ts FROM sessions WHERE id = ?')
+    .bind(sessionId)
+    .first<{ created_at_ts: number }>();
+  if (!row || nowSec() - row.created_at_ts > RECENT_LOGIN_SEC) {
+    throw new HttpError(
+      403,
+      'recent_login_required',
+      'Pour créer un mot de passe, déconnectez-vous puis reconnectez-vous',
+    );
+  }
+}
+
 accountRoutes.post('/password', async (c) => {
   const a = auth(c);
   await enforceRateLimit(c.env.DB, `pwchange:user:${a.userId}`, 10, 900);
@@ -143,8 +172,11 @@ accountRoutes.post('/password', async (c) => {
     if (!input.currentPassword || !(await verifyPassword(input.currentPassword, pw.data.hash))) {
       throw unauthorized('Mot de passe actuel incorrect', 'invalid_credentials');
     }
+  } else {
+    await requireRecentLogin(c.env.DB, a.sessionId);
   }
   await setPassword(c.env, a.userId, input.newPassword, input.username, { keepTotp: true });
+  await revokeResetLinks(c.env, a.userId);
   await revokeUserSessions(c.env.DB, a.userId, a.sessionId);
   logEvent(c, { level: 'info', category: 'auth', event: 'password_changed', userId: a.userId });
   return c.json({ ok: true });
@@ -227,13 +259,7 @@ accountRoutes.delete('/identities/:id', async (c) => {
   if (all.length <= 1) {
     throw conflict('Impossible de supprimer la dernière méthode de connexion', 'last_identity');
   }
-  if (identity.provider === 'google') {
-    const data = await readGoogleData(c.env, identity).catch(() => null);
-    const token = data?.refreshToken ?? data?.accessToken;
-    if (token) await revokeToken(token);
-  }
-  await c.env.DB.prepare('DELETE FROM identities WHERE id = ?').bind(identity.id).run();
-  if (identity.provider === 'ecoledirecte') await clearEdCache(c.env, a.userId);
+  await unlinkIdentity(c.env, identity);
   logEvent(c, {
     level: 'info',
     category: 'auth',
