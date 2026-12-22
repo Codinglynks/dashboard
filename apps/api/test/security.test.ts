@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import wranglerToml from '../wrangler.toml?raw';
 import { app } from '../src/index';
-import { CRON_CLEANUP, CRON_ED, CRON_GMAIL } from '../src/services/cron-sync';
+import { CRON_AI, CRON_CLEANUP, CRON_ED, CRON_GMAIL } from '../src/services/cron-sync';
 import { bootstrapAdmin, Client, resetDb } from './helpers';
 
 /** Routes de l'application, hors middlewares globaux. */
@@ -103,7 +103,7 @@ describe('configuration de déploiement', () => {
     const match = /crons\s*=\s*\[([^\]]*)\]/.exec(wranglerToml);
     expect(match).not.toBeNull();
     const crons = [...match![1]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-    expect(crons.sort()).toEqual([CRON_CLEANUP, CRON_ED, CRON_GMAIL].sort());
+    expect(crons.sort()).toEqual([CRON_AI, CRON_CLEANUP, CRON_ED, CRON_GMAIL].sort());
   });
 
   it('wrangler.toml ne contient ni secret ni URL de production', () => {

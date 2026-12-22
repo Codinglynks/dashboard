@@ -1,3 +1,4 @@
+import { addDays } from '@panel/shared';
 import type { MailLabel, MailThread } from '@panel/shared';
 import { describe, expect, it } from 'vitest';
 import {
@@ -8,6 +9,7 @@ import {
   replySubject,
   toEdpMail,
 } from '../src/edp/gmail-adapter';
+import { todayStr } from '../src/format';
 
 const thread: MailThread = {
   id: 'th1',
@@ -18,6 +20,8 @@ const thread: MailThread = {
   unread: true,
   messageCount: 3,
   hasAttachments: true,
+  reply: null,
+  replyDismissed: false,
 };
 const label = (id: string, kind: MailLabel['kind']): MailLabel => ({ id, name: id, kind });
 
@@ -31,6 +35,19 @@ describe('conversations Gmail → messages de l’Inbox d’EDP', () => {
       files: [{}],
     });
     expect(toEdpMail({ ...thread, messageCount: 1 }, 'INBOX').from.nom).toBe('Lucie Dupré');
+  });
+
+  it('badge « À répondre », avec la date limite et le temps estimés', () => {
+    const badge = (minutes: number | null, dueDate: string | null) => {
+      const mail = toEdpMail({ ...thread, reply: { source: 'ai', minutes, dueDate } }, 'INBOX');
+      return [mail.panelBadge, mail.panelBadgeClass];
+    };
+    const day = (n: number) => addDays(todayStr(), n);
+    expect(toEdpMail(thread, 'INBOX').panelBadge).toBeUndefined();
+    expect(badge(null, null)).toEqual(['À répondre', 'panel-badge-high']);
+    expect(badge(5, day(1))).toEqual(['À répondre • Demain • 5 min', 'panel-badge-high']);
+    expect(badge(null, day(0))).toEqual(["À répondre • Aujourd'hui", undefined]);
+    expect(badge(null, day(-2))[0]).toMatch(/^À répondre • En retard/);
   });
 
   it('expéditeur et objet absents', () => {

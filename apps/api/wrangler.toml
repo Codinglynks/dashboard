@@ -29,11 +29,12 @@ migrations_dir = "migrations"
 
 # Cron Triggers (UTC) :
 #  - toutes les 15 min      : synchro Gmail (history.list)
+#  - 5, 20, 35 et 50       : analyse des mails à répondre par l'IA de l'utilisateur, si elle est reliée
 #  - 7 et 37 de chaque heure : synchro École Directe (devoirs + notes)
 #  - tous les jours à 03:30  : purge des logs (> 90 jours), sessions expirées, rate limits
 # (ces chaînes doivent rester identiques aux constantes CRON_* de src/services/cron-sync.ts)
 [triggers]
-crons = ["*/15 * * * *", "7,37 * * * *", "30 3 * * *"]
+crons = ["*/15 * * * *", "5,20,35,50 * * * *", "7,37 * * * *", "30 3 * * *"]
 
 # Variables non sensibles. Les secrets (ENCRYPTION_KEY, GOOGLE_CLIENT_ID,
 # GOOGLE_CLIENT_SECRET ; les deux derniers sont optionnels) se définissent avec `wrangler secret put` ou dans le

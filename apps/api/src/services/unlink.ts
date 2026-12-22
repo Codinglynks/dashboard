@@ -14,6 +14,7 @@ export async function revokeGoogleAccess(env: Bindings, identity: IdentityRow): 
 export function clearGmailStatements(db: D1Database, userId: string): D1PreparedStatement[] {
   return [
     db.prepare('DELETE FROM gmail_messages WHERE user_id = ?').bind(userId),
+    db.prepare('DELETE FROM gmail_replies WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM gmail_labels WHERE user_id = ?').bind(userId),
     db.prepare("DELETE FROM sync_state WHERE user_id = ? AND kind = 'gmail'").bind(userId),
   ];

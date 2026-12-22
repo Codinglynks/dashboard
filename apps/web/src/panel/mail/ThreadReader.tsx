@@ -1,7 +1,14 @@
 /** Lecture d'une conversation Gmail : structure et classes du MessageReader d'EDP, un bloc par message. */
 import { useContext, useEffect, useState } from 'react';
 import { GMAIL_TRASH } from '@panel/shared';
-import type { MailAttachment, MailLabel, MailMessage, MailThreadDetail, Task } from '@panel/shared';
+import type {
+  MailAttachment,
+  MailLabel,
+  MailMessage,
+  MailThread,
+  MailThreadDetail,
+  Task,
+} from '@panel/shared';
 import { api, errorMessage } from '../../api';
 import {
   ArchiveIcon,
@@ -14,6 +21,7 @@ import {
   InboxIcon,
   MarkAsUnreadIcon,
   MessageReader,
+  MessagingIcon,
   PrintIcon,
   ScrollShadedDiv,
   SendIcon,
@@ -22,6 +30,7 @@ import {
   TooltipTrigger,
 } from '../../edp/components';
 import { encodeHtml, replySubject, toEdpMail } from '../../edp/gmail-adapter';
+import { MailCheckIcon } from '../icons';
 import { PanelError, useLoad } from '../ui';
 import type { Draft } from './ComposePopUp';
 import { FolderList } from './FolderList';
@@ -93,6 +102,9 @@ export interface ThreadReaderProps {
   labels: MailLabel[];
   /** Change après l'envoi d'une réponse : la conversation est relue. */
   version: number;
+  /** Ligne de la liste : réponse attendue, ou retirée par l'utilisateur. */
+  reply?: Pick<MailThread, 'reply' | 'replyDismissed'>;
+  onReplyNeeded: (needed: boolean) => void;
   onOpened: (thread: MailThreadDetail) => void;
   onReply: (draft: Draft) => void;
   onMove: (label: string) => void;
@@ -108,6 +120,8 @@ export function ThreadReader({
   label,
   labels,
   version,
+  reply,
+  onReplyNeeded,
   onOpened,
   onReply,
   onMove,
@@ -296,6 +310,16 @@ export function ThreadReader({
             >
               <MarkAsUnreadIcon />
             </Action>
+            {reply?.reply && (
+              <Action label="Pas de réponse à donner" onClick={() => onReplyNeeded(false)}>
+                <MailCheckIcon />
+              </Action>
+            )}
+            {reply?.replyDismissed && (
+              <Action label="Remettre à répondre" onClick={() => onReplyNeeded(true)}>
+                <MessagingIcon />
+              </Action>
+            )}
             <Action label="Créer une tâche" onClick={() => void createTask()}>
               <HomeworksIcon />
             </Action>
@@ -339,6 +363,8 @@ function LoadingReader({ id, label }: { id: string; label: string }) {
         unread: false,
         messageCount: 1,
         hasAttachments: false,
+        reply: null,
+        replyDismissed: false,
       },
       label,
     ),

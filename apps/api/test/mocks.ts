@@ -642,6 +642,7 @@ export function gmailHandler(state: GmailMockState): MockHandler {
     threadId: thread(m),
     labelIds: labels(m),
     internalDate: String(m.date),
+    snippet: m.body.slice(0, 200),
     payload: mockPayload(m, withBody),
   });
   const modify = (mails: MockMail[], body: string) => {
