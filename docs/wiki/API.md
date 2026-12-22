@@ -1,0 +1,119 @@
+# API
+
+[← Accueil du wiki](Home.md)
+
+API interne, réservée au frontend de Panel : pas de clé d'API, pas de garantie de stabilité.
+
+## Règles communes
+
+- **Authentification** : cookie de session.
+- **Modifications** : en-tête `X-CSRF-Token`, obtenu par `GET /api/auth/csrf`, et `Origin` valide.
+- **Dates** : ISO 8601.
+- **Erreurs** : `{ "error": { "code": "…", "message": "…" } }`.
+
+| Statut | Code                   | Signification                               |
+| ------ | ---------------------- | ------------------------------------------- |
+| 400    | `validation_error`     | Données refusées par le schéma              |
+| 403    | `privacy_not_accepted` | Politique de confidentialité à accepter     |
+| 403    | `totp_setup_required`  | Administrateur sans double authentification |
+| 409    | `reauth_required`      | Session de l'établissement expirée          |
+| 429    | `rate_limited`         | Trop de tentatives ; voir `Retry-After`     |
+| 503    | `misconfigured`        | `ENCRYPTION_KEY` manquante                  |
+
+## Routes
+
+### Session et compte
+
+| Route                                                   | Rôle                                              |
+| ------------------------------------------------------- | ------------------------------------------------- |
+| `GET /api/health`                                       | État de la configuration                          |
+| `GET /api/auth/config`, `/csrf`, `/session`             | Fonctions disponibles, jeton CSRF, session        |
+| `POST /api/auth/login`, `/login/totp`, `/logout`        | Connexion par mot de passe, code, déconnexion     |
+| `GET`, `POST /api/auth/bootstrap`                       | Premier administrateur                            |
+| `GET /api/auth/invitation/:token`                       | Lire une invitation                               |
+| `POST /api/auth/register`, `/reset-password`            | Créer un compte, changer de mot de passe par lien |
+| `POST /api/auth/ecoledirecte/login`, `/mfa`             | Connexion École Directe et QCM                    |
+| `POST /api/auth/ecoledirecte/register`, `/register/mfa` | Création de compte avec École Directe             |
+| `GET /api/auth/google/login`, `/callback`               | Connexion Google par redirection                  |
+| `POST /api/auth/google/fedcm/start`, `/fedcm`           | Connexion Google sans quitter la page             |
+| `GET /api/account`                                      | Informations du compte                            |
+| `PATCH /api/account/profile`, `/preferences`            | Nom affiché, page d'accueil                       |
+| `GET`, `PUT`, `DELETE /api/account/avatar`              | Photo de profil                                   |
+| `POST /api/account/password`                            | Créer ou changer le mot de passe                  |
+| `POST /api/account/totp/setup`, `/enable`, `/disable`   | Double authentification                           |
+| `PATCH /api/account/totp/login`                         | Demander ou non le code à la connexion (admin)    |
+| `POST /api/account/sessions/revoke-others`              | Déconnecter les autres appareils                  |
+| `DELETE /api/account/identities/:id`                    | Détacher une méthode de connexion                 |
+| `POST /api/account/privacy/accept`                      | Accepter la politique de confidentialité          |
+| `GET`, `PATCH /api/onboarding`                          | Assistant de première connexion                   |
+
+### Tâches et agenda
+
+| Route                                     | Rôle                                                          |
+| ----------------------------------------- | ------------------------------------------------------------- |
+| `GET`, `POST /api/tasks`                  | Lister (`?status=open`, `todo`, `in_progress`, `done`), créer |
+| `GET`, `PATCH`, `DELETE /api/tasks/:id`   | Lire, modifier, supprimer                                     |
+| `GET /api/calendar/events`, `/free-slots` | Événements, créneaux libres (31 jours au plus)                |
+| `GET /api/calendar/suggestions?days=7`    | Proposer des créneaux (1 à 21 jours)                          |
+| `POST /api/calendar/schedule`             | Planifier une tâche (12 heures au plus)                       |
+| `DELETE /api/calendar/schedule/:taskId`   | Retirer une tâche de l'agenda                                 |
+| `PATCH /api/calendar/events/:eventId`     | Déplacer un événement                                         |
+| `GET`, `PUT /api/settings`                | Règles de temps libre                                         |
+| `GET /api/dashboard/today`, `/week`       | Données de l'Accueil et de l'Agenda                           |
+
+### Données scolaires
+
+Préfixe `/api/ecoledirecte`. Pronote reprend les mêmes chemins sous `/api/pronote`, sauf mention contraire.
+
+| Route                                                                 | Rôle                                                                  |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `GET /status`, `POST /link`                                           | État, rattachement                                                    |
+| `POST /link/mfa`, `/sync`, `DELETE /password`                         | QCM, synchronisation, oubli du mot de passe (École Directe seulement) |
+| `DELETE /`                                                            | Détacher (Pronote seulement)                                          |
+| `PUT /student`                                                        | Choisir l'élève                                                       |
+| `GET /notes`, `/grades`, `/timeline`                                  | Notes, dernières notes, fil d'actualité                               |
+| `GET /homework`, `/homework/:date`                                    | Devoirs à venir, détail d'un jour                                     |
+| `PUT /homework/done`                                                  | Cocher ou décocher des devoirs                                        |
+| `POST /homework/:id/task`                                             | Tâche servant à planifier un devoir                                   |
+| `GET /timetable/courses`                                              | Emploi du temps                                                       |
+| `GET /schoollife`, `/documents`                                       | Vie scolaire, documents                                               |
+| `GET /messages`, `/messages/:id`                                      | Messagerie                                                            |
+| `POST /messages/unread`, `/archive`, `/unarchive`, `/delete`, `/move` | Organiser les messages (École Directe seulement)                      |
+| `POST /folders`, `PATCH`, `DELETE /folders/:id`                       | Dossiers (École Directe seulement)                                    |
+| `GET /files/:type/:id`                                                | Télécharger un fichier                                                |
+
+Pour Pronote, `/timeline`, `/grades` et `/documents` renvoient des listes vides.
+
+### Google
+
+| Route                                             | Rôle                                     |
+| ------------------------------------------------- | ---------------------------------------- |
+| `GET /api/google/status`                          | Fonctions autorisées                     |
+| `POST /api/google/connect`, `/revoke`             | Autoriser une fonction, révoquer l'accès |
+| `GET /api/gmail/threads`, `/threads/:id`          | Conversations                            |
+| `POST /api/gmail/threads/:id/modify`              | Archiver, déplacer, corbeille, marquer   |
+| `GET /api/gmail/messages/:id/attachments/:partId` | Pièce jointe                             |
+| `GET /api/gmail/image`                            | Image distante d'un mail                 |
+| `POST /api/gmail/messages/:id/task`               | Créer une tâche depuis un mail           |
+| `POST /api/gmail/sync`, `/send`                   | Synchroniser, envoyer                    |
+
+### Annonces et administration
+
+| Route                                                           | Rôle                                |
+| --------------------------------------------------------------- | ----------------------------------- |
+| `GET /api/announcements`, `POST /api/announcements/:id/read`    | Annonces à lire, marquer comme lue  |
+| `GET /api/app/refresh`                                          | Version de l'ordre de rechargement  |
+| `POST /api/admin/unlock`                                        | Déverrouiller pour 15 minutes       |
+| `GET`, `POST /api/admin/invitations`, `DELETE …/:id`            | Invitations                         |
+| `GET /api/admin/users`, `DELETE …/:id`                          | Comptes                             |
+| `PATCH /api/admin/users/:id/role`                               | Rôle                                |
+| `POST /api/admin/users/:id/deactivate`, `/reactivate`           | Accès                               |
+| `POST /api/admin/users/:id/reset-password`                      | Lien de mot de passe                |
+| `POST /api/admin/users/:id/onboarding/reset`, `/privacy/reset`  | Relancer l'assistant, l'acceptation |
+| `DELETE /api/admin/users/:id/identities/:identityId`            | Délier une méthode de connexion     |
+| `POST /api/admin/privacy/reset`                                 | Redemander l'acceptation à tous     |
+| `GET /api/admin/logs`, `/audit`, `/sync-status`                 | Journaux et synchronisations        |
+| `GET`, `POST /api/admin/announcements`, `PATCH`, `DELETE …/:id` | Gérer les annonces                  |
+| `POST /api/admin/refresh`                                       | Recharger tous les appareils        |
+
+Toute route `/api/admin/*` est verrouillée par défaut, sauf le déverrouillage et les invitations.

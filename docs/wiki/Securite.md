@@ -1,0 +1,57 @@
+# Sécurité
+
+[← Accueil du wiki](Home.md)
+
+## Comptes et sessions
+
+- Accès sur invitation. Google et École Directe n'ouvrent que des comptes déjà rattachés.
+- Sessions de 14 jours, dans un cookie inaccessible au JavaScript. Seule leur empreinte est en base.
+- Mots de passe hachés (PBKDF2-SHA256, 100 000 itérations). Personne ne peut les lire.
+- Double authentification facultative pour les utilisateurs, **obligatoire** pour les administrateurs, dont la page est de
+  nouveau verrouillée après 15 minutes.
+- Tentatives limitées, sur une fenêtre fixe :
+
+| Action                          | Limite           |
+| ------------------------------- | ---------------- |
+| Connexion, par adresse IP       | 30 en 10 minutes |
+| Connexion, par identifiant      | 8 en 10 minutes  |
+| Code de double authentification | 10 en 10 minutes |
+| Code du premier administrateur  | 5 en 15 minutes  |
+| Création de compte              | 10 en 15 minutes |
+
+## Données
+
+| Donnée                                | Stockage                                                               |
+| ------------------------------------- | ---------------------------------------------------------------------- |
+| Jetons Google, École Directe, Pronote | Chiffrés (AES-256-GCM)                                                 |
+| Secret de double authentification     | Chiffré                                                                |
+| Notes et réponses scolaires en cache  | Chiffrées                                                              |
+| Mot de passe École Directe            | Non enregistré, sauf choix explicite. Alors chiffré.                   |
+| Mot de passe Pronote                  | Jamais enregistré                                                      |
+| Mails                                 | Expéditeur, destinataire, objet, date et libellés. Jamais le contenu.  |
+| Tâches et en-têtes de mails           | **Non chiffrés par Panel**, protégés par le chiffrement de l'hébergeur |
+
+Chaque table métier porte l'identifiant de l'utilisateur, et chaque requête filtre dessus.
+
+## Durées de conservation
+
+| Donnée                         | Durée                          |
+| ------------------------------ | ------------------------------ |
+| Session                        | 14 jours                       |
+| Cache École Directe et Pronote | 7 jours au plus                |
+| Journaux et audit              | 90 jours par défaut            |
+| Annonces expirées              | 30 jours après leur expiration |
+| Données du compte              | Jusqu'à sa suppression         |
+
+## Navigateur et réseau
+
+- Toute modification exige une origine valide et un jeton CSRF lié à la session.
+- Le HTML des messages est nettoyé avant affichage, et leurs ressources externes sont retirées.
+- La politique de sécurité (CSP) n'autorise que l'origine de Panel, avec deux exceptions : la connexion Google, et un test de
+  connectivité (`connectivitycheck.gstatic.com`) qui distingue une panne du serveur d'une coupure d'Internet.
+- `panel-api` n'est pas exposé sur Internet : seul `panel-web` peut le joindre.
+- Le relais École Directe n'accepte que des requêtes signées par sa clé, vers une destination fixe, et ne journalise ni
+  identifiant ni contenu.
+
+La politique destinée aux utilisateurs est sur la page `/privacy`. Quand le traitement des données change, la mettre à jour
+et augmenter `PRIVACY_POLICY_VERSION` (`packages/shared/src/privacy.ts`) pour redemander l'acceptation.
