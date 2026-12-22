@@ -35,6 +35,7 @@ import {
   type PronoteSession,
 } from '../integrations/pronote';
 import { sha256Hex } from '../lib/crypto';
+import { contentDisposition } from '../lib/files';
 import { badRequest, getIp, HttpError, notFound, parseJson } from '../lib/http';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
@@ -523,13 +524,6 @@ for (const path of [
 }
 pronoteRoutes.patch('/folders/:id', unsupported);
 pronoteRoutes.delete('/folders/:id', unsupported);
-
-/** Nom de fichier sûr pour Content-Disposition (ASCII + forme encodée RFC 5987). */
-function contentDisposition(name: string | undefined): string {
-  const clean = (name ?? 'fichier').replace(/[\r\n"\\/]/g, '').slice(0, 150) || 'fichier';
-  const ascii = clean.normalize('NFD').replace(/[^\x20-\x7e]/g, '_');
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(clean)}`;
-}
 
 /** Pièce jointe d'un devoir ou d'un contenu de séance, relue dans Pronote puis relayée en streaming. */
 pronoteRoutes.get('/files/:type/:id', async (c) => {

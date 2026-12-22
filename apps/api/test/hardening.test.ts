@@ -238,6 +238,11 @@ describe('détacher un compte supprime ses données', () => {
     )
       .bind(userId)
       .run();
+    await env.DB.prepare(
+      "INSERT INTO gmail_labels (user_id, id, name, type) VALUES (?, 'Label_1', 'Perso', 'user')",
+    )
+      .bind(userId)
+      .run();
     expect(await count('ed_grades')).toBeGreaterThan(0);
     const identities = (await admin.get('/api/account')).body.identities as {
       id: string;
@@ -253,12 +258,13 @@ describe('détacher un compte supprime ses données', () => {
     expect(await count('gmail_messages')).toBe(1);
     await admin.del(`/api/account/identities/${idOf('google')}`);
     expect([await count('gmail_messages'), await count('sync_state')]).toEqual([0, 0]);
+    expect(await count('gmail_labels')).toBe(0);
   });
 
   it('en retirant l’accès aux API Google', async () => {
     const { admin } = await linked();
     await admin.post('/api/google/revoke');
-    expect(await count('gmail_messages')).toBe(0);
+    expect([await count('gmail_messages'), await count('gmail_labels')]).toEqual([0, 0]);
   });
 
   it('une synchronisation encore en cours n’enregistre plus rien', async () => {

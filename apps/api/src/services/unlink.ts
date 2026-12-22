@@ -10,10 +10,11 @@ export async function revokeGoogleAccess(env: Bindings, identity: IdentityRow): 
   if (token) await revokeToken(token);
 }
 
-/** En-têtes de mails en cache et état de synchronisation Gmail. */
+/** En-têtes de mails et libellés en cache, état de synchronisation Gmail. */
 export function clearGmailStatements(db: D1Database, userId: string): D1PreparedStatement[] {
   return [
     db.prepare('DELETE FROM gmail_messages WHERE user_id = ?').bind(userId),
+    db.prepare('DELETE FROM gmail_labels WHERE user_id = ?').bind(userId),
     db.prepare("DELETE FROM sync_state WHERE user_id = ? AND kind = 'gmail'").bind(userId),
   ];
 }

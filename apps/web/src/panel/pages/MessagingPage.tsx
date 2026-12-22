@@ -4,6 +4,7 @@
  */
 import { useEffect, type ComponentType } from 'react';
 import { Link } from 'react-router-dom';
+import { MessagingIcon } from '../../edp/components';
 import { useEdp } from '../../edp/EdpProvider';
 import VMessaging from '../../vendor/edp/components/app/Messaging/Messaging';
 import { useIntegrations } from '../AppShell';
@@ -62,10 +63,12 @@ export function MessagingPage({ source }: { source: 'ecoledirecte' | 'gmail' }) 
   const gmailView = (
     <GmailView
       canSend={Boolean(google?.features.gmail_send)}
+      canModify={Boolean(google?.features.gmail_modify)}
       googleNotice={googleNotice}
       edFolderLink={
         edLinked ? (
           <Link to="../messaging" className="folder-button">
+            <MessagingIcon className="folder-icon-tooltip" />
             Boîte de réception {schoolName}
           </Link>
         ) : null

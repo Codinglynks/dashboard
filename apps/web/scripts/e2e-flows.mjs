@@ -7,7 +7,7 @@
  *   node apps/web/scripts/e2e-flows.mjs                     # nécessite le paquet « playwright »
  *
  * Connexions (compte Panel, TOTP, École Directe avec et sans QCM, Google), invitation, ancienne page Tâches,
- * mail → tâche, tâches dans le cahier de texte (création, effectuée, modification, suppression, tâche liée),
+ * mail → tâche, Gmail (libellés, conversation, synchronisation, réponse, archivage), tâches dans le cahier de texte (création, effectuée, modification, suppression, tâche liée),
  * devoir → planification → agenda, administration, déconnexion ; assistant de première connexion (parcours complet,
  * tout passé, reprise après rechargement, relance depuis les Paramètres, mini-tour, compte existant, réinitialisation
  * par un administrateur) ; émulation mobile tactile 390×844 DPR 3 (barre du bas, feuille « Plus », tirer pour
@@ -346,12 +346,56 @@ const loginWith = async (page, user) => {
   });
 
   await step('mail → tâche (affichée dans le cahier de texte)', async () => {
-    await page.goto(BASE + '/app/0/gmail#m2');
+    await page.goto(BASE + '/app/0/gmail#INBOX-th2');
     await page.waitForSelector('#message-reader h3:has-text("Match de samedi")', { timeout: 8000 });
     await page.click('button[aria-label="Créer une tâche"]');
     await page.waitForSelector('text=Tâche créée.', { timeout: 5000 });
     await page.goto(BASE + '/app/0/homeworks');
     await page.waitForSelector('.notebook-day h4:has-text("Match de samedi")', { timeout: 8000 });
+  });
+
+  const inboxRow = (name) => page.locator(`#inbox li:has(.author-name:has-text("${name}"))`);
+  await step(
+    'Gmail : conversation (messages repliés, le dernier ouvert) et pièce jointe',
+    async () => {
+      await page.goto(BASE + '/app/0/gmail');
+      await inboxRow('Lucie Dupré (3)').click();
+      await page.waitForSelector('.panel-mail-message', { timeout: 8000 });
+      const opened = () => page.locator('.panel-mail-message .message-content').count();
+      if ((await opened()) !== 1) throw new Error(`${await opened()} message(s) ouvert(s)`);
+      await page.locator('.panel-mail-message-toggle').first().click();
+      if ((await opened()) !== 2) throw new Error('premier message non déplié');
+      const download = page.waitForEvent('download', { timeout: 5000 });
+      await page.click('.attachment:has-text("plan-projet-svt.pdf")');
+      if ((await download).suggestedFilename() !== 'plan-projet-svt.pdf')
+        throw new Error('nom du fichier téléchargé');
+    },
+  );
+
+  await step('Gmail : synchroniser affiche un mail absent du cache', async () => {
+    if (await inboxRow('Vie scolaire').count()) throw new Error('mail déjà présent');
+    await page.click('button[aria-label="Synchroniser"]');
+    await inboxRow('Vie scolaire').waitFor({ timeout: 5000 });
+  });
+
+  await step('Gmail : répondre dans la conversation', async () => {
+    await inboxRow('Lucie Dupré').click();
+    await page.click('button[aria-label="Répondre"]');
+    await page.fill('.panel-compose-pop-up textarea', 'Parfait, on fait comme ça.');
+    await page.click('.panel-compose-pop-up button[type=submit]');
+    await page.waitForSelector('text=Mail envoyé.', { timeout: 5000 });
+    await inboxRow('Lucie Dupré (4)').waitFor({ timeout: 5000 });
+  });
+
+  await step('Gmail : archiver, puis retrouver la conversation dans « Archivés »', async () => {
+    await inboxRow('Bibliothèque municipale').click();
+    await page.click('button[aria-label="Archiver"]');
+    await page.waitForSelector('text=Conversation archivée.', { timeout: 5000 });
+    await inboxRow('Bibliothèque municipale').waitFor({ state: 'detached', timeout: 5000 });
+    await page.click('.folder-tooltip [data-state]');
+    await page.click('.folder-button:has-text("Archivés")');
+    await page.waitForSelector('#MessagesTitle:text-is("Archivés")', { timeout: 5000 });
+    await inboxRow('Bibliothèque municipale').waitFor({ timeout: 5000 });
   });
 
   const title = 'Préparer la sortie au musée';
@@ -542,6 +586,30 @@ const loginWith = async (page, user) => {
       const labels = await mp.locator('.mobile-tab-label').allTextContents();
       if (labels.join() !== 'Accueil,Cahier,Agenda,Notes,Plus')
         throw new Error(`onglets : ${labels}`);
+    });
+    await step('mobile : Gmail au doigt (libellé, conversation, changer de dossier)', async () => {
+      // La souris fantôme de l'émulation refermerait l'info-bulle : elle suit le doigt.
+      const tap = async (selector) => {
+        const target = mp.locator(selector).first();
+        await target.scrollIntoViewIfNeeded();
+        const box = await target.boundingBox();
+        await mp.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await target.tap();
+      };
+      await mp.goto(BASE + '/app/0/gmail');
+      await mp.waitForSelector('#inbox .author-name');
+      for (const name of ['Synchroniser', 'Envoyer un mail'])
+        await mp.locator(`button[aria-label="${name}"]`).waitFor({ timeout: 5000 });
+      await tap('.folder-tooltip [data-state]');
+      await tap('.folder-button:has-text("Orientation")');
+      await mp.waitForSelector('#MessagesTitle:text-is("Lycée/Orientation")', { timeout: 5000 });
+      await tap('#inbox li:has-text("Salon de l’étudiant")');
+      await mp.waitForSelector('#message-reader h3:has-text("salon de l’orientation")');
+      await tap('button[aria-label="Changer de dossier"]');
+      await tap('.tooltip-content .folder-button:has-text("Associations")');
+      await mp.waitForSelector('text=Conversation déplacée.', { timeout: 5000 });
+      const overflow = await mp.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      if (overflow > 0) throw new Error(`débordement de ${overflow}px`);
     });
     await step('mobile : navigation par la barre du bas', async () => {
       await mp.tap('#tab-homeworks a');

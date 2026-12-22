@@ -111,7 +111,7 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
   les libellés supprimés.
 - **Décisions du propriétaire** : champs natifs `date`, `time`, `number` et `textarea` conservés ; lien de crédit vers
   EDP (page Compte, licence MIT) conservé.
-- Reste : menu « Dossiers » de Gmail en texte seul (la Messagerie d'EDP met une icône par dossier).
+- Menu « Dossiers » de Gmail : une icône par dossier depuis le 2026-12-22 (voir « Gmail »).
 
 ## Annonces des admins (2026-12-20)
 
@@ -140,3 +140,25 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
   (fenêtre, bandeau, admin, modification, menu du niveau, confirmations, vide, erreur, expirée, désactivée) ; aucun
   débordement horizontal. La guirlande de Noël d'EDP (mode fête) passe au-dessus du bandeau comme au-dessus du
   header. Non vérifié : appareil réel.
+
+## Gmail : libellés, conversations, synchronisation (2026-12-22)
+
+- **Modèle EDP** : `Messaging.jsx` (fenêtres, menu des dossiers), `Inbox.jsx` (liste), `MessageReader.jsx` (lecture).
+  La liste est l'`Inbox` d'EDP elle-même : `GmailEdpContext` remplace `sortedMessages` et `messageFolders` dans
+  `AppContext`, sans toucher à `vendor/edp`. Le chargement d'une conversation est le `MessageReader` d'EDP, inerte.
+- **Libellés = dossiers** : « Boîte de réception », « Envoyés », « Archivés », puis les libellés de l'utilisateur, avec
+  les icônes d'EDP. « Changer de dossier » ajoute le libellé choisi et retire le dossier courant.
+- **Conversations** : une ligne par fil, « Lucie Dupré (3) ». À la lecture, les messages déjà lus sont repliés, le
+  dernier et les non lus sont ouverts.
+- **En-tête** : « Synchroniser » (`RefreshIcon`) et « Envoyer un mail » (`SendIcon`) au style et à la place de
+  « Modifier le dossier » (`.edit-folder-tooltip`). Le titre est centré entre les icônes au lieu de l'être dans la
+  fenêtre, sinon « Boîte de réception » est tronqué.
+- **Sans autorisation** (`gmail.send`, `gmail.modify`) : les boutons restent visibles et une fenêtre renvoie aux
+  Paramètres.
+- **Écarts voulus** : texte cité (`blockquote`) signalé par un filet, qu'EDP n'a pas ; six actions dans le pied au
+  lieu de quatre (« Créer une tâche » et « Répondre » en plus).
+- **Correctif commun avec la Messagerie** : au doigt, le menu des dossiers ne s'ouvrait pas (la zone de toucher de
+  44px recouvrait le déclencheur), voir `mobile.css`.
+- **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375, thèmes clair et sombre, à côté de la
+  Messagerie d'EDP ; liste, dossiers, conversation, mail HTML avec image, envoi, réponse ; vide, chargement, erreur et
+  sans autorisation à 1440 (clair) et 375 (sombre). Non vérifié : vrai compte Gmail, appareil réel.

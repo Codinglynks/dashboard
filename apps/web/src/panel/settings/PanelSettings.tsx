@@ -429,6 +429,12 @@ const GOOGLE_FEATURES: {
     help: 'Envoyer et répondre à des mails depuis Panel. Optionnel.',
     requires: 'gmail',
   },
+  {
+    feature: 'gmail_modify',
+    label: 'Gmail (modification)',
+    help: 'Archiver, changer de libellé et marquer comme lu ou non lu dans Gmail. Optionnel.',
+    requires: 'gmail',
+  },
 ];
 
 function GoogleConnections() {

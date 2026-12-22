@@ -87,8 +87,8 @@ fichier et `git log`, puis reprendre à « Prochaine action ».
   |dx| > 1,5 × |dy|), axe figé ensuite, un geste ne démarre que si rien ne peut défiler plus haut, `preventDefault`
   seulement une fois le geste engagé, second doigt / `touchcancel` = annulation.
   - **Tirer pour rafraîchir** (Cahier : `refreshApp`, Agenda : rechargement de la semaine, Messagerie : `refreshApp`,
-    Gmail : synchro + liste) ; seuil ~61px, pastille ronde au style EDP (`.panel-ptr`). Équivalent sans geste :
-    « Actualiser la page » dans la feuille « Plus », plus les boutons « Actualiser » existants (Agenda, Gmail).
+    Gmail : synchro directe) ; seuil ~61px, pastille ronde au style EDP (`.panel-ptr`). Équivalent sans geste :
+    « Actualiser la page » dans la feuille « Plus », plus « Actualiser » (Agenda) et « Synchroniser » (Gmail).
   - **Glisser une carte** (`.upcoming-assignments`, `.task`, `.detailed-task` non faites) vers la droite : la case
     est cliquée programmatiquement (la logique d'EDP et des tâches ne change pas), notification « Annuler » (6 s).
     Seuil 40 % de la largeur (≥ 96px) ou geste vif ≥ 48px. Désactivable : Paramètres → Présentation (appareils

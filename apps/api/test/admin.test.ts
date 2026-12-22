@@ -410,8 +410,8 @@ describe('confidentialité', () => {
     const admin = await bootstrapAdmin('admin');
     await connectGoogle(admin, 'calendar');
     await connectGoogle(admin, 'gmail');
-    await admin.get('/api/gmail/messages');
-    await admin.get('/api/gmail/messages/mail0001');
+    await admin.get('/api/gmail/threads');
+    await admin.get('/api/gmail/threads/t-mail0001');
     await admin.post('/api/gmail/messages/mail0001/task');
     const start = await admin.post('/api/ecoledirecte/link', {
       identifiant: ed.identifiant,

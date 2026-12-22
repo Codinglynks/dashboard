@@ -59,6 +59,7 @@ export const SCOPE = {
   calendarReadonly: 'https://www.googleapis.com/auth/calendar.readonly',
   gmailReadonly: 'https://www.googleapis.com/auth/gmail.readonly',
   gmailSend: 'https://www.googleapis.com/auth/gmail.send',
+  gmailModify: 'https://www.googleapis.com/auth/gmail.modify',
 };
 
 export interface GoogleMockState {
@@ -567,10 +568,24 @@ export interface MockMail {
   date: number; // ms
   unread: boolean;
   body: string;
+  /** Fil du mail (défaut : un fil par mail, `t-<id>`). */
+  thread?: string;
+  /** Libellés, en plus de UNREAD (défaut : boîte de réception). */
+  labels?: string[];
+  to?: string;
+  html?: string;
+  headers?: { name: string; value: string }[];
+  files?: {
+    name: string;
+    content: string;
+    mimeType?: string;
+    contentId?: string;
+  }[];
 }
 
 export interface GmailMockState {
   mails: MockMail[];
+  labels: { id: string; name: string; type: string; labelListVisibility?: string }[];
   historyId: number;
   /** Événements d'historique à renvoyer à la prochaine requête history.list. */
   history: any[];
@@ -579,7 +594,7 @@ export interface GmailMockState {
 }
 
 export function newGmailState(mails: MockMail[] = []): GmailMockState {
-  return { mails, historyId: 1000, history: [], historyExpired: false, sent: [] };
+  return { mails, labels: [], historyId: 1000, history: [], historyExpired: false, sent: [] };
 }
 
 const b64u = (s: string) =>
@@ -588,62 +603,105 @@ const b64u = (s: string) =>
     .replace(/\//g, '_')
     .replace(/=+$/, '');
 
+/** Nœud MIME de Gmail (réponse de messages.get / threads.get avec format=full). */
+function mockPayload(mail: MockMail, withBody: boolean) {
+  const data = (text: string) => ({ size: text.length, ...(withBody ? { data: b64u(text) } : {}) });
+  return {
+    partId: '',
+    mimeType: 'multipart/mixed',
+    filename: '',
+    headers: [
+      { name: 'From', value: mail.from },
+      { name: 'Subject', value: mail.subject },
+      { name: 'To', value: mail.to ?? 'moi@example.com' },
+      { name: 'Message-ID', value: `<${mail.id}@mail.example>` },
+      ...(mail.headers ?? []),
+    ],
+    parts: [
+      { partId: '0', mimeType: 'text/plain', filename: '', body: data(mail.body) },
+      ...(mail.html
+        ? [{ partId: '1', mimeType: 'text/html', filename: '', body: data(mail.html) }]
+        : []),
+      ...(mail.files ?? []).map((f, i) => ({
+        partId: String(i + 2),
+        mimeType: f.mimeType ?? 'application/pdf',
+        filename: f.name,
+        headers: f.contentId ? [{ name: 'Content-ID', value: `<${f.contentId}>` }] : [],
+        body: { size: f.content.length, attachmentId: `att-${i}` },
+      })),
+    ],
+  };
+}
+
 export function gmailHandler(state: GmailMockState): MockHandler {
-  const labels = (m: MockMail) => ['INBOX', ...(m.unread ? ['UNREAD'] : [])];
+  const labels = (m: MockMail) => [...(m.labels ?? ['INBOX']), ...(m.unread ? ['UNREAD'] : [])];
+  const thread = (m: MockMail) => m.thread ?? `t-${m.id}`;
+  const missing = () => json({ error: { errors: [{ reason: 'notFound' }] } }, 404);
+  const message = (m: MockMail, withBody: boolean) => ({
+    id: m.id,
+    threadId: thread(m),
+    labelIds: labels(m),
+    internalDate: String(m.date),
+    payload: mockPayload(m, withBody),
+  });
+  const modify = (mails: MockMail[], body: string) => {
+    const { addLabelIds: add, removeLabelIds: remove } = JSON.parse(body);
+    for (const m of mails) {
+      const next = [...labels(m).filter((l) => !remove.includes(l)), ...add];
+      m.unread = next.includes('UNREAD');
+      m.labels = [...new Set<string>(next)].filter((l) => l !== 'UNREAD');
+    }
+    return json({});
+  };
   return (call) => {
     if (call.url.origin !== 'https://gmail.googleapis.com') return undefined;
     const p = call.url.pathname.replace('/gmail/v1/users/me', '');
+    const query = call.url.searchParams;
     if (p === '/profile') return json({ historyId: String(state.historyId) });
+    if (p === '/labels') return json({ labels: state.labels });
     if (p === '/labels/INBOX') {
-      return json({ messagesUnread: state.mails.filter((m) => m.unread).length });
-    }
-    if (p === '/messages' && call.method === 'GET') {
       return json({
-        messages: [...state.mails].sort((a, b) => b.date - a.date).map((m) => ({ id: m.id })),
+        messagesUnread: state.mails.filter((m) => m.unread && labels(m).includes('INBOX')).length,
+      });
+    }
+    if (p === '/threads' && call.method === 'GET') {
+      const label = query.get('labelIds');
+      const match = (m: MockMail) =>
+        label ? labels(m).includes(label) : !labels(m).some((l) => ['INBOX', 'SENT'].includes(l));
+      const ids = [...state.mails]
+        .sort((a, b) => b.date - a.date)
+        .filter(match)
+        .map(thread);
+      return json({
+        threads: [...new Set(ids)].slice(0, Number(query.get('maxResults'))).map((id) => ({ id })),
       });
     }
     if (p === '/history') {
-      if (state.historyExpired) return json({ error: { errors: [{ reason: 'notFound' }] } }, 404);
+      if (state.historyExpired) return missing();
       return json({ history: state.history, historyId: String(state.historyId) });
     }
     if (p === '/messages/send') {
       state.sent.push(JSON.parse(call.body));
       return json({ id: 'sent-1' });
     }
-    const m = /^\/messages\/([^/]+)$/.exec(p);
+    const t = /^\/threads\/([^/]+)(\/modify)?$/.exec(p);
+    if (t) {
+      const mails = state.mails.filter((x) => thread(x) === t[1]).sort((a, b) => a.date - b.date);
+      if (!mails.length) return missing();
+      if (t[2]) return modify(mails, call.body);
+      // Avec le masque `fields` des métadonnées, Gmail ne renvoie pas les corps.
+      return json({ id: t[1], messages: mails.map((m) => message(m, !query.get('fields'))) });
+    }
+    const m = /^\/messages\/([^/]+)(?:\/(modify)|\/attachments\/att-(\d+))?$/.exec(p);
     if (m) {
       const mail = state.mails.find((x) => x.id === m[1]);
-      if (!mail) return json({ error: { errors: [{ reason: 'notFound' }] } }, 404);
-      const format = call.url.searchParams.get('format');
-      const headers = [
-        { name: 'From', value: mail.from },
-        { name: 'Subject', value: mail.subject },
-        { name: 'To', value: 'moi@example.com' },
-      ];
-      if (format === 'full') {
-        return json({
-          id: mail.id,
-          threadId: `t-${mail.id}`,
-          labelIds: labels(mail),
-          internalDate: String(mail.date),
-          payload: {
-            mimeType: 'multipart/alternative',
-            headers,
-            parts: [
-              { mimeType: 'text/plain', body: { data: b64u(mail.body) } },
-              { mimeType: 'text/html', body: { data: b64u(`<p>${mail.body}</p>`) } },
-            ],
-          },
-        });
+      if (!mail) return missing();
+      if (m[2]) return modify([mail], call.body);
+      if (m[3]) {
+        const file = mail.files![Number(m[3])]!;
+        return json({ size: file.content.length, data: b64u(file.content) });
       }
-      return json({
-        id: mail.id,
-        threadId: `t-${mail.id}`,
-        labelIds: labels(mail),
-        internalDate: String(mail.date),
-        // format=metadata : jamais de corps
-        payload: { headers: headers.slice(0, 2) },
-      });
+      return json(message(mail, query.get('format') === 'full'));
     }
     return undefined;
   };
