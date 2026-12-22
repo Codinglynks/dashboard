@@ -7,7 +7,9 @@
  *   serveur ne répond pas), avec l'en-tête `X-Panel-From-Cache` que lit src/api.ts pour l'indicateur.
  * - Les données enregistrées sont effacées à la déconnexion, quand la session expire ou change de compte.
  *
- * Construit à part (tsconfig.sw.json, bibliothèque WebWorker) : n'importe que sw/policy.ts.
+ * - Notifications push : affichées à leur réception ; les toucher ouvre la page concernée.
+ *
+ * Construit à part (tsconfig.sw.json, bibliothèque WebWorker) : n'importe que sw/policy.ts et sw/push.ts.
  */
 import {
   CACHED_AT_HEADER,
@@ -28,6 +30,7 @@ import {
   strategyFor,
 } from './policy';
 import type { SessionSnapshot } from './policy';
+import { pagePath, readPushMessage } from './push';
 
 declare const self: ServiceWorkerGlobalScope & {
   __PANEL_PRECACHE__?: { build: string; files: string[] };
@@ -84,6 +87,39 @@ self.addEventListener('message', (event) => {
   if ((event.data as { type?: string } | null)?.type !== 'clear-data') return;
   event.waitUntil(purgeData().then(() => event.ports[0]?.postMessage({ ok: true })));
 });
+
+self.addEventListener('push', (event) => {
+  const { title, body, url, tag } = readPushMessage(event.data?.text());
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      tag,
+      lang: 'fr',
+      icon: '/icons/icon-192.png',
+      // Android : silhouette blanche affichée dans la barre d'état.
+      badge: '/icons/badge-96.png',
+      data: { url },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const data = event.notification.data as { url?: string } | null;
+  event.waitUntil(openPage(pagePath(data?.url, self.location.origin)));
+});
+
+/** Application déjà ouverte : elle change de page elle-même, sans se recharger ; sinon une fenêtre s'ouvre. */
+async function openPage(path: string): Promise<void> {
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const open = windows.find((client) => client.visibilityState === 'visible') ?? windows[0];
+  if (!open) {
+    await self.clients.openWindow(path);
+    return;
+  }
+  await open.focus().catch(() => undefined);
+  open.postMessage({ type: 'open-page', path });
+}
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;

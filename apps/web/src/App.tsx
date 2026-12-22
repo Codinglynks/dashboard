@@ -14,6 +14,7 @@ import { AdminPage } from './panel/pages/AdminPage';
 import { PrivacyPage } from './panel/pages/PrivacyPage';
 import { NotFoundPage } from './panel/pages/NotFoundPage';
 import { useAppRefresh } from './panel/appRefresh';
+import { usePushNavigation } from './panel/push/usePush';
 
 /** Ancien chemin, aussi utilisé par l'API au retour de Google (`?google=…`) : ouvre alors les Connexions. */
 function SettingsRedirect() {
@@ -28,6 +29,7 @@ function SettingsRedirect() {
  */
 export function App() {
   useAppRefresh();
+  usePushNavigation();
   return (
     <>
       <Routes>

@@ -40,6 +40,7 @@ import type { AuthConfig } from './auth/LoginPage';
 import { PrivacyConsentPage } from './auth/PrivacyConsent';
 import { TotpSetupPage } from './auth/TotpSetupPage';
 import { PRIVACY_PATH } from './PrivacyLink';
+import { usePushSync } from './push/usePush';
 import './panel.css';
 import './header.css';
 
@@ -95,6 +96,7 @@ function ShellContent() {
   const navigate = useNavigate();
   const { user, ed, google, config } = integrations;
   useKeyboardInset();
+  usePushSync(user.id);
   const account = edp.activeAccount;
   const edEnabled = Boolean(ed?.linked);
   const gmailEnabled = Boolean(google?.enabled && google.gmailEnabled);

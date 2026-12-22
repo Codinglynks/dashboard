@@ -21,6 +21,22 @@ Thème, mode d'affichage, densité de l'interface (Compact, Normal ou Large), po
 | Animations                  | Appareil | Mode festif, thèmes saisonniers                                  |
 | Présentation, visite guidée | —        | Boutons pour les revoir                                          |
 
+## Notifications
+
+**Activer les notifications sur cet appareil** se règle appareil par appareil ; le navigateur demande alors
+l'autorisation. **Tester** envoie une notification d'essai. Sur iPhone et iPad, Panel doit d'abord être ajouté à l'écran
+d'accueil.
+
+Le choix des alertes vaut pour tous vos appareils :
+
+| Alerte          | Contenu                                                     | Condition               |
+| --------------- | ----------------------------------------------------------- | ----------------------- |
+| Nouvelles notes | Matière et intitulé, jamais la note                         | École Directe rattachée |
+| Nouveaux mails  | Mails non lus de la boîte de réception, sauf les promotions | Gmail autorisé          |
+| Rappel du soir  | Contrôles, devoirs et tâches du lendemain, à partir de 18 h | —                       |
+
+Les alertes peuvent arriver avec un peu de retard. Se déconnecter les arrête sur l'appareil.
+
 ## Connexions
 
 ### Google

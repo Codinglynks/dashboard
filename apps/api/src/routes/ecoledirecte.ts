@@ -501,7 +501,8 @@ edRoutes.post('/sync', async (c) => {
   const a = auth(c);
   await enforceRateLimit(c.env.DB, `sync:ed:${a.userId}`, 10, 600);
   try {
-    return c.json({ ok: true, ...(await syncEcoleDirecte(c.env, a.userId)) });
+    const { homework, grades } = await syncEcoleDirecte(c.env, a.userId);
+    return c.json({ ok: true, homework, grades });
   } catch (err) {
     if (err instanceof EdSyncError) {
       const messages: Record<string, string> = {

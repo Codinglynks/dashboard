@@ -1,7 +1,7 @@
 # Roadmap de Panel
 
-Améliorations possibles, établies le 2026-12-22 à partir du code, du README et des fichiers de suivi. Rien n'est
-commencé. L'effort est une estimation relative : petit, moyen, gros.
+Améliorations possibles, établies le 2026-12-22 à partir du code, du README et des fichiers de suivi. Fait depuis :
+notifications push (nouvelles notes, nouveaux mails, rappel du soir). L'effort est une estimation relative : petit, moyen, gros.
 
 Toute amélioration visible suit la règle n°1 d'[`AGENTS.md`](../AGENTS.md) : partir d'un écran d'EDP existant.
 
@@ -19,7 +19,6 @@ Toute amélioration visible suit la règle n°1 d'[`AGENTS.md`](../AGENTS.md) : 
 
 | Amélioration                       | Intérêt                                                                                      | Effort |
 | ---------------------------------- | -------------------------------------------------------------------------------------------- | ------ |
-| Notifications push                 | Nouvelle note, contrôle demain, tâche en retard (sur iPhone, l'app doit être installée)      | gros   |
 | Découpage des longues tâches       | Répartir 3 h de révisions sur plusieurs créneaux ; une tâche trop longue n'est pas planifiée | moyen  |
 | Plan de révision avant un contrôle | Proposer des séances à J-7, J-3 et J-1                                                       | moyen  |
 | Tâches récurrentes et sous-tâches  | « Vocabulaire chaque lundi », étapes d'un exposé                                             | moyen  |
@@ -37,18 +36,16 @@ Toute amélioration visible suit la règle n°1 d'[`AGENTS.md`](../AGENTS.md) : 
 
 ## 4. Plus tard
 
-- **Pronote** : synchronisation par le cron (moyen), puis QR code, double authentification et ENT (gros).
+- **Pronote** : synchronisation par le cron, nécessaire à ses notifications (moyen), puis QR code, double authentification et ENT (gros).
 - **Tests de parcours dans la CI** : `apps/web/scripts/e2e-flows.mjs` se lance à la main (moyen).
-- **Montée en charge** : le cron traite 3 utilisateurs par passage et par source ; à revoir avant les notifications s'il
-  y a beaucoup de comptes (moyen).
+- **Montée en charge** : le cron traite 3 utilisateurs par passage et par source ; avec beaucoup de
+  comptes, les notifications arrivent en retard (moyen).
 
 ## Ordre conseillé
 
 1. **Fiabilité** : cours dans les créneaux libres, `lint:edp` en CI, codes de secours.
 2. **Planification** : découpage des tâches, puis plan de révision ; les deux dépendent de créneaux justes.
-3. **Notifications** : d'abord les nouvelles notes, que le cron enregistre déjà. Elles n'arrivent que si la session
-   École Directe est valide ou le mot de passe enregistré.
-4. **Le reste**, selon les besoins.
+3. **Le reste**, selon les besoins.
 
 ## À décider avant de coder
 

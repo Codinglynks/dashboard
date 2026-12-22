@@ -105,6 +105,15 @@ Pour Pronote, `/timeline`, `/grades` et `/documents` renvoient des listes vides.
 | `GET`, `PUT`, `PATCH`, `DELETE /api/ai`           | IA reliée (la clé n'est jamais renvoyée) |
 | `GET /api/ai/models`                              | Modèles accessibles avec la clé          |
 
+### Notifications
+
+| Route                                  | Rôle                                                |
+| -------------------------------------- | --------------------------------------------------- |
+| `GET /api/push`                        | Clé publique VAPID et alertes choisies              |
+| `PATCH /api/push/settings`             | Choisir les alertes                                 |
+| `PUT`, `DELETE /api/push/subscription` | Abonner ou désabonner l'appareil (session en cours) |
+| `POST /api/push/test`                  | Envoyer une notification d'essai à l'appareil       |
+
 ### Annonces et administration
 
 | Route                                                           | Rôle                                |

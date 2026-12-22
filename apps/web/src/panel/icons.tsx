@@ -203,3 +203,24 @@ export function SlidersIcon(props: IconProps) {
     </Svg>
   );
 }
+
+/** Cloche : notifications (Paramètres). */
+export function BellIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path
+        d="M50 12 C34 12 24 24 24 40 V54 C24 61 14 65 14 74 H86 C86 65 76 61 76 54 V40 C76 24 66 12 50 12 Z"
+        className="stroke-text-main"
+        strokeWidth="6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M39 86 C41 90 45 92 50 92 C55 92 59 90 61 86"
+        className="stroke-text-main"
+        strokeWidth="6"
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
