@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import type { CalendarEvent, MailSummary, Section, Slot, Task, TodayView } from '@panel/shared';
 import { api } from '../../api';
 import { useEdp } from '../../edp/EdpProvider';
+import { mailHash } from '../../edp/gmail-adapter';
 import { Window, WindowHeader } from '../../edp/components';
 import VDashboard from '../../vendor/edp/components/app/Dashboard/Dashboard';
 import {
@@ -180,7 +181,7 @@ function MailWindow({ today, tz }: { today: TodayView | undefined; tz: string })
                 <button
                   type="button"
                   className="panel-task panel-task-compact panel-task-button detailed-task"
-                  onClick={() => navigate(`../gmail#${m.id}`)}
+                  onClick={() => navigate(`../gmail${mailHash('INBOX', m.threadId ?? m.id)}`)}
                 >
                   <h4>{m.subject || '(sans objet)'}</h4>
                   <span className="add-date">

@@ -355,6 +355,8 @@
       .cancelled-toggle,
       .grade-simulation-trigger,
       .panel-gmail .action-button,
+      .panel-mail-message-toggle,
+      .panel-mail-folders .folder-button,
       .number-input-container
     ) {
     min-height: 44px;
@@ -429,8 +431,13 @@
     border-bottom: none;
   }
 
-  /* Déclencheur des dossiers (40px chez EDP, déjà positionné) : zone de toucher de 44px. */
-  :root .folder-tooltip::before {
+  /* Icônes de l'en-tête des messageries (40px) : zone de toucher de 44px, sur le déclencheur lui-même (posée sur
+     `.folder-tooltip`, elle le recouvrait et le menu ne s'ouvrait pas au doigt). */
+  :root .folder-tooltip > [data-state] {
+    position: relative;
+  }
+
+  :root :is(.folder-tooltip > [data-state], .panel-mail-header-button)::before {
     content: '';
     position: absolute;
     inset: -2px;
