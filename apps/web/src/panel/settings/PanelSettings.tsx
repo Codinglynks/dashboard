@@ -422,7 +422,7 @@ const GOOGLE_FEATURES: {
   {
     feature: 'gmail_modify',
     label: 'Gmail (modification)',
-    help: 'Archiver, changer de libellé et marquer comme lu ou non lu dans Gmail. Optionnel.',
+    help: 'Archiver, changer de libellé, supprimer et marquer comme lu ou non lu dans Gmail. Optionnel.',
     requires: 'gmail',
   },
 ];

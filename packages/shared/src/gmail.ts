@@ -14,7 +14,10 @@ export interface MailSummary {
 /** Dossier « Archivés » : Gmail n'a pas de libellé pour les conversations archivées. */
 export const GMAIL_ARCHIVE = 'ARCHIVE';
 
-export type MailLabelKind = 'inbox' | 'sent' | 'archive' | 'user';
+/** Libellé Gmail de la corbeille : ses messages n'apparaissent dans aucun autre dossier. */
+export const GMAIL_TRASH = 'TRASH';
+
+export type MailLabelKind = 'inbox' | 'sent' | 'archive' | 'trash' | 'user';
 
 export interface MailLabel {
   id: string;
