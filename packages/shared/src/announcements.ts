@@ -21,23 +21,23 @@ const title = z.string().trim().min(1).max(ANNOUNCEMENT_TITLE_MAX);
 const message = z.string().trim().min(1).max(ANNOUNCEMENT_MESSAGE_MAX);
 const expiresAt = z.string().datetime({ offset: true }).nullable();
 
-export const announcementCreateSchema = z.object({
+// Sans valeurs par défaut : zod les appliquerait aussi aux champs absents d'une modification.
+const announcementFields = z.object({
   title,
   message,
+  level: announcementLevelSchema,
+  expiresAt,
+  active: z.boolean(),
+});
+
+export const announcementCreateSchema = announcementFields.extend({
   level: announcementLevelSchema.default('info'),
   expiresAt: expiresAt.default(null),
   active: z.boolean().default(true),
 });
 export type AnnouncementCreateInput = z.input<typeof announcementCreateSchema>;
 
-export const announcementUpdateSchema = z
-  .object({
-    title,
-    message,
-    level: announcementLevelSchema,
-    expiresAt,
-    active: z.boolean(),
-  })
+export const announcementUpdateSchema = announcementFields
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: 'Aucune modification' });
 export type AnnouncementUpdateInput = z.input<typeof announcementUpdateSchema>;
