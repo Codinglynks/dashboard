@@ -1,5 +1,6 @@
 import {
   GMAIL_ARCHIVE,
+  GMAIL_TRASH,
   type MailLabel,
   type MailSummary,
   type MailThread,
@@ -34,15 +35,20 @@ const SYSTEM_LABELS: MailLabel[] = [
   { id: 'INBOX', name: 'Boîte de réception', kind: 'inbox' },
   { id: 'SENT', name: 'Envoyés', kind: 'sent' },
   { id: GMAIL_ARCHIVE, name: 'Archivés', kind: 'archive' },
+  { id: GMAIL_TRASH, name: 'Corbeille', kind: 'trash' },
 ];
 /** Messages jamais affichés dans une conversation. */
-const HIDDEN_LABELS = ['TRASH', 'SPAM', 'DRAFT', 'CHAT'];
+const HIDDEN_LABELS = ['SPAM', 'DRAFT', 'CHAT'];
 
 export const isStale = (at: string | null | undefined) =>
   !at || Date.now() - Date.parse(at) > STALE_AFTER_MS;
 
 export const isVisible = (m: { labelIds: string[] }) =>
   !m.labelIds.some((l) => HIDDEN_LABELS.includes(l));
+
+/** Messages d'un fil visibles dans `label` : ceux de la corbeille n'apparaissent que dans celle-ci. */
+export const visibleIn = <T>(mails: T[], label: string, labelsOf: (m: T) => string[]): T[] =>
+  mails.filter((m) => labelsOf(m).includes(GMAIL_TRASH) === (label === GMAIL_TRASH));
 
 /** Compte Google détaché pendant la synchronisation : rien n'est enregistré. */
 const GOOGLE_LINKED = `EXISTS (SELECT 1 FROM identities WHERE user_id = ? AND provider = 'google')`;
@@ -164,7 +170,8 @@ async function readCache(db: D1Database, userId: string): Promise<Map<string, Ca
 }
 
 /** Messages d'un fil qui le font apparaître dans `label` (vide : le fil n'y est pas). */
-function inLabel(mails: CachedMail[], label: string): CachedMail[] {
+function inLabel(all: CachedMail[], label: string): CachedMail[] {
+  const mails = visibleIn(all, label, (m) => m.labels);
   if (label !== GMAIL_ARCHIVE) return mails.filter((m) => m.labels.includes(label));
   if (mails.some((m) => m.labels.includes('INBOX'))) return [];
   return mails.filter((m) => !m.labels.includes('SENT'));
@@ -248,7 +255,7 @@ async function applyLabelChanges(
            WHERE gmail_messages.user_id = ? AND gmail_messages.id = j.value ->> 'id'`,
         )
         .bind(json, userId),
-      // Mis à la corbeille ou signalés comme spam.
+      // Signalés comme spam.
       db
         .prepare(
           `DELETE FROM gmail_messages WHERE user_id = ? AND id IN (SELECT value FROM json_each(?))`,
@@ -402,7 +409,7 @@ export async function ensureFresh(env: Bindings, userId: string, label: string):
   }
 }
 
-/** Dossiers affichés : boîte de réception, envoyés, archives, puis les libellés de l'utilisateur. */
+/** Dossiers affichés : boîte de réception, envoyés, archives, corbeille, puis les libellés de l'utilisateur. */
 export async function readLabels(db: D1Database, userId: string): Promise<MailLabel[]> {
   const rows = await db
     .prepare("SELECT id, name FROM gmail_labels WHERE user_id = ? AND type = 'user'")
@@ -418,7 +425,8 @@ export async function readLabels(db: D1Database, userId: string): Promise<MailLa
 
 const toIso = (ts: number | null) => (ts ? new Date(ts * 1000).toISOString() : null);
 
-function toThread(id: string, mails: CachedMail[], label: string): MailThread | null {
+function toThread(id: string, all: CachedMail[], label: string): MailThread | null {
+  const mails = visibleIn(all, label, (m) => m.labels);
   const shown = inLabel(mails, label);
   const last = shown.at(-1);
   if (!last) return null;
@@ -481,6 +489,7 @@ export async function readUnreadMail(
   const rows = await db
     .prepare(
       `SELECT * FROM gmail_messages WHERE user_id = ? AND unread = 1 AND label_ids LIKE '%"INBOX"%'
+         AND label_ids NOT LIKE '%"TRASH"%'
        ORDER BY date_ts DESC LIMIT ?`,
     )
     .bind(userId, limit)

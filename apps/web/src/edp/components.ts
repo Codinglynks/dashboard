@@ -80,6 +80,7 @@ import VKeyIcon from '../vendor/edp/components/graphics/KeyIcon';
 import VSettingsIcon from '../vendor/edp/components/graphics/SettingsIcon';
 import VClockIcon from '../vendor/edp/components/graphics/ClockIcon';
 import VEditIcon from '../vendor/edp/components/graphics/EditIcon';
+import VDeleteIcon from '../vendor/edp/components/graphics/DeleteIcon';
 import VTrashIcon from '../vendor/edp/components/graphics/TrashIcon';
 import VPadlockIcon from '../vendor/edp/components/graphics/PadlockIcon';
 import VPlus from '../vendor/edp/components/graphics/Plus';
@@ -100,6 +101,7 @@ import VMessageReader from '../vendor/edp/components/app/Messaging/MessageReader
 export const AccountIcon = VAccountIcon as Any;
 export const ClockIcon = VClockIcon as Any;
 export const EditIcon = VEditIcon as Any;
+export const DeleteIcon = VDeleteIcon as Any;
 export const TrashIcon = VTrashIcon as Any;
 export const PlusIcon = VPlus as Any;
 export const HomeworksIcon = VHomeworksIcon as Any;

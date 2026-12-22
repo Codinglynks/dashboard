@@ -146,8 +146,8 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
 - **Modèle EDP** : `Messaging.jsx` (fenêtres, menu des dossiers), `Inbox.jsx` (liste), `MessageReader.jsx` (lecture).
   La liste est l'`Inbox` d'EDP elle-même : `GmailEdpContext` remplace `sortedMessages` et `messageFolders` dans
   `AppContext`, sans toucher à `vendor/edp`. Le chargement d'une conversation est le `MessageReader` d'EDP, inerte.
-- **Libellés = dossiers** : « Boîte de réception », « Envoyés », « Archivés », puis les libellés de l'utilisateur, avec
-  les icônes d'EDP. « Changer de dossier » ajoute le libellé choisi et retire le dossier courant.
+- **Libellés = dossiers** : « Boîte de réception », « Envoyés », « Archivés », « Corbeille », puis les libellés de
+  l'utilisateur, avec les icônes d'EDP. « Changer de dossier » ajoute le libellé choisi et retire le dossier courant.
 - **Conversations** : une ligne par fil, « Lucie Dupré (3) ». À la lecture, les messages déjà lus sont repliés, le
   dernier et les non lus sont ouverts.
 - **En-tête** : « Synchroniser » (`RefreshIcon`) et « Envoyer un mail » (`SendIcon`) au style et à la place de
@@ -155,8 +155,12 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
   fenêtre, sinon « Boîte de réception » est tronqué.
 - **Sans autorisation** (`gmail.send`, `gmail.modify`) : les boutons restent visibles et une fenêtre renvoie aux
   Paramètres.
-- **Écarts voulus** : texte cité (`blockquote`) signalé par un filet, qu'EDP n'a pas ; six actions dans le pied au
-  lieu de quatre (« Créer une tâche » et « Répondre » en plus).
+- **Écarts voulus** : texte cité (`blockquote`) signalé par un filet, qu'EDP n'a pas ; sept actions dans le pied
+  (« Créer une tâche » et « Répondre » en plus), sur deux lignes (quatre puis trois) sous 768px.
+- **Corbeille** : « Supprimer » (`DeleteIcon`, comme les brouillons d'EDP) met la conversation à la corbeille sans
+  confirmation, puisqu'elle se restaure ; dans la corbeille, « Restaurer » (`InboxIcon`, à la place de « Désarchiver »)
+  la remet dans la boîte de réception et « Changer de dossier » dans un libellé. Pas de suppression définitive : Gmail
+  vide la corbeille au bout de 30 jours.
 - **Correctif commun avec la Messagerie** : au doigt, le menu des dossiers ne s'ouvrait pas (la zone de toucher de
   44px recouvrait le déclencheur), voir `mobile.css`.
 - **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375, thèmes clair et sombre, à côté de la
