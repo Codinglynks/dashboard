@@ -16,6 +16,7 @@ import { PanelModal } from './ui';
 import VLoginForm from '../vendor/edp/components/Login/LoginForm';
 import VA2FLogin from '../vendor/edp/components/Login/A2FLogin';
 import { PrivacyCheckBox } from './auth/PrivacyConsent';
+import { TotpPopUp } from './auth/TotpPopUp';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const LoginForm = VLoginForm as ComponentType<any>;
@@ -103,6 +104,13 @@ export function EdLinkForm({
   const [state, setState] = useState('');
   const [error, setError] = useState<ReactNode>('');
   const [qcm, setQcm] = useState<Qcm | null>(null);
+  const [totp, setTotp] = useState<string | null>(null);
+
+  const succeed = async () => {
+    setState('Connecté');
+    setPassword('');
+    await onDone();
+  };
 
   const finish = async (res: LoginResult) => {
     if (res.status === 'ecoledirecte_mfa') {
@@ -114,9 +122,12 @@ export function EdLinkForm({
       setState('');
       return;
     }
-    setState('Connecté');
-    setPassword('');
-    await onDone();
+    if (res.status === 'totp_required') {
+      setTotp(res.challengeId);
+      setState('');
+      return;
+    }
+    await succeed();
   };
 
   const submit = async () => {
@@ -206,7 +217,7 @@ export function EdLinkForm({
         <span className="login-hint">
           {mode === 'link' && rememberPassword
             ? 'Transmis à École Directe et enregistré, chiffré, sur le serveur de Panel.'
-            : 'Transmis à École Directe uniquement, jamais enregistré.'}
+            : 'Transmis à École Directe, jamais enregistré.'}
         </span>
         <span className="login-hint">
           École Directe peut vous envoyer un e-mail pour autoriser cette connexion : il faudra
@@ -244,6 +255,16 @@ export function EdLinkForm({
           onClose={() => {
             setQcm(null);
             setState('');
+          }}
+        />
+      )}
+      {totp && (
+        <TotpPopUp
+          challengeId={totp}
+          onClose={() => setTotp(null)}
+          onDone={async () => {
+            setTotp(null);
+            await succeed();
           }}
         />
       )}

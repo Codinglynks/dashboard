@@ -22,7 +22,8 @@ function upsertStatement(db: D1Database, userId: string, m: MailMeta): D1Prepare
   return db
     .prepare(
       `INSERT INTO gmail_messages (user_id, id, thread_id, from_name, from_addr, subject, date_ts, unread)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM identities WHERE user_id = ? AND provider = 'google')
        ON CONFLICT (user_id, id) DO UPDATE SET thread_id = excluded.thread_id, from_name = excluded.from_name,
          from_addr = excluded.from_addr, subject = excluded.subject, date_ts = excluded.date_ts,
          unread = excluded.unread`,
@@ -36,6 +37,8 @@ function upsertStatement(db: D1Database, userId: string, m: MailMeta): D1Prepare
       (m.subject ?? '').slice(0, 300),
       m.dateTs,
       m.unread ? 1 : 0,
+      // Compte Google détaché pendant la synchronisation : rien n'est enregistré.
+      userId,
     );
 }
 
