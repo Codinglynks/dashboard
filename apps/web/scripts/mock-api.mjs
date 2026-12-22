@@ -13,6 +13,7 @@
  *   MOCK_PRONOTE_REAUTH=1                          # session Pronote expirée (feuille de reconnexion)
  *   MOCK_PRONOTE_KIND=parent                       # compte Pronote rattaché en profil Parent
  *
+ *   MOCK_PUSH=fail                                 # Notifications : l'essai échoue (service push injoignable)
  *   MOCK_AI=1                                      # IA déjà reliée ; invalid_key, quota ou error : dans cet état
  *   MOCK_ADMIN_TOTP=0                              # admin sans double authentification (écran d'ajout imposé) ;
  *                                                  # avec MOCK_ADMIN_PASSWORD=0 : sans mot de passe non plus
@@ -2230,6 +2231,46 @@ const AI_MODELS = {
   gemini: ['gemini-3.5-flash-lite', 'gemini-3.5-flash'],
   mistral: ['mistral-small-latest', 'mistral-large-latest'],
 };
+// Notifications push : l'abonnement est accepté, rien n'est envoyé. Clé publique inventée (point P-256 valide).
+const pushSettings = { grades: true, mails: true, reminder: true };
+const pushStatus = () => ({
+  publicKey:
+    'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8',
+  settings: pushSettings,
+});
+route('GET', '/api/push', needUser(pushStatus));
+route(
+  'PATCH',
+  '/api/push/settings',
+  needUser(({ body }) => {
+    Object.assign(pushSettings, body);
+    return pushStatus();
+  }),
+);
+route(
+  'PUT',
+  '/api/push/subscription',
+  needUser(() => ({ ok: true })),
+);
+route(
+  'DELETE',
+  '/api/push/subscription',
+  needUser(() => ({ ok: true })),
+);
+route(
+  'POST',
+  '/api/push/test',
+  needUser(({ res }) =>
+    process.env.MOCK_PUSH === 'fail'
+      ? err(
+          res,
+          502,
+          'push_unavailable',
+          'Le service de notifications du navigateur ne répond pas. Réessayez plus tard.',
+        )
+      : { ok: true },
+  ),
+);
 route(
   'GET',
   '/api/ai',

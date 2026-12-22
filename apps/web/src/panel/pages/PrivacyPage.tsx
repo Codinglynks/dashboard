@@ -128,6 +128,12 @@ export function PrivacyPage() {
             analyses sont effacées quand vous supprimez la clé dans les paramètres.
           </li>
           <li>
+            <strong>Notifications</strong> (facultatif) : si vous les activez sur un appareil,
+            l&apos;adresse d&apos;envoi fournie par son navigateur, chiffrée, et les alertes
+            choisies. L&apos;adresse est effacée quand vous désactivez les notifications ou vous
+            déconnectez.
+          </li>
+          <li>
             <strong>Sécurité</strong> : adresse IP et navigateur des sessions ouvertes, journal
             technique et journal d&apos;audit des actions sensibles (connexion, invitation,
             suppression de compte). Ces journaux ne contiennent strictement aucune donnée sensible :
@@ -142,7 +148,8 @@ export function PrivacyPage() {
           authentifier, afficher et synchroniser vos informations, proposer la planification de vos
           tâches et protéger le service contre les abus. La synchronisation automatique ne concerne
           que les services que vous avez vous-même liés (École Directe, Gmail), afin que vos
-          informations soient à jour quand vous ouvrez l&apos;application.
+          informations soient à jour quand vous ouvrez l&apos;application et, si vous les avez
+          activées, pour vous envoyer des notifications.
         </p>
         <p>
           <strong>L&apos;administrateur ne consulte pas vos données</strong> scolaires, vos tâches
@@ -205,6 +212,13 @@ export function PrivacyPage() {
             une IA dans les paramètres : l&apos;expéditeur, l&apos;objet et le début de vos mails
             lui sont envoyés pour savoir s&apos;ils attendent une réponse. Il les traite selon sa
             propre politique de confidentialité.
+          </li>
+          <li>
+            <strong>Le service de notifications de votre navigateur</strong> (Google pour Chrome et
+            Android, Mozilla, Apple ou Microsoft), uniquement si vous activez les notifications. Il
+            les achemine jusqu&apos;à votre appareil : leur contenu (matière d&apos;une nouvelle
+            note, expéditeur et objet d&apos;un mail, devoirs et tâches du lendemain) est chiffré de
+            bout en bout et il ne peut pas le lire. Il sait seulement quand un envoi a lieu.
           </li>
         </ul>
         <p>

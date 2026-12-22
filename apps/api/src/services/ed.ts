@@ -206,6 +206,8 @@ export class EdSyncError extends Error {
 export interface EdSyncResult {
   homework: number;
   grades: number;
+  /** Notes absentes de la synchro précédente du même élève (vide à la première). */
+  newGrades: EdGrade[];
 }
 
 const MAX_GRADES = 80;
@@ -226,7 +228,11 @@ export async function persistEdImport(
   // Le contenu des notes est chiffré : le tri et la purge se font donc ici, après déchiffrement.
   const statements: D1PreparedStatement[] = [];
   const updatedAt = new Date().toISOString();
-  for (const g of grades.slice(0, MAX_GRADES)) {
+  const known = await readGrades(env, userId);
+  const knownRefs = new Set(known.map((g) => g.ref));
+  // Les plus récentes d'abord : au-delà de MAX_GRADES, ce sont les anciennes qui ne sont pas gardées.
+  const kept = [...grades].sort((a, b) => b.date.localeCompare(a.date)).slice(0, MAX_GRADES);
+  for (const g of kept) {
     const data: StoredGrade = {
       subject: g.subject,
       title: g.title,
@@ -253,7 +259,7 @@ export async function persistEdImport(
       ),
     );
   }
-  const stale = (await readGrades(env, userId)).slice(MAX_GRADES);
+  const stale = known.slice(MAX_GRADES);
   for (const g of stale) {
     statements.push(
       env.DB.prepare('DELETE FROM ed_grades WHERE user_id = ? AND ref = ?').bind(userId, g.ref),
@@ -262,7 +268,10 @@ export async function persistEdImport(
   for (let i = 0; i < statements.length; i += 40) {
     await env.DB.batch(statements.slice(i, i + 40));
   }
-  await setSyncState(env.DB, userId, 'ecoledirecte', { status: 'ok' });
+  const previous = await getSyncState(env.DB, userId, 'ecoledirecte');
+  const sameStudent =
+    (JSON.parse(previous?.meta ?? '{}') as { studentId?: number }).studentId === studentId;
+  await setSyncState(env.DB, userId, 'ecoledirecte', { status: 'ok', meta: { studentId } });
   await writeLog(env.DB, {
     level: 'info',
     category: 'sync',
@@ -271,7 +280,69 @@ export async function persistEdImport(
     method: 'ecoledirecte',
     detail: { homework: homework.length, grades: grades.length },
   });
-  return { homework: homework.length, grades: grades.length };
+  return {
+    homework: homework.length,
+    grades: grades.length,
+    newGrades: sameStudent ? kept.filter((g) => !knownRefs.has(`${studentId}:${g.id}`)) : [],
+  };
+}
+
+/** Appel École Directe ; jeton expiré : une seule reconnexion avec le mot de passe enregistré, s'il y en a un. */
+async function withRelogin<T>(
+  env: Bindings,
+  identity: IdentityRow,
+  data: EdIdentityData,
+  run: (token: string) => Promise<T>,
+): Promise<T> {
+  let token = data.token;
+  try {
+    try {
+      return await run(token);
+    } catch (err) {
+      const relogged =
+        err instanceof EdError && err.code === 'token_expired'
+          ? await reloginEd(env, identity, data)
+          : null;
+      if (!relogged) throw err;
+      token = relogged.token;
+      return await run(token);
+    }
+  } catch (err) {
+    if (err instanceof EdError && err.code === 'token_expired') {
+      await markEdExpired(env, identity.id, token);
+    }
+    throw err;
+  }
+}
+
+/**
+ * Devoirs à venir (sans leur texte) de l'élève affiché, pour le rappel du soir. Liste vide si École Directe n'est
+ * pas rattaché, doit être reconnecté ou ne répond pas : le rappel se limite alors aux tâches.
+ */
+export async function fetchUpcomingHomework(env: Bindings, userId: string): Promise<EdHomework[]> {
+  const identity = await getIdentity(env.DB, userId, 'ecoledirecte');
+  if (!identity) return [];
+  const data = await readEdData(env, identity);
+  const studentId = data.selectedStudentId;
+  if (data.needsReauth || !studentId) return [];
+  try {
+    const result = await withRelogin(env, identity, data, (token) =>
+      edFetchHomework(token, studentId, { maxDetailDays: 0 }),
+    );
+    await saveEdToken(env, identity.id, result.token);
+    return result.homework;
+  } catch (err) {
+    if (!(err instanceof EdError)) throw err;
+    await writeLog(env.DB, {
+      level: 'warn',
+      category: 'sync',
+      event: 'ed_reminder_failed',
+      userId,
+      method: 'ecoledirecte',
+      detail: { reason: err.code, edCode: err.edCode },
+    });
+    return [];
+  }
 }
 
 /**
@@ -281,36 +352,22 @@ export async function persistEdImport(
 export async function syncEcoleDirecte(env: Bindings, userId: string): Promise<EdSyncResult> {
   const identity = await getIdentity(env.DB, userId, 'ecoledirecte');
   if (!identity) throw new EdSyncError('not_linked');
-  let data = await readEdData(env, identity);
+  const data = await readEdData(env, identity);
   if (data.needsReauth) throw new EdSyncError('reauth_required');
   if (!data.selectedStudentId) throw new EdSyncError('student_required');
   const studentId = data.selectedStudentId;
 
-  const fetchAll = async (token: string) => {
-    const hw = await edFetchHomework(token, studentId);
-    return { hw, gr: await edFetchGrades(hw.token, studentId) };
-  };
   try {
-    let fetched;
-    try {
-      fetched = await fetchAll(data.token);
-    } catch (err) {
-      const relogged =
-        err instanceof EdError && err.code === 'token_expired'
-          ? await reloginEd(env, identity, data)
-          : null;
-      if (!relogged) throw err;
-      data = relogged;
-      fetched = await fetchAll(data.token);
-    }
-    const { hw, gr } = fetched;
+    const { hw, gr } = await withRelogin(env, identity, data, async (token) => {
+      const homework = await edFetchHomework(token, studentId);
+      return { hw: homework, gr: await edFetchGrades(homework.token, studentId) };
+    });
     const result = await persistEdImport(env, userId, studentId, hw.homework, gr.grades);
     await saveEdToken(env, identity.id, gr.token);
     return result;
   } catch (err) {
     if (err instanceof EdError) {
       if (err.code === 'token_expired') {
-        await markEdExpired(env, identity.id, data.token);
         await setSyncState(env.DB, userId, 'ecoledirecte', {
           status: 'error',
           error: 'token_expired',

@@ -20,7 +20,7 @@ export interface ReplySignals {
 export const REPLY_MAX_AGE_SEC = 30 * 86400;
 const REPLY_THRESHOLD = 3;
 /** Onglets de Gmail où personne n'attend de réponse. */
-const BULK_LABELS = ['CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_FORUMS'];
+export const BULK_LABELS = ['CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_FORUMS'];
 
 const NO_REPLY_SENDER =
   /^(no[-_.]?reply|do[-_.]?not[-_.]?reply|ne[-_.]?pas[-_.]?repondre|mailer-daemon|postmaster|notifications?|newsletter)\b/i;

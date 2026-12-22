@@ -11,7 +11,7 @@ import {
   CRON_GMAIL,
   runEdSync,
   runGmailSync,
-  runMailAnalysis,
+  runRemindersAndAnalysis,
 } from './services/cron-sync';
 
 export async function cleanup(env: Bindings): Promise<void> {
@@ -54,7 +54,7 @@ export async function runScheduled(controller: ScheduledController, env: Binding
         await runGmailSync(env);
         break;
       case CRON_AI:
-        await runMailAnalysis(env);
+        await runRemindersAndAnalysis(env);
         break;
       case CRON_ED:
         await runEdSync(env);

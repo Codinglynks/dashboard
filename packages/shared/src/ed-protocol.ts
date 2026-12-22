@@ -39,6 +39,8 @@ export interface EdHomework {
   /** Date d'échéance (YYYY-MM-DD). */
   dueDate: string;
   done: boolean;
+  /** Contrôle annoncé. */
+  test: boolean;
   /** Texte du devoir (HTML retiré), tronqué. */
   content: string;
 }
@@ -223,6 +225,7 @@ export interface RawHomeworkItem {
   idDevoir?: number | string;
   effectue?: boolean;
   aFaire?: boolean;
+  interrogation?: boolean;
 }
 
 export interface RawDayDetail {
@@ -255,6 +258,7 @@ export function buildHomework(
         subject: item.matiere ?? 'Devoir',
         dueDate: date,
         done: item.effectue === true,
+        test: item.interrogation === true,
         content: match?.aFaire?.contenu
           ? stripHtml(b64decode(match.aFaire.contenu)).slice(0, 1500)
           : '',

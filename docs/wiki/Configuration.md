@@ -39,14 +39,17 @@ En local, les valeurs vont dans `apps/api/.dev.vars`, à copier depuis `.dev.var
 Horaires en UTC, dans `apps/api/wrangler.toml`. Ils doivent rester identiques aux constantes de
 `apps/api/src/services/cron-sync.ts`.
 
-| Horaire        | Fréquence             | Rôle                                                                  |
-| -------------- | --------------------- | --------------------------------------------------------------------- |
-| `*/15 * * * *` | Toutes les 15 minutes | Synchronisation Gmail                                                 |
-| `7,37 * * * *` | Deux fois par heure   | Synchronisation École Directe                                         |
-| `30 3 * * *`   | Chaque nuit           | Purge des journaux, sessions, invitations, caches et annonces expirés |
+| Horaire              | Fréquence             | Rôle                                                                    |
+| -------------------- | --------------------- | ----------------------------------------------------------------------- |
+| `*/15 * * * *`       | Toutes les 15 minutes | Synchronisation Gmail                                                   |
+| `5,20,35,50 * * * *` | Toutes les 15 minutes | Rappel du soir en notification, sinon analyse des mails par l'IA reliée |
+| `7,37 * * * *`       | Deux fois par heure   | Synchronisation École Directe                                           |
+| `30 3 * * *`         | Chaque nuit           | Purge des journaux, sessions, invitations, caches et annonces expirés   |
 
 Chaque passage traite `SYNC_BATCH_SIZE` utilisateurs, en commençant par les moins récemment synchronisés. Avec beaucoup de
 comptes, un utilisateur donné n'est donc pas mis à jour à chaque passage. Pronote n'a pas de synchronisation planifiée.
+Les notifications des nouvelles notes et des nouveaux mails partent à la fin de ces synchronisations ; elles ne demandent
+aucune variable.
 
 ## Vérifier l'état
 

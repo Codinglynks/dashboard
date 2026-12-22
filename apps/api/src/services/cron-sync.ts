@@ -8,6 +8,7 @@ import { EdSyncError, syncEcoleDirecte } from './ed';
 import { analyzeMails } from './mail-analysis';
 import { nextToAnalyze } from '../db/ai';
 import { syncGmail } from './gmail-sync';
+import { notifyNewGrades, notifyNewMails, runReminders } from './push';
 
 /** Les crons déclarés dans wrangler.toml (UTC). */
 export const CRON_GMAIL = '*/15 * * * *';
@@ -46,7 +47,8 @@ async function pickUsers(
 export async function runEdSync(env: Bindings): Promise<void> {
   for (const userId of await pickUsers(env, 'ecoledirecte', 'ecoledirecte')) {
     try {
-      await syncEcoleDirecte(env, userId);
+      const { newGrades } = await syncEcoleDirecte(env, userId);
+      if (newGrades.length > 0) await notifyNewGrades(env, userId, newGrades);
     } catch (err) {
       if (err instanceof EdSyncError) {
         // Fait tourner la file (last_sync_at mis à jour) sans retenter en boucle.
@@ -78,10 +80,19 @@ export async function runGmailSync(env: Bindings): Promise<void> {
         continue;
       }
       await syncGmail(env, userId);
+      await notifyNewMails(env, userId);
     } catch {
       // Déjà journalisé et enregistré par syncGmail (état « error »).
     }
   }
+}
+
+/**
+ * Rappels du soir, puis analyse des mails. Les deux partagent un cron (cinq au plus par compte Cloudflare gratuit) :
+ * l'analyse attend le passage suivant si des rappels sont partis, pour ne pas dépasser la limite de sous-requêtes.
+ */
+export async function runRemindersAndAnalysis(env: Bindings): Promise<void> {
+  if ((await runReminders(env, batchSize(env))) === 0) await runMailAnalysis(env);
 }
 
 /** Analyse des mails à répondre : un utilisateur par passage, à part de la synchro (limite de sous-requêtes). */

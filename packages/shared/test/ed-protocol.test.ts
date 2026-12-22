@@ -34,7 +34,7 @@ describe('normalisation des réponses', () => {
     const days = homeworkDays({
       '2099-12-02': [{ matiere: 'FRANCAIS', idDevoir: 2, effectue: true }],
       '2099-12-01': [
-        { matiere: 'MATHS', idDevoir: 1, effectue: false },
+        { matiere: 'MATHS', idDevoir: 1, effectue: false, interrogation: true },
         { matiere: 'X', idDevoir: 3, aFaire: false },
       ],
     });
@@ -43,8 +43,15 @@ describe('normalisation des réponses', () => {
       '2099-12-01': [{ aFaire: { idDevoir: 1, contenu: btoa('<p>Ex 1 &amp; 2</p>') } }],
     };
     expect(buildHomework(days, detail)).toEqual([
-      { id: '1', subject: 'MATHS', dueDate: '2099-12-01', done: false, content: 'Ex 1 & 2' },
-      { id: '2', subject: 'FRANCAIS', dueDate: '2099-12-02', done: true, content: '' },
+      {
+        id: '1',
+        subject: 'MATHS',
+        dueDate: '2099-12-01',
+        done: false,
+        test: true,
+        content: 'Ex 1 & 2',
+      },
+      { id: '2', subject: 'FRANCAIS', dueDate: '2099-12-02', done: true, test: false, content: '' },
     ]);
   });
   it('ignore les notes sans valeur', () => {
