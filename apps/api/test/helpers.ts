@@ -170,11 +170,17 @@ export async function secureAdmin(
   const { getPasswordIdentity, savePasswordData } = await import('../src/services/accounts');
   const userId = await userIdOf(username);
   const pw = (await getPasswordIdentity(env, userId))!;
-  await savePasswordData(env, pw.identity.id, {
+  await savePasswordData(env, pw.identity, {
     ...pw.data,
     totp: { secret: ADMIN_TOTP_SECRET, enabled: true, skipLogin: opts.skipLogin ?? true },
   });
   if (opts.unlock ?? true) await unlockSessions(userId);
+}
+
+/** Reconnexion par mot de passe (un changement de rôle ferme les sessions). À appeler avant `secureAdmin`. */
+export async function signIn(client: Client, username: string): Promise<void> {
+  const res = await client.post('/api/auth/login', { username, password: PASSWORD });
+  if (res.status !== 200) throw new Error(`login failed ${res.status}`);
 }
 
 /** Déverrouille le panel Admin sur les sessions en cours du compte. */

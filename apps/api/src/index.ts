@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { PRIVACY_CLIENT_HEADER, type SessionInfo } from '@panel/shared';
 import type { Bindings } from './env';
@@ -59,6 +60,16 @@ app.use('/api/*', async (c, next) => {
   });
   return next();
 });
+// La plus grosse requête légitime est une photo de profil (256 Ko, encodée en base64).
+app.use(
+  '/api/*',
+  bodyLimit({
+    maxSize: 1024 * 1024,
+    onError: () => {
+      throw new HttpError(413, 'body_too_large', 'Requête trop volumineuse');
+    },
+  }),
+);
 app.use('/api/*', baseMiddleware);
 app.use('/api/*', csrfProtection);
 // Tant que la politique de confidentialité en vigueur n'est pas acceptée, seules l'authentification, la
@@ -103,6 +114,7 @@ const WITHOUT_TOTP = new Set([
   'GET /api/health',
   'GET /api/account',
   'POST /api/account/password',
+  'POST /api/account/reauth',
   'POST /api/account/totp/setup',
   'POST /api/account/totp/enable',
   'POST /api/account/privacy/accept',

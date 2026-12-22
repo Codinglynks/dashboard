@@ -41,6 +41,15 @@ const SHELL_CACHE = `${SHELL_CACHE_PREFIX}${manifest.build}`;
 /** Page de l'application (routeur côté client) : sert toutes les navigations hors ligne. */
 const APP_PAGE = '/';
 
+/** Augmente à chaque effacement des données : une réponse demandée avant n'est plus enregistrée après. */
+let dataEpoch = 0;
+
+async function purgeData(): Promise<number> {
+  const epoch = ++dataEpoch;
+  await caches.delete(DATA_CACHE);
+  return epoch;
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
@@ -76,7 +85,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => {
   if ((event.data as { type?: string } | null)?.type !== 'clear-data') return;
-  event.waitUntil(caches.delete(DATA_CACHE).then(() => event.ports[0]?.postMessage({ ok: true })));
+  event.waitUntil(purgeData().then(() => event.ports[0]?.postMessage({ ok: true })));
 });
 
 self.addEventListener('push', (event) => {
@@ -122,7 +131,7 @@ self.addEventListener('fetch', (event) => {
   else if (request.method === 'POST' && url.pathname === LOGOUT_PATH) {
     event.respondWith(
       fetch(request).then(async (res) => {
-        if (res.ok) await caches.delete(DATA_CACHE);
+        if (res.ok) await purgeData();
         return res;
       }),
     );
@@ -186,10 +195,11 @@ async function asset(request: Request): Promise<Response> {
 
 async function data(request: Request, event: FetchEvent): Promise<Response> {
   const url = new URL(request.url);
+  const epoch = dataEpoch;
   let stored: Promise<void> = Promise.resolve();
   const network = fetch(request).then((res) => {
     // Copie prise avant que la page ne lise la réponse ; enregistrée en fond.
-    stored = store(url, res.clone());
+    stored = store(url, res.clone(), epoch);
     return res;
   });
   event.waitUntil(
@@ -214,7 +224,8 @@ async function data(request: Request, event: FetchEvent): Promise<Response> {
 }
 
 /** Enregistre une réponse réussie de l'API ; la session décide si les données en cache restent valables. */
-async function store(url: URL, res: Response): Promise<void> {
+async function store(url: URL, res: Response, epoch: number): Promise<void> {
+  if (epoch !== dataEpoch) return;
   if (url.pathname === SESSION_PATH && res.ok) {
     const next = sessionUserId(
       (await res
@@ -223,11 +234,12 @@ async function store(url: URL, res: Response): Promise<void> {
         .catch(() => null)) as SessionSnapshot | null,
     );
     const previous = await cachedSessionUser();
-    if (mustPurge(previous, next)) await caches.delete(DATA_CACHE);
+    if (epoch !== dataEpoch) return;
+    if (mustPurge(previous, next)) epoch = await purgeData();
     // Personne n'est connecté : rien à garder pour un usage hors ligne.
     if (next === null) return;
   }
-  if (isSessionRefused(res.status)) await caches.delete(DATA_CACHE);
+  if (isSessionRefused(res.status)) await purgeData();
   if (!isStorable(res.status, res.type)) return;
   const headers = new Headers(res.headers);
   headers.set(CACHED_AT_HEADER, new Date().toISOString());
@@ -237,6 +249,7 @@ async function store(url: URL, res: Response): Promise<void> {
     headers,
   });
   const cache = await caches.open(DATA_CACHE);
+  if (epoch !== dataEpoch) return;
   await cache.put(url.href, copy);
 }
 

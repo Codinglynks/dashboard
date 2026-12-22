@@ -18,6 +18,7 @@ import {
   secureAdmin,
   unlockSessions,
   userIdOf,
+  signIn,
 } from './helpers';
 import {
   calendarHandler,
@@ -64,7 +65,7 @@ describe('contrôle d’accès', () => {
     expect((await user.post('/api/admin/invitations', {})).status).toBe(403);
   });
 
-  it('un rôle retiré prend effet immédiatement sur les sessions en cours', async () => {
+  it('un changement de rôle ferme aussitôt les sessions en cours', async () => {
     const admin = await bootstrapAdmin('admin');
     const other = await registerUser('bob', '198.51.100.102');
     const users = (await admin.get('/api/admin/users')).body.users;
@@ -72,12 +73,14 @@ describe('contrôle d’accès', () => {
     expect((await admin.patch(`/api/admin/users/${bobId}/role`, { role: 'admin' })).status).toBe(
       200,
     );
+    expect((await other.get('/api/account')).status).toBe(401);
+    await signIn(other, 'bob');
     await secureAdmin('bob');
     expect((await other.get('/api/admin/users')).status).toBe(200);
     expect((await admin.patch(`/api/admin/users/${bobId}/role`, { role: 'user' })).status).toBe(
       200,
     );
-    expect((await other.get('/api/admin/users')).status).toBe(403);
+    expect((await other.get('/api/account')).status).toBe(401);
   });
 
   it('expose la dernière activité et l’acceptation de la politique de confidentialité', async () => {
@@ -497,7 +500,12 @@ describe('confidentialité', () => {
     await env.DB.prepare(
       "INSERT INTO ed_grades (user_id, ref, student_id, data_enc, updated_at) SELECT id, 'g1', '1', ?, '2026-01-01' FROM users WHERE display_name = 'bob'",
     )
-      .bind(await encryptJson(env.ENCRYPTION_KEY, { subject: 'MATIERE-PRIVEE', value: '19' }))
+      .bind(
+        await encryptJson(env, `ed-grade:${await userIdOf('bob')}`, {
+          subject: 'MATIERE-PRIVEE',
+          value: '19',
+        }),
+      )
       .run();
 
     const dumps: string[] = [];

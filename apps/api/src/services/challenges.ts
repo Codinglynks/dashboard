@@ -17,6 +17,8 @@ interface ChallengeRow {
   expires_at_ts: number;
 }
 
+const challengeContext = (id: string) => `challenge:${id}`;
+
 export interface Challenge<T> {
   id: string;
   kind: 'totp' | 'ecoledirecte';
@@ -36,17 +38,18 @@ export async function createChallenge(
   },
 ): Promise<string> {
   const token = randomToken(32);
+  const id = await sha256Hex(token);
   const now = nowSec();
   await env.DB.prepare(
     `INSERT INTO login_challenges (id, kind, purpose, user_id, data_enc, attempts, created_at_ts, expires_at_ts)
      VALUES (?, ?, ?, ?, ?, 0, ?, ?)`,
   )
     .bind(
-      await sha256Hex(token),
+      id,
       input.kind,
       input.purpose,
       input.userId ?? null,
-      input.data === undefined ? null : await encryptJson(env.ENCRYPTION_KEY, input.data),
+      input.data === undefined ? null : await encryptJson(env, challengeContext(id), input.data),
       now,
       now + CHALLENGE_TTL_SEC,
     )
@@ -73,7 +76,9 @@ export async function getChallenge<T = unknown>(
     kind: row.kind,
     purpose: row.purpose,
     userId: row.user_id,
-    data: (row.data_enc ? await decryptJson<T>(env.ENCRYPTION_KEY, row.data_enc) : undefined) as T,
+    data: (row.data_enc
+      ? await decryptJson<T>(env, challengeContext(row.id), row.data_enc)
+      : undefined) as T,
   };
 }
 
@@ -97,7 +102,9 @@ export async function claimTotpAttempt<T = unknown>(
     kind: row.kind,
     purpose: row.purpose,
     userId: row.user_id,
-    data: row.data_enc ? await decryptJson<T>(env.ENCRYPTION_KEY, row.data_enc) : undefined,
+    data: row.data_enc
+      ? await decryptJson<T>(env, challengeContext(row.id), row.data_enc)
+      : undefined,
   };
 }
 

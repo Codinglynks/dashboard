@@ -5,7 +5,9 @@ import { runScheduled } from '../src/cron';
 import { b64UrlToBytes, bytesToB64Url } from '../src/lib/crypto';
 import { encryptPayload } from '../src/lib/webpush';
 import { CRON_AI, CRON_ED, CRON_GMAIL } from '../src/services/cron-sync';
+import { listSubscriptions } from '../src/db/push';
 import { gradesMessage, mailsMessage, reminderMessage, vapidKeys } from '../src/services/push';
+import { reencrypt } from '../src/services/reencrypt';
 import {
   bootstrapAdmin,
   Client,
@@ -161,7 +163,7 @@ describe('chiffrement Web Push', () => {
     const row = await env.DB.prepare("SELECT value FROM app_state WHERE key = 'vapid'").first<{
       value: string;
     }>();
-    expect(row!.value).toMatch(/^v1\./);
+    expect(row!.value).toMatch(/^v2\./);
     const other = { ...env, ENCRYPTION_KEY: btoa('x'.repeat(32)) } as typeof env;
     expect((await vapidKeys(other)).publicKey).not.toBe(a.publicKey);
   });
@@ -249,6 +251,19 @@ describe('abonnement', () => {
       expect((await subscribe(other, `d${i}`)).status).toBe(200);
     }
     expect(await countDevices()).toBe(5);
+  });
+
+  it('survit à un changement de clé de chiffrement', async () => {
+    const c = await bootstrapAdmin('alice');
+    await subscribe(c, 'a');
+    const { publicKey } = await vapidKeys(env);
+    const next = btoa('n'.repeat(32));
+    await reencrypt({ ...env, ENCRYPTION_KEY: next, ENCRYPTION_KEY_PREVIOUS: env.ENCRYPTION_KEY });
+
+    const after = { ...env, ENCRYPTION_KEY: next };
+    expect((await vapidKeys(after)).publicKey).toBe(publicKey);
+    const [device] = await listSubscriptions(after, await userIdOf('alice'));
+    expect(device?.subscription.endpoint).toBe(endpoint('a'));
   });
 
   it('s’arrête à la désactivation, à la déconnexion et à la fermeture des autres sessions', async () => {

@@ -17,6 +17,8 @@
  *   MOCK_AI=1                                      # IA déjà reliée ; invalid_key, quota ou error : dans cet état
  *   MOCK_ADMIN_TOTP=0                              # admin sans double authentification (écran d'ajout imposé) ;
  *                                                  # avec MOCK_ADMIN_PASSWORD=0 : sans mot de passe non plus
+ *   MOCK_REAUTH=1                                  # connexion ancienne : mot de passe redemandé avant de toucher
+ *                                                  # aux méthodes de connexion (« faux » est refusé)
  *
  * Vite (`pnpm --filter @panel/web dev`) relaie /api vers ce serveur (même origine pour le navigateur).
  * Toutes les données sont inventées. Identifiants de démonstration :
@@ -1365,6 +1367,12 @@ route('GET', /^\/api\/auth\/invitation\/(.+)$/, ({ match, res }) =>
     : {
         kind: match[1].startsWith('reset') ? 'reset' : 'invite',
         needsUsername: false,
+        identities: match[1].startsWith('reset')
+          ? [
+              { id: 'i-g', provider: 'google', label: 'camille.dupont@gmail.com' },
+              { id: 'i-ed', provider: 'ecoledirecte', label: 'Camille Dupont' },
+            ]
+          : [],
         expiresAt: new Date(Date.now() + DAY).toISOString(),
       },
 );
@@ -1417,6 +1425,27 @@ route('POST', '/api/auth/ecoledirecte/register/mfa', ({ body, res }) =>
 // Compte
 const needUser = (handler) => (ctx) =>
   ctx.user ? handler(ctx) : err(ctx.res, 401, 'unauthorized', 'Authentification requise');
+let reauthNeeded = flag('MOCK_REAUTH', '0');
+const needRecentAuth = (handler) =>
+  needUser((ctx) =>
+    reauthNeeded
+      ? err(
+          ctx.res,
+          403,
+          'password_confirmation_required',
+          'Confirmez votre mot de passe pour continuer.',
+        )
+      : handler(ctx),
+  );
+route(
+  'POST',
+  '/api/account/reauth',
+  needUser(({ body, res }) =>
+    body.password === 'faux'
+      ? err(res, 400, 'invalid_password', 'Mot de passe incorrect')
+      : ((reauthNeeded = false), { ok: true }),
+  ),
+);
 route(
   'GET',
   '/api/account',
@@ -1480,7 +1509,7 @@ route(
 route(
   'POST',
   '/api/account/totp/setup',
-  needUser(() => ({
+  needRecentAuth(() => ({
     secret: 'JBSWY3DPEHPK3PXP',
     otpauthUri: 'otpauth://totp/Panel:demo?secret=JBSWY3DPEHPK3PXP&issuer=Panel',
   })),
@@ -1488,7 +1517,7 @@ route(
 route(
   'POST',
   '/api/account/totp/enable',
-  needUser(({ body, res }) =>
+  needRecentAuth(({ body, res }) =>
     body.code === '123456'
       ? ((current.totp = true), (current.totpLogin = true), { ok: true })
       : err(res, 400, 'invalid_code', 'Code invalide'),
@@ -1516,7 +1545,7 @@ route(
 route(
   'DELETE',
   /^\/api\/account\/identities\/(.+)$/,
-  needUser(({ user, match }) => {
+  needRecentAuth(({ user, match }) => {
     identities[user.id] = (identities[user.id] ?? []).filter((i) => i.id !== match[1]);
     if (match[1] === 'i-ed') edState.linked = false;
     return { ok: true };

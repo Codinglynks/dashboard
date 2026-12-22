@@ -7,33 +7,33 @@ en `_ts` sont en secondes ; les autres dates sont en ISO 8601 UTC, sauf quelques
 
 ## Tables
 
-| Table                | Contenu                                                               |
-| -------------------- | --------------------------------------------------------------------- |
-| `users`              | Comptes : nom, rôle, état, assistant, page d'accueil, confidentialité |
-| `identities`         | Méthodes de connexion : mot de passe, Google, École Directe           |
-| `sessions`           | Sessions ouvertes et déverrouillage de l'administration               |
-| `invitations`        | Invitations et liens de mot de passe                                  |
-| `bootstrap_codes`    | Code du premier administrateur                                        |
-| `oauth_states`       | Connexions Google en cours                                            |
-| `login_challenges`   | Étapes intermédiaires : code TOTP, QCM                                |
-| `rate_limits`        | Compteurs de tentatives                                               |
-| `user_settings`      | Règles de temps libre                                                 |
-| `user_avatars`       | Photos de profil                                                      |
-| `tasks`              | Tâches, devoir lié et créneau planifié                                |
-| `ed_grades`          | Dernières notes École Directe, chiffrées                              |
-| `ed_cache`           | Réponses École Directe et Pronote, chiffrées                          |
-| `pronote_accounts`   | Compte Pronote : jeton et session chiffrés, verrou                    |
-| `gmail_messages`     | En-têtes de mails                                                     |
-| `gmail_replies`      | Mails à répondre : avis de l'IA, mails retirés par l'utilisateur      |
-| `ai_settings`        | IA reliée : fournisseur, modèle, clé API chiffrée, état               |
-| `gmail_labels`       | Libellés Gmail                                                        |
-| `sync_state`         | Dernière synchronisation, par utilisateur et par source               |
-| `push_subscriptions` | Appareils abonnés aux notifications, adresse d'envoi chiffrée         |
-| `push_settings`      | Alertes choisies, derniers mails et rappel annoncés                   |
-| `announcements`      | Annonces                                                              |
-| `announcement_reads` | Lectures des annonces                                                 |
-| `app_state`          | État global : ordre de rechargement, clés VAPID chiffrées             |
-| `logs`, `audit_log`  | Journal technique, journal d'audit                                    |
+| Table                | Contenu                                                                             |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| `users`              | Comptes : nom, rôle, état, assistant, page d'accueil, confidentialité               |
+| `identities`         | Méthodes de connexion : mot de passe, Google, École Directe                         |
+| `sessions`           | Sessions ouvertes, confirmation du mot de passe, déverrouillage de l'administration |
+| `invitations`        | Invitations et liens de mot de passe                                                |
+| `bootstrap_codes`    | Code du premier administrateur                                                      |
+| `oauth_states`       | Connexions Google en cours                                                          |
+| `login_challenges`   | Étapes intermédiaires : code TOTP, QCM                                              |
+| `rate_limits`        | Compteurs de tentatives                                                             |
+| `user_settings`      | Règles de temps libre                                                               |
+| `user_avatars`       | Photos de profil                                                                    |
+| `tasks`              | Tâches, devoir lié et créneau planifié                                              |
+| `ed_grades`          | Dernières notes École Directe, chiffrées                                            |
+| `ed_cache`           | Réponses École Directe et Pronote, chiffrées                                        |
+| `pronote_accounts`   | Compte Pronote : jeton et session chiffrés, verrou                                  |
+| `gmail_messages`     | En-têtes de mails                                                                   |
+| `gmail_replies`      | Mails à répondre : avis de l'IA, mails retirés par l'utilisateur                    |
+| `ai_settings`        | IA reliée : fournisseur, modèle, clé API chiffrée, état                             |
+| `gmail_labels`       | Libellés Gmail                                                                      |
+| `sync_state`         | Dernière synchronisation, par utilisateur et par source                             |
+| `push_subscriptions` | Appareils abonnés aux notifications, adresse d'envoi chiffrée                       |
+| `push_settings`      | Alertes choisies, derniers mails et rappel annoncés                                 |
+| `announcements`      | Annonces                                                                            |
+| `announcement_reads` | Lectures des annonces                                                               |
+| `app_state`          | État global : ordre de rechargement, clés VAPID chiffrées                           |
+| `logs`, `audit_log`  | Journal technique, journal d'audit                                                  |
 
 Une tâche a une origine (`source`) : `manual`, `gmail` ou `ecoledirecte`. Cette dernière est créée seulement quand on
 planifie un devoir, École Directe ou Pronote, et reste masquée dans le Cahier de texte.

@@ -3,6 +3,8 @@
  *  - Mots de passe : PBKDF2-SHA256, sel aléatoire. 100 000 itérations = maximum accepté par Workers.
  *  - Secrets utilisateur : AES-256-GCM, clé fournie par le secret Worker ENCRYPTION_KEY (base64, 32 octets).
  */
+import type { Bindings } from '../env';
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -101,47 +103,106 @@ export function dummyHash(): Promise<string> {
   return dummyHashPromise;
 }
 
-const keyCache = new Map<string, Promise<CryptoKey>>();
+/** Clé de chiffrement en cours, et l'ancienne le temps d'un changement de clé (voir services/reencrypt.ts). */
+export type EncryptionKeys = Pick<Bindings, 'ENCRYPTION_KEY' | 'ENCRYPTION_KEY_PREVIOUS'>;
 
-function getAesKey(secret: string): Promise<CryptoKey> {
-  if (!secret || !secret.trim()) throw new Error('ENCRYPTION_KEY manquant');
+interface AesKey {
+  /** Début de l'empreinte de la clé : dit avec quelle clé une valeur a été chiffrée. */
+  id: string;
+  key: CryptoKey;
+}
+
+const keyCache = new Map<string, Promise<AesKey>>();
+
+async function importAesKey(secret: string): Promise<AesKey> {
+  const raw = b64ToBytes(secret.trim());
+  if (raw.length !== 32) {
+    throw new Error('ENCRYPTION_KEY doit être une clé de 32 octets encodée en base64');
+  }
+  const key = await crypto.subtle.importKey('raw', raw as BufferSource, 'AES-GCM', false, [
+    'encrypt',
+    'decrypt',
+  ]);
+  return { id: (await sha256Hex(raw)).slice(0, 8), key };
+}
+
+function getAesKey(secret: string | undefined): Promise<AesKey> {
+  if (!secret?.trim()) throw new Error('ENCRYPTION_KEY manquant');
   let p = keyCache.get(secret);
   if (!p) {
-    const raw = b64ToBytes(secret.trim());
-    if (raw.length !== 32) {
-      throw new Error('ENCRYPTION_KEY doit être une clé de 32 octets encodée en base64');
-    }
-    p = crypto.subtle.importKey('raw', raw as BufferSource, 'AES-GCM', false, [
-      'encrypt',
-      'decrypt',
-    ]);
+    p = importAesKey(secret);
     keyCache.set(secret, p);
   }
   return p;
 }
 
-/** Chiffre une valeur JSON : `v1.<iv b64url>.<ciphertext b64url>`. */
-export async function encryptJson(secret: string, value: unknown): Promise<string> {
-  const key = await getAesKey(secret);
+/** Début des valeurs chiffrées avec la clé en cours : les autres sont à rechiffrer. */
+export async function currentKeyPrefix(keys: EncryptionKeys): Promise<string> {
+  return `v2.${(await getAesKey(keys.ENCRYPTION_KEY)).id}.`;
+}
+
+/**
+ * Chiffre une valeur JSON : `v2.<clé>.<iv b64url>.<ciphertext b64url>`. `context` (type de donnée et
+ * propriétaire) est authentifié avec elle : recopiée sur un autre compte, la valeur devient illisible.
+ */
+export async function encryptJson(
+  keys: EncryptionKeys,
+  context: string,
+  value: unknown,
+): Promise<string> {
+  const { id, key } = await getAesKey(keys.ENCRYPTION_KEY);
   const iv = randomBytes(12);
   const ct = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv: iv as BufferSource },
+    { name: 'AES-GCM', iv: iv as BufferSource, additionalData: encoder.encode(context) },
     key,
     encoder.encode(JSON.stringify(value)),
   );
-  return `v1.${bytesToB64Url(iv)}.${bytesToB64Url(new Uint8Array(ct))}`;
+  return `v2.${id}.${bytesToB64Url(iv)}.${bytesToB64Url(new Uint8Array(ct))}`;
 }
 
-export async function decryptJson<T>(secret: string, payload: string): Promise<T> {
-  const [version, ivB64, ctB64] = payload.split('.');
-  if (version !== 'v1' || !ivB64 || !ctB64) throw new Error('Format chiffré invalide');
-  const key = await getAesKey(secret);
+async function decryptWith<T>(
+  key: CryptoKey,
+  ivB64: string,
+  ctB64: string,
+  context?: string,
+): Promise<T> {
   const pt = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: b64UrlToBytes(ivB64) as BufferSource },
+    {
+      name: 'AES-GCM',
+      iv: b64UrlToBytes(ivB64) as BufferSource,
+      ...(context === undefined ? {} : { additionalData: encoder.encode(context) }),
+    },
     key,
     b64UrlToBytes(ctB64) as BufferSource,
   );
   return JSON.parse(decoder.decode(pt)) as T;
+}
+
+export async function decryptJson<T>(
+  keys: EncryptionKeys,
+  context: string,
+  payload: string,
+): Promise<T> {
+  const current = await getAesKey(keys.ENCRYPTION_KEY);
+  const previous = keys.ENCRYPTION_KEY_PREVIOUS?.trim()
+    ? await getAesKey(keys.ENCRYPTION_KEY_PREVIOUS)
+    : null;
+  const parts = payload.split('.');
+  if (parts[0] === 'v2' && parts.length === 4) {
+    const [, id, iv, ct] = parts as [string, string, string, string];
+    const used = [current, previous].find((k) => k?.id === id);
+    if (!used) throw new Error('Clé de chiffrement inconnue');
+    return await decryptWith<T>(used.key, iv, ct, context);
+  }
+  // Ancien format, sans contexte ni clé : rechiffré peu à peu (services/reencrypt.ts).
+  const [version, iv, ct] = parts;
+  if (version !== 'v1' || !iv || !ct) throw new Error('Format chiffré invalide');
+  try {
+    return await decryptWith<T>(current.key, iv, ct);
+  } catch (err) {
+    if (!previous) throw err;
+    return await decryptWith<T>(previous.key, iv, ct);
+  }
 }
 
 export async function hmacSha1(key: Uint8Array, data: Uint8Array): Promise<Uint8Array> {

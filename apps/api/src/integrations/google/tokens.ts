@@ -1,6 +1,6 @@
 import { featuresFromScopes, type GoogleFeature, FEATURE_REQUIRED_SCOPES } from '@panel/shared';
 import type { Bindings } from '../../env';
-import { getIdentity, updateIdentityData, type IdentityRow } from '../../db/users';
+import { getIdentity, identityContext, updateIdentityData, type IdentityRow } from '../../db/users';
 import { decryptJson, encryptJson } from '../../lib/crypto';
 import { googleCreds } from '../../lib/google-config';
 import { writeLog } from '../../lib/logger';
@@ -29,7 +29,7 @@ export class GoogleAccessError extends Error {
 
 export async function readGoogleData(env: Bindings, identity: IdentityRow): Promise<GoogleData> {
   if (!identity.data_enc) return { scopes: [] };
-  return decryptJson<GoogleData>(env.ENCRYPTION_KEY, identity.data_enc);
+  return decryptJson<GoogleData>(env, identityContext(identity), identity.data_enc);
 }
 
 export async function saveGoogleData(
@@ -37,7 +37,11 @@ export async function saveGoogleData(
   identity: IdentityRow,
   data: GoogleData,
 ): Promise<void> {
-  await updateIdentityData(env.DB, identity.id, await encryptJson(env.ENCRYPTION_KEY, data));
+  await updateIdentityData(
+    env.DB,
+    identity.id,
+    await encryptJson(env, identityContext(identity), data),
+  );
 }
 
 export function scopesFromResponse(scope: string | undefined): string[] {
