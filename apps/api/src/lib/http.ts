@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import type { ZodType, ZodTypeDef } from 'zod';
+import type { ZodType } from 'zod';
 import type { ApiErrorBody } from '@panel/shared';
 import type { AppEnv } from '../types';
 
@@ -42,7 +42,7 @@ export function tooManyRequests(retryAfter: number): HttpError {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyZod<T> = ZodType<T, ZodTypeDef, any>;
+type AnyZod<T> = ZodType<T, any>;
 
 /** Lit et valide le corps JSON de la requête avec un schéma zod partagé. */
 export async function parseJson<T>(c: Context<AppEnv>, schema: AnyZod<T>) {
