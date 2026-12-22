@@ -162,3 +162,22 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
 - **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375, thèmes clair et sombre, à côté de la
   Messagerie d'EDP ; liste, dossiers, conversation, mail HTML avec image, envoi, réponse ; vide, chargement, erreur et
   sans autorisation à 1440 (clair) et 375 (sombre). Non vérifié : vrai compte Gmail, appareil réel.
+
+## Double authentification des admins et verrou du panel (2026-12-22)
+
+- **Modèles EDP** : `A2FLogin` (fenêtre du code), `Login` (écran d'ajout imposé), `Window` (« Accès protégé »),
+  `Settings` (réglage de la connexion). Composants : `Button`, `TextInput`, `CheckBox`, `Window`, `WindowsContainer`,
+  `PopUp` (via `PanelModal`), `PadlockIcon`.
+- **Fenêtre du code** : une seule, `panel/auth/TotpPopUp.tsx` (`TotpCodePopUp`), pour la connexion, le panel Admin et le
+  réglage.
+- **Écran imposé** : `TotpSetupPage`, affiché par `AppShell` après la politique de confidentialité et avant l'assistant,
+  avec les formulaires des Paramètres (`settings/SecurityForms.tsx`).
+- **Panel verrouillé** : « Inviter quelqu'un » et « Invitations en attente » restent affichées, une seule fenêtre
+  « Accès protégé » remplace les autres, et leurs données ne sont pas demandées à l'API. `WindowsContainer` d'EDP fixe
+  l'ordre des fenêtres à son montage : un conteneur (clé et nom) par état.
+- **Reverrouillage** : au bout de 15 minutes ou sur un refus `admin_locked` ; un brouillon d'annonce non publié est perdu.
+- **Menus de rôle** : le `DropDownMenu` d'EDP donne à chaque option l'`id` de sa valeur, et `admin` existait déjà dans la
+  page : choisir « Administrateur » à la souris ne faisait rien. Valeurs préfixées par le nom du menu (`RoleMenu`).
+- **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375 px, thèmes clair et sombre : écran d'ajout (avec
+  et sans mot de passe, erreur), panel verrouillé et ouvert, fenêtre du code (connexion, Admin avec erreur, réglage),
+  Paramètres ; aucun débordement.
