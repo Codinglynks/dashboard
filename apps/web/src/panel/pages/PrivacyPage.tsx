@@ -91,10 +91,11 @@ export function PrivacyPage() {
             quand vous les consultez ; les dernières réponses sont gardées en cache, chiffrées,
             pendant 7 jours au plus. Le contenu des messages et les fichiers ne sont pas conservés
             sur le serveur. Vos dernières notes sont aussi enregistrées, chiffrées, à chaque
-            synchronisation. Des jetons de session sont conservés, chiffrés. Tout est supprimé quand
-            vous détachez École Directe. Votre mot de passe École Directe n&apos;est enregistré que
-            si vous cochez « Enregistrer le mot de passe » en liant votre compte, après un
-            avertissement : il est alors chiffré et sert uniquement à vous reconnecter
+            synchronisation, ainsi que le numéro et l&apos;échéance de vos devoirs à venir, pour
+            reconnaître les nouveaux. Des jetons de session sont conservés, chiffrés. Tout est
+            supprimé quand vous détachez École Directe. Votre mot de passe École Directe n&apos;est
+            enregistré que si vous cochez « Enregistrer le mot de passe » en liant votre compte,
+            après un avertissement : il est alors chiffré et sert uniquement à vous reconnecter
             automatiquement. L&apos;administrateur ne le consulte pas et n&apos;y accède pas : il
             est seulement enregistré. Vous pouvez l&apos;oublier à tout moment dans les paramètres ;
             il est aussi effacé si École Directe le refuse.
@@ -217,8 +218,9 @@ export function PrivacyPage() {
             <strong>Le service de notifications de votre navigateur</strong> (Google pour Chrome et
             Android, Mozilla, Apple ou Microsoft), uniquement si vous activez les notifications. Il
             les achemine jusqu&apos;à votre appareil : leur contenu (matière d&apos;une nouvelle
-            note, expéditeur et objet d&apos;un mail, devoirs et tâches du lendemain) est chiffré de
-            bout en bout et il ne peut pas le lire. Il sait seulement quand un envoi a lieu.
+            note ou d&apos;un nouveau devoir, expéditeur et objet d&apos;un mail, devoirs et tâches
+            du lendemain) est chiffré de bout en bout et il ne peut pas le lire. Il sait seulement
+            quand un envoi a lieu.
           </li>
         </ul>
         <p>
