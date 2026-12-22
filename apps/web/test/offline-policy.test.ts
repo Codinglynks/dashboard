@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isAsset,
   isSessionRefused,
   isStorable,
   mustPurge,
@@ -104,5 +105,12 @@ describe('service worker : données d’un seul compte', () => {
     expect(mustPurge('u1', 'u2')).toBe(true);
     expect(mustPurge('u1', null)).toBe(true);
     expect(mustPurge(undefined, null)).toBe(true);
+  });
+
+  it("une page renvoyée à la place d'un fichier du build n'est jamais gardée", () => {
+    expect(isAsset(true, 'text/javascript')).toBe(true);
+    expect(isAsset(true, null)).toBe(true);
+    expect(isAsset(true, 'text/html; charset=utf-8')).toBe(false);
+    expect(isAsset(false, 'text/javascript')).toBe(false);
   });
 });

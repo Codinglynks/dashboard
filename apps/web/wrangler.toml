@@ -13,13 +13,14 @@ enabled = true
 invocation_logs = false
 
 # Assets statiques du frontend (build Vite -> ./dist).
-# Seules les requêtes /api/* passent par le Worker (relais vers l'API) ; le reste
-# est servi directement par la plateforme d'assets (fallback SPA pour le routeur).
+# Passent par le Worker : /api/* (relais vers l'API) et /assets/* (404 pour un fichier absent, au lieu
+# d'index.html gardé un an par le navigateur à la place du JS : écran blanc) ; le reste est servi
+# directement par la plateforme d'assets (fallback SPA pour le routeur).
 [assets]
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/*"]
+run_worker_first = ["/api/*", "/assets/*"]
 
 # Service Binding vers le Worker API : même origine, aucun CORS.
 # `service` doit être le nom du Worker API (`name` dans apps/api/wrangler.toml).
