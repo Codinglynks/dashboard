@@ -21,6 +21,9 @@ votre **agenda Google**, vos **mails Gmail** et vos **devoirs / notes École Dir
 > ci-dessous, [`docs/edp-refonte.md`](docs/edp-refonte.md), [`docs/mobile-progress.md`](docs/mobile-progress.md),
 > [`apps/web/src/vendor/edp/NOTICE.md`](apps/web/src/vendor/edp/NOTICE.md).
 
+**Documentation** : le [wiki](docs/wiki/Home.md) (utilisation, administration, développement). Il se publie dans le wiki
+GitHub avec `bash scripts/publish-wiki.sh`.
+
 - **Backend** : TypeScript, [Hono](https://hono.dev) sur Cloudflare Workers, base **D1**, Cron Triggers.
 - **Frontend** : React + Vite (TypeScript), servi comme **Worker avec assets statiques**.
 - **Validation** : zod, schémas partagés (`packages/shared`). **Crypto** : WebCrypto uniquement.
