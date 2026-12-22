@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AdminOnly, AppShell, HomeRedirect } from './panel/AppShell';
 import { InvitePage, SetupPage } from './panel/auth/AccountForms';
 import { LoginPage } from './panel/auth/LoginPage';
@@ -13,6 +13,13 @@ import { AdminPage } from './panel/pages/AdminPage';
 import { PrivacyPage } from './panel/pages/PrivacyPage';
 import { NotFoundPage } from './panel/pages/NotFoundPage';
 import { useAppRefresh } from './panel/appRefresh';
+
+/** Ancien chemin, aussi utilisé par l'API au retour de Google (`?google=…`) : ouvre alors les Connexions. */
+function SettingsRedirect() {
+  const { search, hash } = useLocation();
+  const fromGoogle = new URLSearchParams(search).has('google');
+  return <Navigate to={`/app/0/settings${fromGoogle ? '/connexions' : hash}`} replace />;
+}
 
 /**
  * Routes : mêmes chemins qu'Ecole Directe Plus (`/app/:userId/<page>`, `userId` = index de l'élève), plus
@@ -40,7 +47,7 @@ export function App() {
         <Route path="agenda" element={<TimetablePage />} />
         <Route path="messaging" element={<MessagingPage source="ecoledirecte" />} />
         <Route path="gmail" element={<MessagingPage source="gmail" />} />
-        <Route path="settings" element={<SettingsPage />} />
+        <Route path="settings/:section?" element={<SettingsPage />} />
         <Route path="account" element={<AccountPage />} />
         <Route
           path="admin"
@@ -57,7 +64,7 @@ export function App() {
       <Route path="/tasks" element={<Navigate to="/app/0/homeworks" replace />} />
       <Route path="/week" element={<Navigate to="/app/0/agenda" replace />} />
       <Route path="/mail" element={<Navigate to="/app/0/gmail" replace />} />
-      <Route path="/settings" element={<Navigate to="/app/0/settings" replace />} />
+      <Route path="/settings" element={<SettingsRedirect />} />
       <Route path="/admin" element={<Navigate to="/app/0/admin" replace />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

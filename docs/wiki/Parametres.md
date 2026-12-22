@@ -2,18 +2,23 @@
 
 [← Accueil du wiki](Home.md)
 
+Les Paramètres sont rangés en sous-menus. Sur ordinateur, le menu reste à gauche ; sur téléphone, il s'affiche seul et
+chaque sous-page a une flèche de retour. Chaque sous-page a son adresse (`/settings/connexions`, par exemple).
+
 ## Affichage
 
-En haut de la page se trouvent les réglages d'Ecole Directe Plus : thème, mode d'affichage, barème commun des notes, police
-Luciole, filtres (sépia, contraste élevé, noir et blanc), agencement des fenêtres. Ils sont propres à l'appareil.
+Thème, mode d'affichage, densité de l'interface (Compact, Normal ou Large), police Luciole, filtres (sépia, contraste
+élevé, noir et blanc) et flou de la photo de profil. Ces réglages sont propres à l'appareil.
 
-## Présentation et préférences
+## Général
 
 | Réglage                     | Portée   | Détail                                                           |
 | --------------------------- | -------- | ---------------------------------------------------------------- |
-| Densité de l'interface      | Appareil | Compact, Normal ou Large                                         |
-| Glisser une carte           | Appareil | Écrans tactiles : glisser vers la droite pour marquer comme fait |
 | Page d'accueil              | Compte   | Page ouverte au lancement                                        |
+| Tous les barèmes sur        | Appareil | Barème commun des notes                                          |
+| Glisser une carte           | Appareil | Écrans tactiles : glisser vers la droite pour marquer comme fait |
+| Fenêtres                    | Appareil | Permettre le réarrangement, réinitialiser l'agencement           |
+| Animations                  | Appareil | Mode festif, thèmes saisonniers                                  |
 | Présentation, visite guidée | —        | Boutons pour les revoir                                          |
 
 ## Connexions
@@ -58,15 +63,24 @@ Ces règles servent au calcul des créneaux libres : fuseau horaire, début et f
 ## Compte et sécurité
 
 - **Photo et nom affiché.**
+- **Méthodes de connexion** : les rattacher ou les détacher.
 - **Déconnecter mes autres appareils.**
 - **Mot de passe** : le créer ou le changer.
 - **Double authentification (TOTP)** : un code à 6 chiffres, avec une application comme Aegis, 1Password ou Google
   Authenticator. Elle demande un mot de passe Panel et est obligatoire pour les administrateurs. Il n'y a pas de codes de
   secours : en cas de perte du téléphone, voir [Dépannage](Depannage.md#téléphone-perdu-double-authentification).
 
+## Raccourcis clavier
+
+La liste des raccourcis disponibles.
+
+## Avancé
+
+Mode streamer, année scolaire (expérimental) et nettoyage des préférences stockées sur l'appareil.
+
 ## Détacher un compte
 
-Les méthodes de connexion se détachent depuis la page **Compte**, et Pronote depuis les Paramètres. Les données qui en
+Les méthodes de connexion se détachent dans **Compte et sécurité**, et Pronote dans **Connexions**. Les données qui en
 venaient sont alors supprimées du serveur. La dernière méthode de connexion ne peut pas être détachée.
 
 La suppression complète du compte se demande à l'administrateur.

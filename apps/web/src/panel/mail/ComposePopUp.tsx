@@ -117,7 +117,7 @@ export function PermissionPopUp({
   const { title, text } = PERMISSIONS[permission];
   return (
     <PanelModal onClose={onClose}>
-      <PanelNotice title={title} to="../settings#connexions">
+      <PanelNotice title={title} to="../settings/connexions">
         {text}
       </PanelNotice>
     </PanelModal>

@@ -1549,7 +1549,7 @@ route(
       current.google.linked = true;
       current.google[body.feature] = true;
     }
-    return { url: '/app/0/settings?google=connected' };
+    return { url: '/settings?google=ok' };
   }),
 );
 route(

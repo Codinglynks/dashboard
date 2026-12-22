@@ -164,3 +164,42 @@ export function OfflineIcon(props: IconProps) {
     </Svg>
   );
 }
+
+/** Clavier : raccourcis (Paramètres). */
+export function KeyboardIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect
+        x="7"
+        y="22"
+        width="86"
+        height="56"
+        rx="12"
+        className="stroke-text-main"
+        strokeWidth="6"
+      />
+      <path
+        d="M24 40 H26 M41 40 H43 M58 40 H60 M75 40 H77 M34 60 H66"
+        className="stroke-text-main"
+        strokeWidth="7"
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+/** Curseurs : réglages avancés (Paramètres). */
+export function SlidersIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path
+        d="M10 28 H50 M74 28 H90 M10 72 H26 M50 72 H90"
+        className="stroke-text-main"
+        strokeWidth="6"
+        strokeLinecap="round"
+      />
+      <circle cx="62" cy="28" r="12" className="stroke-text-main" strokeWidth="6" />
+      <circle cx="38" cy="72" r="12" className="stroke-text-main" strokeWidth="6" />
+    </Svg>
+  );
+}

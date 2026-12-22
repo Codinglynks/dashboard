@@ -45,7 +45,7 @@ export function MessagingPage({ source }: { source: 'ecoledirecte' | 'gmail' }) 
   ) : !google.linked || !google.features.gmail ? (
     <PanelNotice
       title="Gmail n’est pas connecté"
-      to="../settings#connexions"
+      to="../settings/connexions"
       linkLabel="Connecter Gmail"
     >
       Autorisez l’accès à Gmail dans les paramètres pour afficher vos mails ici.
@@ -53,7 +53,7 @@ export function MessagingPage({ source }: { source: 'ecoledirecte' | 'gmail' }) 
   ) : google.needsReauth ? (
     <PanelNotice
       title="Connexion Google expirée"
-      to="../settings#connexions"
+      to="../settings/connexions"
       linkLabel="Reconnecter Google"
     >
       La connexion à Google a expiré : reconnectez-la dans les paramètres.
