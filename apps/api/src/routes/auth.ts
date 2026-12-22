@@ -9,7 +9,8 @@ import {
   type LoginResult,
   type SessionInfo,
 } from '@panel/shared';
-import { getIdentity } from '../db/users';
+import { getIdentity, replaceIdentityData } from '../db/users';
+import { encryptJson } from '../lib/crypto';
 import { badRequest, getIp, notFound, parseJson, unauthorized } from '../lib/http';
 import { edServerReachable } from '../integrations/ecoledirecte';
 import { pronoteEnabled } from '../services/pronote';
@@ -23,21 +24,17 @@ import {
   authenticatePassword,
   createPasswordAccount,
   getPasswordIdentity,
-  savePasswordData,
   setPassword,
+  type PasswordData,
 } from '../services/accounts';
 import { claimBootstrap, ensureBootstrapCode } from '../services/bootstrap';
-import {
-  createChallenge,
-  deleteChallenge,
-  failChallengeAttempt,
-  getChallenge,
-} from '../services/challenges';
+import { claimTotpAttempt, createChallenge, deleteChallenge } from '../services/challenges';
 import {
   claimInvitation,
   findValidInvitation,
   markInvitationUsedBy,
   releaseInvitation,
+  revokeResetLinks,
 } from '../services/invitations';
 import type { Bindings } from '../env';
 import type { AppEnv } from '../types';
@@ -89,10 +86,39 @@ authRoutes.get('/session', (c) => {
 export async function finishLogin(
   c: Parameters<typeof createSession>[0],
   userId: string,
-  method: 'password' | 'google' | 'ecoledirecte',
+  method: LoginMethod,
 ): Promise<void> {
   await createSession(c, userId, method);
   logEvent(c, { level: 'info', category: 'auth', event: 'login_success', userId, method });
+}
+
+type LoginMethod = 'password' | 'google' | 'ecoledirecte';
+
+/**
+ * Première étape réussie, quelle que soit la méthode : ouvre la session, ou demande le code TOTP si le
+ * compte a activé la double authentification.
+ */
+export async function finishFirstFactor(
+  c: Parameters<typeof createSession>[0],
+  userId: string,
+  method: LoginMethod,
+): Promise<Extract<LoginResult, { status: 'ok' | 'totp_required' }>> {
+  const pw = await getPasswordIdentity(c.env, userId);
+  if (pw?.data.totp?.enabled) {
+    const challengeId = await createChallenge(c.env, {
+      kind: 'totp',
+      purpose: 'login',
+      userId,
+      data: { method } satisfies TotpChallengeData,
+    });
+    return { status: 'totp_required', challengeId };
+  }
+  await finishLogin(c, userId, method);
+  return { status: 'ok' };
+}
+
+interface TotpChallengeData {
+  method: LoginMethod;
 }
 
 export function logLoginFailure(
@@ -177,41 +203,46 @@ authRoutes.post('/login', async (c) => {
     logLoginFailure(c, 'password', 'inactive_account', result.userId);
     throw unauthorized('Identifiants invalides', 'invalid_credentials');
   }
-  if (result.data.totp?.enabled) {
-    const challengeId = await createChallenge(c.env, {
-      kind: 'totp',
-      purpose: 'login',
-      userId: result.userId,
-    });
-    return c.json({ status: 'totp_required', challengeId } satisfies LoginResult);
-  }
-  await resetRateLimit(db, idKey);
-  await finishLogin(c, result.userId, 'password');
-  return c.json({ status: 'ok' } satisfies LoginResult);
+  const login = await finishFirstFactor(c, result.userId, 'password');
+  if (login.status === 'ok') await resetRateLimit(db, idKey);
+  return c.json(login satisfies LoginResult);
 });
 
 authRoutes.post('/login/totp', async (c) => {
   const ip = getIp(c);
   await enforceRateLimit(c.env.DB, `mfa:ip:${ip}`, POLICIES.mfa.limit, POLICIES.mfa.windowSec);
   const { challengeId, code } = await parseJson(c, totpLoginSchema);
-  const challenge = await getChallenge<undefined>(c.env, challengeId, 'totp');
+  const challenge = await claimTotpAttempt<TotpChallengeData>(c.env, challengeId);
   if (!challenge || !challenge.userId) {
     throw unauthorized('Code invalide ou expiré', 'invalid_totp');
   }
+  // Limite par compte : changer d'adresse IP ou relancer la connexion ne redonne pas d'essais.
+  const userKey = `mfa:login:${challenge.userId}`;
+  await enforceRateLimit(c.env.DB, userKey, POLICIES.mfa.limit, POLICIES.mfa.windowSec);
+  const method = challenge.data?.method ?? 'password';
   const pw = await getPasswordIdentity(c.env, challenge.userId);
   const totp = pw?.data.totp;
   if (!pw || !totp?.enabled) throw unauthorized('Code invalide ou expiré', 'invalid_totp');
 
   const step = await verifyTotp(totp.secret, code, { lastStep: totp.lastStep });
   if (step === null) {
-    await failChallengeAttempt(c.env, challenge.id);
-    logLoginFailure(c, 'password', 'bad_totp', challenge.userId);
+    logLoginFailure(c, method, 'bad_totp', challenge.userId);
     throw unauthorized('Code invalide ou expiré', 'invalid_totp');
   }
-  await savePasswordData(c.env, pw.identity.id, { ...pw.data, totp: { ...totp, lastStep: step } });
+  // Écriture conditionnelle : le même code envoyé deux fois en même temps n'ouvre qu'une session.
+  const next = await encryptJson(c.env.ENCRYPTION_KEY, {
+    ...pw.data,
+    totp: { ...totp, lastStep: step },
+  } satisfies PasswordData);
+  if (!(await replaceIdentityData(c.env.DB, pw.identity.id, pw.identity.data_enc, next))) {
+    throw unauthorized('Code invalide ou expiré', 'invalid_totp');
+  }
   await deleteChallenge(c.env, challenge.id);
-  await resetRateLimit(c.env.DB, `login:id:${pw.identity.provider_subject}`);
-  await finishLogin(c, challenge.userId, 'password');
+  await resetRateLimit(c.env.DB, userKey);
+  if (method === 'password') {
+    await resetRateLimit(c.env.DB, `login:id:${pw.identity.provider_subject}`);
+  }
+  await finishLogin(c, challenge.userId, method);
   return c.json({ status: 'ok' } satisfies LoginResult);
 });
 
@@ -309,6 +340,7 @@ authRoutes.post('/reset-password', async (c) => {
     throw err;
   }
   await markInvitationUsedBy(c.env, inv.id, targetId);
+  await revokeResetLinks(c.env, targetId);
   await revokeUserSessions(c.env.DB, targetId);
   logEvent(c, { level: 'info', category: 'auth', event: 'password_reset', userId: targetId });
   return c.json({ ok: true });

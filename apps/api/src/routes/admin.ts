@@ -22,7 +22,7 @@ import {
   type SyncStatusDto,
 } from '@panel/shared';
 import { saveOnboarding } from '../db/onboarding';
-import { getUser, listIdentities } from '../db/users';
+import { getIdentity, getUser, listIdentities } from '../db/users';
 import { rememberRefreshToken } from '../lib/app-refresh';
 import { badRequest, conflict, getIp, nowIso, notFound, parseJson, validate } from '../lib/http';
 import { requireAdmin, auth } from '../lib/middleware';
@@ -34,8 +34,12 @@ import {
   toAnnouncementDto,
   type AnnouncementRow,
 } from '../services/announcements';
-import { createInvitation } from '../services/invitations';
-import { clearEdCache } from '../services/ed-cache';
+import {
+  createInvitation,
+  revokeInvitationsByStatement,
+  revokeResetLinks,
+} from '../services/invitations';
+import { revokeGoogleAccess, unlinkIdentity } from '../services/unlink';
 import type { AppEnv } from '../types';
 
 /**
@@ -154,9 +158,13 @@ adminRoutes.post('/users/:id/deactivate', async (c) => {
   ) {
     throw conflict('Impossible de désactiver le dernier administrateur actif', 'last_admin');
   }
-  await c.env.DB.prepare('UPDATE users SET active = 0, updated_at = ? WHERE id = ?')
-    .bind(nowIso(), user.id)
-    .run();
+  await c.env.DB.batch([
+    c.env.DB.prepare('UPDATE users SET active = 0, updated_at = ? WHERE id = ?').bind(
+      nowIso(),
+      user.id,
+    ),
+    revokeInvitationsByStatement(c.env.DB, user.id),
+  ]);
   await revokeUserSessions(c.env.DB, user.id);
   await audit(c, 'user_deactivated', user.id);
   return c.json({ ok: true });
@@ -179,7 +187,11 @@ adminRoutes.delete('/users/:id', async (c) => {
   ) {
     throw conflict('Impossible de supprimer le dernier administrateur actif', 'last_admin');
   }
+  const google = await getIdentity(c.env.DB, user.id, 'google');
+  if (google) await revokeGoogleAccess(c.env, google);
   await c.env.DB.batch([
+    // Avant le compte : ses liens d'invitation lui survivraient (created_by passe à NULL).
+    revokeInvitationsByStatement(c.env.DB, user.id),
     c.env.DB.prepare('DELETE FROM user_avatars WHERE user_id = ?').bind(user.id),
     c.env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id),
   ]);
@@ -203,9 +215,15 @@ adminRoutes.patch('/users/:id/role', async (c) => {
   if (user.role === 'admin' && (await activeAdminCount(c.env.DB, user.id)) === 0) {
     throw conflict('Impossible de retirer le rôle du dernier administrateur actif', 'last_admin');
   }
-  await c.env.DB.prepare('UPDATE users SET role = ?, updated_at = ? WHERE id = ?')
-    .bind(role, nowIso(), user.id)
-    .run();
+  await c.env.DB.batch([
+    c.env.DB.prepare('UPDATE users SET role = ?, updated_at = ? WHERE id = ?').bind(
+      role,
+      nowIso(),
+      user.id,
+    ),
+    // Sans effet pour un nouvel administrateur : il n'a encore créé aucun lien.
+    revokeInvitationsByStatement(c.env.DB, user.id),
+  ]);
   // Les sessions en cours relisent le rôle à chaque requête (jointure users) : effet immédiat.
   await audit(c, 'role_changed', user.id, { from: user.role, to: role });
   return c.json({ ok: true });
@@ -217,6 +235,8 @@ adminRoutes.patch('/users/:id/role', async (c) => {
  */
 adminRoutes.post('/users/:id/reset-password', async (c) => {
   const user = await targetUser(c);
+  // Un seul lien valable à la fois.
+  await revokeResetLinks(c.env, user.id);
   const inv = await createInvitation(c.env, {
     kind: 'reset',
     createdBy: auth(c).userId,
@@ -285,8 +305,7 @@ adminRoutes.delete('/users/:id/identities/:identityId', async (c) => {
       'last_identity',
     );
   }
-  await c.env.DB.prepare('DELETE FROM identities WHERE id = ?').bind(identity.id).run();
-  if (identity.provider === 'ecoledirecte') await clearEdCache(c.env, user.id);
+  await unlinkIdentity(c.env, identity);
   await revokeUserSessions(c.env.DB, user.id);
   await audit(c, 'identity_unlinked', user.id, { provider: identity.provider });
   return c.json({ ok: true });

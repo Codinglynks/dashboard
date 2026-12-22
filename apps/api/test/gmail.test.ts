@@ -280,6 +280,31 @@ describe('Gmail : synchronisation', () => {
     expect((await c.post('/api/gmail/sync', { label: 'Inconnu' })).status).toBe(404);
   });
 
+  it('un compte détaché pendant la synchro : ni mails ni libellés enregistrés', async () => {
+    const c = await bootstrapAdmin();
+    await connectGoogle(c, 'gmail');
+    const userId = await userIdOf('admin');
+    mock.restore();
+    mock = installFetchMock(
+      compose(
+        async (call) => {
+          if (call.url.pathname.endsWith('/profile')) {
+            await env.DB.prepare("DELETE FROM identities WHERE user_id = ? AND provider = 'google'")
+              .bind(userId)
+              .run();
+          }
+          return undefined;
+        },
+        googleOAuthHandler(google),
+        gmailHandler(gmail),
+      ),
+    );
+    await c.post('/api/gmail/sync', {});
+    for (const table of ['gmail_messages', 'gmail_labels']) {
+      expect(await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first('n')).toBe(0);
+    }
+  });
+
   it('signale une connexion Google révoquée lors d’une synchro', async () => {
     const c = await connected();
     await list(c);

@@ -88,6 +88,19 @@ const loginWith = async (page, user) => {
     await ctx.close();
   });
 
+  await step('connexion École Directe + TOTP', async () => {
+    const { ctx, page } = await fresh(browser);
+    await page.goto(BASE + '/login');
+    await page.click('#login-method label:has-text("École Directe")');
+    await page.fill('#login-form input[autocomplete="username"]', 'totp');
+    await page.fill('#login-form input[autocomplete="current-password"]', 'motdepasse');
+    await page.click('#submit-login');
+    await page.fill('#totp-login-form input', '123456');
+    await page.click('#totp-login-form button[type=submit]');
+    await page.waitForURL(/\/app\/0\/dashboard/, { timeout: 8000 });
+    await ctx.close();
+  });
+
   await step('connexion École Directe avec QCM (A2FLogin)', async () => {
     const { ctx, page } = await fresh(browser);
     await page.goto(BASE + '/login');

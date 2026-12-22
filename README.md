@@ -317,7 +317,8 @@ L'application s'ouvre et reste consultable sans connexion (service worker `apps/
 - **Coquille** (HTML, JS, CSS, polices, icônes) enregistrée à l'installation ; navigation réseau d'abord, repli sur la copie.
 - **Données** : chaque lecture `GET /api/*` réussie est enregistrée (réseau d'abord, repli sur la copie si le réseau
   échoue, met plus de 10 s ou si le serveur répond 5xx). Ne sont **jamais** enregistrés : le jeton CSRF, l'ordre de
-  rechargement, les redirections OAuth, les invitations et le **corps des mails Gmail** (comme côté serveur).
+  rechargement, les redirections OAuth, les invitations, le **corps des mails Gmail** (comme côté serveur), les
+  **fichiers téléchargés** et l'**administration**.
 - **Préchargement** (`src/panel/offline/warmup.ts`, au plus toutes les 30 min, en fond) : session et intégrations,
   accueil, tâches, agenda des semaines −1 à +3, mails (liste), notes, cahier de textes (jours à venir et semaine en
   cours), emploi du temps, timeline, vie scolaire, documents, messages reçus et envoyés. Le contenu des messages École
@@ -327,8 +328,8 @@ L'application s'ouvre et reste consultable sans connexion (service worker `apps/
   affichent « Vous êtes hors ligne : réessayez une fois la connexion rétablie. »
 - **Indicateur** : notification d'EDP au passage hors ligne / en ligne et pastille « Hors ligne » (date des données,
   modifications en attente).
-- **Confidentialité** : les données enregistrées sont effacées à la déconnexion (même hors ligne), quand la session
-  expire et au changement de compte.
+- **Confidentialité** : les données enregistrées sont effacées à la déconnexion (même hors ligne), quand le serveur
+  refuse la session (expirée, fermée, compte désactivé) et au changement de compte.
 
 Le service worker n'est actif qu'en production (`pnpm --filter @panel/web build` puis `vite preview`, qui relaie aussi
 `/api` vers l'API factice).

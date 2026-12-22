@@ -1,7 +1,7 @@
 import type { EdGradeInfo, EdStatus } from '@panel/shared';
 import type { Bindings } from '../env';
 import { getSyncState, setSyncState } from '../db/sync';
-import { getIdentity, updateIdentityData, type IdentityRow } from '../db/users';
+import { getIdentity, replaceIdentityData, type IdentityRow } from '../db/users';
 import {
   EdError,
   edLogin,
@@ -45,12 +45,59 @@ export async function readEdData(env: Bindings, identity: IdentityRow): Promise<
   return decryptJson<EdIdentityData>(env.ENCRYPTION_KEY, identity.data_enc);
 }
 
-export async function saveEdData(
+const MAX_UPDATE_ATTEMPTS = 8;
+
+/** Les données ont été modifiées sans arrêt par d'autres requêtes pendant la mise à jour. */
+class EdUpdateConflict extends Error {}
+
+/**
+ * Modifie les données d'une identité à partir de leur version EN BASE, et seulement si personne ne les a
+ * changées entre-temps (sinon on relit et on recommence). Un appel École Directe dure plusieurs secondes :
+ * réécrire la copie lue à son début ferait revenir un mot de passe oublié pendant ce temps.
+ * `change` reçoit `undefined` si les données sont illisibles et retourne `null` pour ne rien écrire.
+ */
+export async function updateEdData(
   env: Bindings,
-  identity: IdentityRow,
-  data: EdIdentityData,
+  identityId: string,
+  change: (current: EdIdentityData | undefined) => EdIdentityData | null,
+): Promise<EdIdentityData | null> {
+  for (let attempt = 0; attempt < MAX_UPDATE_ATTEMPTS; attempt++) {
+    const row = await env.DB.prepare('SELECT data_enc FROM identities WHERE id = ?')
+      .bind(identityId)
+      .first<{ data_enc: string | null }>();
+    if (!row) return null;
+    const current = row.data_enc
+      ? await decryptJson<EdIdentityData>(env.ENCRYPTION_KEY, row.data_enc).catch(() => undefined)
+      : undefined;
+    const next = change(current);
+    if (!next) return null;
+    const enc = await encryptJson(env.ENCRYPTION_KEY, next);
+    if (await replaceIdentityData(env.DB, identityId, row.data_enc, enc)) return next;
+  }
+  throw new EdUpdateConflict('Identité École Directe modifiée en parallèle');
+}
+
+/** Enregistre le jeton renouvelé par École Directe, sans toucher au reste. */
+export async function saveEdToken(env: Bindings, identityId: string, token: string): Promise<void> {
+  try {
+    await updateEdData(env, identityId, (current) =>
+      current ? { ...current, token, tokenAt: Math.floor(Date.now() / 1000) } : null,
+    );
+  } catch (err) {
+    // Trop de lectures en parallèle : l'une d'elles vient d'enregistrer un jeton tout aussi récent.
+    if (!(err instanceof EdUpdateConflict)) throw err;
+  }
+}
+
+/** Le jeton `token` a expiré : une saisie est nécessaire, sauf s'il a été remplacé entre-temps. */
+export async function markEdExpired(
+  env: Bindings,
+  identityId: string,
+  token: string,
 ): Promise<void> {
-  await updateIdentityData(env.DB, identity.id, await encryptJson(env.ENCRYPTION_KEY, data));
+  await updateEdData(env, identityId, (current) =>
+    current && current.token === token ? { ...current, needsReauth: true } : null,
+  );
 }
 
 /**
@@ -104,8 +151,11 @@ export async function reloginEd(
     });
     if (result.kind !== 'ok' || String(result.account.id) !== identity.provider_subject)
       return null;
-    const next = buildEdData(result.account, result.token, data.fa, data, credentials);
-    await saveEdData(env, identity, next);
+    // `current.credentials` : le mot de passe a pu être oublié pendant la reconnexion.
+    const next = await updateEdData(env, identity.id, (current) =>
+      buildEdData(result.account, result.token, data.fa, current ?? data, current?.credentials),
+    );
+    if (!next) return null;
     await writeLog(env.DB, {
       level: 'info',
       category: 'sync',
@@ -116,7 +166,11 @@ export async function reloginEd(
     return next;
   } catch (err) {
     if (err instanceof EdError && err.code === 'bad_credentials') {
-      delete data.credentials;
+      await updateEdData(env, identity.id, (current) =>
+        current?.credentials?.password === credentials.password
+          ? { ...current, credentials: undefined }
+          : null,
+      );
       await writeLog(env.DB, {
         level: 'warn',
         category: 'sync',
@@ -135,9 +189,9 @@ export async function reloginEd(
 export async function forgetEdPassword(env: Bindings, userId: string): Promise<void> {
   const identity = await getIdentity(env.DB, userId, 'ecoledirecte');
   if (!identity) return;
-  const data = await readEdData(env, identity);
-  if (!data.credentials) return;
-  await saveEdData(env, identity, { ...data, credentials: undefined });
+  await updateEdData(env, identity.id, (current) =>
+    current?.credentials ? { ...current, credentials: undefined } : null,
+  );
 }
 
 export class EdSyncError extends Error {
@@ -185,7 +239,8 @@ export async function persistEdImport(
     };
     statements.push(
       env.DB.prepare(
-        `INSERT INTO ed_grades (user_id, ref, student_id, data_enc, updated_at) VALUES (?, ?, ?, ?, ?)
+        `INSERT INTO ed_grades (user_id, ref, student_id, data_enc, updated_at) SELECT ?, ?, ?, ?, ?
+          WHERE EXISTS (SELECT 1 FROM identities WHERE user_id = ? AND provider = 'ecoledirecte')
          ON CONFLICT (user_id, ref) DO UPDATE SET data_enc = excluded.data_enc, updated_at = excluded.updated_at`,
       ).bind(
         userId,
@@ -193,6 +248,8 @@ export async function persistEdImport(
         String(studentId),
         await encryptJson(env.ENCRYPTION_KEY, data),
         updatedAt,
+        // Compte détaché pendant la synchronisation : rien n'est enregistré.
+        userId,
       ),
     );
   }
@@ -248,16 +305,12 @@ export async function syncEcoleDirecte(env: Bindings, userId: string): Promise<E
     }
     const { hw, gr } = fetched;
     const result = await persistEdImport(env, userId, studentId, hw.homework, gr.grades);
-    await saveEdData(env, identity, {
-      ...data,
-      token: gr.token,
-      tokenAt: Math.floor(Date.now() / 1000),
-    });
+    await saveEdToken(env, identity.id, gr.token);
     return result;
   } catch (err) {
     if (err instanceof EdError) {
       if (err.code === 'token_expired') {
-        await saveEdData(env, identity, { ...data, needsReauth: true });
+        await markEdExpired(env, identity.id, data.token);
         await setSyncState(env.DB, userId, 'ecoledirecte', {
           status: 'error',
           error: 'token_expired',

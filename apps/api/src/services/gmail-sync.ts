@@ -44,6 +44,9 @@ export const isStale = (at: string | null | undefined) =>
 export const isVisible = (m: { labelIds: string[] }) =>
   !m.labelIds.some((l) => HIDDEN_LABELS.includes(l));
 
+/** Compte Google détaché pendant la synchronisation : rien n'est enregistré. */
+const GOOGLE_LINKED = `EXISTS (SELECT 1 FROM identities WHERE user_id = ? AND provider = 'google')`;
+
 /** Remplace en une requête tous les messages en cache des fils donnés. */
 function replaceThreads(
   db: D1Database,
@@ -77,9 +80,9 @@ function replaceThreads(
            subject, date_ts, unread, label_ids, has_attachments, cached_at)
          SELECT ?, value ->> 'id', value ->> 'thread', value ->> 'name', value ->> 'addr', value ->> 'to',
            value ->> 'subject', value ->> 'date', value ->> 'unread', value ->> 'labels', value ->> 'files', ?
-         FROM json_each(?)`,
+         FROM json_each(?) WHERE ${GOOGLE_LINKED}`,
       )
-      .bind(userId, Date.now(), JSON.stringify(rows)),
+      .bind(userId, Date.now(), JSON.stringify(rows), userId),
   ];
 }
 
@@ -118,10 +121,11 @@ async function refreshLabels(db: D1Database, userId: string, token: string): Pro
     db
       .prepare(
         `INSERT INTO gmail_labels (user_id, id, name, type)
-         SELECT ?, value ->> 'id', value ->> 'name', value ->> 'type' FROM json_each(?) WHERE true
+         SELECT ?, value ->> 'id', value ->> 'name', value ->> 'type' FROM json_each(?)
+         WHERE ${GOOGLE_LINKED}
          ON CONFLICT (user_id, id) DO UPDATE SET name = excluded.name, type = excluded.type`,
       )
-      .bind(userId, json),
+      .bind(userId, json, userId),
   ]);
 }
 

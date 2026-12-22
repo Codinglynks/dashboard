@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isStorable, mustPurge, sessionUserId, shouldFallBack, strategyFor } from '../sw/policy';
+import {
+  isSessionRefused,
+  isStorable,
+  mustPurge,
+  sessionUserId,
+  shouldFallBack,
+  strategyFor,
+} from '../sw/policy';
 
 const ORIGIN = 'https://panel.example.fr';
 const url = (path: string) => new URL(path, ORIGIN);
@@ -55,6 +62,14 @@ describe('service worker : stratégie par requête', () => {
       'network',
     );
     expect(strategyFor('GET', url('/api/auth/invitation/tok'), 'cors', ORIGIN)).toBe('network');
+    for (const path of [
+      '/api/ecoledirecte/files/NODEVOIR/12?name=bulletin.pdf',
+      '/api/pronote/files/devoir/12',
+      '/api/admin/users',
+      '/api/admin/logs?limit=50',
+    ]) {
+      expect(strategyFor('GET', url(path), 'cors', ORIGIN)).toBe('network');
+    }
     expect(strategyFor('GET', url('/version.json'), 'cors', ORIGIN)).toBe('network');
     expect(strategyFor('GET', url('/sw.js'), 'cors', ORIGIN)).toBe('network');
     expect(strategyFor('GET', new URL('https://autre.example.com/a.js'), 'no-cors', ORIGIN)).toBe(
@@ -67,6 +82,9 @@ describe('service worker : stratégie par requête', () => {
     expect(isStorable(204, 'basic')).toBe(false);
     expect(isStorable(409, 'basic')).toBe(false);
     expect(isStorable(200, 'opaque')).toBe(false);
+    expect(isSessionRefused(401)).toBe(true);
+    expect(isSessionRefused(403)).toBe(false);
+    expect(isSessionRefused(409)).toBe(false);
     expect(shouldFallBack(502)).toBe(true);
     expect(shouldFallBack(409)).toBe(false);
     expect(shouldFallBack(200)).toBe(false);

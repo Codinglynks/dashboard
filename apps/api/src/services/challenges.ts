@@ -77,22 +77,36 @@ export async function getChallenge<T = unknown>(
   };
 }
 
-/** Compte une tentative ratée ; supprime l'étape au-delà du maximum. */
-export async function failChallengeAttempt(env: Bindings, challengeId: string): Promise<void> {
+/**
+ * Réserve une tentative de code TOTP. Le compteur est incrémenté AVANT la vérification du code, dans la même
+ * requête SQL que le contrôle du maximum : des essais envoyés en parallèle ne peuvent pas le dépasser.
+ */
+export async function claimTotpAttempt<T = unknown>(
+  env: Bindings,
+  token: string,
+): Promise<Challenge<T | undefined> | null> {
   const row = await env.DB.prepare(
-    'UPDATE login_challenges SET attempts = attempts + 1 WHERE id = ? RETURNING attempts',
+    `UPDATE login_challenges SET attempts = attempts + 1
+      WHERE id = ? AND kind = 'totp' AND attempts < ? AND expires_at_ts > ? RETURNING *`,
   )
-    .bind(challengeId)
-    .first<{ attempts: number }>();
-  if (row && row.attempts >= CHALLENGE_MAX_ATTEMPTS) {
-    await env.DB.prepare('DELETE FROM login_challenges WHERE id = ?').bind(challengeId).run();
-  }
+    .bind(await sha256Hex(token), CHALLENGE_MAX_ATTEMPTS, nowSec())
+    .first<ChallengeRow>();
+  if (!row) return null;
+  return {
+    id: row.id,
+    kind: row.kind,
+    purpose: row.purpose,
+    userId: row.user_id,
+    data: row.data_enc ? await decryptJson<T>(env.ENCRYPTION_KEY, row.data_enc) : undefined,
+  };
 }
 
-export async function deleteChallenge(env: Bindings, tokenOrId: string): Promise<void> {
+/** Supprime l'étape ; retourne false si une autre requête l'a déjà consommée. */
+export async function deleteChallenge(env: Bindings, tokenOrId: string): Promise<boolean> {
   const id =
     tokenOrId.length === 64 && /^[0-9a-f]+$/.test(tokenOrId)
       ? tokenOrId
       : await sha256Hex(tokenOrId);
-  await env.DB.prepare('DELETE FROM login_challenges WHERE id = ?').bind(id).run();
+  const res = await env.DB.prepare('DELETE FROM login_challenges WHERE id = ?').bind(id).run();
+  return (res.meta.changes ?? 0) === 1;
 }

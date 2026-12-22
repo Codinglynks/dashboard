@@ -109,8 +109,10 @@ import {
   listGrades,
   readEdData,
   reloginEd,
-  saveEdData,
+  markEdExpired,
+  saveEdToken,
   syncEcoleDirecte,
+  updateEdData,
   type EdIdentityData,
   type EdSavedCredentials,
 } from '../services/ed';
@@ -122,7 +124,7 @@ import {
   writeEdCache,
 } from '../services/ed-cache';
 import type { AppEnv } from '../types';
-import { finishLogin, logLoginFailure } from './auth';
+import { finishFirstFactor, finishLogin, logLoginFailure } from './auth';
 
 type Purpose = ChallengePurpose;
 type Ctx = Context<AppEnv>;
@@ -277,10 +279,10 @@ async function complete(
       logLoginFailure(c, 'ecoledirecte', 'inactive_account', identity.user_id);
       throw unauthorized('Compte non autorisé', 'ed_not_linked');
     }
-    const previous = await readEdData(c.env, identity).catch(() => undefined);
-    await saveEdData(c.env, identity, buildEdData(account, token, fa, previous, keep(previous)));
-    await finishLogin(c, user.id, 'ecoledirecte');
-    return c.json({ status: 'ok' } satisfies LoginResult);
+    await updateEdData(c.env, identity.id, (previous) =>
+      buildEdData(account, token, fa, previous, keep(previous)),
+    );
+    return c.json((await finishFirstFactor(c, user.id, 'ecoledirecte')) satisfies LoginResult);
   }
 
   // Rattachement à l'utilisateur de la session.
@@ -301,8 +303,9 @@ async function complete(
     );
   }
   if (existing) {
-    const previous = await readEdData(c.env, existing).catch(() => undefined);
-    await saveEdData(c.env, existing, buildEdData(account, token, fa, previous, keep(previous)));
+    await updateEdData(c.env, existing.id, (previous) =>
+      buildEdData(account, token, fa, previous, keep(previous)),
+    );
   } else {
     try {
       await insertIdentityStatement(c.env.DB, {
@@ -429,7 +432,9 @@ async function answerMfa(c: Ctx, purpose: Purpose): Promise<Response> {
   if (raw === undefined) throw unauthorized('Choix invalide', 'mfa_failed');
 
   // Une seule tentative par QCM : une mauvaise réponse peut verrouiller le compte École Directe.
-  await deleteChallenge(c.env, challenge.id);
+  if (!(await deleteChallenge(c.env, challenge.id))) {
+    throw unauthorized('Étape expirée, recommencez la connexion', 'challenge_expired');
+  }
   try {
     const fa = await edAnswerQcm(challenge.data.auth, raw);
     // Nouvelle étape GTK avant la reconnexion avec cn/cv (comme hacf-fr/ecoledirecte_api).
@@ -487,7 +492,9 @@ edRoutes.put('/student', async (c) => {
   if (!identity) throw notFound('École Directe non rattaché');
   const data = await readEdData(c.env, identity);
   if (!data.students.some((s) => s.id === studentId)) throw notFound('Élève introuvable');
-  await saveEdData(c.env, identity, { ...data, selectedStudentId: studentId });
+  await updateEdData(c.env, identity.id, (current) =>
+    current ? { ...current, selectedStudentId: studentId } : null,
+  );
   return c.json({ ok: true });
 });
 
@@ -557,15 +564,11 @@ edRoutes.get('/timetable', async (c) => {
       data = relogged;
       result = await fetchTimetable(data.token);
     }
-    await saveEdData(c.env, identity, {
-      ...data,
-      token: result.token,
-      tokenAt: Math.floor(Date.now() / 1000),
-    });
+    await saveEdToken(c.env, identity.id, result.token);
     return c.json({ events: result.events } satisfies EdTimetableResponse);
   } catch (err) {
     if (err instanceof EdError && err.code === 'token_expired') {
-      await saveEdData(c.env, identity, { ...data, needsReauth: true });
+      await markEdExpired(c.env, identity.id, data.token);
       throw new HttpError(
         409,
         'reauth_required',
@@ -672,17 +675,11 @@ async function callEd<T>(c: Ctx, ctx: EdContext, run: EdRun<T>): Promise<T> {
       data = relogged;
       result = await run({ ...session, token: data.token });
     }
-    if (result.token !== data.token) {
-      await saveEdData(c.env, identity, {
-        ...data,
-        token: result.token,
-        tokenAt: Math.floor(Date.now() / 1000),
-      });
-    }
+    if (result.token !== data.token) await saveEdToken(c.env, identity.id, result.token);
     return result.data;
   } catch (err) {
     if (err instanceof EdError && err.code === 'token_expired') {
-      await saveEdData(c.env, identity, { ...data, needsReauth: true });
+      await markEdExpired(c.env, identity.id, data.token);
       logEvent(c, {
         level: 'warn',
         category: 'sync',
@@ -739,7 +736,12 @@ async function withEdCached<T>(c: Ctx, key: string, run: EdRun<T>): Promise<T> {
   if (cached && Date.now() - cached.fetchedAt < ED_CACHE_FRESH_MS) return cached.data;
 
   const fresh = callEd(c, ctx, run).then(async (data) => {
-    await inBackground(c, writeEdCache(c.env, userId, studentId, key, data));
+    // Compte détaché pendant l'appel : rien n'est enregistré.
+    const linked = {
+      sql: 'EXISTS (SELECT 1 FROM identities WHERE id = ?)',
+      binds: [ctx.identity.id],
+    };
+    await inBackground(c, writeEdCache(c.env, userId, studentId, key, data, linked));
     return data;
   });
   if (!cached) return fresh;
