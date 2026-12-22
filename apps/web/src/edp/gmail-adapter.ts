@@ -37,7 +37,7 @@ export function toEdpMail(thread: MailThread, label: string): EdpMail {
 /** Libellés à ajouter et à retirer pour déplacer une conversation, comme « Déplacer vers » de Gmail. */
 export function moveChange(from: MailLabel | undefined, to: string) {
   // Rien à retirer d'« Archivés » (absence de libellé) ni de « Envoyés » (géré par Gmail).
-  const removable = from && (from.kind === 'inbox' || from.kind === 'user') && from.id !== to;
+  const removable = from && ['inbox', 'trash', 'user'].includes(from.kind) && from.id !== to;
   return { add: [to], remove: removable ? [from.id] : [] };
 }
 

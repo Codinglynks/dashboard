@@ -5,6 +5,7 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { GMAIL_TRASH } from '@panel/shared';
 import type { MailboxResponse, MailThread, MailThreadDetail } from '@panel/shared';
 import { api, errorMessage } from '../../api';
 import {
@@ -285,6 +286,12 @@ export function GmailView({
                     onArchive={() => moveSelected({ remove: ['INBOX'] }, 'Conversation archivée.')}
                     onUnarchive={() =>
                       moveSelected({ add: ['INBOX'] }, 'Conversation désarchivée.')
+                    }
+                    onDelete={() =>
+                      moveSelected({ add: [GMAIL_TRASH] }, 'Conversation mise à la corbeille.')
+                    }
+                    onRestore={() =>
+                      moveSelected(moveChange(current, 'INBOX'), 'Conversation restaurée.')
                     }
                     onMarkAsUnread={(messageId) => markAsUnread(selected, messageId)}
                   />

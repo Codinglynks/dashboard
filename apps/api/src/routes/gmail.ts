@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono';
 import {
+  GMAIL_TRASH,
   modifyThreadSchema,
   sendMailSchema,
   syncMailSchema,
@@ -34,6 +35,7 @@ import {
   readThreads,
   refreshUnreadTotal,
   syncGmailDirect,
+  visibleIn,
 } from '../services/gmail-sync';
 import { fetchMailImage, RASTER_IMAGE, renderMailHtml } from '../services/mail-html';
 import type { AppEnv } from '../types';
@@ -48,7 +50,7 @@ gmailRoutes.use('*', async (c, next) => {
 
 const GMAIL_ID = /^[A-Za-z0-9_-]{6,64}$/;
 /** Libellés système modifiables depuis Panel (en plus de ceux de l'utilisateur). */
-const EDITABLE_SYSTEM_LABELS = ['INBOX', 'UNREAD'];
+const EDITABLE_SYSTEM_LABELS = ['INBOX', 'UNREAD', GMAIL_TRASH];
 
 function gmailId(raw: string): string {
   if (!GMAIL_ID.test(raw)) throw badRequest('Identifiant de mail invalide');
@@ -96,16 +98,17 @@ async function toMessage(c: Context<AppEnv>, userId: string, m: MailFull): Promi
   };
 }
 
-/** Ouvre une conversation : les corps (format=full) sont lus à la demande et JAMAIS stockés. */
+/** Ouvre une conversation : les corps (format=full) sont lus à la demande et JAMAIS stockés. `label` : dossier ouvert. */
 gmailRoutes.get('/threads/:id', async (c) => {
   const a = auth(c);
   const id = gmailId(c.req.param('id'));
-  const mails = (
+  const all = (
     await guardGoogle(() =>
       withGoogle(c.env, a.userId, 'gmail', (token) => getThreadFull(token, id)),
     )
   )?.filter(isVisible);
-  if (!mails?.length) throw notFound('Conversation introuvable');
+  const mails = visibleIn(all ?? [], c.req.query('label') || 'INBOX', (m) => m.labelIds);
+  if (!mails.length) throw notFound('Conversation introuvable');
   const messages: MailMessage[] = [];
   for (const m of mails) messages.push(await toMessage(c, a.userId, m));
   const body: MailThreadDetail = {
@@ -117,7 +120,7 @@ gmailRoutes.get('/threads/:id', async (c) => {
   return c.json(body);
 });
 
-/** Archiver, changer de libellé, marquer lu / non lu : exige gmail.modify, activé séparément. */
+/** Archiver, changer de libellé, mettre à la corbeille ou en sortir, marquer lu / non lu : exige gmail.modify, activé séparément. */
 gmailRoutes.post('/threads/:id/modify', async (c) => {
   const a = auth(c);
   const threadId = gmailId(c.req.param('id'));

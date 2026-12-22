@@ -874,6 +874,7 @@ const mailLabels = [
   { id: 'INBOX', name: 'Boîte de réception', kind: 'inbox' },
   { id: 'SENT', name: 'Envoyés', kind: 'sent' },
   { id: 'ARCHIVE', name: 'Archivés', kind: 'archive' },
+  { id: 'TRASH', name: 'Corbeille', kind: 'trash' },
   { id: 'Label_1', name: 'Associations', kind: 'user' },
   { id: 'Label_2', name: 'Lycée/Orientation', kind: 'user' },
   { id: 'Label_3', name: 'Lycée/Travaux de groupe', kind: 'user' },
@@ -967,12 +968,14 @@ const inMailLabel = (m, label) =>
     ? !m.labels.some((l) => l === 'INBOX' || l === 'SENT')
     : m.labels.includes(label);
 const isUnread = (m) => m.labels.includes('UNREAD');
-const mailThread = (id) => mails.filter((m) => m.threadId === id);
+/** Les messages de la corbeille n'apparaissent que dans celle-ci. */
+const mailThread = (id, label) =>
+  mails.filter((m) => m.threadId === id && m.labels.includes('TRASH') === (label === 'TRASH'));
 /** Même regroupement que `toThread` (apps/api/src/services/gmail-sync.ts). */
 function mailThreads(label) {
   return [...new Set(mails.map((m) => m.threadId))]
     .map((id) => {
-      const all = mailThread(id);
+      const all = mailThread(id, label);
       const last = all.findLast((m) => inMailLabel(m, label));
       if (!last) return null;
       const received = all.findLast((m) => !m.labels.includes('SENT')) ?? last;
@@ -1000,7 +1003,8 @@ const mailbox = (label) => ({
     lastError: null,
   },
 });
-const unreadMails = () => mails.filter((m) => isUnread(m) && m.labels.includes('INBOX'));
+const unreadMails = () =>
+  mails.filter((m) => isUnread(m) && m.labels.includes('INBOX') && !m.labels.includes('TRASH'));
 const mailSummary = (m) => ({
   id: m.id,
   threadId: m.threadId,
@@ -2126,8 +2130,8 @@ route(
 route(
   'GET',
   /^\/api\/gmail\/threads\/([^/]+)$/,
-  gmailGuard(({ match, res }) => {
-    const all = mailThread(match[1]);
+  gmailGuard(({ match, query, res }) => {
+    const all = mailThread(match[1], query.get('label'));
     if (!all.length) return err(res, 404, 'not_found', 'Conversation introuvable');
     return {
       id: match[1],
@@ -2148,7 +2152,9 @@ route(
   'POST',
   /^\/api\/gmail\/threads\/([^/]+)\/modify$/,
   mailScope('gmail_modify', ({ match, body, res }) => {
-    const all = mailThread(match[1]).filter((m) => !body.messageId || m.id === body.messageId);
+    const all = mails.filter(
+      (m) => m.threadId === match[1] && (!body.messageId || m.id === body.messageId),
+    );
     if (!all.length) return err(res, 404, 'not_found', 'Conversation introuvable');
     for (const m of all)
       m.labels = [
