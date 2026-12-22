@@ -49,6 +49,21 @@ export function AgendaIcon(props: IconProps) {
   );
 }
 
+/** Enveloppe cochée : « Pas de réponse à donner », au trait des actions du MessageReader d'EDP. */
+export function MailCheckIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path
+        d="M92 46 V32 C92 26 88 22 82 22 H18 C12 22 8 26 8 32 V68 C8 74 12 78 18 78 H46 M10 27 L45 54 C48 56 52 56 55 54 L90 27 M60 72 L72 84 L93 61"
+        className="stroke-text-main"
+        strokeWidth="8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 export function MailIcon(props: IconProps) {
   return (
     <Svg {...props}>

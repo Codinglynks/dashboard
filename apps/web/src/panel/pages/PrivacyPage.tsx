@@ -114,11 +114,18 @@ export function PrivacyPage() {
             identifiant Google, ainsi que des jetons d&apos;accès chiffrés. Pour Gmail, seuls
             l&apos;expéditeur, le destinataire, l&apos;objet, la date, l&apos;état lu/non lu, les
             libellés et la présence de pièces jointes sont mémorisés ; le contenu d&apos;un mail est
-            chargé à l&apos;ouverture et n&apos;est jamais stocké. Ses images distantes sont lues
-            par Panel à votre place : l&apos;expéditeur ne voit pas votre adresse IP, mais peut
-            savoir que le mail a été ouvert. Votre agenda est lu pour calculer vos créneaux libres,
-            et modifié seulement quand vous planifiez une tâche. Les jetons, les libellés et les
-            en-têtes de mails sont supprimés quand vous déconnectez Google.
+            chargé à l&apos;ouverture et n&apos;est jamais stocké. Ses premières lignes sont lues
+            par Panel pour repérer les mails qui attendent une réponse, sans être enregistrées. Ses
+            images distantes sont lues par Panel à votre place : l&apos;expéditeur ne voit pas votre
+            adresse IP, mais peut savoir que le mail a été ouvert. Votre agenda est lu pour calculer
+            vos créneaux libres, et modifié seulement quand vous planifiez une tâche. Les jetons,
+            les libellés et les en-têtes de mails sont supprimés quand vous déconnectez Google.
+          </li>
+          <li>
+            <strong>Assistant IA</strong> (facultatif) : si vous reliez une IA avec votre clé API,
+            cette clé, chiffrée, et le résultat de l&apos;analyse de vos mails (réponse attendue,
+            temps estimé, date limite). Le texte des mails n&apos;est pas enregistré. La clé et les
+            analyses sont effacées quand vous supprimez la clé dans les paramètres.
           </li>
           <li>
             <strong>Sécurité</strong> : adresse IP et navigateur des sessions ouvertes, journal
@@ -193,22 +200,30 @@ export function PrivacyPage() {
             espace), uniquement si vous le rattachez. Panel s&apos;adresse directement à
             l&apos;adresse de votre espace Pronote, sans intermédiaire.
           </li>
+          <li>
+            <strong>Le fournisseur d&apos;IA que vous choisissez</strong>, uniquement si vous reliez
+            une IA dans les paramètres : l&apos;expéditeur, l&apos;objet et le début de vos mails
+            lui sont envoyés pour savoir s&apos;ils attendent une réponse. Il les traite selon sa
+            propre politique de confidentialité.
+          </li>
         </ul>
         <p>
           Panel n&apos;est pas affilié à Aplim (École Directe), à Index Éducation (Pronote), à
-          Google ni à Netlify. Aucune donnée n&apos;est transmise à d&apos;autres tiers.
+          Google, à Netlify ni aux fournisseurs d&apos;IA. Aucune donnée n&apos;est transmise à
+          d&apos;autres tiers.
         </p>
 
         <h2>Sécurité</h2>
         <p>
-          Vos notes École Directe, les jetons Google, École Directe et Pronote et les données de
-          connexion sont chiffrés (AES-256) par Panel avant d&apos;être enregistrés : même en lisant
-          la base de données, on ne peut pas les consulter sans la clé, détenue par
-          l&apos;administrateur. La base de données, qui contient aussi vos tâches et les en-têtes
-          de vos mails, est en outre chiffrée au repos par l&apos;hébergeur. Aucun accès à vos
-          données n&apos;est fait en dehors du fonctionnement normal de l&apos;application. Les
-          échanges sont protégés par HTTPS, les sessions sont limitées dans le temps et la double
-          authentification (TOTP) est disponible dans les paramètres du compte.
+          Vos notes École Directe, les jetons Google, École Directe et Pronote, votre clé API
+          d&apos;IA et les données de connexion sont chiffrés (AES-256) par Panel avant d&apos;être
+          enregistrés : même en lisant la base de données, on ne peut pas les consulter sans la clé,
+          détenue par l&apos;administrateur. La base de données, qui contient aussi vos tâches et
+          les en-têtes de vos mails, est en outre chiffrée au repos par l&apos;hébergeur. Aucun
+          accès à vos données n&apos;est fait en dehors du fonctionnement normal de
+          l&apos;application. Les échanges sont protégés par HTTPS, les sessions sont limitées dans
+          le temps et la double authentification (TOTP) est disponible dans les paramètres du
+          compte.
         </p>
 
         <h2>Durées de conservation</h2>

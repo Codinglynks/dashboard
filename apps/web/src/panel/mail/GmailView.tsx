@@ -146,6 +146,27 @@ export function GmailView({
     });
   };
 
+  /** « Pas de réponse à donner », ou annulation : propre à Panel, sans autorisation Google. */
+  const setReplyNeeded = async (thread: string, needed: boolean) => {
+    try {
+      await api.post(`/api/gmail/threads/${encodeURIComponent(thread)}/reply`, { needed });
+      notify(needed ? 'Mail de nouveau à répondre.' : 'Mail retiré des mails à répondre.');
+      await mailbox.reload();
+    } catch (err) {
+      notify(errorMessage(err));
+    }
+  };
+
+  // L'IA reliée analyse les mails par petits groupes ; la liste est remplacée après chacun.
+  const analysisPending = Boolean(list?.analysisPending);
+  useEffect(() => {
+    if (!analysisPending) return;
+    void api
+      .post<MailboxResponse>('/api/gmail/replies/analyze')
+      .then((next) => setData((old) => (!old || old.list.label === next.list.label ? next : old)))
+      .catch(() => undefined);
+  }, [analysisPending, data, setData]);
+
   const mails = useMemo(
     () => (list?.threads ?? NO_THREADS).map((t) => toEdpMail(t, label)),
     [list, label],
@@ -280,6 +301,8 @@ export function GmailView({
                     label={label}
                     labels={labels}
                     version={version}
+                    reply={list?.threads.find((t) => t.id === selected)}
+                    onReplyNeeded={(needed) => void setReplyNeeded(selected, needed)}
                     onOpened={handleOpened}
                     onReply={(reply) => (canSend ? setDraft(reply) : setPermission('send'))}
                     onMove={(to) => moveSelected(moveChange(current, to), 'Conversation déplacée.')}

@@ -13,6 +13,7 @@
  *   MOCK_PRONOTE_REAUTH=1                          # session Pronote expirée (feuille de reconnexion)
  *   MOCK_PRONOTE_KIND=parent                       # compte Pronote rattaché en profil Parent
  *
+ *   MOCK_AI=1                                      # IA déjà reliée ; invalid_key, quota ou error : dans cet état
  *   MOCK_ADMIN_TOTP=0                              # admin sans double authentification (écran d'ajout imposé) ;
  *                                                  # avec MOCK_ADMIN_PASSWORD=0 : sans mot de passe non plus
  *
@@ -23,6 +24,7 @@
  *   - École Directe : `eleve` / … ; `qcm` / … pose le QCM (bonne réponse : « Mars »).
  *   - Pronote : toute adresse https, identifiant `eleve` / … ; `faux` refuse les identifiants, `pin`
  *     demande une double authentification (non prise en charge). Mêmes données qu'École Directe.
+ *   - IA : toute clé de 10 caractères ou plus ; une clé contenant « refus » est refusée.
  * Trois profils pour l'assistant de première connexion (état propre à chaque utilisateur) :
  *   - existant : `u-admin` (`demo`) : tout est lié, l'assistant n'est jamais proposé (`idle`) ;
  *   - neuf : `u-new` (identifiant `nouveau`) : rien n'est lié, assistant en cours (`pending`) ;
@@ -971,6 +973,42 @@ const isUnread = (m) => m.labels.includes('UNREAD');
 /** Les messages de la corbeille n'apparaissent que dans celle-ci. */
 const mailThread = (id, label) =>
   mails.filter((m) => m.threadId === id && m.labels.includes('TRASH') === (label === 'TRASH'));
+/** Mails à répondre (services/mail-replies.ts, mail-analysis.ts) : règles, puis avis de l'IA une fois reliée. */
+const REPLY_RULES = ['m1c', 'm6a'];
+const replyVerdicts = {
+  m1c: { minutes: 10, dueDate: null },
+  m4a: { minutes: 5, dueDate: isoDate(addDays(today, 1)) },
+  m6a: { minutes: 2, dueDate: isoDate(addDays(today, 3)) },
+};
+const replyDismissed = new Set();
+/** MOCK_AI=1 : IA déjà reliée ; MOCK_AI=invalid_key, quota ou error : dans cet état. */
+let ai = process.env.MOCK_AI
+  ? {
+      provider: 'anthropic',
+      model: 'claude-haiku-5-5',
+      status: process.env.MOCK_AI === '1' ? 'ok' : process.env.MOCK_AI,
+    }
+  : null;
+let analyzed = Boolean(ai);
+function replyOf(id) {
+  const last = mailThread(id, 'INBOX').at(-1);
+  if (!last || !last.labels.includes('INBOX')) return { reply: null, replyDismissed: false };
+  if (replyDismissed.has(last.id)) return { reply: null, replyDismissed: true };
+  const verdict = ai && analyzed ? replyVerdicts[last.id] : null;
+  if (verdict) return { reply: { source: 'ai', ...verdict }, replyDismissed: false };
+  return {
+    reply: REPLY_RULES.includes(last.id) ? { source: 'rules', minutes: null, dueDate: null } : null,
+    replyDismissed: false,
+  };
+}
+const byReply = (a, b) =>
+  (a.reply ? 0 : 1) - (b.reply ? 0 : 1) ||
+  (a.reply?.dueDate ?? '9999').localeCompare(b.reply?.dueDate ?? '9999') ||
+  b.date.localeCompare(a.date);
+const mailsToReply = () =>
+  mailThreads('INBOX')
+    .filter((t) => t.reply)
+    .map((t) => ({ ...mailSummary(mailThread(t.id, 'INBOX').at(-1)), reply: t.reply }));
 /** Même regroupement que `toThread` (apps/api/src/services/gmail-sync.ts). */
 function mailThreads(label) {
   return [...new Set(mails.map((m) => m.threadId))]
@@ -988,10 +1026,11 @@ function mailThreads(label) {
         unread: all.some(isUnread),
         messageCount: all.length,
         hasAttachments: all.some((m) => m.attachments.length > 0),
+        ...(label === 'INBOX' ? replyOf(id) : { reply: null, replyDismissed: false }),
       };
     })
     .filter(Boolean)
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort(byReply);
 }
 const mailbox = (label) => ({
   labels: mailLabels,
@@ -1001,6 +1040,7 @@ const mailbox = (label) => ({
     lastSyncAt: nowIso(),
     lastStatus: 'ok',
     lastError: null,
+    analysisPending: label === 'INBOX' && ai?.status === 'ok' && !analyzed,
   },
 });
 const unreadMails = () =>
@@ -2077,6 +2117,8 @@ route(
             data: {
               messages: unreadMails().map(mailSummary),
               unreadTotal: unreadMails().length,
+              toReply: mailsToReply().slice(0, 5),
+              toReplyTotal: mailsToReply().length,
             },
           }
         : { ok: false, error: 'google_disabled' },
@@ -2162,6 +2204,65 @@ route(
       ];
     return { ok: true };
   }),
+);
+route(
+  'POST',
+  /^\/api\/gmail\/threads\/([^/]+)\/reply$/,
+  gmailGuard(({ match, body, res }) => {
+    const last = mailThread(match[1], 'INBOX').at(-1);
+    if (!last) return err(res, 404, 'not_found', 'Conversation introuvable');
+    replyDismissed[body.needed ? 'delete' : 'add'](last.id);
+    return { ok: true };
+  }),
+);
+route(
+  'POST',
+  '/api/gmail/replies/analyze',
+  gmailGuard(() => {
+    analyzed = true;
+    return mailbox('INBOX');
+  }),
+);
+/** Modèles de démonstration de chaque fournisseur ; une clé contenant « refus » est refusée. */
+const AI_MODELS = {
+  anthropic: ['claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6'],
+  openai: ['gpt-5.6-luna', 'gpt-5.6-terra'],
+  gemini: ['gemini-3.5-flash-lite', 'gemini-3.5-flash'],
+  mistral: ['mistral-small-latest', 'mistral-large-latest'],
+};
+route(
+  'GET',
+  '/api/ai',
+  needUser(() => ({ settings: ai })),
+);
+route(
+  'PUT',
+  '/api/ai',
+  needUser(({ body, res }) => {
+    if (/refus/.test(body.apiKey))
+      return err(res, 400, 'ai_invalid_key', 'Cette clé API est refusée par le fournisseur.');
+    ai = { provider: body.provider, model: AI_MODELS[body.provider][0], status: 'ok' };
+    analyzed = false;
+    return { settings: ai };
+  }),
+);
+route(
+  'PATCH',
+  '/api/ai',
+  needUser(({ body }) => ({ settings: (ai = { ...ai, model: body.model }) })),
+);
+route(
+  'DELETE',
+  '/api/ai',
+  needUser(() => {
+    ai = null;
+    return { ok: true };
+  }),
+);
+route(
+  'GET',
+  '/api/ai/models',
+  needUser(() => ({ models: AI_MODELS[ai.provider].map((id) => ({ id, name: id })) })),
 );
 route(
   'GET',

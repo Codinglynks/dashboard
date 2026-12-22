@@ -16,6 +16,12 @@ export interface MailMeta {
   dateTs: number | null;
   labelIds: string[];
   hasAttachments: boolean;
+  toAddrs: string[];
+  ccAddrs: string[];
+  /** Liste de diffusion ou envoi automatique, d'après les en-têtes. */
+  automated: boolean;
+  /** Début du texte fourni par Gmail : jamais enregistré. */
+  snippet: string;
 }
 
 export interface MailPart {
@@ -52,6 +58,7 @@ interface RawMessage {
   threadId?: string;
   labelIds?: string[];
   internalDate?: string;
+  snippet?: string;
   payload?: RawPart;
 }
 
@@ -82,6 +89,32 @@ function firstRecipient(value: string | null): string | null {
   const { name, addr } = parseFrom(first);
   return name ?? addr;
 }
+
+/** Adresses d'un en-tête `To` ou `Cc`. */
+function addresses(value: string | null): string[] {
+  return (value?.match(/(?:"[^"]*"|[^,])+/g) ?? [])
+    .map((v) => parseFrom(v).addr)
+    .filter((a): a is string => Boolean(a?.includes('@')));
+}
+
+function isAutomated(p: RawPart | undefined): boolean {
+  const auto = header(p, 'Auto-Submitted');
+  return (
+    header(p, 'List-Unsubscribe') !== null ||
+    header(p, 'List-Id') !== null ||
+    /^\s*(bulk|list|junk)\b/i.test(header(p, 'Precedence') ?? '') ||
+    (auto !== null && !/^\s*no\b/i.test(auto))
+  );
+}
+
+/** Gmail échappe le HTML de l'extrait. */
+const decodeSnippet = (s: string) =>
+  s
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
 
 /** Fichiers d'un mail ; une image avec Content-ID est intégrée au contenu, sauf mention contraire. */
 function listFiles(p: RawPart | undefined): (MailPart & { inline: boolean })[] {
@@ -116,6 +149,10 @@ function toMeta(m: RawMessage): MailMeta {
     dateTs: date !== null && Number.isFinite(date) ? date : null,
     labelIds: m.labelIds ?? [],
     hasAttachments: listFiles(m.payload).some((f) => !f.inline),
+    toAddrs: addresses(header(m.payload, 'To')),
+    ccAddrs: addresses(header(m.payload, 'Cc')),
+    automated: isAutomated(m.payload),
+    snippet: decodeSnippet(m.snippet ?? ''),
   };
 }
 
@@ -158,7 +195,7 @@ export async function listThreads(
 const META_FIELDS = (() => {
   const leaf = 'partId,filename,mimeType,headers';
   const parts = `${leaf},parts(${leaf},parts(${leaf},parts(${leaf})))`;
-  return `id,messages(id,threadId,labelIds,internalDate,payload(${parts}))`;
+  return `id,messages(id,threadId,labelIds,internalDate,snippet,payload(${parts}))`;
 })();
 
 /** threads.get limité aux métadonnées de chaque message ; null si le fil n'existe plus. */
@@ -321,6 +358,14 @@ export async function getThreadFull(token: string, id: string): Promise<MailFull
     ),
   );
   return data ? (data.messages ?? []).map(toFull) : null;
+}
+
+/** Mail complet, lu pour l'analyse par l'IA et jamais stocké ; null s'il n'existe plus. */
+export async function getMessageFull(token: string, id: string): Promise<MailFull | null> {
+  const data = await orNull(() =>
+    googleJson<RawMessage>(token, `${BASE}/messages/${encodeURIComponent(id)}?format=full`),
+  );
+  return data ? toFull(data) : null;
 }
 
 function findPart(p: RawPart | undefined, partId: string): RawPart | null {

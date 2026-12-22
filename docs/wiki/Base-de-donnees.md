@@ -24,6 +24,8 @@ en `_ts` sont en secondes ; les autres dates sont en ISO 8601 UTC, sauf quelques
 | `ed_cache`           | Réponses École Directe et Pronote, chiffrées                          |
 | `pronote_accounts`   | Compte Pronote : jeton et session chiffrés, verrou                    |
 | `gmail_messages`     | En-têtes de mails                                                     |
+| `gmail_replies`      | Mails à répondre : avis de l'IA, mails retirés par l'utilisateur      |
+| `ai_settings`        | IA reliée : fournisseur, modèle, clé API chiffrée, état               |
 | `gmail_labels`       | Libellés Gmail                                                        |
 | `sync_state`         | Dernière synchronisation, par utilisateur et par source               |
 | `announcements`      | Annonces                                                              |

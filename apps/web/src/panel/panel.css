@@ -622,6 +622,17 @@ label.panel-slot {
   overflow-wrap: anywhere;
 }
 
+/* Badge « À répondre » : `.interrogation-alert` d'EDP, défini pour les devoirs seulement (Homeworks/Task.css). */
+#inbox .message-container .interrogation-alert {
+  display: inline-block;
+  margin-top: var(--edp-gap-xs);
+  padding: var(--edp-gap-xs) var(--edp-gap-s);
+  background-color: rgba(var(--background-color-soft-error), 0.3);
+  color: rgb(var(--text-color-soft-error-main));
+  border: 1px solid rgba(var(--text-color-soft-error-main), 0.3);
+  border-radius: var(--edp-radius-badge);
+}
+
 /* Conversation : un bloc par message, en-tête aux couleurs de `.email-header` d'EDP. */
 .panel-mail-message:not(:last-child) {
   border-bottom: 1px solid rgb(var(--text-color-alt), 0.5);
@@ -681,7 +692,7 @@ label.panel-slot {
   overflow-wrap: anywhere;
 }
 
-/* Sept actions de 44px ne tiennent pas sur une ligne de téléphone : quatre puis trois. */
+/* Sept ou huit actions de 44px ne tiennent pas sur une ligne de téléphone : quatre par ligne. */
 @media (max-width: 767.98px) {
   .panel-gmail .actions-container:has(> :nth-child(7)) {
     display: grid;
@@ -781,6 +792,27 @@ label.panel-slot {
 .panel-connection-text small {
   color: rgb(var(--text-color-alt));
   font-size: var(--font-size-14);
+}
+
+/* Paramètres › Assistant IA : usage des données par le fournisseur choisi. */
+.panel-settings .panel-ai-provider,
+.panel-settings .panel-form-error + .setting {
+  margin-top: var(--edp-gap-s);
+}
+
+.panel-settings .panel-ai-privacy {
+  font-size: var(--font-size-14);
+}
+
+.panel-ai-privacy :is(p, li) {
+  color: rgb(var(--text-color-alt));
+}
+
+.panel-ai-privacy ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--edp-gap-xs);
+  padding-left: var(--edp-pad-section);
 }
 
 .panel-form-ok {
@@ -1101,7 +1133,7 @@ label.panel-slot {
 
 /* Badge de priorité : `.interrogation-alert` d'EDP tel quel (urgent = même rouge que « évaluation »),
    couleur d'alerte orange pour « prioritaire », comme `.panel-priority-high`. */
-:is(.task, .detailed-task) .interrogation-alert.panel-badge-high {
+:is(.task, .detailed-task, #inbox .message-container) .interrogation-alert.panel-badge-high {
   background-color: rgba(var(--background-color-warning-1), 0.3);
   border-color: rgba(var(--background-color-warning-1), 0.6);
   color: rgb(var(--text-color-main));

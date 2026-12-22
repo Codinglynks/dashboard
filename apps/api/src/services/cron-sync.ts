@@ -5,10 +5,13 @@ import { gmailEnabled } from '../lib/google-config';
 import { featuresOf, readGoogleData } from '../integrations/google/tokens';
 import { writeLog } from '../lib/logger';
 import { EdSyncError, syncEcoleDirecte } from './ed';
+import { analyzeMails } from './mail-analysis';
+import { nextToAnalyze } from '../db/ai';
 import { syncGmail } from './gmail-sync';
 
 /** Les crons déclarés dans wrangler.toml (UTC). */
 export const CRON_GMAIL = '*/15 * * * *';
+export const CRON_AI = '5,20,35,50 * * * *';
 export const CRON_ED = '7,37 * * * *';
 export const CRON_CLEANUP = '30 3 * * *';
 
@@ -79,4 +82,11 @@ export async function runGmailSync(env: Bindings): Promise<void> {
       // Déjà journalisé et enregistré par syncGmail (état « error »).
     }
   }
+}
+
+/** Analyse des mails à répondre : un utilisateur par passage, à part de la synchro (limite de sous-requêtes). */
+export async function runMailAnalysis(env: Bindings): Promise<void> {
+  if (!gmailEnabled(env)) return;
+  const userId = await nextToAnalyze(env.DB);
+  if (userId) await analyzeMails(env, userId);
 }

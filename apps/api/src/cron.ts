@@ -4,7 +4,15 @@ import { configureEd } from './integrations/ecoledirecte';
 import { writeLog } from './lib/logger';
 import { ANNOUNCEMENT_RETENTION_DAYS } from './services/announcements';
 import { ED_CACHE_MAX_AGE_MS } from './services/ed-cache';
-import { CRON_CLEANUP, CRON_ED, CRON_GMAIL, runEdSync, runGmailSync } from './services/cron-sync';
+import {
+  CRON_AI,
+  CRON_CLEANUP,
+  CRON_ED,
+  CRON_GMAIL,
+  runEdSync,
+  runGmailSync,
+  runMailAnalysis,
+} from './services/cron-sync';
 
 export async function cleanup(env: Bindings): Promise<void> {
   const now = nowSec();
@@ -21,6 +29,10 @@ export async function cleanup(env: Bindings): Promise<void> {
     env.DB.prepare('DELETE FROM invitations WHERE expires_at_ts < ? ').bind(now - 30 * 86400),
     env.DB.prepare('DELETE FROM ed_cache WHERE fetched_at < ?').bind(
       Date.now() - ED_CACHE_MAX_AGE_MS,
+    ),
+    // Un mail n'est plus rappelé après 30 jours (REPLY_MAX_AGE_SEC).
+    env.DB.prepare('DELETE FROM gmail_replies WHERE created_at < ?').bind(
+      new Date(Date.now() - 60 * 86400_000).toISOString(),
     ),
     // Les lectures partent avec l'annonce (ON DELETE CASCADE).
     env.DB.prepare(
@@ -40,6 +52,9 @@ export async function runScheduled(controller: ScheduledController, env: Binding
         break;
       case CRON_GMAIL:
         await runGmailSync(env);
+        break;
+      case CRON_AI:
+        await runMailAnalysis(env);
         break;
       case CRON_ED:
         await runEdSync(env);

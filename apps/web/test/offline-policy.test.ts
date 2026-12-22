@@ -66,6 +66,8 @@ describe('service worker : stratégie par requête', () => {
     for (const path of [
       '/api/ecoledirecte/files/NODEVOIR/12?name=bulletin.pdf',
       '/api/pronote/files/devoir/12',
+      '/api/ai',
+      '/api/ai/models',
       '/api/admin/users',
       '/api/admin/logs?limit=50',
     ]) {

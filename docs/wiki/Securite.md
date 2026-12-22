@@ -24,12 +24,17 @@
 | Donnée                                | Stockage                                                               |
 | ------------------------------------- | ---------------------------------------------------------------------- |
 | Jetons Google, École Directe, Pronote | Chiffrés (AES-256-GCM)                                                 |
+| Clé API de l'IA reliée                | Chiffrée. Jamais renvoyée au navigateur.                               |
 | Secret de double authentification     | Chiffré                                                                |
 | Notes et réponses scolaires en cache  | Chiffrées                                                              |
 | Mot de passe École Directe            | Non enregistré, sauf choix explicite. Alors chiffré.                   |
 | Mot de passe Pronote                  | Jamais enregistré                                                      |
 | Mails                                 | Expéditeur, destinataire, objet, date et libellés. Jamais le contenu.  |
 | Tâches et en-têtes de mails           | **Non chiffrés par Panel**, protégés par le chiffrement de l'hébergeur |
+
+Avec une IA reliée (facultatif), l'expéditeur, l'objet et le début des mails sont envoyés au fournisseur choisi par
+l'utilisateur. Le mail est traité comme une donnée non fiable : l'IA n'a aucun outil, et sa réponse se limite à trois valeurs
+vérifiées (réponse attendue, minutes, date).
 
 Chaque table métier porte l'identifiant de l'utilisateur, et chaque requête filtre dessus.
 

@@ -23,6 +23,17 @@ Luciole, filtres (sépia, contraste élevé, noir et blanc), agencement des fen�
 Chaque fonction s'autorise séparément : Google Calendar, Gmail (lecture), Gmail (envoi), Gmail (modification).
 **Révoquer** retire l'accès à Calendar et Gmail.
 
+### Assistant IA
+
+Facultatif, et affiché seulement si Gmail est disponible sur l'instance. Reliez Claude, OpenAI, Gemini ou Mistral avec
+**votre propre clé API** : l'IA repère les mails qui attendent une réponse, le temps nécessaire et la date limite (voir
+[Notes et messagerie](Notes-messagerie)). L'usage est facturé sur votre compte chez le fournisseur.
+
+- Sous le menu, l'usage de vos données par le fournisseur choisi, en offre gratuite et payante. À lire avant
+  d'enregistrer une clé.
+- **Modèle** : le modèle le plus économique est choisi par défaut.
+- **Supprimer** efface la clé et les analyses.
+
 ### École Directe
 
 - **Enregistrer le mot de passe** est facultatif et désactivé par défaut. Il permet une reconnexion automatique.
