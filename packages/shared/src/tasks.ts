@@ -14,13 +14,14 @@ export type TaskSource = z.infer<typeof taskSourceSchema>;
 const isoDateTime = z.string().datetime({ offset: true });
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format AAAA-MM-JJ');
 
-export const taskInputSchema = z.object({
+// Sans valeurs par défaut : zod les appliquerait aussi aux champs absents d'une modification.
+const taskFields = z.object({
   title: z.string().trim().min(1, 'Titre requis').max(200),
   description: z.string().max(5000).nullable().optional(),
   estimatedMinutes: z.number().int().min(5).max(1440).nullable().optional(),
-  priority: prioritySchema.default('normal'),
+  priority: prioritySchema,
   dueAt: isoDateTime.nullable().optional(),
-  status: taskStatusSchema.default('todo'),
+  status: taskStatusSchema,
   /** Devoir École Directe auquel la tâche est liée (« Réviser pour ce contrôle »), voir `homeworkRef`. */
   linkedRef: z
     .string()
@@ -31,9 +32,13 @@ export const taskInputSchema = z.object({
   linkedDate: isoDate.nullable().optional(),
   linkedSubject: z.string().trim().max(120).nullable().optional(),
 });
+export const taskInputSchema = taskFields.extend({
+  priority: taskFields.shape.priority.default('normal'),
+  status: taskFields.shape.status.default('todo'),
+});
 export type TaskInput = z.infer<typeof taskInputSchema>;
 
-export const taskPatchSchema = taskInputSchema.partial();
+export const taskPatchSchema = taskFields.partial();
 export type TaskPatch = z.infer<typeof taskPatchSchema>;
 
 /**
