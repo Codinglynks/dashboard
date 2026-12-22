@@ -1,0 +1,51 @@
+# Base de données
+
+[← Accueil du wiki](Home.md)
+
+Base **Cloudflare D1** (SQLite), nommée `panel-db`. Les colonnes en `_enc` sont chiffrées avec `ENCRYPTION_KEY`. Les colonnes
+en `_ts` sont en secondes ; les autres dates sont en ISO 8601 UTC, sauf quelques horodatages de cache en millisecondes.
+
+## Tables
+
+| Table                | Contenu                                                               |
+| -------------------- | --------------------------------------------------------------------- |
+| `users`              | Comptes : nom, rôle, état, assistant, page d'accueil, confidentialité |
+| `identities`         | Méthodes de connexion : mot de passe, Google, École Directe           |
+| `sessions`           | Sessions ouvertes et déverrouillage de l'administration               |
+| `invitations`        | Invitations et liens de mot de passe                                  |
+| `bootstrap_codes`    | Code du premier administrateur                                        |
+| `oauth_states`       | Connexions Google en cours                                            |
+| `login_challenges`   | Étapes intermédiaires : code TOTP, QCM                                |
+| `rate_limits`        | Compteurs de tentatives                                               |
+| `user_settings`      | Règles de temps libre                                                 |
+| `user_avatars`       | Photos de profil                                                      |
+| `tasks`              | Tâches, devoir lié et créneau planifié                                |
+| `ed_grades`          | Dernières notes École Directe, chiffrées                              |
+| `ed_cache`           | Réponses École Directe et Pronote, chiffrées                          |
+| `pronote_accounts`   | Compte Pronote : jeton et session chiffrés, verrou                    |
+| `gmail_messages`     | En-têtes de mails                                                     |
+| `gmail_labels`       | Libellés Gmail                                                        |
+| `sync_state`         | Dernière synchronisation, par utilisateur et par source               |
+| `announcements`      | Annonces                                                              |
+| `announcement_reads` | Lectures des annonces                                                 |
+| `app_state`          | État global, dont l'ordre de rechargement                             |
+| `logs`, `audit_log`  | Journal technique, journal d'audit                                    |
+
+Une tâche a une origine (`source`) : `manual`, `gmail` ou `ecoledirecte`. Cette dernière est créée seulement quand on
+planifie un devoir, École Directe ou Pronote, et reste masquée dans le Cahier de texte.
+
+## Migrations
+
+Elles sont dans `apps/api/migrations`, numérotées et appliquées dans l'ordre.
+
+```bash
+pnpm --filter @panel/api run db:migrate:local     # base locale
+pnpm --filter @panel/api run db:migrate:remote    # production (déjà fait par le déploiement)
+```
+
+Pour changer la base :
+
+1. Créer un fichier avec le numéro suivant. **Ne jamais modifier une migration déjà appliquée.**
+2. Commenter en français ce qui change et l'effet sur les données existantes.
+3. Donner un `user_id` à toute table métier, avec suppression en cascade.
+4. Pour une migration qui supprime ou transforme des données, ajouter un test dans `apps/api/test/migrations.test.ts`.

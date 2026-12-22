@@ -1,0 +1,91 @@
+# Dépannage
+
+[← Accueil du wiki](Home.md)
+
+## Utilisateurs
+
+### « Lien invalide » en ouvrant une invitation
+
+Le lien a expiré ou a déjà servi. En demander un nouveau à l'administrateur.
+
+### Mot de passe oublié
+
+L'administrateur crée un **lien de mot de passe**, valable 24 heures.
+
+### Téléphone perdu (double authentification)
+
+Un administrateur crée un **lien de mot de passe**. Choisir un nouveau mot de passe avec ce lien efface aussi la double
+authentification. S'il s'agit du seul
+administrateur, suivre la procédure du
+[README](../../README.md#double-authentification-des-administrateurs).
+
+### École Directe ou Pronote demande de se reconnecter
+
+La session de l'établissement a expiré. Se reconnecter depuis la fenêtre affichée ou les Paramètres. Pour École Directe,
+enregistrer le mot de passe évite de le refaire à chaque fois.
+
+### Les données semblent anciennes
+
+Vérifier la pastille « Hors ligne ». Sinon, l'établissement répond mal et Panel affiche sa dernière copie : réessayer plus tard.
+
+### Aucun créneau libre
+
+Vérifier que Google Calendar est connecté, puis les règles de **Paramètres → Temps libre** : durée minimale, pauses, jours
+exclus.
+
+### Un créneau libre tombe pendant un cours
+
+Seul Google Agenda est pris en compte, pas l'emploi du temps de l'établissement. Ajouter les cours à Google Agenda ou
+adapter les règles de temps libre.
+
+### « Planifier » n'apparaît pas
+
+Google Calendar n'est pas connecté, ou sa connexion a expiré. La refaire dans **Paramètres → Connexions**.
+
+## Administrateurs
+
+### Le code est refusé juste après la connexion
+
+Un code ne sert qu'une fois. Attendre le suivant, 30 secondes au plus.
+
+### Un compte n'est pas synchronisé
+
+Regarder **Administration → Synchronisations**. `reauth_required` signifie que l'utilisateur doit se reconnecter,
+`student_required` qu'il doit choisir un élève.
+
+## Hébergeurs
+
+### « Configuration incomplète » (503)
+
+Le secret `ENCRYPTION_KEY` n'est pas défini sur `panel-api`.
+
+### Google se déconnecte chaque semaine
+
+L'application Google est en mode test. La publier « En production ».
+
+### La connexion Google échoue
+
+L'URI de redirection ne correspond pas exactement, ou l'adresse n'est pas dans les origines JavaScript autorisées. Les
+adresses de prévisualisation ne fonctionnent pas avec Google.
+
+### École Directe ne fonctionne pas
+
+| Message                                              | Cause et solution                                                                       |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| « Le relais École Directe a refusé la clé »          | `ED_RELAY_KEY` diffère de la clé du relais                                              |
+| « École Directe a refusé la requête (HTTP 403/429) » | L'adresse IP du relais est bloquée : changer d'hébergeur                                |
+| Identifiants refusés alors qu'ils sont corrects      | Lancer `deploy/ed-proxy/tools/ed-login-test.mjs`, puis essayer `ED_PROTOCOL = "mobile"` |
+
+Diagnostic détaillé :
+[README](../../README.md#-identifiants-invalides--alors-quils-sont-corrects--diagnostic-sur-le-vps).
+
+### Une variable du tableau de bord revient à son ancienne valeur
+
+Elle est définie dans `apps/api/wrangler.toml`, qui l'écrase à chaque déploiement. La modifier dans ce fichier.
+
+## Limites connues
+
+- École Directe et Pronote n'ont pas d'API officielle : leur fonctionnement peut changer sans préavis.
+- L'intégration Pronote a été validée sur des données simulées, pas sur un espace réel.
+- Un seul calendrier Google, le principal.
+- Pas de codes de secours pour la double authentification.
