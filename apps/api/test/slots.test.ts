@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, localDateStr, weekdayOf, zonedToUtcMs } from '../src/lib/time';
 import {
+  busyCourses,
   computeFreeSlots,
   mergeIntervals,
   subtractIntervals,
@@ -191,5 +192,94 @@ describe('déjeuner personnel', () => {
       rules: { ...rules, breaks: [], lunchEnabled: false, lunchStart: '12:00', lunchEnd: '14:00' },
     });
     expect(slots).toHaveLength(1);
+  });
+});
+
+describe('cours de l’emploi du temps', () => {
+  const course = (day: string, start: string, end: string, extra: object = {}) => ({
+    typeCours: 'COURS',
+    matiere: 'MATHEMATIQUES',
+    start_date: `${day} ${start}`,
+    end_date: `${day} ${end}`,
+    isAnnule: false,
+    ...extra,
+  });
+  const free = (day: string, courses: object[], next = addDays(day, 1)) =>
+    fmt(
+      computeFreeSlots({
+        from: zonedToUtcMs(day, '00:00', 'Europe/Paris'),
+        to: zonedToUtcMs(next, '00:00', 'Europe/Paris'),
+        busy: busyCourses(courses as Record<string, unknown>[], 'Europe/Paris'),
+        rules,
+      }),
+    );
+  const DAY = '2026-03-02';
+
+  it('retire les cours, avec les pauses des réglages', () => {
+    expect(free(DAY, [course(DAY, '08:00', '10:00'), course(DAY, '14:00', '16:00')])).toEqual([
+      '2026-03-02T09:00→11:00',
+      '2026-03-02T12:30→13:00',
+      '2026-03-02T15:00→18:00',
+    ]);
+  });
+
+  it('un cours annulé libère son créneau, quelle que soit la forme de l’indicateur', () => {
+    for (const isAnnule of [true, 1, '1', 'true'])
+      expect(free(DAY, [course(DAY, '08:00', '12:00', { isAnnule })])).toEqual(free(DAY, []));
+    for (const isAnnule of [false, 0, '0', undefined])
+      expect(free(DAY, [course(DAY, '08:00', '12:00', { isAnnule })])).toHaveLength(1);
+  });
+
+  it('un cours annulé remplacé par un autre reste occupé', () => {
+    const cancelled = course(DAY, '08:00', '12:00', { isAnnule: true });
+    const replacement = course(DAY, '08:00', '10:00', { isModifie: true });
+    expect(free(DAY, [cancelled, replacement])[0]).toBe('2026-03-02T09:00→11:00');
+  });
+
+  it('permanence et congés sont libres, une matière au nom proche ne l’est pas', () => {
+    for (const extra of [
+      { typeCours: 'PERMANENCE' },
+      { typeCours: 'CONGE' },
+      { matiere: 'PERMANENCE' },
+      { matiere: '', text: 'Permanence' },
+      { matiere: 'Congés' },
+    ])
+      expect(busyCourses([course(DAY, '08:00', '12:00', extra)], 'Europe/Paris')).toEqual([]);
+    for (const matiere of ['PERMACULTURE', 'ETUDE DIRIGEE', ''])
+      expect(
+        busyCourses([course(DAY, '08:00', '12:00', { matiere })], 'Europe/Paris'),
+      ).toHaveLength(1);
+  });
+
+  it('cours qui se chevauchent, se suivent ou sont imbriqués : aucune minute en double', () => {
+    expect(
+      free(DAY, [
+        course(DAY, '09:30', '11:00'),
+        course(DAY, '08:00', '10:00'),
+        course(DAY, '08:30', '09:00'),
+        course(DAY, '11:00', '11:45'),
+      ]),
+    ).toEqual(['2026-03-02T12:30→18:00']);
+  });
+
+  it('ignore les cours sans horaire exploitable', () => {
+    expect(busyCourses([{}, { start_date: DAY, end_date: null }], 'Europe/Paris')).toEqual([]);
+    // Fin avant le début : sans effet sur le calcul.
+    expect(free(DAY, [course(DAY, '10:00', '09:00')])).toEqual(free(DAY, []));
+  });
+
+  it('changement d’heure : un cours de 8 h reste à 8 h, en été comme en hiver', () => {
+    // Heure d'été le 29 mars 2026, heure d'hiver le 25 octobre 2026 (vendredi puis lundi).
+    const at8 = (d: string) => course(d, '08:00', '18:00');
+    expect(free('2026-03-27', [at8('2026-03-27')])).toEqual(['2026-03-27T17:00→18:00']);
+    expect(free('2026-03-30', [at8('2026-03-30')])).toEqual(['2026-03-30T16:00→17:00']);
+    expect(free('2026-10-23', [at8('2026-10-23')])).toEqual(['2026-10-23T16:00→17:00']);
+    expect(free('2026-10-26', [at8('2026-10-26')])).toEqual(['2026-10-26T17:00→18:00']);
+  });
+
+  it('un cours le jour même du changement d’heure garde sa durée', () => {
+    expect(free('2026-03-29', [course('2026-03-29', '01:00', '09:00')])[0]).toBe(
+      '2026-03-29T07:00→10:00',
+    );
   });
 });

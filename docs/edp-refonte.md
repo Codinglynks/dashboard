@@ -107,10 +107,10 @@ Les endpoints existants (`link`, `status`, `student`, `sync`, `grades`, `timetab
 | Login, A2FLogin, LoginBottomSheet | `/login`                                       | Formulaire EDP ; 3 méthodes : identifiant Panel (+ TOTP), École Directe (+ QCM via `A2FLogin`), Google (masqué si désactivé)                    |
 | — (style EDP)                     | `/invite/:token`, `/setup`                     | Même mise en page que le login                                                                                                                  |
 | Header, AccountSelector           | toutes les pages `/app/:userId/*`              | Navigation EDP (sans « Emploi du temps ») + Agenda, Gmail, Admin ; sélecteur d'élève (`PUT /api/ecoledirecte/student`)                          |
-| Dashboard, LastGrades             | `/app/:userId/dashboard`                       | Dashboard EDP + agenda du jour, créneaux libres, tâches prioritaires, mails non lus (`/api/dashboard/today`)                                    |
+| Dashboard, LastGrades             | `/app/:userId/dashboard`                       | Dashboard EDP + agenda du jour, créneaux libres, tâches prioritaires, mails non lus (`/api/dashboard/today`, `/today/slots`)                    |
 | Grades                            | `/app/:userId/grades`                          | Grades d'EDP (simulation, graphiques, points forts, streak), vraies périodes (`/notes`)                                                         |
 | Homeworks                         | `/app/:userId/homeworks` (`/tasks` y redirige) | Cahier de texte EDP, devoirs et tâches du panel mêlés (sans doublon) + planification → Google Calendar                                          |
-| Timetable                         | `/app/:userId/agenda`                          | Agenda : EDT EDP (couche Cours) + Google Calendar, créneaux libres, tâches (`/api/dashboard/week`), couches masquables                          |
+| Timetable                         | `/app/:userId/agenda`                          | Agenda : EDT EDP (couche Cours) + Google Calendar, créneaux libres, tâches (`/api/dashboard/week`, `/week/slots`), couches masquables           |
 | Messaging                         | `/app/:userId/messaging`, `/app/:userId/gmail` | Messagerie EDP + page « Gmail » (libellés, conversations, synchro directe, mail → tâche, envoi si `gmail.send`, modification si `gmail.modify`) |
 | Settings                          | `/app/:userId/settings`                        | Réglages EDP + temps libre, connexions Google/École Directe/Gmail, sécurité                                                                     |
 | Account                           | `/app/:userId/account`                         | Compte EDP (vie scolaire, documents) + méthodes de connexion + mention de licence                                                               |
@@ -118,8 +118,8 @@ Les endpoints existants (`link`, `status`, `student`, `sync`, `grades`, `timetab
 
 L'entrée « Emploi du temps » d'EDP faisait doublon avec l'Agenda (même composant Timetable) : elle est retirée du
 header, `/app/:userId/timetable` redirige vers `/app/:userId/agenda` et Ctrl + Alt + 4 ouvre l'Agenda. Couches par
-défaut : cours, agenda Google et tâches planifiées ; les créneaux libres (calculés sur le seul agenda Google) sont
-masqués par défaut quand École Directe est rattaché.
+défaut : cours, agenda Google et tâches planifiées ; les créneaux libres (cours, agenda Google et réglages) sont
+masqués par défaut quand un compte scolaire est rattaché.
 
 ### Fusion devoirs / tâches
 

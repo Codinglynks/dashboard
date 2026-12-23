@@ -235,3 +235,18 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
 - **Écarts voulus** : EDP n'a pas de sous-menus dans ses Paramètres. « Canal développeur » et « chargement dynamique »,
   sans effet dans Panel, sont retirés. Icônes `KeyboardIcon` et `SlidersIcon` dessinées dans `panel/icons.tsx`.
 - `Settings.jsx` n'est plus rendu : à chaque mise à jour d'EDP, reporter ses nouveaux réglages dans `panel/settings/`.
+
+## Cours dans les créneaux libres (2026-12-23)
+
+- **Modèle EDP** : `WarningMessage` (texte rouge des formulaires d'EDP) pour « Vos cours ne sont pas pris en compte », dans
+  `tasks/CoursesNotice.tsx`. Affiché dans la fenêtre « Créneaux libres », les pop-ups « Planifier » et « Planification »,
+  et sous les boutons de couches de l'Agenda, avec un `Button` d'EDP (« Réessayer » ou « Paramètres »).
+- **Vitesse** : les créneaux ont leurs propres routes (`/api/dashboard/today/slots`, `/week/slots`) ; l'Accueil et l'Agenda
+  n'attendent pas l'emploi du temps. L'Agenda ne les demande que si la couche est affichée.
+- **Cours annulé** : sa carte devient opaque quand un créneau ou un événement est dessiné dessous (`panel.css`), sinon les
+  textes se mêlent.
+- **Cours annulé encore dans Google Agenda** : avis sous les boutons de couches, puis fenêtre `CancelledCoursesPopUp` sur le
+  modèle de « Planification » (`PopUp`, cartes de tâche, `Button` en couleur d'erreur d'EDP).
+- **Vue 3 jours sur deux semaines** : les deux semaines sont chargées et réunies (événements, tâches, créneaux).
+- **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375 px, thèmes clair et sombre ; École Directe,
+  Pronote, sans Google, panne, copie ancienne et session expirée ; aucun débordement.

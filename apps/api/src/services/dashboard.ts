@@ -1,4 +1,4 @@
-import type { Section, TodayView, WeekView } from '@panel/shared';
+import type { FreeSlots, Section, TodayView, WeekView } from '@panel/shared';
 import type { Bindings } from '../env';
 import { getSettings } from '../db/settings';
 import { getSyncState } from '../db/sync';
@@ -8,8 +8,9 @@ import { effectiveFeatures, googleEnabled } from '../lib/google-config';
 import { featuresOf, readGoogleData } from '../integrations/google/tokens';
 import { HttpError } from '../lib/http';
 import { mapGoogleError } from '../lib/google-errors';
-import { addDays, localDateStr, startOfLocalDay, weekdayOf } from '../lib/time';
+import { addDays, localDateStr, mondayOf, startOfLocalDay } from '../lib/time';
 import { getEvents, getFreeSlots, toSlot } from './agenda';
+import type { Background } from './courses';
 import { getEdStatus, listGrades } from './ed';
 import { isStale, readMailToReply, readUnreadMail, syncGmail } from './gmail-sync';
 
@@ -38,21 +39,9 @@ export async function buildToday(env: Bindings, userId: string): Promise<TodayVi
   const ed = await getEdStatus(env, userId);
 
   const notConnected = { ok: false, error: 'google_not_connected' } as const;
-  const [events, freeSlots, mails] = await Promise.all([
+  const [events, mails] = await Promise.all([
     features.calendar
       ? section(() => getEvents(env, userId, dayStart, dayEnd))
-      : Promise.resolve(notConnected),
-    features.calendar
-      ? section(async () => {
-          const { slots } = await getFreeSlots(
-            env,
-            userId,
-            Math.max(dayStart, Date.now()),
-            dayEnd,
-            settings,
-          );
-          return slots.map(toSlot);
-        })
       : Promise.resolve(notConnected),
     features.gmail
       ? section(async () => {
@@ -89,17 +78,31 @@ export async function buildToday(env: Bindings, userId: string): Promise<TodayVi
       ecoledirecteNeedsReauth: ed.needsReauth,
     },
     events,
-    freeSlots,
     tasks: priority.map(toTask),
     mails,
     grades: ed.linked ? await listGrades(env, userId, 5) : [],
   };
 }
 
-/** Lundi (YYYY-MM-DD) de la semaine locale contenant `date`. */
-export function mondayOf(date: string): string {
-  const wd = weekdayOf(date); // 0 = dimanche
-  return addDays(date, wd === 0 ? -6 : 1 - wd);
+/**
+ * Créneaux libres du jour, ou de la semaine contenant `week`. Demandés à part du tableau de bord : un
+ * emploi du temps lent ne retarde ni l'agenda, ni les tâches, ni les mails.
+ */
+export async function buildSlots(
+  env: Bindings,
+  userId: string,
+  background: Background,
+  week?: string,
+): Promise<Section<FreeSlots>> {
+  const { timezone: tz } = await getSettings(env.DB, userId);
+  const start = week ? mondayOf(week) : localDateStr(Date.now(), tz);
+  const to = startOfLocalDay(addDays(start, week ? 7 : 1), tz);
+  const from = Math.max(startOfLocalDay(start, tz), Date.now());
+  if (from >= to) return { ok: true, data: { slots: [], coursesIssue: null } };
+  return section(async () => {
+    const { slots, coursesIssue } = await getFreeSlots(env, userId, from, to, background);
+    return { slots: slots.map(toSlot), coursesIssue };
+  });
 }
 
 export async function buildWeek(
@@ -118,23 +121,9 @@ export async function buildWeek(
   const gdata =
     googleIdentity && googleEnabled(env) ? await readGoogleData(env, googleIdentity) : null;
   const calendar = gdata ? featuresOf(gdata).calendar : false;
-  const notConnected = { ok: false, error: 'google_not_connected' } as const;
-
-  const [events, freeSlots] = await Promise.all([
-    calendar ? section(() => getEvents(env, userId, from, to)) : Promise.resolve(notConnected),
-    calendar
-      ? section(async () => {
-          const { slots } = await getFreeSlots(
-            env,
-            userId,
-            Math.max(from, Date.now()),
-            to,
-            settings,
-          );
-          return slots.map(toSlot);
-        })
-      : Promise.resolve(notConnected),
-  ]);
+  const events = calendar
+    ? await section(() => getEvents(env, userId, from, to))
+    : ({ ok: false, error: 'google_not_connected' } as const);
   const scheduled = (await listTasks(env.DB, userId, { status: 'open' })).filter(
     (t) =>
       t.scheduled_start &&
@@ -147,7 +136,6 @@ export async function buildWeek(
     timezone: tz,
     days,
     events,
-    freeSlots,
     scheduledTasks: scheduled.map(toTask),
   };
 }
