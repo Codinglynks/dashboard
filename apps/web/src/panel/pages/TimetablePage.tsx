@@ -2,12 +2,12 @@
  * Agenda (`/agenda`, et `/timetable` qui y redirige) : seule vue de l'emploi du temps. Composant Timetable
  * d'EDP (couche « Cours » École Directe) avec, en surcouche, les événements Google Calendar, les créneaux
  * libres (`/api/dashboard/week/slots`) et les tâches planifiées (`/api/dashboard/week`). Chaque couche peut être affichée ou masquée
- * (préférence gardée localement).
+ * (préférence gardée localement). Les trajets (`/api/dashboard/week/travel`) suivent la couche « Agenda Google ».
  */
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ComponentType } from 'react';
-import type { CalendarEvent, FreeSlots, Section, Task, WeekView } from '@panel/shared';
+import type { CalendarEvent, FreeSlots, Section, Task, Travel, WeekView } from '@panel/shared';
 import { api, errorMessage } from '../../api';
 import { useEdp } from '../../edp/EdpProvider';
 import { localIsoDate } from '../../edp/data';
@@ -50,13 +50,21 @@ const LAYER_LABELS: Record<Layer, string> = {
 
 interface OverlayItem {
   id: string;
-  kind: 'event' | 'slot' | 'task';
+  kind: 'event' | 'slot' | 'task' | 'travel';
   title: string;
   start: Date;
   end: Date;
   event?: CalendarEvent;
   task?: Task;
+  travel?: Travel;
 }
+
+const KIND_LABELS: Record<OverlayItem['kind'], string> = {
+  event: 'Agenda Google',
+  slot: 'Créneau libre',
+  task: 'Tâche planifiée',
+  travel: 'Temps de trajet',
+};
 
 /** Couches choisies explicitement (les autres suivent les valeurs par défaut). */
 function readLayers(): Partial<Layers> {
@@ -238,6 +246,18 @@ export function TimetablePage() {
   }, [slotsStart, nextWeekStart, ed?.selectedStudentId, ed?.needsReauth]);
   const freeSlots = slotsStart && free.data?.ok ? free.data.data : null;
 
+  const travelStart = canPlan && layers.event ? weekStart : null;
+  const travel = useLoad<Travel[] | null>(async () => {
+    if (!travelStart) return null;
+    const weeks = await Promise.all(
+      weekStarts.map((start) =>
+        api.get<Section<Travel[]>>(`/api/dashboard/week/travel?start=${start}`),
+      ),
+    );
+    return weeks.flatMap((w) => (w.ok ? w.data : []));
+  }, [travelStart, nextWeekStart, ed?.selectedStudentId, ed?.needsReauth]);
+  const trips = travelStart ? travel.data : null;
+
   // Cours annulés encore dans Google Agenda : cherchés seulement si la période affichée a un cours annulé.
   const [cancelledCount, setCancelledCount] = useState<Record<string, number>>({});
   const { fetchTimetable: fetchCourses } = edp;
@@ -269,7 +289,7 @@ export function TimetablePage() {
       : null;
 
   const reloadAgenda = async () => {
-    await Promise.all([weekData.reload(), free.reload(), cancelled.reload()]);
+    await Promise.all([weekData.reload(), free.reload(), travel.reload(), cancelled.reload()]);
   };
   useRefreshHandler(reloadAgenda);
 
@@ -318,6 +338,16 @@ export function TimetablePage() {
         });
       }
     }
+    for (const t of trips ?? []) {
+      items.push({
+        id: `travel-${t.start}`,
+        kind: 'travel',
+        title: 'Trajet',
+        start: new Date(t.start),
+        end: new Date(t.end),
+        travel: t,
+      });
+    }
     for (const s of freeSlots?.slots ?? []) {
       items.push({
         id: s.start,
@@ -328,7 +358,7 @@ export function TimetablePage() {
       });
     }
     return items;
-  }, [week, layers, freeSlots]);
+  }, [week, layers, trips, freeSlots]);
 
   const available: Layer[] = [
     ...(edLinked ? (['courses'] as const) : []),
@@ -449,6 +479,7 @@ export function TimetablePage() {
             if (events.length === 0) setRemoving(false);
             void weekData.reload();
             void free.reload();
+            void travel.reload();
           }}
         />
       )}
@@ -460,7 +491,7 @@ export function TimetablePage() {
         >
           <article className="course-details panel-overlay-details">
             <div className={`course-status-card panel-overlay-card ${selected.kind}`}>
-              <span>{selected.kind === 'task' ? 'Tâche planifiée' : 'Agenda Google'}</span>
+              <span>{KIND_LABELS[selected.kind]}</span>
               <strong>{fmtDateTime(selected.start.toISOString(), tz)}</strong>
               <p>
                 {fmtTime(selected.start.toISOString(), tz)} –{' '}
@@ -472,6 +503,18 @@ export function TimetablePage() {
                 <div>
                   <dt>Lieu</dt>
                   <dd>{selected.event.location}</dd>
+                </div>
+              )}
+              {selected.travel?.from && (
+                <div>
+                  <dt>Départ</dt>
+                  <dd>{selected.travel.from}</dd>
+                </div>
+              )}
+              {selected.travel?.to && (
+                <div>
+                  <dt>Arrivée</dt>
+                  <dd>{selected.travel.to}</dd>
                 </div>
               )}
               {taskOf(selected)?.description && (

@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { badRequest, inBackground } from '../lib/http';
 import { auth, requireAuth } from '../lib/middleware';
-import { buildSlots, buildToday, buildWeek } from '../services/dashboard';
+import { buildSlots, buildToday, buildTravel, buildWeek } from '../services/dashboard';
 import type { AppEnv } from '../types';
 
 export const dashboardRoutes = new Hono<AppEnv>();
@@ -28,4 +28,9 @@ dashboardRoutes.get('/week', async (c) => {
 dashboardRoutes.get('/week/slots', async (c) => {
   const start = weekStart(c.req.query('start') ?? '');
   return c.json(await buildSlots(c.env, auth(c).userId, (p) => inBackground(c, p), start));
+});
+
+dashboardRoutes.get('/week/travel', async (c) => {
+  const start = weekStart(c.req.query('start') ?? '');
+  return c.json(await buildTravel(c.env, auth(c).userId, (p) => inBackground(c, p), start));
 });

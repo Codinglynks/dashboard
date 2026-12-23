@@ -67,6 +67,7 @@ API interne, réservée au frontend de Panel : pas de clé d'API, pas de garanti
 | `GET`, `PUT /api/settings`                      | Règles de temps libre                                          |
 | `GET /api/dashboard/today`, `/week`             | Données de l'Accueil et de l'Agenda                            |
 | `GET /api/dashboard/today/slots`, `/week/slots` | Leurs créneaux libres, et `coursesIssue` si les cours manquent |
+| `GET /api/dashboard/week/travel`                | Temps de trajet de la semaine                                  |
 
 ### Données scolaires
 

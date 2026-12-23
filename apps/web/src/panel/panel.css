@@ -563,7 +563,18 @@ label.panel-slot {
   overscroll-behavior-y: contain;
 }
 
-.panel-overlay-card.event {
+/* Trajet : hachures du créneau libre d'EDP, à l'alignement de l'événement Google. */
+.timetable-overlay.travel {
+  left: 18%;
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(var(--text-color-alt), 0.22) 0 8px,
+    rgba(var(--text-color-alt), 0.12) 8px 16px
+  );
+  border: 1px dashed rgba(var(--text-color-alt), 0.8);
+}
+
+.panel-overlay-card:is(.event, .travel) {
   --course-color: rgb(var(--background-color-header));
 }
 

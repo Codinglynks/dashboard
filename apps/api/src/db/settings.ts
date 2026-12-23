@@ -10,6 +10,7 @@ export interface UserSettings {
   lunchEnd: string;
   excludedDays: number[];
   minSlotMinutes: number;
+  travelMinutes: number;
 }
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -22,6 +23,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   lunchEnd: '13:30',
   excludedDays: [],
   minSlotMinutes: 30,
+  travelMinutes: 30,
 };
 
 interface SettingsRow {
@@ -34,6 +36,7 @@ interface SettingsRow {
   lunch_end: string;
   excluded_days: string;
   min_slot_minutes: number;
+  travel_minutes: number;
 }
 
 function parseJson<T>(raw: string, fallback: T): T {
@@ -60,18 +63,20 @@ export async function getSettings(db: D1Database, userId: string): Promise<UserS
     lunchEnd: row.lunch_end,
     excludedDays: parseJson(row.excluded_days, []),
     minSlotMinutes: row.min_slot_minutes,
+    travelMinutes: row.travel_minutes,
   };
 }
 
 export async function saveSettings(db: D1Database, userId: string, s: UserSettings): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO user_settings (user_id, timezone, day_start, day_end, breaks, lunch_enabled, lunch_start, lunch_end, excluded_days, min_slot_minutes, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO user_settings (user_id, timezone, day_start, day_end, breaks, lunch_enabled, lunch_start, lunch_end, excluded_days, min_slot_minutes, travel_minutes, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (user_id) DO UPDATE SET timezone = excluded.timezone, day_start = excluded.day_start,
          day_end = excluded.day_end, breaks = excluded.breaks, lunch_enabled = excluded.lunch_enabled,
          lunch_start = excluded.lunch_start, lunch_end = excluded.lunch_end, excluded_days = excluded.excluded_days,
-         min_slot_minutes = excluded.min_slot_minutes, updated_at = excluded.updated_at`,
+         min_slot_minutes = excluded.min_slot_minutes, travel_minutes = excluded.travel_minutes,
+         updated_at = excluded.updated_at`,
     )
     .bind(
       userId,
@@ -84,6 +89,7 @@ export async function saveSettings(db: D1Database, userId: string, s: UserSettin
       s.lunchEnd,
       JSON.stringify(s.excludedDays),
       s.minSlotMinutes,
+      s.travelMinutes,
       new Date().toISOString(),
     )
     .run();

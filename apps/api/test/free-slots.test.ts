@@ -400,6 +400,62 @@ describe('cours annulé encore dans Google Agenda', () => {
   });
 });
 
+describe('temps de trajet', () => {
+  const event = (summary: string, start: string, end: string, location?: string) => ({
+    id: summary,
+    summary,
+    location,
+    start: { dateTime: `${MONDAY}T${start}:00+01:00` },
+    end: { dateTime: `${MONDAY}T${end}:00+01:00` },
+  });
+  const setEvents = (...events: ReturnType<typeof event>[]) => {
+    cal.events = events;
+    cal.busy = events.map((e) => ({ start: e.start.dateTime, end: e.end.dateTime }));
+  };
+  const travel = async (c: Client) => {
+    const { body } = await c.get(`/api/dashboard/week/travel?start=${MONDAY}`);
+    expect(body.ok).toBe(true);
+    return body.data.map(
+      (t: { start: string; end: string }) =>
+        `${paris.format(new Date(t.start))}-${paris.format(new Date(t.end))}`,
+    );
+  };
+
+  it('retiré des créneaux libres et affiché, avec la durée réglée', async () => {
+    setEvents(event('Piano', '15:00', '16:00', 'Conservatoire'));
+    const c = await user({ school: false, google: true });
+    expect((await slots(c)).list).toEqual(['08:00-12:00', '13:00-14:30', '16:30-18:00']);
+    expect(await travel(c)).toEqual(['14:30-15:00', '16:00-16:30']);
+    await c.put('/api/settings', { ...SETTINGS, travelMinutes: 60 });
+    expect((await slots(c)).list).toEqual(['08:00-12:00', '13:00-14:00', '17:00-18:00']);
+    await c.put('/api/settings', { ...SETTINGS, travelMinutes: 0 });
+    expect((await slots(c)).list).toEqual(['08:00-12:00', '13:00-15:00', '16:00-18:00']);
+    expect(await travel(c)).toEqual([]);
+  });
+
+  it('entre un cours et un rendez-vous ailleurs', async () => {
+    setEvents(event('Dentiste', '11:00', '11:30', '12 rue des Lilas'));
+    const c = await user({ google: true });
+    expect((await slots(c)).list).toEqual(['10:00-10:30', '11:30-12:00', '13:00-13:30']);
+    expect(await travel(c)).toEqual(['10:30-11:00', '13:30-14:00']);
+  });
+
+  it('sans lieu : l’emploi du temps n’est pas lu pour les trajets', async () => {
+    setEvents(event('Appel', '11:00', '11:30'));
+    const c = await user({ google: true });
+    expect(await travel(c)).toEqual([]);
+    expect(ed.timetableCalls).toHaveLength(0);
+  });
+
+  it('un cours annulé recopié dans Google Agenda ne demande aucun trajet', async () => {
+    ed.courses = [course('10:00', '11:00', { isAnnule: true })];
+    setEvents(event('Maths', '10:00', '11:00', 'Lycée Hugo'));
+    const c = await user({ google: true });
+    expect((await slots(c)).list).toEqual(ALL_DAY);
+    expect(await travel(c)).toEqual([]);
+  });
+});
+
 describe('créneaux libres avec Pronote', () => {
   const at = (h: number) => new Date(2027, 0, 11, h);
   const lesson = (from: number, to: number, extra: object = {}) => ({
