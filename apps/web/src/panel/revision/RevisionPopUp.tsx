@@ -8,6 +8,7 @@ import {
   addDays,
   daysBetween,
   REVISION_MINUTES,
+  REVISION_OBJECTIVE_MAX,
   REVISION_SESSIONS_MAX,
   type RevisionAvailability,
   type RevisionPlan,
@@ -26,11 +27,13 @@ import {
   PanelError,
   PanelLoading,
   PanelModal,
+  PanelTextArea,
   useAction,
   useLoad,
 } from '../ui';
 import { CalendarNotice } from './CalendarPopUp';
 import { changeText, type ExamChange } from './exam-changes';
+import { examStatement } from './objectives';
 import {
   adapt,
   arrange,
@@ -219,6 +222,7 @@ function RevisionForm({
     () => rows.find((r) => !isDone(r))?.minutes ?? REVISION_MINUTES.default,
   );
   const action = useAction();
+  const objectives = useAction();
   const done = rows.filter(isDone).length;
   const problems = rows.map((row) =>
     rowProblem(row, { rows, exam, planDate: plan?.examDate, availability, now: Date.now() }),
@@ -253,6 +257,25 @@ function RevisionForm({
     setCount(others.length);
   };
 
+  const open = rows.filter((r) => !isDone(r) && r.date);
+  const propose = () =>
+    objectives.run(async () => {
+      const found = await taskData.proposeObjectives({
+        subject: exam.subject,
+        statement: await examStatement(exam),
+        sessions: open.map((r) => ({
+          daysBefore: Math.max(0, daysBetween(r.date, exam.date)),
+          minutes: r.minutes,
+        })),
+      });
+      // Les séances ont pu changer pendant la réponse : chaque objectif va à la sienne.
+      const byKey = new Map(open.map((r, i) => [r.key, found[i]]));
+      setPlanned((now) => ({
+        ...now,
+        rows: now.rows.map((r) => ({ ...r, objective: byKey.get(r.key) ?? r.objective })),
+      }));
+    });
+
   const save = async () => {
     const res = await action.run(async () => {
       try {
@@ -263,7 +286,16 @@ function RevisionForm({
           google,
           sessions: rows
             .filter((r) => !isDone(r))
-            .map((r) => ({ id: r.task?.id, start: rowSlot(r, tz)!.start, minutes: r.minutes })),
+            .map((r) => ({
+              id: r.task?.id,
+              start: rowSlot(r, tz)!.start,
+              minutes: r.minutes,
+              // Laissé tel quel : la description de la tâche ne change pas.
+              objective:
+                r.task && r.objective === r.task.description
+                  ? undefined
+                  : r.objective?.trim() || null,
+            })),
         });
       } catch (err) {
         // L'agenda a changé entre-temps : l'erreur s'affiche aussi sous la séance concernée.
@@ -350,10 +382,29 @@ function RevisionForm({
             readOnly={over}
             problem={over ? null : problems[i]!}
             onChange={(patch) => change(row, patch)}
+            onObjective={(objective) =>
+              setPlanned({
+                ...planned,
+                rows: rows.map((r) => (r === row ? { ...r, objective } : r)),
+              })
+            }
             onRemove={() => remove(row)}
           />
         ))}
       </ul>
+      {availability.aiLinked && !over && open.length > 0 && (
+        <div className="panel-revision-objectives">
+          <Button
+            state={objectives.busy ? 'submitting' : ''}
+            disabled={objectives.busy || action.busy}
+            onClick={() => void propose()}
+          >
+            Proposer des objectifs
+          </Button>
+          <span className="panel-muted">L’énoncé du contrôle est transmis à votre IA.</span>
+          {objectives.error && <p className="panel-form-error">{objectives.error}</p>}
+        </div>
+      )}
       {!plan && rows.length > 0 && (
         <p className="panel-muted">Rien n’est ajouté à votre agenda avant validation.</p>
       )}
@@ -364,7 +415,7 @@ function RevisionForm({
         {!over && (
           <Button
             buttonType="submit"
-            disabled={rows.length === 0 || problems.some(Boolean) || action.busy}
+            disabled={rows.length === 0 || problems.some(Boolean) || action.busy || objectives.busy}
             state={action.busy ? 'submitting' : ''}
           >
             Valider
@@ -384,6 +435,7 @@ function SessionLine({
   readOnly,
   problem,
   onChange,
+  onObjective,
   onRemove,
 }: {
   row: SessionRow;
@@ -394,6 +446,7 @@ function SessionLine({
   readOnly: boolean;
   problem: string | null;
   onChange: (patch: Partial<SessionRow>) => void;
+  onObjective: (objective: string) => void;
   onRemove: () => void;
 }) {
   const slot = rowSlot(row, tz);
@@ -443,6 +496,20 @@ function SessionLine({
         </p>
       )}
       {problem && <p className="panel-form-error">{problem}</p>}
+      {row.objective !== null &&
+        (editable ? (
+          <label className="panel-field">
+            <span>Objectif</span>
+            <PanelTextArea
+              rows={3}
+              maxLength={REVISION_OBJECTIVE_MAX}
+              value={row.objective}
+              onChange={(e) => onObjective(e.target.value)}
+            />
+          </label>
+        ) : (
+          <p>{row.objective}</p>
+        ))}
     </li>
   );
 }

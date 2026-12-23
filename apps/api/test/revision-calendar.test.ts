@@ -515,7 +515,20 @@ describe('limites du plan gratuit', () => {
   it('peu de requêtes D1 par appel', async () => {
     const c = await connected();
     const prepare = vi.spyOn(env.DB, 'prepare');
-    await create(c, { sessions: SIX });
+    const { body } = await create(c, { sessions: SIX });
+    expect(prepare.mock.calls.length).toBeLessThan(50);
+    // Pire cas : toutes les séances déplacées, avec un nouvel objectif.
+    prepare.mockClear();
+    const res = await c.put(`/api/revision/plans/${body.plan!.id}`, {
+      ...EXAM,
+      sessions: body.tasks.map((t: Task) => ({
+        id: t.id,
+        start: new Date(Date.parse(t.scheduledStart!) + 15 * 60_000).toISOString(),
+        minutes: 30,
+        objective: 'Revoir le cours.',
+      })),
+    });
+    expect(res.status).toBe(200);
     expect(prepare.mock.calls.length).toBeLessThan(50);
     prepare.mockRestore();
   });

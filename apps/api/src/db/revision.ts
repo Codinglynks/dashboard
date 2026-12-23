@@ -27,6 +27,11 @@ export interface SessionTime {
   end: number;
 }
 
+/** Séance à ajouter, avec son objectif. */
+export interface NewSession extends SessionTime {
+  objective: string | null;
+}
+
 /** État d'une séance modifiée dans Panel : à renvoyer si elle est dans Google Agenda. */
 export const TO_SEND = "CASE WHEN calendar_state IS NULL THEN NULL ELSE 'pending' END";
 
@@ -109,22 +114,23 @@ function insertSession(
   userId: string,
   planId: string,
   exam: Exam,
-  s: SessionTime,
+  s: NewSession,
   tz: string,
   state: CalendarState | null,
 ): D1PreparedStatement {
   const now = nowIso();
   return db
     .prepare(
-      `INSERT INTO tasks (id, user_id, title, estimated_minutes, priority, due_at, status, source,
+      `INSERT INTO tasks (id, user_id, title, description, estimated_minutes, priority, due_at, status, source,
                           scheduled_start, scheduled_end, created_at, updated_at,
                           linked_ref, linked_date, linked_subject, plan_id, calendar_state)
-       VALUES (?, ?, ?, ?, 'normal', ?, 'todo', 'manual', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, 'normal', ?, 'todo', 'manual', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       randomId(),
       userId,
       revisionTitle(exam.subject),
+      s.objective,
       Math.round((s.end - s.start) / 60_000),
       dueAt(s, tz),
       iso(s.start),
@@ -186,7 +192,7 @@ export async function createPlan(
   db: D1Database,
   userId: string,
   exam: Exam,
-  sessions: SessionTime[],
+  sessions: NewSession[],
   tz: string,
   state: CalendarState | null,
 ): Promise<boolean> {
@@ -215,7 +221,13 @@ export async function updatePlan(
   userId: string,
   plan: PlanRow,
   exam: Exam,
-  changes: { add: SessionTime[]; move: (SessionTime & { id: string })[]; remove: string[] },
+  changes: {
+    add: NewSession[];
+    move: (SessionTime & { id: string })[];
+    /** Objectifs modifiés. */
+    describe: { id: string; objective: string | null }[];
+    remove: string[];
+  },
   tz: string,
   state: CalendarState | null,
 ): Promise<void> {
@@ -243,6 +255,14 @@ export async function updatePlan(
         .bind(id, userId),
     ]),
     ...changes.move.map((s) => moveSessionStatement(db, userId, s.id, s, tz)),
+    ...changes.describe.map((s) =>
+      db
+        .prepare(
+          `UPDATE tasks SET description = ?, updated_at = ?, calendar_state = ${TO_SEND}
+            WHERE id = ? AND user_id = ? AND plan_id IS NOT NULL`,
+        )
+        .bind(s.objective, now, s.id, userId),
+    ),
     ...changes.add.map((s) => insertSession(db, userId, plan.id, exam, s, tz, state)),
     deleteEmptyPlans(db, userId),
   ]);

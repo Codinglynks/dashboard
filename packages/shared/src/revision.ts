@@ -5,6 +5,10 @@ import { taskFields, type Slot, type Task } from './tasks';
 
 export const REVISION_SESSIONS_MAX = 6;
 export const REVISION_MINUTES = { min: 15, max: 180, default: 45 };
+/** Objectif d'une séance, gardé dans la description de sa tâche. */
+export const REVISION_OBJECTIVE_MAX = 300;
+/** Début de l'énoncé du contrôle transmis à l'IA reliée. */
+export const REVISION_STATEMENT_MAX = 2000;
 /** Les séances proposées ne commencent pas plus tôt avant le contrôle. */
 export const REVISION_WINDOW_DAYS = 14;
 
@@ -22,12 +26,18 @@ const sessionFields = {
   minutes: z.number().int().min(REVISION_MINUTES.min).max(REVISION_MINUTES.max),
 };
 
+/** Absent : l'objectif déjà enregistré ne change pas. */
+const objective = z.string().trim().max(REVISION_OBJECTIVE_MAX).nullable().optional();
+
 /** `false` : le plan reste dans Panel, Google Agenda n'est ni lu ni modifié. */
 const google = z.boolean().default(true);
 
 export const revisionCreateSchema = z.object({
   ...examFields,
-  sessions: z.array(z.object(sessionFields)).min(1).max(REVISION_SESSIONS_MAX),
+  sessions: z
+    .array(z.object({ ...sessionFields, objective }))
+    .min(1)
+    .max(REVISION_SESSIONS_MAX),
   google,
 });
 export type RevisionCreateInput = z.input<typeof revisionCreateSchema>;
@@ -36,13 +46,33 @@ export type RevisionCreateInput = z.input<typeof revisionCreateSchema>;
 export const revisionUpdateSchema = z.object({
   ...examFields,
   sessions: z
-    .array(z.object({ id: z.string().min(1).optional(), ...sessionFields }))
+    .array(z.object({ id: z.string().min(1).optional(), ...sessionFields, objective }))
     .max(REVISION_SESSIONS_MAX),
   google,
 });
 export type RevisionUpdateInput = z.input<typeof revisionUpdateSchema>;
 
 export const revisionSessionSchema = z.object(sessionFields);
+
+/** Objectifs demandés à l'IA reliée, pour les séances à faire, dans l'ordre. */
+export const revisionObjectivesSchema = z.object({
+  subject: examFields.subject,
+  statement: z.string().max(REVISION_STATEMENT_MAX).default(''),
+  sessions: z
+    .array(
+      z.object({
+        daysBefore: z.number().int().min(0).max(365),
+        minutes: sessionFields.minutes,
+      }),
+    )
+    .min(1)
+    .max(REVISION_SESSIONS_MAX),
+});
+export type RevisionObjectivesInput = z.infer<typeof revisionObjectivesSchema>;
+export interface RevisionObjectives {
+  /** Dans l'ordre des séances ; `null` : rien de proposé pour celle-ci. */
+  objectives: (string | null)[];
+}
 
 /** `force` : rafraîchissement demandé par l'utilisateur, sans attendre le délai entre deux lectures de Google Agenda. */
 export const revisionSyncSchema = z.object({ force: z.boolean().default(false) });
@@ -80,6 +110,8 @@ export interface RevisionAvailability {
   busy: BusyTime[];
   /** Date de l'emploi du temps utilisé quand l'établissement n'a pas répondu (`null` : à jour). */
   timetableAt: string | null;
+  /** Une IA est reliée dans les paramètres : elle peut proposer des objectifs. */
+  aiLinked: boolean;
 }
 
 /** Séance supprimée dans Panel, mais encore dans Google Agenda. */

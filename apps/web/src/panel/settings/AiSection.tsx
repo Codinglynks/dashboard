@@ -25,8 +25,9 @@ function ProviderPrivacy({ provider }: { provider: AiProvider }) {
   return (
     <div className="setting panel-setting-column panel-ai-privacy" id="panel-ai-privacy">
       <p>
-        L’expéditeur, l’objet et le début de vos mails sont transmis à {info.name}. Usage de vos
-        données selon l’offre de votre clé&nbsp;:
+        L’expéditeur, l’objet et le début de vos mails sont transmis à {info.name}, ainsi que
+        l’énoncé d’un contrôle quand vous demandez des objectifs de révision. Usage de vos données
+        selon l’offre de votre clé&nbsp;:
       </p>
       <ul>
         <li>
@@ -171,12 +172,13 @@ export function AiSection() {
     <>
       <p className="panel-muted">
         Facultatif. Reliez une IA avec votre propre clé API pour repérer les mails qui attendent une
-        réponse, le temps nécessaire et la date limite. Sans IA, Panel se base sur les
-        destinataires, les réponses déjà envoyées et les mots-clés.
+        réponse, le temps nécessaire et la date limite, et pour proposer un objectif à chaque séance
+        de révision. Sans IA, Panel se base sur les destinataires, les réponses déjà envoyées et les
+        mots-clés.
       </p>
       {!google?.features.gmail && (
         <p className="panel-muted">
-          Connectez d’abord Gmail (lecture) : l’analyse porte sur vos mails.
+          Pour l’analyse de vos mails, connectez d’abord Gmail (lecture).
         </p>
       )}
       <div className="setting panel-ai-provider">

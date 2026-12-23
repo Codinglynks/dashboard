@@ -471,6 +471,19 @@
   margin-bottom: var(--edp-pad-card);
 }
 
+.panel-revision-objectives {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--edp-gap-s);
+  margin-bottom: var(--edp-gap-s);
+}
+
+/* L'objectif reste lisible en entier, même sur téléphone. */
+.panel-revision-sessions .panel-textarea {
+  field-sizing: content;
+}
+
 .panel-revision-calendar {
   display: flex;
   flex-direction: column;

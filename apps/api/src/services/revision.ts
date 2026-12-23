@@ -20,9 +20,11 @@ import {
   toPlan,
   updatePlan,
   type Exam,
+  type NewSession,
   type PlanRow,
   type SessionTime,
 } from '../db/revision';
+import { getAiSettings } from '../db/ai';
 import { getSettings } from '../db/settings';
 import { getTask, type TaskRow } from '../db/tasks';
 import type { Bindings } from '../env';
@@ -114,7 +116,8 @@ export async function getAvailability(
   const tz = settings.timezone;
   const from = Math.max(Date.now(), startOfLocalDay(addDays(examDate, -REVISION_WINDOW_DAYS), tz));
   const to = startOfLocalDay(examDate, tz);
-  if (to <= from) return { timezone: tz, slots: [], busy: [], timetableAt: null };
+  const aiLinked = (await getAiSettings(env.DB, userId)) !== null;
+  if (to <= from) return { timezone: tz, slots: [], busy: [], timetableAt: null, aiLinked };
   const own = planId ? await listSessions(env.DB, userId, planId) : [];
   const { busy, copyAt } = await readBusy(
     request,
@@ -128,6 +131,7 @@ export async function getAvailability(
     slots: computeFreeSlots({ from, to, busy, rules: settings }).map(toSlot),
     busy: busy.map((b) => ({ ...toSlot(b), kind: b.kind, label: b.label })),
     timetableAt: copyAt ? new Date(copyAt).toISOString() : null,
+    aiLinked,
   };
 }
 
@@ -162,10 +166,20 @@ async function assertFree(
   refuse(problemsWith(busy.map((b) => ({ ...toSlot(b), kind: b.kind, label: b.label }))));
 }
 
-const toTime = (s: { start: string; minutes: number }): SessionTime => {
+interface SessionInput {
+  start: string;
+  minutes: number;
+  objective?: string | null;
+}
+
+const toTime = (s: SessionInput): SessionTime => {
   const start = Date.parse(s.start);
   return { start, end: start + s.minutes * 60_000 };
 };
+const toNewSession = (s: SessionInput): NewSession => ({
+  ...toTime(s),
+  objective: s.objective || null,
+});
 
 const withSessions = async (
   { env, userId }: Request,
@@ -181,13 +195,13 @@ const withSessions = async (
 export async function createRevisionPlan(
   request: Request,
   exam: Exam,
-  sessions: { start: string; minutes: number }[],
+  sessions: SessionInput[],
 ): Promise<PlanWithSessions & { created: boolean }> {
   const { env, userId } = request;
   const existing = await getPlanFor(env.DB, userId, exam.homeworkRef);
   if (existing) return { ...(await withSessions(request, existing)), created: false };
   const { timezone } = await getSettings(env.DB, userId);
-  const times = sessions.map(toTime);
+  const times = sessions.map(toNewSession);
   await assertFree(
     request,
     exam.examDate,
@@ -211,7 +225,7 @@ export async function updateRevisionPlan(
   request: Request,
   planId: string,
   exam: Exam,
-  sessions: { id?: string; start: string; minutes: number }[],
+  sessions: (SessionInput & { id?: string })[],
 ): Promise<PlanWithSessions | null> {
   const { env, userId } = request;
   const plan = await getPlan(env.DB, userId, planId);
@@ -223,7 +237,7 @@ export async function updateRevisionPlan(
   const { timezone } = await getSettings(env.DB, userId);
   const current = await listSessions(env.DB, userId, planId);
   const open = new Map(current.filter((s) => s.status !== 'done').map((s) => [s.id, s]));
-  const wanted = sessions.map((s) => ({ id: s.id, time: toTime(s) }));
+  const wanted = sessions.map((s) => ({ ...s, time: toTime(s) }));
   if (wanted.some((s) => s.id !== undefined && !open.has(s.id))) {
     throw new HttpError(409, 'session_changed', 'Ce plan a changé : rouvrez-le.');
   }
@@ -254,8 +268,13 @@ export async function updateRevisionPlan(
     plan,
     exam,
     {
-      add: wanted.filter((s) => !s.id).map((s) => s.time),
+      add: wanted.filter((s) => !s.id).map(toNewSession),
       move: wanted.flatMap((s) => (s.id && !sameTime(s) ? [{ id: s.id, ...s.time }] : [])),
+      describe: wanted.flatMap(({ id, objective }) =>
+        id && objective !== undefined && (objective || null) !== open.get(id)!.description
+          ? [{ id, objective: objective || null }]
+          : [],
+      ),
       remove: [...open.keys()].filter((id) => !kept.has(id)),
     },
     timezone,

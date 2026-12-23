@@ -49,7 +49,8 @@ Chaque fonction s'autorise séparément : Google Calendar, Gmail (lecture), Gmai
 
 Facultatif, et affiché seulement si Gmail est disponible sur l'instance. Reliez Claude, OpenAI, Gemini ou Mistral avec
 **votre propre clé API** : l'IA repère les mails qui attendent une réponse, le temps nécessaire et la date limite (voir
-[Notes et messagerie](Notes-messagerie)). L'usage est facturé sur votre compte chez le fournisseur.
+[Notes et messagerie](Notes-messagerie)). Elle peut aussi proposer un objectif à chaque séance d'un
+[plan de révision](Cahier-de-texte-taches), quand vous le demandez. L'usage est facturé sur votre compte chez le fournisseur.
 
 - Sous le menu, l'usage de vos données par le fournisseur choisi, en offre gratuite et payante. À lire avant
   d'enregistrer une clé.

@@ -18,6 +18,7 @@ import { badRequest, HttpError, notFound, parseJson } from '../lib/http';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
 import { enforceRateLimit } from '../lib/ratelimit';
+import { aiHttpError } from '../services/ai';
 import type { AppEnv } from '../types';
 
 export const aiRoutes = new Hono<AppEnv>();
@@ -27,18 +28,7 @@ async function modelsOf(access: AiAuth) {
   try {
     return await listAiModels(access);
   } catch (err) {
-    if (!(err instanceof AiError)) throw err;
-    if (err.code === 'invalid_key') {
-      throw badRequest('Cette clé API est refusée par le fournisseur.', 'ai_invalid_key');
-    }
-    if (err.code === 'quota') {
-      throw new HttpError(502, 'ai_quota', 'Quota ou crédit épuisé chez le fournisseur.');
-    }
-    throw new HttpError(
-      502,
-      'ai_unavailable',
-      'Le fournisseur ne répond pas. Réessayez plus tard.',
-    );
+    throw err instanceof AiError ? aiHttpError(err) : err;
   }
 }
 

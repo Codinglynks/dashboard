@@ -63,6 +63,7 @@ API interne, réservée au frontend de Panel : pas de clé d'API, pas de garanti
 | `DELETE /api/calendar/schedule/:taskId`   | Retirer une tâche de l'agenda                                                              |
 | `PATCH /api/calendar/events/:eventId`     | Déplacer un événement                                                                      |
 | `GET /api/revision/availability`          | Temps libre et occupé avant un contrôle (`?examDate=`)                                     |
+| `POST /api/revision/objectives`           | Objectif de chaque séance, proposé par l'IA reliée (rien n'est enregistré)                 |
 | `POST /api/revision/plans`                | Créer un plan de révision (renvoie l'existant s'il y en a un)                              |
 | `PUT`, `DELETE /api/revision/plans/:id`   | Remplacer les séances à faire ; supprimer le plan                                          |
 | `PATCH /api/revision/plans/:id`           | Garder le plan tel quel malgré un contrôle déplacé ou annulé                               |

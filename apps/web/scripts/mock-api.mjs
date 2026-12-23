@@ -2248,7 +2248,8 @@ route(
     const exam = new Date(`${query.get('examDate')}T00:00:00`);
     const from = new Date(Math.max(Date.now(), addDays(exam, -14)));
     const planId = query.get('planId');
-    if (exam <= from) return { timezone: TZ, slots: [], busy: [], timetableAt: null };
+    if (exam <= from)
+      return { timezone: TZ, slots: [], busy: [], timetableAt: null, aiLinked: Boolean(ai) };
     const own = tasks
       .filter((t) => t.planId && t.planId === planId)
       .map((t) => +new Date(t.scheduledStart));
@@ -2257,6 +2258,29 @@ route(
       slots: freeSlots(from, exam, (b) => own.includes(+b.start)),
       busy: revisionBusy(at(from, 0), exam, planId, google),
       timetableAt: timetableAt(),
+      aiLinked: Boolean(ai),
+    };
+  }),
+);
+const OBJECTIVES = [
+  'Relire le cours et refaire une fiche avec les définitions et les formules.',
+  'Refaire sans aide les exercices corrigés en classe, puis noter les erreurs.',
+  'Reprendre les points encore fragiles et se réciter la fiche.',
+];
+// Comme services/revision-objectives.ts. Une IA en panne (MOCK_AI=quota, etc.) refuse.
+route(
+  'POST',
+  '/api/revision/objectives',
+  needUser(async ({ body, res }) => {
+    if (!ai) return err(res, 404, 'ai_not_linked', 'Aucune IA reliée');
+    await new Promise((r) => setTimeout(r, 600));
+    if (ai.status === 'invalid_key')
+      return err(res, 400, 'ai_invalid_key', 'Cette clé API est refusée par le fournisseur.');
+    if (ai.status !== 'ok')
+      return err(res, 502, 'ai_quota', 'Quota ou crédit épuisé chez le fournisseur.');
+    const last = body.sessions.length - 1;
+    return {
+      objectives: body.sessions.map((_, i) => OBJECTIVES[i === last ? 2 : Math.min(i, 1)]),
     };
   }),
 );
@@ -2292,7 +2316,7 @@ const newSession = (plan, s, inCalendar) => ({
   ...TASK_DEFAULTS,
   id: randomUUID(),
   title: `Réviser : ${plan.subject}`,
-  description: null,
+  description: s.objective ?? null,
   priority: 'normal',
   status: 'todo',
   source: 'manual',
@@ -2361,6 +2385,7 @@ route(
       if (!t) tasks.unshift(newSession(plan, s, inCalendar));
       else if (t.scheduledStart !== s.start || t.estimatedMinutes !== s.minutes)
         Object.assign(t, sessionTimes(s), { updatedAt: nowIso() });
+      if (t && s.objective !== undefined) t.description = s.objective;
     }
     const kept = (t) =>
       t.status === 'done' ||

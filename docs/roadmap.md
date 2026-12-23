@@ -5,7 +5,9 @@ Améliorations possibles, établies le 2026-12-22 à partir du code, du README e
 - notifications push (nouvelles notes, nouveaux devoirs, nouveaux mails, rappel du soir) ;
 - créneaux libres qui tiennent compte des cours d'École Directe et de Pronote, avec ou sans Google Calendar (étape 1 du
   [plan de révision](#plan-de-révision-avant-un-contrôle)) ;
-- agenda complet quand la vue trois jours est à cheval sur deux semaines (étape 2).
+- agenda complet quand la vue trois jours est à cheval sur deux semaines (étape 2) ;
+- [plan de révision avant un contrôle](#plan-de-révision-avant-un-contrôle), dans Panel et dans Google Agenda, avec École
+  Directe et Pronote.
 
 L'effort est une estimation relative : petit, moyen, gros.
 
@@ -21,12 +23,11 @@ Toute amélioration visible suit la règle n°1 d'[`AGENTS.md`](../AGENTS.md) : 
 
 ## 2. Fonctions les plus utiles au quotidien
 
-| Amélioration                       | Intérêt                                                                                                   | Effort |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------- | ------ |
-| Découpage des longues tâches       | Répartir 3 h de révisions sur plusieurs créneaux ; une tâche trop longue n'est pas planifiée              | moyen  |
-| Plan de révision avant un contrôle | Proposer des séances à J-7, J-3 et J-1 ; en cours, [voir les étapes](#plan-de-révision-avant-un-contrôle) | gros   |
-| Tâches récurrentes et sous-tâches  | « Vocabulaire chaque lundi », étapes d'un exposé                                                          | moyen  |
-| Recherche Gmail                    | La messagerie École Directe a une recherche, pas la page Gmail                                            | petit  |
+| Amélioration                      | Intérêt                                                                                      | Effort |
+| --------------------------------- | -------------------------------------------------------------------------------------------- | ------ |
+| Découpage des longues tâches      | Répartir 3 h de révisions sur plusieurs créneaux ; une tâche trop longue n'est pas planifiée | moyen  |
+| Tâches récurrentes et sous-tâches | « Vocabulaire chaque lundi », étapes d'un exposé                                             | moyen  |
+| Recherche Gmail                   | La messagerie École Directe a une recherche, pas la page Gmail                               | petit  |
 
 ### Plan de révision avant un contrôle
 
@@ -46,16 +47,23 @@ Modèle EDP : « Simuler une note » (`Grades/GradeSimulation.jsx`), une fenêtr
   « semble déplacé ».
 - Contrôles Pronote (`apps/api/src/services/pronote-adapter.ts`) : signalés par les évaluations de l'emploi du temps, voir
   [`pronote-progress.md`](pronote-progress.md).
+- Objectifs (`apps/api/src/services/revision-objectives.ts`) : l'IA reliée dans les paramètres en propose un par séance,
+  seulement quand on appuie sur « Proposer des objectifs ». Elle reçoit la matière, le début de l'énoncé, les durées et les
+  jours restants ; elle ne choisit aucun horaire. L'énoncé n'est ni enregistré ni journalisé, et l'objectif validé devient la
+  description de la tâche.
 - `vendor/edp/` n'est pas modifié.
 
-| Étape                                                          | État                      |
-| -------------------------------------------------------------- | ------------------------- |
-| 1. Créneaux libres justes : cours retirés, avec ou sans Google | fait                      |
-| 2. Créer et suivre un plan dans Panel                          | fait                      |
-| 3. Séances dans Google Calendar, dans les deux sens            | fait                      |
-| 4. Contrôle déplacé ou annulé : proposer d'adapter le plan     | fait                      |
-| 5. Contrôles signalés par Pronote                              | fait                      |
-| 6. Objectif de chaque séance par l'IA reliée                   | à décider après l'étape 4 |
+À savoir : rien n'a encore été vérifié sur de vrais comptes ; seul le calendrier Google principal est lu ; une semaine sans
+cours est lue comme libre ; Pronote n'annonce les devoirs que 28 jours à l'avance.
+
+| Étape                                                          | État |
+| -------------------------------------------------------------- | ---- |
+| 1. Créneaux libres justes : cours retirés, avec ou sans Google | fait |
+| 2. Créer et suivre un plan dans Panel                          | fait |
+| 3. Séances dans Google Calendar, dans les deux sens            | fait |
+| 4. Contrôle déplacé ou annulé : proposer d'adapter le plan     | fait |
+| 5. Contrôles signalés par Pronote                              | fait |
+| 6. Objectif de chaque séance par l'IA reliée                   | fait |
 
 ## 3. Enrichissements
 
@@ -76,7 +84,7 @@ Modèle EDP : « Simuler une note » (`Grades/GradeSimulation.jsx`), une fenêtr
 
 ## Ordre conseillé
 
-1. **Planification** : plan de révision, étape par étape, puis découpage des tâches.
+1. **Planification** : découpage des longues tâches.
 2. **Fiabilité** : `lint:edp` en CI, codes de secours, test sur de vrais comptes.
 3. **Le reste**, selon les besoins.
 

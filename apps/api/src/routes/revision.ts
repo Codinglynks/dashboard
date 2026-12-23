@@ -3,10 +3,12 @@ import {
   revisionAvailabilityQuerySchema,
   revisionCreateSchema,
   revisionKeepSchema,
+  revisionObjectivesSchema,
   revisionSessionSchema,
   revisionSyncSchema,
   revisionUpdateSchema,
   type RevisionCalendar,
+  type RevisionObjectives,
   type RevisionResult,
 } from '@panel/shared';
 import {
@@ -28,6 +30,7 @@ import {
   moveRevisionSession,
   updateRevisionPlan,
 } from '../services/revision';
+import { proposeObjectives } from '../services/revision-objectives';
 import { sendPlan, sendSessions, syncCalendar } from '../services/revision-calendar';
 import type { AppEnv } from '../types';
 
@@ -36,6 +39,8 @@ export const revisionRoutes = new Hono<AppEnv>();
 revisionRoutes.use('*', requireAuth);
 
 const LIMIT = { limit: 120, windowSec: 600 };
+/** Chaque demande est facturée à l'utilisateur par son fournisseur d'IA. */
+const OBJECTIVES_LIMIT = { limit: 20, windowSec: 600 };
 
 async function request(c: Context<AppEnv>, google = true) {
   const { userId } = auth(c);
@@ -52,6 +57,20 @@ async function request(c: Context<AppEnv>, google = true) {
 revisionRoutes.get('/availability', async (c) => {
   const q = validate(revisionAvailabilityQuerySchema, c.req.query());
   return c.json(await getAvailability(await request(c, q.google === '1'), q.examDate, q.planId));
+});
+
+/** Objectif de chaque séance, par l'IA reliée. Aucune écriture : ils sont enregistrés avec le plan. */
+revisionRoutes.post('/objectives', async (c) => {
+  const { userId } = auth(c);
+  await enforceRateLimit(
+    c.env.DB,
+    `revision:objectives:${userId}`,
+    OBJECTIVES_LIMIT.limit,
+    OBJECTIVES_LIMIT.windowSec,
+  );
+  const input = await parseJson(c, revisionObjectivesSchema);
+  const body: RevisionObjectives = { objectives: await proposeObjectives(c.env, userId, input) };
+  return c.json(body);
 });
 
 /** Enregistre les séances validées. Un second envoi pour le même contrôle renvoie le plan existant. */

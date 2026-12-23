@@ -447,7 +447,7 @@ export function TimetablePage() {
               )}
               {taskOf(selected)?.description && (
                 <div>
-                  <dt>Description</dt>
+                  <dt>{session ? 'Objectif' : 'Description'}</dt>
                   <dd>{taskOf(selected)?.description}</dd>
                 </div>
               )}

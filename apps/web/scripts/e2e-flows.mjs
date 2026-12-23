@@ -762,6 +762,52 @@ const loginWith = async (page, user) => {
     await page.reload();
   });
 
+  await step(
+    'plan de révision : objectifs proposés par l’IA reliée, modifiés, gardés',
+    async () => {
+      const ai = (method, body) =>
+        page.evaluate(
+          ([m, json]) =>
+            fetch('/api/ai', {
+              method: m,
+              headers: { 'Content-Type': 'application/json' },
+              body: json,
+            }),
+          [method, body && JSON.stringify(body)],
+        );
+      const propose = page.locator('button:has-text("Proposer des objectifs")');
+      const fields = page.locator('.panel-revision-sessions textarea');
+      await openRevision(page);
+      if (await propose.count()) throw new Error('bouton affiché sans IA reliée');
+      await ai('PUT', { provider: 'anthropic', apiKey: 'cle-de-test' });
+      await page.reload();
+      await openRevision(page);
+      const sent = page.waitForRequest('**/api/revision/objectives');
+      await propose.click();
+      const { statement, sessions: asked } = (await sent).postDataJSON();
+      if (!statement || /<|&nbsp;/.test(statement))
+        throw new Error(`énoncé inattendu : ${statement}`);
+      if (asked.length !== 3) throw new Error('trois séances attendues');
+      await fields.nth(2).waitFor({ timeout: 5000 });
+      if ((await sessions()).length) throw new Error('séances enregistrées avant validation');
+      await fields.nth(0).fill('Apprendre les définitions.');
+      await page.click('.panel-revision-pop-up button[type=submit]');
+      await page.waitForSelector('.panel-revision-pop-up', { state: 'detached', timeout: 5000 });
+      const [first] = (await sessions()).sort((a, b) =>
+        a.scheduledStart.localeCompare(b.scheduledStart),
+      );
+      if (first.description !== 'Apprendre les définitions.') throw new Error('objectif non gardé');
+      await page.goto(`${BASE}/app/0/homeworks#${first.scheduledStart.slice(0, 10)};`);
+      await card(REVISION).locator(':text("Apprendre les définitions.")').waitFor();
+      await openRevision(page);
+      await page.click('button:has-text("Supprimer le plan")');
+      await page.click('.panel-task-delete-pop-up button:has-text("Supprimer")');
+      await page.waitForSelector('.panel-task-delete-pop-up', { state: 'detached', timeout: 5000 });
+      await ai('DELETE');
+      await page.reload();
+    },
+  );
+
   await step('devoir → planification → événement Calendar', async () => {
     await page.goto(BASE + '/app/0/homeworks');
     await page.waitForSelector('.detailed-task', { timeout: 10000 });
