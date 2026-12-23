@@ -1,7 +1,8 @@
 import type { CalendarEvent, CoursesIssue, Slot, Suggestion, Travel } from '@panel/shared';
 import type { Bindings } from '../env';
 import { getSettings, type UserSettings } from '../db/settings';
-import { listTasks } from '../db/tasks';
+import { listSessionsBetween } from '../db/revision';
+import { listTasks, type TaskRow } from '../db/tasks';
 import { withGoogle } from '../integrations/google/api';
 import { freeBusy, listAllEvents, listEvents } from '../integrations/google/calendar';
 import { GoogleAccessError } from '../integrations/google/tokens';
@@ -21,6 +22,29 @@ const iso = (ms: number) => new Date(ms).toISOString();
 
 export function toSlot(i: Interval): Slot {
   return { start: iso(i.start), end: iso(i.end) };
+}
+
+export const sessionInterval = (t: TaskRow): Interval => ({
+  start: Date.parse(t.scheduled_start ?? ''),
+  end: Date.parse(t.scheduled_end ?? ''),
+});
+
+/** Lecture de Google Agenda ; `null` s'il n'est pas connecté. */
+export async function readCalendar<T>(
+  env: Bindings,
+  userId: string,
+  read: (token: string) => Promise<T>,
+): Promise<T | null> {
+  try {
+    return await withGoogle(env, userId, 'calendar', read);
+  } catch (err) {
+    if (
+      err instanceof GoogleAccessError &&
+      (err.code === 'not_linked' || err.code === 'scope_missing')
+    )
+      return null;
+    throw mapGoogleError(err) ?? err;
+  }
 }
 
 /**
@@ -136,7 +160,7 @@ export async function getFreeSlots(
           background,
         })
       : Promise.resolve(NO_COURSES);
-  const [google, courses] = await Promise.all([
+  const [google, courses, sessions] = await Promise.all([
     withGoogle(env, userId, 'calendar', async (token) =>
       (
         await Promise.all([
@@ -155,8 +179,10 @@ export async function getFreeSlots(
       throw mapGoogleError(err) ?? err;
     }),
     reading,
+    // Séances de révision, qui ne sont pas toutes dans Google Agenda.
+    listSessionsBetween(env.DB, userId, from, to),
   ]);
-  const busy = [...google, ...courses.busy];
+  const busy = [...google, ...courses.busy, ...sessions.map(sessionInterval)];
   return { slots: computeFreeSlots({ from, to, busy, rules }), coursesIssue: courses.issue };
 }
 
@@ -204,7 +230,7 @@ export async function getEvents(
   );
 }
 
-/** Propositions de créneaux pour les tâches ouvertes non planifiées. Aucune écriture. */
+/** Propositions de créneaux pour les tâches ouvertes non planifiées, hors séances de révision. Aucune écriture. */
 export async function suggestSchedule(
   env: Bindings,
   userId: string,
@@ -219,7 +245,7 @@ export async function suggestSchedule(
   const to = now + days * 86400_000;
   const { slots, coursesIssue } = await getFreeSlots(env, userId, now, to, background);
   const rows = (await listTasks(env.DB, userId, { status: 'open' })).filter(
-    (t) => !t.calendar_event_id,
+    (t) => !t.calendar_event_id && !t.plan_id,
   );
   const tasks: PlannableTask[] = rows.map((t) => ({
     id: t.id,

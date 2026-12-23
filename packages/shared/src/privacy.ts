@@ -2,7 +2,7 @@
  * Version de la politique de confidentialité (date de dernière mise à jour, suivie d'un numéro le même jour). Changer cette valeur après une
  * modification de fond de la page /privacy redemande l'acceptation à tous les comptes.
  */
-export const PRIVACY_POLICY_VERSION = '2026-12-22.4';
+export const PRIVACY_POLICY_VERSION = '2026-12-23.1';
 
 /**
  * En-tête envoyé par les clients qui savent afficher la page d'acceptation. Sans lui (ancienne version de

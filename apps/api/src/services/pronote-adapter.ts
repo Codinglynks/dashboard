@@ -205,10 +205,68 @@ export const lessonResourceIds = (lessons: readonly PronoteLessonResource[]) =>
 export const lessonContentOwner = (lessonId: number, index: number) =>
   numericId(`${lessonId}:${index}`);
 
-/** Devoirs à venir, groupés par date (format de `cahierdetexte.awp`). */
-export function toEdHomeworkList(assignments: PronoteAssignment[]): Record<string, Raw[]> {
+/** Les évaluations sans devoir ont des identifiants à part : ils ne sont jamais cherchés dans Pronote. */
+const EVALUATION_IDS = 2 ** 32;
+export const isEvaluationId = (id: number) => id > EVALUATION_IDS;
+
+/** Énoncé qui parle lui-même d'un contrôle, quand une matière a plusieurs devoirs ce jour-là. */
+const EXAM_WORDS = /contr[ôo]le|[ée]valuation|interro|\bDS\b|\btest\b/i;
+
+interface Evaluation {
+  id: number;
+  date: string;
+  subject: string;
+  /** Cours de cette matière qui annoncent une évaluation ce jour-là. */
+  lessons: PronoteLesson[];
+}
+
+/**
+ * Évaluations annoncées dans l'emploi du temps. Pronote ne les signale pas dans le cahier de textes : le devoir de la
+ * même matière pour ce jour devient le contrôle ; sans devoir, l'évaluation est affichée comme un contrôle.
+ */
+function matchEvaluations(
+  assignments: PronoteAssignment[],
+  lessons: PronoteLesson[],
+): { exams: Set<PronoteAssignment>; alone: Evaluation[] } {
+  const exams = new Set<PronoteAssignment>();
+  const alone = new Map<string, Evaluation>();
+  for (const lesson of lessons) {
+    const subject = lesson.subject?.name;
+    if (!lesson.test || lesson.canceled || !subject) continue;
+    const date = pronoteIsoDate(lesson.startDate);
+    const same = assignments.filter(
+      (a) => a.subject.name === subject && pronoteIsoDate(a.deadline) === date,
+    );
+    const exam = same.find((a) => EXAM_WORDS.test(a.description)) ?? same[0];
+    if (exam) {
+      exams.add(exam);
+      continue;
+    }
+    const key = `evaluation:${date}:${subject}`;
+    const known = alone.get(key);
+    if (known) known.lessons.push(lesson);
+    else alone.set(key, { id: EVALUATION_IDS + numericId(key), date, subject, lessons: [lesson] });
+  }
+  return { exams, alone: [...alone.values()] };
+}
+
+function evaluationHtml({ lessons }: Evaluation): string {
+  const times = lessons.map((l) => {
+    const [start, end] = [l.startDate, l.endDate].map((d) => edDateTime(d).slice(11));
+    const room = l.classrooms.length ? `, salle ${escapeHtml(l.classrooms.join(', '))}` : '';
+    return `de ${start} à ${end}${room}`;
+  });
+  return `<p>Évaluation ${times.join(' et ')}.</p>`;
+}
+
+/** Devoirs à venir, groupés par date (format de `cahierdetexte.awp`). `lessons` : cours, pour leurs évaluations. */
+export function toEdHomeworkList(
+  assignments: PronoteAssignment[],
+  lessons: PronoteLesson[] = [],
+): Record<string, Raw[]> {
   const out: Record<string, Raw[]> = {};
   const ids = assignmentIds(assignments);
+  const { exams, alone } = matchEvaluations(assignments, lessons);
   for (const a of [...assignments].sort((x, y) => x.deadline.getTime() - y.deadline.getTime())) {
     (out[pronoteIsoDate(a.deadline)] ??= []).push({
       matiere: a.subject.name,
@@ -217,11 +275,23 @@ export function toEdHomeworkList(assignments: PronoteAssignment[]): Record<strin
       idDevoir: ids.get(a),
       donneLe: '',
       effectue: a.done,
-      interrogation: false,
+      interrogation: exams.has(a),
       rendreEnLigne: a.return.kind === 2,
     });
   }
-  return out;
+  for (const e of alone) {
+    (out[e.date] ??= []).push({
+      matiere: e.subject,
+      codeMatiere: subjectCode(e.subject),
+      aFaire: true,
+      idDevoir: e.id,
+      donneLe: '',
+      effectue: false,
+      interrogation: true,
+      rendreEnLigne: false,
+    });
+  }
+  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)));
 }
 
 function lessonHtml(r: PronoteLessonResource): string {
@@ -243,10 +313,12 @@ export function toEdHomeworkDay(
   date: string,
   assignments: PronoteAssignment[],
   lessons: PronoteLessonResource[],
-): Raw {
+  timetable: PronoteLesson[] = [],
+): { date: string; matieres: Raw[] } {
   const dayLessons = lessons.filter((r) => pronoteIsoDate(r.startDate) === date);
   const ids = assignmentIds(assignments);
   const lessonIds = lessonResourceIds(lessons);
+  const { exams, alone } = matchEvaluations(assignments, timetable);
   const matieres: Raw[] = assignments
     .filter((a) => pronoteIsoDate(a.deadline) === date)
     .map((a) => {
@@ -257,7 +329,7 @@ export function toEdHomeworkDay(
         matiere: a.subject.name,
         codeMatiere: subjectCode(a.subject.name),
         nomProf: lesson?.teachers.join(', ') ?? '',
-        interrogation: false,
+        interrogation: exams.has(a),
         aFaire: {
           idDevoir: id,
           contenu: b64(withLinks(a.description, a.attachments)),
@@ -269,6 +341,24 @@ export function toEdHomeworkDay(
         },
       };
     });
+  for (const e of alone.filter((e) => e.date === date)) {
+    matieres.push({
+      id: e.id,
+      matiere: e.subject,
+      codeMatiere: subjectCode(e.subject),
+      nomProf: [...new Set(e.lessons.flatMap((l) => l.teacherNames))].join(', '),
+      interrogation: true,
+      aFaire: {
+        idDevoir: e.id,
+        contenu: b64(evaluationHtml(e)),
+        rendreEnLigne: false,
+        donneLe: '',
+        effectue: false,
+        documents: [],
+        contenuDeSeance: { contenu: '', documents: [] },
+      },
+    });
+  }
   for (const r of dayLessons) {
     if (r.contents.length === 0) continue;
     const id = lessonIds.get(r) ?? 0;

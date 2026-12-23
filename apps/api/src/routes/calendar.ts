@@ -8,7 +8,7 @@ import {
   type FreeSlots,
 } from '@panel/shared';
 import { getSettings, saveSettings } from '../db/settings';
-import { getTask, moveTaskSchedule, setTaskSchedule, toTask } from '../db/tasks';
+import { getTask, getTaskByEvent, moveTaskSchedule, setTaskSchedule, toTask } from '../db/tasks';
 import { withGoogle } from '../integrations/google/api';
 import { createEvent, deleteEvent, moveEvent } from '../integrations/google/calendar';
 import { badRequest, conflict, inBackground, notFound, parseJson, validate } from '../lib/http';
@@ -30,6 +30,10 @@ import type { AppEnv } from '../types';
 
 export const calendarRoutes = new Hono<AppEnv>();
 calendarRoutes.use('*', requireAuth);
+
+/** Une séance de révision a toujours une heure : elle se déplace et se supprime avec son plan (routes/revision.ts). */
+const revisionSession = () =>
+  conflict('Cette séance fait partie d’un plan de révision.', 'revision_session');
 
 /** Lit ?from=&to= (ISO). Défaut : maintenant → +7 jours. Plage limitée à 31 jours. */
 export function parseRange(
@@ -74,6 +78,7 @@ calendarRoutes.post('/schedule', async (c) => {
 
   const task = await getTask(c.env.DB, a.userId, input.taskId);
   if (!task) throw notFound('Tâche introuvable');
+  if (task.plan_id) throw revisionSession();
   if (task.status === 'done') throw conflict('Cette tâche est déjà terminée', 'task_done');
   if (task.calendar_event_id) throw conflict('Cette tâche est déjà planifiée', 'already_scheduled');
 
@@ -129,6 +134,7 @@ calendarRoutes.patch('/events/:eventId', async (c) => {
   if (end <= start) throw badRequest('La fin doit suivre le début');
   if (end - start > 12 * 3600_000) throw badRequest('Un événement ne peut pas dépasser 12 heures');
   const eventId = c.req.param('eventId');
+  if ((await getTaskByEvent(c.env.DB, a.userId, eventId))?.plan_id) throw revisionSession();
   const settings = await getSettings(c.env.DB, a.userId);
   const event = await guardGoogle(() =>
     withGoogle(c.env, a.userId, 'calendar', (token) =>
@@ -147,6 +153,7 @@ calendarRoutes.delete('/schedule/:taskId', async (c) => {
   const a = auth(c);
   const task = await getTask(c.env.DB, a.userId, c.req.param('taskId'));
   if (!task) throw notFound('Tâche introuvable');
+  if (task.plan_id) throw revisionSession();
   if (task.calendar_event_id) {
     const eventId = task.calendar_event_id;
     await guardGoogle(() =>

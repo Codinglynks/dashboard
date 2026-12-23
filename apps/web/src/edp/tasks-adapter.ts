@@ -11,8 +11,10 @@
  *   affichées : c'est le devoir qui fait office de carte.
  */
 import { homeworkRef } from '@panel/shared';
-import type { Priority, Task, TaskStatus } from '@panel/shared';
-import { dayOf, fmtDateTime, fmtDuration, fmtTime } from '../format';
+import type { Priority, RevisionPlan, RevisionRemoval, Task, TaskStatus } from '@panel/shared';
+import { dayOf, fmtDateTime, fmtDayLong, fmtDuration, fmtTime } from '../format';
+import { changeBadge, changeText } from '../panel/revision/exam-changes';
+import type { ExamChange } from '../panel/revision/exam-changes';
 import { fnv1a } from '../vendor/edp/utils/utils';
 
 /** Code et libellé « matière » d'une tâche du panel. */
@@ -84,6 +86,42 @@ export function findTaskByNumericId(tasks: Task[] | undefined, id: number): Task
   return tasks?.find((t) => panelTaskNumericId(t.id) === id);
 }
 
+/** Plan de révision d'un contrôle et ses séances ; un plan sans séance n'existe plus (l'API le supprime). */
+export function revisionOf(
+  ref: string,
+  plans: RevisionPlan[],
+  tasks: Task[] | undefined,
+): { plan: RevisionPlan; sessions: Task[] } | null {
+  const plan = plans.find((p) => p.homeworkRef === ref);
+  const sessions = plan ? (tasks ?? []).filter((t) => t.planId === plan.id) : [];
+  return plan && sessions.length > 0 ? { plan, sessions } : null;
+}
+
+/** Ce que Google Agenda n'a pas encore reçu d'un plan de révision. */
+export interface CalendarGaps {
+  /** Séances jamais ajoutées. */
+  missing: Task[];
+  /** Séances modifiées depuis leur ajout. */
+  outdated: Task[];
+  /** Séances supprimées dans Panel, mais pas dans Google Agenda. */
+  removals: RevisionRemoval[];
+}
+
+/** `null` : Google Agenda est à jour. */
+export function calendarGaps(
+  ref: string,
+  sessions: Task[],
+  removals: RevisionRemoval[],
+): CalendarGaps | null {
+  const pending = sessions.filter((t) => t.calendarState === 'pending');
+  const gaps = {
+    missing: pending.filter((t) => !t.calendarEventId),
+    outdated: pending.filter((t) => t.calendarEventId),
+    removals: removals.filter((r) => r.homeworkRef === ref),
+  };
+  return pending.length + gaps.removals.length > 0 ? gaps : null;
+}
+
 // --- Conversion -------------------------------------------------------------------------------------
 
 const escapeOnce = (text: string) =>
@@ -104,20 +142,31 @@ function toBase64Utf8(text: string): string {
   return btoa(binary);
 }
 
-/** Contenu détaillé d'une tâche (HTML encodé comme les devoirs École Directe) : jamais vide. */
 /** Créneau Google Agenda d'une tâche planifiée (« mar. 2 déc., 17:00 – 17:30 »), sinon null. */
 export function scheduledLabel(task: Task, tz?: string): string | null {
   if (!task.scheduledStart || !task.scheduledEnd) return null;
   return `${fmtDateTime(task.scheduledStart, tz)} – ${fmtTime(task.scheduledEnd, tz)}`;
 }
 
-export function taskContentHtml(task: Task, tz?: string): string {
+/** Contenu détaillé d'une tâche (HTML encodé comme les devoirs École Directe) : jamais vide. */
+export function taskContentHtml(task: Task, tz?: string, change?: ExamChange): string {
   const parts: string[] = [];
   const description = task.description?.trim();
   if (description) {
     for (const paragraph of description.split(/\n{2,}/)) {
       parts.push(`<p>${paragraph.split('\n').map(escapeText).join('<br>')}</p>`);
     }
+  }
+  if (task.planId && task.linkedSubject && task.linkedDate) {
+    const exam = `${task.linkedSubject} du ${fmtDayLong(task.linkedDate)}`;
+    parts.push(`<p>Pour le contrôle de ${escapeText(exam)}.</p>`);
+    if (change) parts.push(`<p>${escapeText(changeText(change))}</p>`);
+    parts.push(`<p>Séance : ${escapeText(scheduledLabel(task, tz) ?? '')}</p>`);
+    if (task.calendarState === 'pending') {
+      const state = task.calendarEventId ? 'à jour dans' : 'ajoutée à';
+      parts.push(`<p>Pas encore ${state} Google Agenda.</p>`);
+    }
+    return parts.join('');
   }
   if (task.linkedRef && task.linkedSubject) {
     parts.push(`<p>Pour le devoir de ${escapeText(task.linkedSubject)}.</p>`);
@@ -133,6 +182,8 @@ export function taskContentHtml(task: Task, tz?: string): string {
 
 /** Jour (AAAA-MM-JJ) où la tâche apparaît dans le Cahier de textes. */
 export function taskNotebookDate(task: Task, tz: string, today: string): string {
+  // Séance de révision : le jour où elle a lieu, et non celui du contrôle.
+  if (task.planId && task.scheduledStart) return dayOf(task.scheduledStart, tz);
   if (task.linkedRef && task.linkedDate) return task.linkedDate;
   if (task.dueAt) return dayOf(task.dueAt, tz);
   // Sans échéance : aujourd'hui tant qu'elle est ouverte, puis le jour où elle a été faite.
@@ -140,7 +191,17 @@ export function taskNotebookDate(task: Task, tz: string, today: string): string 
   return today;
 }
 
-export function taskToEdpHomework(task: Task, tz?: string): PanelTaskItem {
+/** Badge d'une carte : contrôle à revoir, heure d'une séance, ou priorité haute. */
+function badgeOf(task: Task, tz?: string, change?: ExamChange) {
+  if (change) return { text: changeBadge(change), type: 'high' };
+  if (task.planId && task.scheduledStart)
+    return { text: fmtTime(task.scheduledStart, tz), type: 'session' };
+  return { text: PRIORITY_BADGE[task.priority] ?? null, type: task.priority };
+}
+
+/** `change` : le contrôle de cette séance de révision a été déplacé ou annulé. */
+export function taskToEdpHomework(task: Task, tz?: string, change?: ExamChange): PanelTaskItem {
+  const badge = badgeOf(task, tz, change);
   return {
     id: panelTaskNumericId(task.id),
     type: 'task',
@@ -150,13 +211,13 @@ export function taskToEdpHomework(task: Task, tz?: string): PanelTaskItem {
     isInterrogation: false,
     isDone: task.status === 'done',
     teacher: PANEL_TEACHER,
-    content: toBase64Utf8(taskContentHtml(task, tz)),
+    content: toBase64Utf8(taskContentHtml(task, tz, change)),
     files: [],
     sessionContent: '',
     sessionContentFiles: [],
     panelTask: task,
-    panelBadge: PRIORITY_BADGE[task.priority] ?? null,
-    panelBadgeClass: `panel-badge panel-badge-${task.priority}`,
+    panelBadge: badge.text,
+    panelBadgeClass: `panel-badge panel-badge-${badge.type}`,
   };
 }
 
@@ -172,6 +233,8 @@ export interface MergeOptions {
   edExpected: boolean;
   /** Source des devoirs affichés (préfixe des références Pronote, voir `homeworkRef`). */
   school?: 'ecoledirecte' | 'pronote';
+  /** Contrôles déplacés ou annulés, par plan de révision. */
+  examChanges?: ReadonlyMap<string, ExamChange>;
 }
 
 /** Tâche jamais affichée : dérivée d'un devoir, ou importée pour un devoir déjà présent. */
@@ -183,6 +246,7 @@ function compareTasks(a: Task, b: Task): number {
   return (
     PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] ||
     (a.dueAt ?? '9').localeCompare(b.dueAt ?? '9') ||
+    (a.scheduledStart ?? '9').localeCompare(b.scheduledStart ?? '9') ||
     a.createdAt.localeCompare(b.createdAt) ||
     a.id.localeCompare(b.id)
   );
@@ -211,6 +275,8 @@ export function mergeTasksIntoHomeworks(
     }
   }
 
+  const toItem = (task: Task) =>
+    taskToEdpHomework(task, opts.tz, opts.examChanges?.get(task.planId ?? ''));
   const byDate = new Map<string, Task[]>();
   for (const task of [...tasks].sort(compareTasks)) {
     if (isHiddenTask(task, edRefs)) continue;
@@ -234,9 +300,9 @@ export function mergeTasksIntoHomeworks(
     const day: EdpHomeworkItem[] = [];
     items.forEach((item, index) => {
       day.push(item);
-      for (const task of afterHomework.get(index) ?? []) day.push(taskToEdpHomework(task, opts.tz));
+      for (const task of afterHomework.get(index) ?? []) day.push(toItem(task));
     });
-    for (const task of unplaced) day.push(taskToEdpHomework(task, opts.tz));
+    for (const task of unplaced) day.push(toItem(task));
     merged[date] = day;
   }
   return merged;

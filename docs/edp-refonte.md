@@ -132,7 +132,7 @@ Mise à jour (voir [`travail-progress.md`](./travail-progress.md)) : il n'y a pl
 - La synchronisation ne copie plus les devoirs en tâches. « Planifier » sur un devoir crée à la demande une tâche
   dérivée (source `ecoledirecte`, `sourceRef = {élève}:{idDevoir}`), jamais affichée : c'est le devoir qui fait
   office de carte. « Effectué » met à jour École Directe et cette tâche.
-- Une tâche peut être liée à un devoir (« Réviser », « Tâche liée ») : elle s'affiche juste après lui.
+- Une tâche peut être liée à un devoir (« Tâche liée ») : elle s'affiche juste après lui.
 
 ### Fonctionnalités désactivées
 

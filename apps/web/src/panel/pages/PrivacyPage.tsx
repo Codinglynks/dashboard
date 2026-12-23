@@ -17,7 +17,7 @@ export function PrivacyPage() {
       </Link>
       <main className="privacy-box">
         <h1>Politique de confidentialité</h1>
-        <p className="privacy-updated">Dernière mise à jour : 22 décembre 2026</p>
+        <p className="privacy-updated">Dernière mise à jour : 23 décembre 2026</p>
 
         <p>
           Panel est un tableau de bord personnel qui regroupe vos tâches, votre agenda Google, vos
@@ -82,8 +82,8 @@ export function PrivacyPage() {
           </li>
           <li>
             <strong>Tâches et réglages</strong> : vos tâches (titre, description, échéance, durée
-            estimée), vos préférences d&apos;affichage et l&apos;avancement de l&apos;assistant de
-            première connexion.
+            estimée), vos plans de révision (matière et date du contrôle, séances), vos préférences
+            d&apos;affichage et l&apos;avancement de l&apos;assistant de première connexion.
           </li>
           <li>
             <strong>École Directe</strong> : après liaison, vos devoirs, notes, emploi du temps, vie
@@ -108,8 +108,9 @@ export function PrivacyPage() {
             et le jeton de reconnexion délivré par Pronote, renouvelé à chaque connexion. Vos
             devoirs, notes, emploi du temps, vie scolaire et messages sont lus auprès de Pronote
             quand vous les consultez ; les dernières réponses sont gardées en cache, chiffrées,
-            pendant 7 jours au plus. Vos objectifs de moyenne sont enregistrés, chiffrés. Tout est
-            supprimé quand vous détachez Pronote.
+            pendant 7 jours au plus. Vos objectifs de moyenne sont enregistrés, chiffrés. Une
+            évaluation sans devoir cochée « Effectué » est retenue dans Panel, sans être envoyée à
+            Pronote. Tout est supprimé quand vous détachez Pronote.
           </li>
           <li>
             <strong>Google</strong> : si vous le connectez, votre adresse e-mail et votre
@@ -120,15 +121,19 @@ export function PrivacyPage() {
             par Panel pour repérer les mails qui attendent une réponse, sans être enregistrées. Ses
             images distantes sont lues par Panel à votre place : l&apos;expéditeur ne voit pas votre
             adresse IP, mais peut savoir que le mail a été ouvert. Votre agenda est lu pour calculer
-            vos créneaux libres et repérer vos cours annulés, et modifié seulement à votre demande :
-            planifier une tâche, déplacer un événement ou supprimer un cours annulé. Les jetons, les
-            libellés et les en-têtes de mails sont supprimés quand vous déconnectez Google.
+            vos créneaux libres, repérer vos cours annulés et suivre les séances de révision que
+            vous y déplacez ou supprimez. Il est modifié seulement à votre demande : planifier une
+            tâche, valider ou changer un plan de révision, déplacer un événement ou supprimer un
+            cours annulé. Les jetons, les libellés et les en-têtes de mails sont supprimés quand
+            vous déconnectez Google ; les événements déjà créés restent dans votre agenda.
           </li>
           <li>
             <strong>Assistant IA</strong> (facultatif) : si vous reliez une IA avec votre clé API,
             cette clé, chiffrée, et le résultat de l&apos;analyse de vos mails (réponse attendue,
             temps estimé, date limite). Le texte des mails n&apos;est pas enregistré. La clé et les
-            analyses sont effacées quand vous supprimez la clé dans les paramètres.
+            analyses sont effacées quand vous supprimez la clé dans les paramètres. Les objectifs
+            proposés pour vos séances de révision sont enregistrés seulement si vous validez le
+            plan.
           </li>
           <li>
             <strong>Notifications</strong> (facultatif) : si vous les activez sur un appareil,
@@ -213,8 +218,10 @@ export function PrivacyPage() {
           <li>
             <strong>Le fournisseur d&apos;IA que vous choisissez</strong>, uniquement si vous reliez
             une IA dans les paramètres : l&apos;expéditeur, l&apos;objet et le début de vos mails
-            lui sont envoyés pour savoir s&apos;ils attendent une réponse. Il les traite selon sa
-            propre politique de confidentialité.
+            lui sont envoyés pour savoir s&apos;ils attendent une réponse. Si vous demandez des
+            objectifs de révision, la matière, l&apos;énoncé du contrôle, la durée des séances et le
+            nombre de jours restants lui sont aussi envoyés. Il les traite selon sa propre politique
+            de confidentialité.
           </li>
           <li>
             <strong>Le service de notifications de votre navigateur</strong> (Google pour Chrome et

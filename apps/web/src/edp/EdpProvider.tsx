@@ -18,9 +18,12 @@ import {
 } from 'react';
 import type { Context, ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import type { Task } from '@panel/shared';
+import { addDays, PRONOTE_HOMEWORK_DAYS } from '@panel/shared';
+import type { RevisionPlan, RevisionRemoval, RevisionResult, Task } from '@panel/shared';
 import { errorMessage, isOfflineError } from '../api';
 import { getOfflineState, subscribeOffline } from '../panel/offline/status';
+import { followExams } from '../panel/revision/exam-changes';
+import type { ExamChange, UpcomingHomework } from '../panel/revision/exam-changes';
 import { todayStr } from '../format';
 import { AppContext as EdpAppContext } from '../vendor/edp/App';
 import { createGradesStore } from '../vendor/edp/gradesStore';
@@ -330,6 +333,22 @@ export interface EdpContextValue {
   /** Tâche créée ou modifiée : remplace (ou ajoute) la tâche dans la liste. */
   applyPanelTask: (task: Task) => void;
   forgetPanelTask: (id: string) => void;
+  /** Plans de révision enregistrés ; leurs séances sont des tâches (`planId`). */
+  revisionPlans: RevisionPlan[];
+  /** Contrôles déplacés ou annulés depuis l'enregistrement de leur plan, par plan. */
+  examChanges: ReadonlyMap<string, ExamChange>;
+  /** Garde le plan tel quel : ce changement n'est plus signalé. */
+  keepRevision: (planId: string, change: ExamChange) => Promise<void>;
+  /** Plan enregistré ou modifié, avec toutes ses séances. */
+  applyRevision: (result: RevisionResult) => void;
+  forgetRevision: (planId: string) => void;
+  /** Séances supprimées dans Panel, mais encore dans Google Agenda. */
+  revisionRemovals: RevisionRemoval[];
+  setRevisionRemovals: (removals: RevisionRemoval[]) => void;
+  /** Met les séances d'accord avec Google Agenda ; renvoie le message d'erreur éventuel. */
+  syncRevisions: (force?: boolean) => Promise<string | null>;
+  /** Ajoute un plan à Google Agenda, ou envoie ce qui manque ; renvoie le message d'erreur éventuel. */
+  sendRevision: (planId: string) => Promise<string | null>;
   /** Fenêtre d'action en cours (éditeur, suppression, planification), affichée par `PanelTaskHost`. */
   taskAction: PanelTaskAction | null;
   openTaskAction: (action: PanelTaskAction | null) => void;
@@ -354,14 +373,17 @@ export interface LinkedHomework {
   ref: string;
   date: string;
   subject: string;
-  isInterrogation: boolean;
 }
 
 export type PanelTaskAction =
   | { kind: 'create'; linkedTo?: LinkedHomework; date?: string }
   | { kind: 'edit'; task: Task }
   | { kind: 'delete'; task: Task }
-  | { kind: 'plan'; task: Task };
+  | { kind: 'plan'; task: Task }
+  | { kind: 'revision'; exam: LinkedHomework; alreadyPlanned?: boolean }
+  | { kind: 'delete-revision'; plan: RevisionPlan }
+  /** Google Agenda n'a pas tout reçu : ce qui manque, et « Réessayer ». */
+  | { kind: 'revision-calendar'; exam: LinkedHomework; error: string | null };
 
 /** Rendus fournis par le panel (src/edp/taskFooter.tsx) aux points d'extension de DetailedTask. */
 export interface TaskRenderers {
@@ -445,33 +467,69 @@ export function EdpProvider({
 
   // --- Panel : tâches fusionnées dans le Cahier de textes ---
   const [panelTasks, setPanelTasks] = useState<Task[] | undefined>(undefined);
+  const [savedPlans, setRevisionPlans] = useState<RevisionPlan[]>([]);
+  const [upcoming, setUpcoming] = useState<UpcomingHomework | null>(null);
+  const [revisionRemovals, setRevisionRemovals] = useState<RevisionRemoval[]>([]);
+  /** Une séance au moins concerne Google Agenda : sinon, il n'est jamais lu. */
+  const inCalendarRef = useRef(false);
+  inCalendarRef.current =
+    revisionRemovals.length > 0 || Boolean(panelTasks?.some((t) => t.calendarState));
   const [timezone, setTimezone] = useState('Europe/Paris');
   const [taskAction, setTaskAction] = useState<PanelTaskAction | null>(null);
   const [taskError, setTaskError] = useState<string | null>(null);
   const panelTasksRef = useRef(panelTasks);
   panelTasksRef.current = panelTasks;
-  const mergeOptsRef = useRef({
+  const today = todayStr(timezone);
+  const school = schoolSource();
+  // Les devoirs d'un autre élève ou d'une autre école ne disent rien des contrôles de celui-ci.
+  const { plans: revisionPlans, changes: examChanges } = useMemo(
+    () =>
+      followExams(
+        savedPlans,
+        upcoming?.studentId === studentId && upcoming?.school === school ? upcoming : null,
+        today,
+      ),
+    [savedPlans, upcoming, studentId, school, today],
+  );
+  const mergeOpts = {
     tz: timezone,
-    today: todayStr(timezone),
+    today,
     studentId,
     edExpected: isLoggedIn,
-    school: schoolSource(),
-  });
-  mergeOptsRef.current = {
-    tz: timezone,
-    today: todayStr(timezone),
-    studentId,
-    edExpected: isLoggedIn,
-    school: schoolSource(),
+    school,
+    examChanges,
   };
+  const mergeOptsRef = useRef(mergeOpts);
+  mergeOptsRef.current = mergeOpts;
 
   const reloadPanelTasks = useCallback(async () => {
     try {
-      setPanelTasks(await taskData.list());
+      const list = await taskData.list();
+      setPanelTasks(list.tasks);
+      setRevisionPlans(list.revisionPlans);
+      setRevisionRemovals(list.revisionRemovals);
     } catch (err) {
       console.error(err);
     }
   }, []);
+  const syncRevisions = useCallback(
+    async (force = false) => {
+      if (!inCalendarRef.current) return null;
+      try {
+        const { changed, calendarError } = await taskData.syncRevisions(force);
+        if (changed) await reloadPanelTasks();
+        return calendarError;
+      } catch (err) {
+        return errorMessage(err);
+      }
+    },
+    [reloadPanelTasks],
+  );
+  // Séances déplacées ou supprimées dans Google Agenda : lues une fois les tâches affichées.
+  const tasksLoaded = panelTasks !== undefined;
+  useEffect(() => {
+    if (tasksLoaded) void syncRevisions();
+  }, [tasksLoaded, syncRevisions]);
   useEffect(() => {
     void reloadPanelTasks();
     taskData
@@ -507,6 +565,30 @@ export function EdpProvider({
   }, []);
   const forgetPanelTask = useCallback((id: string) => {
     setPanelTasks((list) => list?.filter((t) => t.id !== id));
+  }, []);
+  const forgetRevision = useCallback((planId: string) => {
+    setRevisionPlans((list) => list.filter((p) => p.id !== planId));
+    setPanelTasks((list) => list?.filter((t) => t.planId !== planId));
+  }, []);
+  const applyRevision = useCallback(({ plan, tasks, removals }: RevisionResult) => {
+    setRevisionRemovals(removals);
+    if (!plan) return;
+    setRevisionPlans((list) => [...list.filter((p) => p.id !== plan.id), plan]);
+    setPanelTasks((list) => [...tasks, ...(list ?? []).filter((t) => t.planId !== plan.id)]);
+  }, []);
+
+  const sendRevision = useCallback(
+    async (planId: string) => {
+      const result = await taskData.sendRevision(planId);
+      applyRevision(result);
+      return result.calendarError;
+    },
+    [applyRevision],
+  );
+
+  const keepRevision = useCallback(async (planId: string, change: ExamChange) => {
+    const plan = await taskData.keepRevision(planId, change.key);
+    setRevisionPlans((list) => list.map((p) => (p.id === plan.id ? plan : p)));
   }, []);
 
   useEffect(() => setIsLoggedIn(edReady), [edReady]);
@@ -545,6 +627,7 @@ export function EdpProvider({
   const mergeCache = useRef<{
     ed: unknown;
     tasks: unknown;
+    changes: unknown;
     key: string;
     value: EdpHomeworks | undefined;
   } | null>(null);
@@ -554,11 +637,17 @@ export function EdpProvider({
     const opts = mergeOptsRef.current;
     const key = `${accountRef.current}|${opts.tz}|${opts.today}|${opts.studentId}|${opts.edExpected}`;
     const cached = mergeCache.current;
-    if (cached && cached.ed === ed && cached.tasks === tasks && cached.key === key) {
+    if (
+      cached &&
+      cached.ed === ed &&
+      cached.tasks === tasks &&
+      cached.changes === opts.examChanges &&
+      cached.key === key
+    ) {
       return cached.value;
     }
     const value = mergeTasksIntoHomeworks(ed, tasks, opts);
-    mergeCache.current = { ed, tasks, key, value };
+    mergeCache.current = { ed, tasks, changes: opts.examChanges, key, value };
     return value;
   }, [getRawUserData]);
 
@@ -685,10 +774,21 @@ export function EdpProvider({
     });
   }, [guard, onReauthRequired]);
 
+  /** Devoirs à venir ; la liste reçue dit aussi si un contrôle a changé (`followExams`). */
+  const loadUpcoming = useCallback(async () => {
+    const { studentId: student, school: source, today: from } = mergeOptsRef.current;
+    const { days, sure } = await edData.homeworkList();
+    if (sure && student !== null) {
+      const until = source === 'pronote' ? addDays(from, PRONOTE_HOMEWORK_DAYS) : null;
+      setUpcoming({ studentId: student, school: source, until, days });
+    }
+    return days;
+  }, []);
+
   const fetchHomeworks = useCallback(
     async (_controller?: AbortController, date: Date | 'incoming' = 'incoming') => {
       if (date === 'incoming') {
-        const days = await guard(() => edData.homeworkList());
+        const days = await guard(loadUpcoming);
         if (days) {
           changeUserData('sortedHomeworks', {
             ...sorters.sortNextHomeworks(days),
@@ -713,7 +813,7 @@ export function EdpProvider({
         });
       }
     },
-    [guard, sorters, changeUserData, getRawUserData],
+    [guard, loadUpcoming, sorters, changeUserData, getRawUserData],
   );
 
   const fetchHomeworksDone = useCallback(
@@ -817,11 +917,9 @@ export function EdpProvider({
         let canStore = stored() !== undefined;
         if (!canStore) {
           try {
-            const upcoming = sorters.sortNextHomeworks(
-              await edData.homeworkList(),
-            ) as HomeworkStore;
-            homeworkByDate = { ...upcoming, ...homeworkByDate };
-            merge(upcoming, true);
+            const next = sorters.sortNextHomeworks(await loadUpcoming()) as HomeworkStore;
+            homeworkByDate = { ...next, ...homeworkByDate };
+            merge(next, true);
             canStore = true;
           } catch (err) {
             if (isReauthError(err)) throw err;
@@ -862,7 +960,7 @@ export function EdpProvider({
         throw err;
       }
     },
-    [onReauthRequired, sorters, writeUserData],
+    [onReauthRequired, loadUpcoming, sorters, writeUserData],
   );
 
   const fetchTimetableCoursework = useCallback(
@@ -1206,6 +1304,15 @@ export function EdpProvider({
       reloadPanelTasks,
       applyPanelTask,
       forgetPanelTask,
+      revisionPlans,
+      examChanges,
+      keepRevision,
+      applyRevision,
+      forgetRevision,
+      revisionRemovals,
+      setRevisionRemovals,
+      syncRevisions,
+      sendRevision,
       taskAction,
       openTaskAction: setTaskAction,
       taskError,
@@ -1266,6 +1373,14 @@ export function EdpProvider({
       reloadPanelTasks,
       applyPanelTask,
       forgetPanelTask,
+      revisionPlans,
+      examChanges,
+      keepRevision,
+      applyRevision,
+      forgetRevision,
+      revisionRemovals,
+      syncRevisions,
+      sendRevision,
       taskAction,
       taskError,
       taskRenderers,
