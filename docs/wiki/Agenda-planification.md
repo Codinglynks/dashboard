@@ -27,10 +27,22 @@ Panel part de la journée définie dans **Paramètres → Temps libre**, puis re
 2. la pause déjeuner et les autres pauses ;
 3. les cours d'École Directe ou de Pronote de l'élève sélectionné ;
 4. les plages occupées dans Google Agenda, s'il est connecté ;
-5. les créneaux plus courts que la durée minimale.
+5. le temps de trajet vers un autre lieu ;
+6. les créneaux plus courts que la durée minimale.
 
 Un **cours annulé** libère son créneau et une heure de **permanence** compte comme du temps libre. Un cours présent aussi
 dans Google Agenda n'est retiré qu'une fois.
+
+### Temps de trajet
+
+Quand un événement de Google Agenda a un lieu différent du précédent, Panel prévoit **30 minutes de trajet** avant, et
+autant après le dernier de la journée. Un cours qui précède ou suit compte comme un autre lieu. La durée se règle dans
+**Paramètres → Temps libre** (0 pour aucun trajet).
+
+- Les trajets s'affichent en hachuré dans l'Agenda, avec la couche Agenda Google. Rien n'est ajouté dans Google Agenda.
+- S'il y a moins de temps entre deux événements, le trajet est raccourci.
+- Sont ignorés : les événements sans lieu, sur la journée entière, refusés ou marqués « Disponible », les liens de
+  visioconférence et les simples salles (« Salle 204 »).
 
 ### Cours annulés dans Google Agenda
 
@@ -48,7 +60,7 @@ L'événement est reconnu s'il a exactement les heures du cours et si son titre 
 - **Aucune copie, ou session expirée** : les créneaux restent affichés avec « Vos cours ne sont pas pris en compte » et la
   raison. Vérifier son emploi du temps avant de planifier.
 
-Par défaut : journée de 8 h à 19 h, déjeuner de 12 h à 13 h 30, créneau d'au moins 30 minutes, fuseau Europe/Paris.
+Par défaut : journée de 8 h à 19 h, déjeuner de 12 h à 13 h 30, créneau d'au moins 30 minutes, trajet de 30 minutes, fuseau Europe/Paris.
 
 ## Planifier une tâche
 

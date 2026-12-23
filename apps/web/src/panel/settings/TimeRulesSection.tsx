@@ -98,6 +98,29 @@ export function TimeRulesSection() {
           required
         />
       </div>
+      <div className="setting">
+        <div className="panel-connection-text">
+          <label htmlFor="panel-travel">Temps de trajet (minutes)</label>
+          <span className="panel-muted" id="panel-travel-help">
+            Prévu quand un événement de Google Agenda a lieu à un autre endroit. 0 pour ne prévoir
+            aucun trajet.
+          </span>
+        </div>
+        <input
+          id="panel-travel"
+          className="panel-input panel-time-input"
+          type="number"
+          inputMode="numeric"
+          enterKeyHint="done"
+          min={0}
+          max={240}
+          step={5}
+          value={s.travelMinutes}
+          onChange={(e) => update({ travelMinutes: Number(e.target.value) })}
+          aria-describedby="panel-travel-help"
+          required
+        />
+      </div>
       <div className="setting panel-setting-column" id="panel-lunch">
         <CheckBox
           id="panel-lunch-enabled"

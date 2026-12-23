@@ -115,7 +115,11 @@ export function useOfflineWarmup(): void {
         await step(() => edData.messages('received'));
         await step(() => edData.messages('sent'));
       }
-      // Créneaux libres, après les cours dont ils dépendent (déjà en cache côté serveur) ; aucun dans le passé.
+      // Trajets et créneaux libres, après les cours dont ils dépendent (déjà en cache côté serveur) ; aucun
+      // créneau dans le passé.
+      for (const monday of warmupWeeks(today)) {
+        await step(() => api.get(`/api/dashboard/week/travel?start=${localIsoDate(monday)}`));
+      }
       await step(() => api.get('/api/dashboard/today/slots'));
       for (const monday of warmupWeeks(today).slice(1)) {
         await step(() => api.get(`/api/dashboard/week/slots?start=${localIsoDate(monday)}`));

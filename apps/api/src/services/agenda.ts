@@ -1,6 +1,6 @@
-import type { CalendarEvent, CoursesIssue, Slot, Suggestion } from '@panel/shared';
+import type { CalendarEvent, CoursesIssue, Slot, Suggestion, Travel } from '@panel/shared';
 import type { Bindings } from '../env';
-import { getSettings } from '../db/settings';
+import { getSettings, type UserSettings } from '../db/settings';
 import { listTasks } from '../db/tasks';
 import { withGoogle } from '../integrations/google/api';
 import { freeBusy, listAllEvents, listEvents } from '../integrations/google/calendar';
@@ -11,6 +11,7 @@ import { cancelledCourseOf } from './course-match';
 import { findSchool, readBusyCourses, type Background, type BusyCourses } from './courses';
 import { planTasks, type PlannableTask, type Unplanned } from './planner';
 import { computeFreeSlots, mergeIntervals, subtractIntervals, type Interval } from './slots';
+import { computeTravel, type Trip } from './travel';
 
 export const MAX_RANGE_MS = 31 * 86400_000;
 
@@ -62,7 +63,56 @@ export async function googleBusy(
 }
 
 /**
- * Plages libres de l'utilisateur sur [from, to] : règles personnelles, moins Google Calendar et les cours.
+ * Trajets de la période. Les événements de la veille et du lendemain sont lus aussi : un trajet peut commencer
+ * ou finir hors de la période. Les cours ne sont demandés que si un événement a un lieu.
+ */
+async function readTravel(
+  token: string,
+  range: { from: number; to: number },
+  settings: UserSettings,
+  readCourses: () => Promise<Pick<BusyCourses, 'busy' | 'cancelled'>>,
+): Promise<Trip[]> {
+  if (settings.travelMinutes === 0) return [];
+  const events = (
+    await listAllEvents(token, {
+      timeMin: iso(range.from - 86400_000),
+      timeMax: iso(range.to + 86400_000),
+    })
+  ).filter((e) => e.busy && !e.allDay && e.location);
+  if (events.length === 0) return [];
+  const { busy, cancelled } = await readCourses();
+  return computeTravel({
+    events: events.filter((e) => !cancelledCourseOf(e, cancelled)),
+    courses: busy,
+    minutes: settings.travelMinutes,
+    timezone: settings.timezone,
+  }).filter((t) => t.start < range.to && t.end > range.from);
+}
+
+/** Trajets à afficher dans l'Agenda. */
+export async function getTravel(
+  env: Bindings,
+  userId: string,
+  from: number,
+  to: number,
+  background: Background,
+): Promise<Travel[]> {
+  const settings = await getSettings(env.DB, userId);
+  if (settings.travelMinutes === 0) return [];
+  const range = { from, to };
+  const trips = await guardGoogle(() =>
+    withGoogle(env, userId, 'calendar', (token) =>
+      readTravel(token, range, settings, () =>
+        coursesAround(env, userId, range, settings.timezone, background),
+      ),
+    ),
+  );
+  return trips.map((t) => ({ ...toSlot(t), from: t.from, to: t.to }));
+}
+
+/**
+ * Plages libres de l'utilisateur sur [from, to] : règles personnelles, moins Google Calendar, les trajets et les
+ * cours.
  * Google Calendar est facultatif avec un compte scolaire ; sans l'un ni l'autre, il est demandé.
  */
 export async function getFreeSlots(
@@ -87,8 +137,13 @@ export async function getFreeSlots(
         })
       : Promise.resolve(NO_COURSES);
   const [google, courses] = await Promise.all([
-    withGoogle(env, userId, 'calendar', (token) =>
-      googleBusy(token, { from, to }, rules.timezone, reading),
+    withGoogle(env, userId, 'calendar', async (token) =>
+      (
+        await Promise.all([
+          googleBusy(token, { from, to }, rules.timezone, reading),
+          first ? readTravel(token, { from, to }, rules, () => reading) : [],
+        ])
+      ).flat(),
     ).catch((err: unknown) => {
       // Agenda pas connecté : facultatif avec un compte scolaire.
       if (

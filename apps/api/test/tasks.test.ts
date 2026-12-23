@@ -116,6 +116,7 @@ describe('réglages de temps libre', () => {
       timezone: 'Europe/Paris',
       dayStart: '08:00',
       minSlotMinutes: 30,
+      travelMinutes: 30,
     });
     const put = await c.put('/api/settings', {
       timezone: 'America/New_York',
@@ -124,8 +125,11 @@ describe('réglages de temps libre', () => {
       breaks: [],
       excludedDays: [0, 6],
       minSlotMinutes: 45,
+      travelMinutes: 20,
     });
     expect(put.status).toBe(200);
+    expect((await c.get('/api/settings')).body.travelMinutes).toBe(20);
+    expect((await c.put('/api/settings', { ...put.body, travelMinutes: -5 })).status).toBe(400);
     expect((await c.get('/api/settings')).body.excludedDays).toEqual([0, 6]);
     const bad = await c.put('/api/settings', { ...put.body, timezone: 'Mars/Olympus' });
     expect(bad.status).toBe(400);
