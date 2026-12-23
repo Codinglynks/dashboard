@@ -18,3 +18,4 @@ export * from './announcements';
 export * from './pronote';
 export * from './ai';
 export * from './push';
+export * from './grade-goals';

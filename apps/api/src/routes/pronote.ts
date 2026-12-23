@@ -86,6 +86,7 @@ import {
   type PronotePeriodGrades,
 } from '../services/pronote-adapter';
 import type { AppEnv } from '../types';
+import { gradeGoalRoutes } from './grade-goals';
 
 type Ctx = Context<AppEnv>;
 
@@ -292,6 +293,12 @@ pronoteRoutes.get('/timeline', (c) => c.json({ timeline: [] }));
 
 /** Notes enregistrées par la synchronisation : seulement avec École Directe. */
 pronoteRoutes.get('/grades', (c) => c.json({ grades: [] }));
+
+gradeGoalRoutes(pronoteRoutes, 'pronote', async (c) => {
+  const data = await readPronoteData(c.env, auth(c).userId);
+  if (!data) throw new HttpError(404, 'pronote_not_linked', 'Pronote non rattaché');
+  return data.students.map((s) => s.id);
+});
 
 /** Notes de chaque période de l'onglet Notes (format de notes.awp). */
 pronoteRoutes.get('/notes', async (c) =>

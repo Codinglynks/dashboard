@@ -1319,14 +1319,17 @@ label.panel-slot {
   fill: rgb(var(--text-color-alt));
 }
 
-/* Matière retirée du calcul des moyennes (Grades/SubjectExclusionTrigger.jsx) : mêmes états que le « + » de simulation. */
-.subject-exclusion-trigger {
+/* Matière retirée du calcul des moyennes (Grades/SubjectExclusionTrigger.jsx) et objectif de moyenne
+   (panel/grades/GradeGoals.tsx) : mêmes états que le « + » de simulation. */
+.subject-exclusion-trigger,
+.subject-goal-trigger {
   display: inline-block;
   vertical-align: middle;
   box-sizing: border-box;
 }
 
-.subject-exclusion-trigger svg {
+.subject-exclusion-trigger svg,
+.subject-goal-trigger svg {
   display: block;
   width: 100%;
   height: 100%;
@@ -1339,6 +1342,57 @@ label.panel-slot {
 
 .subject-row.excluded .subject-exclusion-trigger {
   opacity: 1;
+}
+
+/* Objectif fixé : sur sa propre ligne, après les notes simulées. */
+.subject-goal {
+  flex: 0 0 100%;
+  order: 1;
+}
+
+:root .subject-goal-trigger.defined {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  min-height: 2.25em;
+  margin-right: 0;
+  padding: var(--edp-gap-xs) var(--edp-gap-s);
+  opacity: 1;
+  cursor: pointer;
+}
+
+/* Survol et clic du bouton « Valider » de la simulation (Results.css). */
+.subject-goal-trigger.defined:is(:hover, :focus-visible) {
+  filter: brightness(1.15);
+}
+
+.subject-goal-trigger.defined:active {
+  filter: brightness(0.9);
+}
+
+.subject-goal-trigger.defined svg {
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+}
+
+/* Fenêtre d'un objectif : formulaire de la simulation d'EDP (#SUN-form, Results.css). */
+#SUN-form.grade-goal-form h2 {
+  margin-bottom: var(--edp-gap-xs);
+}
+
+#SUN-form.grade-goal-form .grade-goal-result {
+  /* Deux lignes réservées : la fenêtre ne change pas de hauteur pendant la saisie. */
+  min-height: calc(2 * var(--leading-normal) * 1em);
+  line-height: var(--leading-normal);
+  color: rgb(var(--text-color-main));
+}
+
+#SUN-form.grade-goal-form .panel-form-error {
+  color: rgb(var(--text-color-error));
 }
 
 /* Streak perdue (`.maybe-streak`) : EDP grise toute la note avec `filter: grayscale(1)`, pastilles de
