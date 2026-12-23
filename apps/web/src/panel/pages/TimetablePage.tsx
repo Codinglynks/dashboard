@@ -19,6 +19,7 @@ import { useIntegrations } from '../AppShell';
 import { useAction, useLoad } from '../ui';
 import { useRefreshHandler } from '../mobile/refresh';
 import { toHHMM } from '../tasks/plan-time';
+import { CancelledCoursesPopUp, type CancelledCourses } from '../tasks/CancelledCoursesPopUp';
 import { CoursesNotice } from '../tasks/CoursesNotice';
 import { SuggestionsPopUp } from '../tasks/SuggestionsPopUp';
 
@@ -155,6 +156,26 @@ function MoveEventForm({
   );
 }
 
+/** Vue 3 jours sur deux semaines : un événement à cheval sur les deux n'est gardé qu'une fois. */
+function joinWeeks(a: WeekView, b: WeekView): WeekView {
+  const join = <T extends { id: string }>(x: T[], y: T[]) => [
+    ...x,
+    ...y.filter((item) => !x.some((other) => other.id === item.id)),
+  ];
+  return {
+    ...a,
+    to: b.to,
+    days: [...a.days, ...b.days],
+    events:
+      a.events.ok && b.events.ok
+        ? { ok: true, data: join(a.events.data, b.events.data) }
+        : a.events.ok
+          ? b.events
+          : a.events,
+    scheduledTasks: join(a.scheduledTasks, b.scheduledTasks),
+  };
+}
+
 export function TimetablePage() {
   const edp = useEdp();
   const { ed, google } = useIntegrations();
@@ -164,13 +185,12 @@ export function TimetablePage() {
   const canShowSlots = googleCalendar || edLinked;
   const canPlan = googleCalendar && !google?.needsReauth;
   const [suggesting, setSuggesting] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [chosenLayers, setChosenLayers] = useState<Partial<Layers>>(readLayers);
   const layers = useMemo<Layers>(
     () => ({ ...defaultLayers(edLinked), ...chosenLayers }),
     [edLinked, chosenLayers],
   );
-  const [week, setWeek] = useState<WeekView | null>(null);
-  const [weekError, setWeekError] = useState<string | null>(null);
   const [weekStart, setWeekStart] = useState<string | null>(null);
   // Seconde semaine d'une vue 3 jours à cheval sur un week-end.
   const [nextWeekStart, setNextWeekStart] = useState<string | null>(null);
@@ -181,23 +201,29 @@ export function TimetablePage() {
   // masquerait aussi les autres couches. Session expirée : la feuille de reconnexion d'AppShell s'affiche.
   const coursesReady = edp.isLoggedIn;
 
-  const loadWeek = useCallback(async (start: string) => {
-    try {
-      setWeek(await api.get<WeekView>(`/api/dashboard/week?start=${start}`));
-      setWeekError(null);
-    } catch (err) {
-      setWeekError(err instanceof Error ? err.message : 'Agenda indisponible');
-    }
-  }, []);
+  const weekStarts = [weekStart, nextWeekStart].filter((start) => start !== null);
+  const weekData = useLoad<WeekView | null>(
+    async () =>
+      weekStarts.length > 0
+        ? (
+            await Promise.all(
+              weekStarts.map((start) => api.get<WeekView>(`/api/dashboard/week?start=${start}`)),
+            )
+          ).reduce(joinWeeks)
+        : null,
+    [weekStart, nextWeekStart],
+  );
+  const week = weekData.data ?? null;
+  const weekError = weekData.error ? errorMessage(weekData.error) : null;
 
   // Demandés seulement quand la couche est affichée ; recalculés pour un autre élève ou après une reconnexion.
   const slotsStart = canShowSlots && layers.slot ? weekStart : null;
   const free = useLoad<Section<FreeSlots> | null>(async () => {
     if (!slotsStart) return null;
     const weeks = await Promise.all(
-      [slotsStart, nextWeekStart]
-        .filter((start) => start !== null)
-        .map((start) => api.get<Section<FreeSlots>>(`/api/dashboard/week/slots?start=${start}`)),
+      weekStarts.map((start) =>
+        api.get<Section<FreeSlots>>(`/api/dashboard/week/slots?start=${start}`),
+      ),
     );
     return weeks.reduce((a, b) => {
       if (!a.ok || !b.ok) return a.ok ? b : a;
@@ -212,21 +238,46 @@ export function TimetablePage() {
   }, [slotsStart, nextWeekStart, ed?.selectedStudentId, ed?.needsReauth]);
   const freeSlots = slotsStart && free.data?.ok ? free.data.data : null;
 
+  // Cours annulés encore dans Google Agenda : cherchés seulement si la période affichée a un cours annulé.
+  const [cancelledCount, setCancelledCount] = useState<Record<string, number>>({});
+  const { fetchTimetable: fetchCourses } = edp;
+  const fetchTimetable = useCallback<typeof fetchCourses>(
+    async (args) => {
+      const courses = await fetchCourses(args);
+      const count = courses.filter((c) => c.isAnnule).length;
+      setCancelledCount((old) => ({ ...old, [localIsoDate(args.startDate)]: count }));
+      return courses;
+    },
+    [fetchCourses],
+  );
+  const cancelledHere =
+    canPlan && edLinked ? weekStarts.reduce((n, start) => n + (cancelledCount[start] ?? 0), 0) : 0;
+  const periodFrom = weekStart ? new Date(`${weekStart}T00:00:00`).toISOString() : '';
+  const cancelled = useLoad<CancelledCourses | null>(async () => {
+    if (!cancelledHere) return null;
+    const last = new Date(`${nextWeekStart ?? weekStart}T00:00:00`);
+    last.setDate(last.getDate() + 7);
+    const range = { from: periodFrom, to: last.toISOString() };
+    const { events } = await api.get<{ events: CalendarEvent[] }>(
+      `/api/calendar/cancelled-courses?${new URLSearchParams(range)}`,
+    );
+    return { ...range, events };
+  }, [cancelledHere, weekStart, nextWeekStart, ed?.selectedStudentId]);
+  const cancelledCourses =
+    cancelledHere && cancelled.data?.from === periodFrom && cancelled.data.events.length > 0
+      ? cancelled.data
+      : null;
+
   const reloadAgenda = async () => {
-    if (weekStart) await Promise.all([loadWeek(weekStart), free.reload()]);
+    await Promise.all([weekData.reload(), free.reload(), cancelled.reload()]);
   };
   useRefreshHandler(reloadAgenda);
 
-  const onPeriodChange = useCallback(
-    (start: Date, end: Date) => {
-      const iso = localIsoDate(start);
-      const next = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7);
-      setWeekStart(iso);
-      setNextWeekStart(end >= next ? localIsoDate(next) : null);
-      void loadWeek(iso);
-    },
-    [loadWeek],
-  );
+  const onPeriodChange = useCallback((start: Date, end: Date) => {
+    const next = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7);
+    setWeekStart(localIsoDate(start));
+    setNextWeekStart(end >= next ? localIsoDate(next) : null);
+  }, []);
 
   const toggle = (layer: Layer) => {
     const next = { ...chosenLayers, [layer]: !layers[layer] };
@@ -305,6 +356,17 @@ export function TimetablePage() {
     </div>
   );
 
+  const cancelledNotice = cancelledCourses && (
+    <div className="panel-slots-notice" role="status">
+      <p className="panel-muted">
+        {cancelledCourses.events.length > 1
+          ? `${cancelledCourses.events.length} cours annulés sont encore dans Google Agenda.`
+          : '1 cours annulé est encore dans Google Agenda.'}
+      </p>
+      <Button onClick={() => setRemoving(true)}>Voir</Button>
+    </div>
+  );
+
   const layerControls = (
     <>
       <div className="timetable-layer-toggles" role="group" aria-label="Couches affichées">
@@ -335,6 +397,7 @@ export function TimetablePage() {
         </Button>
       )}
       {slotsNotice}
+      {cancelledNotice}
     </>
   );
 
@@ -349,7 +412,7 @@ export function TimetablePage() {
         isLoggedIn={edp.isLoggedIn}
         activeAccount={edp.activeAccount}
         accountId={edp.accountsListState[edp.activeAccount]?.id}
-        fetchTimetable={edp.fetchTimetable}
+        fetchTimetable={fetchTimetable}
         fetchCoursework={edp.fetchTimetableCoursework}
         edEnabled={edLinked && coursesReady && layers.courses}
         overlayItems={overlayItems}
@@ -367,13 +430,26 @@ export function TimetablePage() {
       {weekError && (
         <div className="panel-floating-error" role="alert">
           <p>Agenda : {weekError}</p>
-          <Button onClick={() => weekStart && void loadWeek(weekStart)}>Réessayer</Button>
+          <Button onClick={() => void weekData.reload()}>Réessayer</Button>
         </div>
       )}
       {suggesting && (
         <SuggestionsPopUp
           onClose={() => setSuggesting(false)}
           onScheduled={() => void reloadAgenda()}
+        />
+      )}
+      {removing && cancelledCourses && (
+        <CancelledCoursesPopUp
+          courses={cancelledCourses}
+          onClose={() => setRemoving(false)}
+          onRemoved={(ids) => {
+            const events = cancelledCourses.events.filter((e) => !ids.includes(e.id));
+            cancelled.setData({ ...cancelledCourses, events });
+            if (events.length === 0) setRemoving(false);
+            void weekData.reload();
+            void free.reload();
+          }}
         />
       )}
       {selected && (

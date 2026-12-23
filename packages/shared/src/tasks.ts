@@ -170,6 +170,13 @@ export const rescheduleSchema = z.object({
   end: isoDateTime,
 });
 
+/** Cours annulés à supprimer de Google Agenda : `from` et `to` sont la plage où ils ont été trouvés. */
+export const cancelledCoursesSchema = z.object({
+  from: isoDateTime,
+  to: isoDateTime,
+  eventIds: z.array(z.string().min(1).max(1024)).min(1).max(20),
+});
+
 export const suggestQuerySchema = z.object({
   days: z.coerce.number().int().min(1).max(21).default(7),
 });

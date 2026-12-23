@@ -1,4 +1,5 @@
 import { parseEdDateTime } from '@panel/shared';
+import { namesSubject, type CancelledCourse } from './course-match';
 import { addDays, localDateStr, minutesOfTime, weekdayOf, zonedToUtcMs } from '../lib/time';
 
 export interface Interval {
@@ -32,20 +33,36 @@ const FREE_LABEL = /^(perm|permanences?|conges?)\b/i;
 /** Même lecture des indicateurs que l'emploi du temps d'EDP (`apiBoolean`). */
 const isTrue = (v: unknown) => v === true || v === 1 || v === '1' || v === 'true';
 
+const subjectOf = (c: RawCourse) => String(c.matiere || c.text || '').trim();
+
+function courseInterval(c: RawCourse, timezone: string): Interval | null {
+  const start = parseEdDateTime(String(c.start_date ?? ''), timezone);
+  const end = parseEdDateTime(String(c.end_date ?? ''), timezone);
+  return start && end ? { start: Date.parse(start), end: Date.parse(end) } : null;
+}
+
+/** Cours annulés, sauf ceux maintenus autrement : même matière, au même moment (professeur ou salle changés). */
+export function cancelledCourses(courses: RawCourse[], timezone: string): CancelledCourse[] {
+  const read = (list: RawCourse[]) =>
+    list.flatMap((c) => {
+      const interval = courseInterval(c, timezone);
+      return interval && subjectOf(c) ? [{ ...interval, subject: subjectOf(c) }] : [];
+    });
+  const kept = read(courses.filter((c) => !isTrue(c.isAnnule)));
+  return read(courses.filter((c) => isTrue(c.isAnnule))).filter(
+    (c) =>
+      !kept.some((k) => k.start < c.end && k.end > c.start && namesSubject(k.subject, c.subject)),
+  );
+}
+
 /** Heures où l'élève a réellement cours : sans les cours annulés, la permanence ni les congés. */
 export function busyCourses(courses: RawCourse[], timezone: string): Interval[] {
   return courses.flatMap((c) => {
     if (isTrue(c.isAnnule)) return [];
-    const label = String(c.matiere || c.text || '')
-      .normalize('NFD')
-      .replace(/\p{M}/gu, '')
-      .trim();
+    const label = subjectOf(c).normalize('NFD').replace(/\p{M}/gu, '');
     if (FREE_TYPES.has(String(c.typeCours ?? '').toUpperCase()) || FREE_LABEL.test(label))
       return [];
-    const start = parseEdDateTime(String(c.start_date ?? ''), timezone);
-    const end = parseEdDateTime(String(c.end_date ?? ''), timezone);
-    if (!start || !end) return [];
-    return [{ start: Date.parse(start), end: Date.parse(end) }];
+    return courseInterval(c, timezone) ?? [];
   });
 }
 

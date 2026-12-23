@@ -119,8 +119,9 @@ export function PrivacyPage() {
             par Panel pour repérer les mails qui attendent une réponse, sans être enregistrées. Ses
             images distantes sont lues par Panel à votre place : l&apos;expéditeur ne voit pas votre
             adresse IP, mais peut savoir que le mail a été ouvert. Votre agenda est lu pour calculer
-            vos créneaux libres, et modifié seulement quand vous planifiez une tâche. Les jetons,
-            les libellés et les en-têtes de mails sont supprimés quand vous déconnectez Google.
+            vos créneaux libres et repérer vos cours annulés, et modifié seulement à votre demande :
+            planifier une tâche, déplacer un événement ou supprimer un cours annulé. Les jetons, les
+            libellés et les en-têtes de mails sont supprimés quand vous déconnectez Google.
           </li>
           <li>
             <strong>Assistant IA</strong> (facultatif) : si vous reliez une IA avec votre clé API,

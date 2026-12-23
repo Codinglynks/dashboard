@@ -797,10 +797,25 @@ tasks = tasks.map((t) => ({
   completedAt: t.status === 'done' ? nowIso() : null,
 }));
 
+/** Cours annulé du lundi, recopié dans Google Agenda jusqu'à sa suppression. */
+const removedEvents = new Set();
+const isCancelledCourse = (e) => e.id.startsWith('ev-annule-');
+
 function calendarEvents(from, to) {
   const out = [];
   for (let d = new Date(from); d < to; d = addDays(d, 1)) {
     const wd = d.getDay();
+    if (wd === 1 && schoolLinked() && !removedEvents.has(`ev-annule-${isoDate(d)}`))
+      out.push({
+        id: `ev-annule-${isoDate(d)}`,
+        title: 'Histoire-Géo',
+        start: at(d, 11, 15).toISOString(),
+        end: at(d, 12, 15).toISOString(),
+        allDay: false,
+        location: null,
+        htmlLink: null,
+        taskId: null,
+      });
     if (wd === 3)
       out.push({
         id: `ev-sport-${isoDate(d)}`,
@@ -886,7 +901,7 @@ function freeSlots(from, to) {
     ].map((b) => [time(d, b.start), time(d, b.end)]);
     if (GOOGLE)
       for (const e of calendarEvents(midnight, addDays(midnight, 1)))
-        if (!e.allDay) busy.push([Date.parse(e.start), Date.parse(e.end)]);
+        if (!e.allDay && !isCancelledCourse(e)) busy.push([Date.parse(e.start), Date.parse(e.end)]);
     if (schoolLinked() && (!issue || ['partial', 'outdated'].includes(issue.reason)))
       for (const c of courses(midnight, midnight))
         if (!c.isAnnule && c.typeCours !== 'PERMANENCE')
@@ -2062,6 +2077,25 @@ route(
     ),
     coursesIssue: coursesIssue(),
   })),
+);
+route(
+  'GET',
+  '/api/calendar/cancelled-courses',
+  needUser(({ query }) => ({
+    events: coursesIssue()
+      ? []
+      : calendarEvents(new Date(query.get('from')), new Date(query.get('to'))).filter(
+          isCancelledCourse,
+        ),
+  })),
+);
+route(
+  'POST',
+  '/api/calendar/cancelled-courses/remove',
+  needUser(({ body }) => {
+    body.eventIds.forEach((id) => removedEvents.add(id));
+    return { removed: body.eventIds };
+  }),
 );
 route(
   'GET',

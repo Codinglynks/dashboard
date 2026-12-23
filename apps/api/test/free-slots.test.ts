@@ -286,6 +286,120 @@ describe('planification d’une tâche', () => {
   });
 });
 
+describe('cours annulé encore dans Google Agenda', () => {
+  const event = (id: string, summary: string, start: string, end: string, extra: object = {}) => ({
+    id,
+    summary,
+    start: { dateTime: `${MONDAY}T${start}:00+01:00` },
+    end: { dateTime: `${MONDAY}T${end}:00+01:00` },
+    ...extra,
+  });
+  /** freeBusy fusionne les événements : c'est ce que renvoie Google. */
+  const busy = (...ranges: [string, string][]) => {
+    cal.busy = ranges.map(([s, e]) => ({
+      start: `${MONDAY}T${s}:00+01:00`,
+      end: `${MONDAY}T${e}:00+01:00`,
+    }));
+  };
+  const found = async (c: Client) =>
+    (await c.get(`/api/calendar/cancelled-courses?${range()}`)).body.events.map(
+      (e: { id: string }) => e.id,
+    );
+  const remove = (c: Client, eventIds: string[]) => {
+    const q = new URLSearchParams(range());
+    return c.post('/api/calendar/cancelled-courses/remove', {
+      from: q.get('from'),
+      to: q.get('to'),
+      eventIds,
+    });
+  };
+
+  beforeEach(() => {
+    ed.courses = [course('08:00', '10:00', { isAnnule: true }), course('10:00', '11:00')];
+    cal.events = [
+      event('maths', 'Maths', '08:00', '10:00'),
+      event('maths-10h', 'Maths', '10:00', '11:00'),
+    ];
+    busy(['08:00', '11:00']);
+  });
+
+  it('libère son créneau, même fusionné avec le suivant', async () => {
+    const c = await user({ google: true });
+    expect((await slots(c)).list).toEqual(['08:00-10:00', '11:00-12:00', '13:00-18:00']);
+    const { task } = (await c.post('/api/tasks', { title: 'Réviser' })).body;
+    const planned = await c.post('/api/calendar/schedule', {
+      taskId: task.id,
+      start: `${MONDAY}T07:00:00Z`,
+      end: `${MONDAY}T08:00:00Z`,
+    });
+    expect(planned.status).toBe(201);
+  });
+
+  it('un autre rendez-vous au même moment occupe toujours le créneau', async () => {
+    cal.events.push(
+      event('dentiste', 'Dentiste', '08:00', '09:00'),
+      event('rappel', 'Rappel', '09:00', '10:00', { transparency: 'transparent' }),
+    );
+    expect((await slots(await user({ google: true }))).list).toEqual([
+      '09:00-10:00',
+      '11:00-12:00',
+      '13:00-18:00',
+    ]);
+  });
+
+  it('un événement sur la journée entière aussi', async () => {
+    cal.events.push({
+      id: 'sortie',
+      summary: 'Sortie',
+      start: { date: MONDAY },
+      end: { date: '2027-01-12' },
+    });
+    busy(['00:00', '23:59']);
+    expect((await slots(await user({ google: true }))).list).toEqual([]);
+  });
+
+  it('ne trouve que le cours annulé, ni un rendez-vous ni une tâche de Panel', async () => {
+    cal.events.push(
+      event('dentiste', 'Dentiste', '08:00', '10:00'),
+      event('decale', 'Maths', '08:30', '10:00'),
+      event('tache', 'Réviser les maths', '08:00', '10:00', {
+        extendedProperties: { private: { panelTaskId: 't1' } },
+      }),
+    );
+    expect(await found(await user({ google: true }))).toEqual(['maths']);
+  });
+
+  it('ne supprime que les événements confirmés qui correspondent encore', async () => {
+    const c = await user({ google: true });
+    const res = await remove(c, ['maths', 'maths-10h', 'inconnu']);
+    expect(res.body).toEqual({ removed: ['maths'] });
+    expect(cal.deleted).toEqual(['maths']);
+  });
+
+  it('cours rétabli entre-temps : rien n’est supprimé', async () => {
+    const c = await user({ google: true });
+    expect(await found(c)).toEqual(['maths']);
+    ed.courses = [course('08:00', '10:00')];
+    await ageCache(HOUR);
+    expect((await remove(c, ['maths'])).status).toBe(409);
+    expect(cal.deleted).toEqual([]);
+  });
+
+  it('emploi du temps ancien ou absent : rien n’est proposé ni supprimé', async () => {
+    const c = await user({ google: true });
+    expect(await found(c)).toEqual(['maths']);
+    failWith = 522;
+    await ageCache(48 * HOUR);
+    expect(await found(c)).toEqual([]);
+    expect((await remove(c, ['maths'])).status).toBe(409);
+    expect(cal.deleted).toEqual([]);
+  });
+
+  it('sans compte scolaire : rien', async () => {
+    expect(await found(await user({ school: false, google: true }))).toEqual([]);
+  });
+});
+
 describe('créneaux libres avec Pronote', () => {
   const at = (h: number) => new Date(2027, 0, 11, h);
   const lesson = (from: number, to: number, extra: object = {}) => ({
