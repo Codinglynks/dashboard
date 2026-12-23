@@ -52,6 +52,8 @@ describe('objectifs de moyenne', () => {
     expect(await goals(c)).toEqual([maths]);
     await save(c, { ...maths, target: 16.5, coef: 2 });
     expect(await goals(c)).toEqual([{ ...maths, target: 16.5, coef: 2 }]);
+    await save(c, { ...maths, tests: 3 });
+    expect(await goals(c)).toEqual([{ ...maths, tests: 3 }]);
     const res = await c.del(`${url()}?period=2026%3AA001&subject=MATHEMATIQUES`);
     expect(res.status).toBe(200);
     expect(await goals(c)).toEqual([]);
@@ -100,7 +102,14 @@ describe('objectifs de moyenne', () => {
     expect((await c.get(url(99))).status).toBe(404);
     expect((await c.put(url(99), maths)).status).toBe(404);
     expect((await c.get('/api/ecoledirecte/goals/abc')).status).toBe(400);
-    for (const bad of [{ target: 0 }, { target: 21 }, { coef: 0 }, { subject: '' }]) {
+    for (const bad of [
+      { target: 0 },
+      { target: 21 },
+      { coef: 0 },
+      { tests: 0 },
+      { tests: 2.5 },
+      { subject: '' },
+    ]) {
       expect((await c.put(url(), { ...maths, ...bad })).status).toBe(400);
     }
     expect((await c.del(url())).status).toBe(400);

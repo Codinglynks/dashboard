@@ -1,17 +1,19 @@
 /**
  * Objectifs de moyenne de la page Notes : un par matière et par période, avec la note à obtenir au prochain
- * contrôle. Même organisation que la simulation d'EDP (GradeSimulation.jsx), dont la fenêtre reprend le
+ * contrôle, ou à chacun des suivants si un seul ne suffit pas. Même organisation que la simulation d'EDP (GradeSimulation.jsx), dont la fenêtre reprend le
  * formulaire : un fournisseur autour de la page, un déclencheur dans la ligne de chaque matière.
  */
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
+import { DEFAULT_GOAL_MAX_GRADE, GOAL_MAX_TESTS } from '@panel/shared';
 import type { GradeGoal, GradeGoalKey } from '@panel/shared';
 import { errorMessage } from '../../api';
-import { Button, NumberInput, PopUp } from '../../edp/components';
+import { Button, CheckBox, NumberInput, PopUp } from '../../edp/components';
 import { edData } from '../../edp/data';
 import { useEdp } from '../../edp/EdpProvider';
-import { goalPeriod, goalResult, goalSubject, toDisplayedScale } from '../../edp/grade-goals';
-import type { AverageGrade, GoalResult } from '../../edp/grade-goals';
+import { goalPeriod, goalSubject, planGoal, toDisplayedScale } from '../../edp/grade-goals';
+import type { AverageGrade, GoalPlan } from '../../edp/grade-goals';
+import { useSession } from '../../session';
 import { TargetIcon } from '../icons';
 import { useNotify } from '../mail/useNotify';
 import { useAction } from '../ui';
@@ -49,35 +51,47 @@ const display = (value: number | string) => String(value).replace('.', ',');
 /** Matière, clé de son objectif et barème affiché (20, ou celui choisi pour uniformiser les notes). */
 function useGoalSubject({ subjectKey, periodKey }: OpenGoal) {
   const edp = useEdp();
+  const { user } = useSession();
   const periods = edp.useUserData('sortedGrades').get() as
     Record<string, { startDate: Date; subjects: Record<string, Subject> }> | undefined;
   const settings = edp.useUserSettings();
   const period = periods?.[periodKey];
   const subject = period?.subjects[subjectKey];
   if (!period || !subject) return null;
+  const scale = settings.get('isGradeScaleEnabled') ? Number(settings.get('gradeScale')) : 20;
   return {
     subject,
+    plan: (goal: Pick<GradeGoal, 'target' | 'coef' | 'tests'>) =>
+      planGoal(subject.grades, goal, scale, user?.goalMaxGrade ?? DEFAULT_GOAL_MAX_GRADE),
     key: {
       period: goalPeriod(period.startDate, periodKey),
       subject: goalSubject(period.subjects, subjectKey),
     },
-    scale: settings.get('isGradeScaleEnabled') ? Number(settings.get('gradeScale')) : 20,
+    scale,
   };
 }
 
-function goalLabel(target: string, result: GoalResult, coef: number) {
+/** « en un seul contrôle », « en 3 contrôles » */
+const inTests = (tests: number) => (tests === 1 ? 'en un seul contrôle' : `en ${tests} contrôles`);
+
+function goalLabel(target: string, result: GoalPlan, coef: number) {
   switch (result.status) {
     case 'needed':
       return (
         <>
           Objectif {target} : {display(result.value)}
           {coef !== 1 && <sup>({display(coef)})</sup>} minimum
+          {result.tests > 1 && ` sur ${result.tests} contrôles`}
         </>
       );
     case 'reached':
       return <>Objectif {target} atteint</>;
     case 'impossible':
-      return <>Objectif {target} : impossible en un seul contrôle</>;
+      return (
+        <>
+          Objectif {target} : impossible {inTests(result.tests)}
+        </>
+      );
     default:
       return <>Objectif {target}</>;
   }
@@ -114,7 +128,7 @@ export function SubjectGoal(props: OpenGoal) {
       </span>
     );
   }
-  const result = goalResult(row.subject.grades, goal, row.scale);
+  const result = row.plan(goal);
   return (
     <span className="subject-goal">
       <span
@@ -131,14 +145,16 @@ export function SubjectGoal(props: OpenGoal) {
   );
 }
 
-function resultText(result: GoalResult, average: string, scale: number): string {
+function resultText(result: GoalPlan, average: string, scale: number): string {
   switch (result.status) {
     case 'needed':
-      return `Note à obtenir au prochain contrôle : ${display(result.value)}/${scale} minimum`;
+      return `Note à obtenir ${
+        result.tests === 1 ? 'au prochain contrôle' : `aux ${result.tests} prochains contrôles`
+      } : ${display(result.value)}/${scale} minimum`;
     case 'reached':
       return `Objectif atteint : votre moyenne est de ${average}/${scale}`;
     case 'impossible':
-      return `Impossible à atteindre en un seul contrôle, même avec ${scale}/${scale}`;
+      return `Impossible à atteindre ${inTests(result.tests)}, même avec ${scale}/${scale}`;
     default:
       return '';
   }
@@ -174,6 +190,8 @@ function GoalPopUp({
     return average === null ? scale / 2 : Math.min(scale, Math.floor(average) + 1);
   });
   const [coef, setCoef] = useState(current?.coef ?? 1);
+  /** Nombre de contrôles fixé à la main ; `null` : choisi par Panel. */
+  const [tests, setTests] = useState<number | null>(current?.tests ?? null);
   const [closing, setClosing] = useState(false);
   const action = useAction();
   if (!row) return null;
@@ -187,14 +205,16 @@ function GoalPopUp({
         ...row.key,
         target: (clamp(target, MIN_TARGET, scale) * 20) / scale,
         coef: clamp(coef, MIN_COEF, MAX_COEF),
+        ...(tests !== null && { tests: clamp(tests, 1, GOAL_MAX_TESTS) }),
       });
       close();
     });
   };
-  const isFilled = target > 0 && coef > 0;
+  const isFilled = target > 0 && coef > 0 && tests !== 0 && !Number.isNaN(tests);
   const result = isFilled
-    ? goalResult(row.subject.grades, { target: (target * 20) / scale, coef }, scale)
+    ? row.plan({ target: (target * 20) / scale, coef, tests: tests ?? undefined })
     : null;
+  const shownTests = tests ?? result?.tests ?? 1;
 
   return (
     <PopUp className="grade-simulation-pop-up" onClose={onClose} externalClosing={closing}>
@@ -222,10 +242,10 @@ function GoalPopUp({
             /{scale}
           </div>
           <div className="grade-simulation-field">
-            Coefficient du prochain contrôle :{' '}
+            Coefficient par contrôle :{' '}
             <NumberInput
               className="simulation-input"
-              aria-label="Coefficient du prochain contrôle"
+              aria-label="Coefficient par contrôle"
               inputMode="decimal"
               enterKeyHint="done"
               min={MIN_COEF}
@@ -235,6 +255,30 @@ function GoalPopUp({
               onChange={setCoef}
               displayArrowsControllers={false}
             />
+          </div>
+          <div className="grade-simulation-field">
+            <CheckBox
+              id="goal-tests-cb"
+              label="Fixer à"
+              checked={tests !== null}
+              onChange={() => setTests(tests === null ? shownTests : null)}
+            />
+            <NumberInput
+              className="simulation-input"
+              aria-label="Nombre de contrôles"
+              inputMode="numeric"
+              enterKeyHint="done"
+              min={1}
+              max={GOAL_MAX_TESTS}
+              value={shownTests}
+              onChange={(value: number) => {
+                // `NumberInput` renvoie aussi sa valeur quand on quitte le champ sans rien changer.
+                if (value !== shownTests) setTests(Math.round(value));
+              }}
+              active={tests !== null}
+              displayArrowsControllers={false}
+            />
+            {shownTests > 1 ? 'contrôles' : 'contrôle'}
           </div>
           <p className="grade-goal-result" aria-live="polite">
             {result && resultText(result, display(average ?? ''), scale)}
