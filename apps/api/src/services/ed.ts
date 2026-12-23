@@ -249,12 +249,21 @@ export interface EdSyncResult {
   grades: number;
   /** Notes absentes de la synchro précédente du même élève (vide à la première). */
   newGrades: EdGrade[];
+  /** Devoirs à venir absents des synchros précédentes du même élève (vide à la première). */
+  newHomework: EdHomework[];
+}
+
+/** `sync_state.meta` d'École Directe. */
+interface EdSyncMeta {
+  studentId?: number;
+  /** Devoirs à venir déjà connus : identifiant et échéance. Absent avant l'ajout de l'alerte. */
+  homework?: Record<string, string>;
 }
 
 const MAX_GRADES = 80;
 
 /**
- * Enregistre les notes d'un élève pour un utilisateur (les devoirs sont seulement comptés).
+ * Enregistre les notes d'un élève pour un utilisateur (des devoirs, seuls l'identifiant et l'échéance sont gardés).
  * Commun à la synchro serveur (relais) et à l'import envoyé par le navigateur.
  */
 export async function persistEdImport(
@@ -310,9 +319,20 @@ export async function persistEdImport(
     await env.DB.batch(statements.slice(i, i + 40));
   }
   const previous = await getSyncState(env.DB, userId, 'ecoledirecte');
-  const sameStudent =
-    (JSON.parse(previous?.meta ?? '{}') as { studentId?: number }).studentId === studentId;
-  await setSyncState(env.DB, userId, 'ecoledirecte', { status: 'ok', meta: { studentId } });
+  const meta = JSON.parse(previous?.meta ?? '{}') as EdSyncMeta;
+  const sameStudent = meta.studentId === studentId;
+  const knownHomework = sameStudent ? meta.homework : undefined;
+  const today = updatedAt.slice(0, 10);
+  const upcoming = homework.filter((h) => h.dueDate >= today);
+  // Un devoir retiré reste connu jusqu'à son échéance : s'il revient, il n'est pas annoncé deux fois.
+  const seenHomework = Object.fromEntries([
+    ...Object.entries(knownHomework ?? {}).filter(([, dueDate]) => dueDate >= today),
+    ...upcoming.map((h) => [h.id, h.dueDate]),
+  ]) as Record<string, string>;
+  await setSyncState(env.DB, userId, 'ecoledirecte', {
+    status: 'ok',
+    meta: { studentId, homework: seenHomework } satisfies EdSyncMeta,
+  });
   await writeLog(env.DB, {
     level: 'info',
     category: 'sync',
@@ -325,6 +345,7 @@ export async function persistEdImport(
     homework: homework.length,
     grades: grades.length,
     newGrades: sameStudent ? kept.filter((g) => !knownRefs.has(`${studentId}:${g.id}`)) : [],
+    newHomework: knownHomework ? upcoming.filter((h) => !Object.hasOwn(knownHomework, h.id)) : [],
   };
 }
 
@@ -400,7 +421,8 @@ export async function syncEcoleDirecte(env: Bindings, userId: string): Promise<E
 
   try {
     const { hw, gr } = await withRelogin(env, identity, data, async (token) => {
-      const homework = await edFetchHomework(token, studentId);
+      // Sans le texte des devoirs, inutilisé : trois sous-requêtes de moins par compte.
+      const homework = await edFetchHomework(token, studentId, { maxDetailDays: 0 });
       return { hw: homework, gr: await edFetchGrades(homework.token, studentId) };
     });
     const result = await persistEdImport(env, userId, studentId, hw.homework, gr.grades);

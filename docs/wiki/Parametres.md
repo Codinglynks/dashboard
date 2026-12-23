@@ -29,11 +29,12 @@ d'accueil.
 
 Le choix des alertes vaut pour tous vos appareils :
 
-| Alerte          | Contenu                                                     | Condition               |
-| --------------- | ----------------------------------------------------------- | ----------------------- |
-| Nouvelles notes | Matière et intitulé, jamais la note                         | École Directe rattachée |
-| Nouveaux mails  | Mails non lus de la boîte de réception, sauf les promotions | Gmail autorisé          |
-| Rappel du soir  | Contrôles, devoirs et tâches du lendemain, à partir de 18 h | —                       |
+| Alerte           | Contenu                                                     | Condition               |
+| ---------------- | ----------------------------------------------------------- | ----------------------- |
+| Nouvelles notes  | Matière et intitulé, jamais la note                         | École Directe rattachée |
+| Nouveaux devoirs | Devoirs et contrôles ajoutés : matière et échéance          | École Directe rattachée |
+| Nouveaux mails   | Mails non lus de la boîte de réception, sauf les promotions | Gmail autorisé          |
+| Rappel du soir   | Contrôles, devoirs et tâches du lendemain, à partir de 18 h | —                       |
 
 Les alertes peuvent arriver avec un peu de retard. Se déconnecter les arrête sur l'appareil.
 

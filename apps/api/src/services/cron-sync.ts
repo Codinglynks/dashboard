@@ -8,7 +8,7 @@ import { EdSyncError, syncEcoleDirecte } from './ed';
 import { analyzeMails } from './mail-analysis';
 import { nextToAnalyze } from '../db/ai';
 import { syncGmail } from './gmail-sync';
-import { notifyNewGrades, notifyNewMails, runReminders } from './push';
+import { notifyNewGrades, notifyNewHomework, notifyNewMails, runReminders } from './push';
 
 /** Les crons déclarés dans wrangler.toml (UTC). */
 export const CRON_GMAIL = '*/15 * * * *';
@@ -47,8 +47,9 @@ async function pickUsers(
 export async function runEdSync(env: Bindings): Promise<void> {
   for (const userId of await pickUsers(env, 'ecoledirecte', 'ecoledirecte')) {
     try {
-      const { newGrades } = await syncEcoleDirecte(env, userId);
+      const { newGrades, newHomework } = await syncEcoleDirecte(env, userId);
       if (newGrades.length > 0) await notifyNewGrades(env, userId, newGrades);
+      if (newHomework.length > 0) await notifyNewHomework(env, userId, newHomework);
     } catch (err) {
       if (err instanceof EdSyncError) {
         // Fait tourner la file (last_sync_at mis à jour) sans retenter en boucle.

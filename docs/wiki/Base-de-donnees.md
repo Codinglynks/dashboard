@@ -27,7 +27,7 @@ en `_ts` sont en secondes ; les autres dates sont en ISO 8601 UTC, sauf quelques
 | `gmail_replies`      | Mails à répondre : avis de l'IA, mails retirés par l'utilisateur                    |
 | `ai_settings`        | IA reliée : fournisseur, modèle, clé API chiffrée, état                             |
 | `gmail_labels`       | Libellés Gmail                                                                      |
-| `sync_state`         | Dernière synchronisation, par utilisateur et par source                             |
+| `sync_state`         | Dernière synchronisation, par utilisateur et par source ; devoirs déjà connus       |
 | `push_subscriptions` | Appareils abonnés aux notifications, adresse d'envoi chiffrée                       |
 | `push_settings`      | Alertes choisies, derniers mails et rappel annoncés                                 |
 | `announcements`      | Annonces                                                                            |
