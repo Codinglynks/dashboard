@@ -1,20 +1,20 @@
 /**
  * Accueil : tableau de bord d'EDP (dernières notes, devoirs surveillés, cahier de texte) et, dans la colonne
  * de droite, les fenêtres du panel : agenda du jour, créneaux libres, tâches prioritaires, mails à répondre et non lus
- * (`/api/dashboard/today`).
+ * (`/api/dashboard/today`, `/api/dashboard/today/slots`).
  */
 import type { ComponentType } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type {
   CalendarEvent,
+  FreeSlots,
   MailSummary,
   MailToReply,
   Section,
-  Slot,
   Task,
   TodayView,
 } from '@panel/shared';
-import { api, ApiError } from '../../api';
+import { api } from '../../api';
 import { useEdp } from '../../edp/EdpProvider';
 import { mailHash } from '../../edp/gmail-adapter';
 import { Window, WindowHeader } from '../../edp/components';
@@ -30,6 +30,7 @@ import {
 } from '../../format';
 import { useIntegrations } from '../AppShell';
 import { PanelEmpty, PanelError, PanelLoading, PanelNotice, PanelWindowBody, useLoad } from '../ui';
+import { CoursesNotice } from '../tasks/CoursesNotice';
 import { schoolNotice } from './EdNotLinked';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -40,14 +41,6 @@ const SECTION_ERRORS: Record<string, string> = {
   google_not_connected: 'Connectez Google Calendar dans les paramètres pour afficher votre agenda.',
   google_reauth_required: 'La connexion Google a expiré : reconnectez-la dans les paramètres.',
   google_error: 'Google est momentanément indisponible.',
-};
-
-/** Raisons propres aux créneaux libres, calculés avec les cours et Google Agenda. */
-const SLOTS_ERRORS: Record<string, string> = {
-  google_not_connected:
-    'Reliez votre compte scolaire ou Google Calendar dans les paramètres pour voir vos créneaux libres.',
-  reauth_required: 'La connexion à votre compte scolaire a expiré : reconnectez-la.',
-  student_required: 'Choisissez l’élève dans les paramètres pour voir vos créneaux libres.',
 };
 
 function SectionError({ section }: { section: Section<unknown> }) {
@@ -97,48 +90,41 @@ function AgendaWindow({ today, tz }: { today: TodayView | undefined; tz: string 
   );
 }
 
-function SlotsWindow({
-  today,
-  tz,
-  onRetry,
-}: {
-  today: TodayView | undefined;
-  tz: string;
-  onRetry: () => void;
-}) {
+/** Chargée à part : un emploi du temps lent ne retarde pas les autres fenêtres. */
+function SlotsWindow({ tz }: { tz: string }) {
   const navigate = useNavigate();
-  const error = today && !today.freeSlots.ok ? today.freeSlots.error : null;
-  const slots: Slot[] = today?.freeSlots.ok ? today.freeSlots.data : [];
+  const free = useLoad(() => api.get<Section<FreeSlots>>('/api/dashboard/today/slots'));
+  const issue = free.data?.ok ? free.data.data.coursesIssue : null;
   return (
-    <Window className="panel-window panel-slots-window">
+    <Window className="panel-window panel-slots-window" growthFactor={issue ? 1.5 : 1}>
       <WindowHeader onClick={() => navigate('../agenda')}>
         <h2>Créneaux libres</h2>
       </WindowHeader>
       <PanelWindowBody>
-        {!today ? (
+        {free.error ? (
+          <PanelError error={free.error} onRetry={() => void free.reload()} />
+        ) : !free.data ? (
           <PanelLoading />
-        ) : error ? (
-          SLOTS_ERRORS[error] || SECTION_ERRORS[error] ? (
-            <p className="panel-muted">{SLOTS_ERRORS[error] ?? SECTION_ERRORS[error]}</p>
-          ) : (
-            <PanelError
-              error={new ApiError(502, error, 'L’emploi du temps ne répond pas.')}
-              onRetry={onRetry}
-            />
-          )
-        ) : slots.length === 0 ? (
-          <PanelEmpty>Aucun créneau libre aujourd’hui.</PanelEmpty>
+        ) : !free.data.ok ? (
+          <SectionError section={free.data} />
         ) : (
-          <ul className="panel-slots">
-            {slots.map((s) => (
-              <li key={s.start} className="panel-slot">
-                <strong>
-                  {fmtTime(s.start, tz)} – {fmtTime(s.end, tz)}
-                </strong>
-                <span className="add-date">{fmtDuration(durationMinutes(s.start, s.end))}</span>
-              </li>
-            ))}
-          </ul>
+          <>
+            <CoursesNotice issue={issue} tz={tz} />
+            {free.data.data.slots.length === 0 ? (
+              <PanelEmpty>Aucun créneau libre aujourd’hui.</PanelEmpty>
+            ) : (
+              <ul className="panel-slots">
+                {free.data.data.slots.map((s) => (
+                  <li key={s.start} className="panel-slot">
+                    <strong>
+                      {fmtTime(s.start, tz)} – {fmtTime(s.end, tz)}
+                    </strong>
+                    <span className="add-date">{fmtDuration(durationMinutes(s.start, s.end))}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </PanelWindowBody>
     </Window>
@@ -289,7 +275,8 @@ export function DashboardPage() {
       ) : null}
       {gmailEnabled && <ReplyWindow today={today.data} tz={tz} />}
       {googleEnabled && <AgendaWindow today={today.data} tz={tz} />}
-      <SlotsWindow today={today.data} tz={tz} onRetry={() => void today.reload()} />
+      {/* Autre élève ou reconnexion : les créneaux sont recalculés. */}
+      <SlotsWindow key={`${ed?.selectedStudentId}:${ed?.needsReauth}`} tz={edp.timezone} />
       <TasksWindow today={today.data} tz={tz} />
       {gmailEnabled && <MailWindow today={today.data} tz={tz} />}
     </>

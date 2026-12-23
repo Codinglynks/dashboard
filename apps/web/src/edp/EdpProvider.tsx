@@ -363,6 +363,8 @@ export interface EdpContextValue {
   renderGradeEncouragement?: EncouragementRenderers['grade'];
   renderStreakEncouragement?: EncouragementRenderers['streak'];
   renderDayEncouragement?: EncouragementRenderers['day'];
+  /** Objectif de moyenne d'une matière, après l'œil de sa ligne (src/panel/grades/GradeGoals.tsx). */
+  renderSubjectGoal?: SubjectGoalRenderer;
 }
 
 /** Devoir École Directe auquel rattacher une nouvelle tâche. */
@@ -395,6 +397,8 @@ export interface EncouragementRenderers {
   streak: (streak: number, record: number) => ReactNode;
   day: (tasks: EdpHomeworkItem[], day: string) => ReactNode;
 }
+
+export type SubjectGoalRenderer = (subjectKey: string, periodKey: string) => ReactNode;
 
 /** Devoir École Directe à planifier, tel que transmis par le composant DetailedTask d'EDP. */
 export interface PlannableHomework {
@@ -432,6 +436,7 @@ interface ProviderProps {
   canPlan?: boolean;
   taskRenderers?: TaskRenderers;
   encouragementRenderers?: EncouragementRenderers;
+  subjectGoalRenderer?: SubjectGoalRenderer;
 }
 
 export function EdpProvider({
@@ -445,6 +450,7 @@ export function EdpProvider({
   canPlan = false,
   taskRenderers,
   encouragementRenderers,
+  subjectGoalRenderer,
 }: ProviderProps) {
   // Données (sortedGrades, sortedHomeworks…) : lues en direct depuis la ref, rendu déclenché par `version`.
   const dataRef = useRef<Record<number, Record<string, unknown>>>({});
@@ -1316,6 +1322,7 @@ export function EdpProvider({
       renderGradeEncouragement: encouragementRenderers?.grade,
       renderStreakEncouragement: encouragementRenderers?.streak,
       renderDayEncouragement: encouragementRenderers?.day,
+      renderSubjectGoal: subjectGoalRenderer,
     }),
     // `version` : nouvelle valeur à chaque modification des données ou réglages.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1378,6 +1385,7 @@ export function EdpProvider({
       taskError,
       taskRenderers,
       encouragementRenderers,
+      subjectGoalRenderer,
     ],
   );
 

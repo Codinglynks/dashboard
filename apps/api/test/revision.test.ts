@@ -25,7 +25,7 @@ const EXAM = { homeworkRef: '4242:9103', subject: 'PHYSIQUE-CHIMIE', examDate: '
 let cal: CalendarMockState;
 let ed: EdMockState;
 let mock: ReturnType<typeof installFetchMock>;
-let courses: { start_date: string; end_date: string; matiere: string }[];
+let courses: { start_date: string; end_date: string; matiere: string; isAnnule: boolean }[];
 let edStatus: number;
 
 beforeEach(async () => {
@@ -181,6 +181,60 @@ describe('temps disponible avant un contrôle', () => {
     const res = await availability(c);
     expect(res.status).toBe(502);
     expect(res.body).toMatchObject({ error: { code: 'timetable_unavailable' } });
+  });
+
+  it('copie ancienne : proposition avec un avertissement ; copie incomplète : erreur', async () => {
+    const c = await edAccount();
+    courses = [course('2027-01-05', '08:00', '17:00')];
+    expect((await availability(c)).body.coursesIssue).toBeNull();
+    edStatus = 503;
+    await env.DB.prepare('UPDATE ed_cache SET fetched_at = fetched_at - ?')
+      .bind(3 * 86400_000)
+      .run();
+    const { body } = await availability(c);
+    expect(body.coursesIssue).toMatchObject({ reason: 'outdated', school: 'ecoledirecte' });
+    expect(body.busy).toMatchObject([{ kind: 'course', label: 'MATHEMATIQUES' }]);
+    // Contrôle plus lointain : une des semaines n'a jamais été lue.
+    const later = await c.get('/api/revision/availability?examDate=2027-01-20');
+    expect(later.body).toMatchObject({ error: { code: 'timetable_unavailable' } });
+  });
+
+  it('un cours annulé libère son heure, même recopié dans Google Agenda', async () => {
+    const c = await edAccount();
+    await connectGoogle(c, 'calendar');
+    courses = [{ ...course('2027-01-05', '08:00', '19:00'), isAnnule: true }];
+    cal.events = [
+      {
+        id: 'copie',
+        summary: 'Mathématiques',
+        start: { dateTime: at('2027-01-05', '08:00') },
+        end: { dateTime: at('2027-01-05', '19:00') },
+      },
+    ];
+    expect((await availability(c)).body.busy).toEqual([]);
+    const sessions = [session('2027-01-05', '17:30')];
+    expect((await create(c, { sessions })).status).toBe(201);
+  });
+
+  it('ne propose rien pendant un trajet, sans interdire d’y placer une séance', async () => {
+    const c = await edAccount();
+    await connectGoogle(c, 'calendar');
+    cal.events = [
+      {
+        id: 'basket',
+        summary: 'Basket',
+        location: 'Gymnase',
+        start: { dateTime: at('2027-01-05', '17:00') },
+        end: { dateTime: at('2027-01-05', '18:00') },
+      },
+    ];
+    const { body } = await availability(c);
+    const day = body.slots.filter((s) => s.start.startsWith('2027-01-05'));
+    expect(day.map((s) => s.end)).toContain(at('2027-01-05', '16:30'));
+    expect(day.map((s) => s.start)).toContain(at('2027-01-05', '18:30'));
+    expect(body.busy).toMatchObject([{ kind: 'event', label: 'Basket' }]);
+    const sessions = [session('2027-01-05', '16:15')];
+    expect((await create(c, { sessions })).status).toBe(201);
   });
 
   it('Google en panne : erreur, ou calcul sans Google à la demande', async () => {

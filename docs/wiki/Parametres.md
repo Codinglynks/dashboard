@@ -12,14 +12,15 @@ Thème, mode d'affichage, densité de l'interface (Compact, Normal ou Large), po
 
 ## Général
 
-| Réglage                     | Portée   | Détail                                                           |
-| --------------------------- | -------- | ---------------------------------------------------------------- |
-| Page d'accueil              | Compte   | Page ouverte au lancement                                        |
-| Tous les barèmes sur        | Appareil | Barème commun des notes                                          |
-| Glisser une carte           | Appareil | Écrans tactiles : glisser vers la droite pour marquer comme fait |
-| Fenêtres                    | Appareil | Permettre le réarrangement, réinitialiser l'agencement           |
-| Animations                  | Appareil | Mode festif, thèmes saisonniers                                  |
-| Présentation, visite guidée | —        | Boutons pour les revoir                                          |
+| Réglage                     | Portée   | Détail                                                            |
+| --------------------------- | -------- | ----------------------------------------------------------------- |
+| Page d'accueil              | Compte   | Page ouverte au lancement                                         |
+| Tous les barèmes sur        | Appareil | Barème commun des notes                                           |
+| Répartir un objectif        | Compte   | Note au-dessus de laquelle un objectif compte plusieurs contrôles |
+| Glisser une carte           | Appareil | Écrans tactiles : glisser vers la droite pour marquer comme fait  |
+| Fenêtres                    | Appareil | Permettre le réarrangement, réinitialiser l'agencement            |
+| Animations                  | Appareil | Mode festif, thèmes saisonniers                                   |
+| Présentation, visite guidée | —        | Boutons pour les revoir                                           |
 
 ## Notifications
 
@@ -75,7 +76,7 @@ Ne sont pas pris en charge : la connexion par ENT, le QR code et la double authe
 ## Temps libre
 
 Ces règles servent au calcul des créneaux libres : fuseau horaire, début et fin de journée, durée minimale d'un créneau
-(10 à 240 minutes), déjeuner, autres pauses (6 au plus) et jours sans créneau libre. Voir
+(10 à 240 minutes), temps de trajet (30 minutes par défaut, 0 pour aucun), déjeuner, autres pauses (6 au plus) et jours sans créneau libre. Voir
 [Agenda et planification](Agenda-planification.md).
 
 ## Compte et sécurité

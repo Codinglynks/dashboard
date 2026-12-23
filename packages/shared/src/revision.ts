@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { taskFields, type Slot, type Task } from './tasks';
+import { taskFields, type CoursesIssue, type Slot, type Task } from './tasks';
 
 /** Plan de révision : séances (des tâches, `Task.planId`) réparties avant un contrôle du Cahier de textes. */
 
@@ -108,8 +108,8 @@ export interface RevisionAvailability {
   timezone: string;
   slots: Slot[];
   busy: BusyTime[];
-  /** Date de l'emploi du temps utilisé quand l'établissement n'a pas répondu (`null` : à jour). */
-  timetableAt: string | null;
+  /** Emploi du temps ancien, faute de réponse de l'établissement (`null` : à jour) ; manquant, c'est une erreur. */
+  coursesIssue: CoursesIssue | null;
   /** Une IA est reliée dans les paramètres : elle peut proposer des objectifs. */
   aiLinked: boolean;
 }

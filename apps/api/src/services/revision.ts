@@ -7,6 +7,7 @@ import {
   REVISION_WINDOW_DAYS,
   revisionSessionProblem,
   type BusyTime,
+  type CoursesIssue,
   type RevisionAvailability,
   type RevisionPlan,
 } from '@panel/shared';
@@ -28,14 +29,15 @@ import { getAiSettings } from '../db/ai';
 import { getSettings } from '../db/settings';
 import { getTask, type TaskRow } from '../db/tasks';
 import type { Bindings } from '../env';
-import { listBusyEvents } from '../integrations/google/calendar';
-import type { Background } from '../lib/background';
+import { listAllEvents } from '../integrations/google/calendar';
 import { HttpError, notFound } from '../lib/http';
 import { addDays, startOfLocalDay } from '../lib/time';
-import { readCalendar, sessionInterval, toSlot } from './agenda';
-import { readSchoolHours } from './courses';
+import { coursesAround, readCalendar, sessionInterval, toSlot } from './agenda';
+import { cancelledCourseOf } from './course-match';
+import type { Background, BusyCourses } from './courses';
 import { sendSessions, sessionEventId, usesCalendar } from './revision-calendar';
 import { computeFreeSlots, type Interval } from './slots';
+import { computeTravel } from './travel';
 
 /** Tolérance sur l'heure de début : le temps de lire la proposition et de valider. */
 const LATE_MS = 5 * 60_000;
@@ -59,47 +61,86 @@ const planNotFound = () => notFound('Plan introuvable');
 
 type BusyInterval = Interval & Pick<BusyTime, 'kind' | 'label'>;
 
+/**
+ * Cours lus, ou une erreur : contrairement à un créneau proposé avec un avertissement, une séance ne doit jamais
+ * tomber pendant un cours. Une copie ancienne mais complète suffit, avec sa date.
+ */
+function requireCourses({ issue }: BusyCourses): void {
+  switch (issue?.reason) {
+    case undefined:
+    case 'outdated':
+      return;
+    case 'student':
+      throw new HttpError(409, 'student_required', 'Choisissez un élève');
+    case 'reauth':
+      throw new HttpError(
+        409,
+        'reauth_required',
+        `Session ${issue!.school === 'pronote' ? 'Pronote' : 'École Directe'} expirée : reconnectez-vous`,
+      );
+    default:
+      throw new HttpError(502, 'timetable_unavailable', 'L’emploi du temps ne répond pas.');
+  }
+}
+
 /** Cours, événements Google et séances des autres plans sur [from, to]. */
 async function readBusy(
   { env, userId, google, background }: Request,
-  from: number,
-  to: number,
-  tz: string,
-  plan: { id: string; eventIds: Set<string> } | null,
-): Promise<{ busy: BusyInterval[]; copyAt: number | null }> {
+  p: {
+    from: number;
+    to: number;
+    tz: string;
+    plan: { id: string; eventIds: Set<string> } | null;
+    /** Trajets à prévoir autour des événements qui ont un lieu (minutes). */
+    travelMinutes: number;
+  },
+): Promise<{ busy: BusyInterval[]; trips: Interval[]; coursesIssue: CoursesIssue | null }> {
+  const { from, to, tz, plan } = p;
+  const inRange = (i: Interval) => i.start < to && i.end > from;
   const at = (value: string) =>
     value.length === 10 ? startOfLocalDay(value, tz) : Date.parse(value);
-  const [events, school, sessions] = await Promise.all([
+  // Un trajet peut commencer ou finir hors de la période (services/agenda.ts).
+  const margin = p.travelMinutes > 0 ? 86400_000 : 0;
+  const [listed, courses, sessions] = await Promise.all([
     google
       ? readCalendar(env, userId, (token) =>
-          listBusyEvents(token, {
-            timeMin: new Date(from).toISOString(),
-            timeMax: new Date(to).toISOString(),
+          listAllEvents(token, {
+            timeMin: new Date(from - margin).toISOString(),
+            timeMax: new Date(to + margin).toISOString(),
           }),
         )
       : null,
-    readSchoolHours(env, userId, from, to, tz, background),
+    coursesAround(env, userId, { from, to }, tz, background),
     listSessionsBetween(env.DB, userId, from, to, plan?.id),
   ]);
+  requireCourses(courses);
+  const events = (listed ?? []).filter(
+    (e) => e.busy && !plan?.eventIds.has(e.id) && !cancelledCourseOf(e, courses.cancelled),
+  );
+  const busy: BusyInterval[] = [
+    ...courses.busy.map((c) => ({
+      start: c.start,
+      end: c.end,
+      kind: 'course' as const,
+      label: c.subject,
+    })),
+    ...events.map((e) => ({
+      start: at(e.start),
+      end: at(e.end),
+      kind: 'event' as const,
+      label: e.title,
+    })),
+    ...sessions.map((t) => ({ ...sessionInterval(t), kind: 'session' as const, label: t.title })),
+  ];
   return {
-    busy: [
-      ...(school?.courses ?? []).map((c) => ({
-        start: c.start,
-        end: c.end,
-        kind: 'course' as const,
-        label: c.subject,
-      })),
-      ...(events ?? [])
-        .filter((e) => !plan?.eventIds.has(e.id))
-        .map((e) => ({
-          start: at(e.start),
-          end: at(e.end),
-          kind: 'event' as const,
-          label: e.title,
-        })),
-      ...sessions.map((t) => ({ ...sessionInterval(t), kind: 'session' as const, label: t.title })),
-    ],
-    copyAt: school?.copyAt ?? null,
+    busy: busy.filter(inRange),
+    trips: computeTravel({
+      events,
+      courses: courses.busy,
+      minutes: p.travelMinutes,
+      timezone: tz,
+    }).filter(inRange),
+    coursesIssue: courses.issue,
   };
 }
 
@@ -117,20 +158,21 @@ export async function getAvailability(
   const from = Math.max(Date.now(), startOfLocalDay(addDays(examDate, -REVISION_WINDOW_DAYS), tz));
   const to = startOfLocalDay(examDate, tz);
   const aiLinked = (await getAiSettings(env.DB, userId)) !== null;
-  if (to <= from) return { timezone: tz, slots: [], busy: [], timetableAt: null, aiLinked };
+  if (to <= from) return { timezone: tz, slots: [], busy: [], coursesIssue: null, aiLinked };
   const own = planId ? await listSessions(env.DB, userId, planId) : [];
-  const { busy, copyAt } = await readBusy(
-    request,
+  const { busy, trips, coursesIssue } = await readBusy(request, {
     from,
     to,
     tz,
-    planId ? { id: planId, eventIds: eventIdsOf(own) } : null,
-  );
+    plan: planId ? { id: planId, eventIds: eventIdsOf(own) } : null,
+    travelMinutes: settings.travelMinutes,
+  });
   return {
     timezone: tz,
-    slots: computeFreeSlots({ from, to, busy, rules: settings }).map(toSlot),
+    // Aucune séance proposée pendant un trajet ; on peut tout de même y en placer une.
+    slots: computeFreeSlots({ from, to, busy: [...busy, ...trips], rules: settings }).map(toSlot),
     busy: busy.map((b) => ({ ...toSlot(b), kind: b.kind, label: b.label })),
-    timetableAt: copyAt ? new Date(copyAt).toISOString() : null,
+    coursesIssue,
     aiLinked,
   };
 }
@@ -162,7 +204,7 @@ async function assertFree(
   };
   // Les dates d'abord : une séance hors du plan ne fait pas lire l'emploi du temps d'une période lointaine.
   refuse(problemsWith([]));
-  const { busy } = await readBusy(request, from, to, tz, plan);
+  const { busy } = await readBusy(request, { from, to, tz, plan, travelMinutes: 0 });
   refuse(problemsWith(busy.map((b) => ({ ...toSlot(b), kind: b.kind, label: b.label }))));
 }
 

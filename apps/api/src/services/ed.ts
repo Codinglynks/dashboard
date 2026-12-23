@@ -13,6 +13,7 @@ import {
   edLogin,
   edFetchGrades,
   edFetchHomework,
+  edGetCourses,
   type EdAccount,
   type EdGrade,
   type EdHomework,
@@ -350,7 +351,7 @@ export async function persistEdImport(
 }
 
 /** Appel École Directe ; jeton expiré : une seule reconnexion avec le mot de passe enregistré, s'il y en a un. */
-export async function withRelogin<T>(
+async function withRelogin<T>(
   env: Bindings,
   identity: IdentityRow,
   data: EdIdentityData,
@@ -405,6 +406,22 @@ export async function fetchUpcomingHomework(env: Bindings, userId: string): Prom
     });
     return [];
   }
+}
+
+/** Cours bruts d'un élève (dates AAAA-MM-JJ incluses), pour les créneaux libres. */
+export async function fetchEdCourses(
+  env: Bindings,
+  identity: IdentityRow,
+  data: EdIdentityData,
+  studentId: number,
+  start: string,
+  end: string,
+): Promise<unknown> {
+  const result = await withRelogin(env, identity, data, (token) =>
+    edGetCourses(token, studentId, start, end),
+  );
+  if (result.token !== data.token) await saveEdToken(env, identity.id, result.token);
+  return result.data;
 }
 
 /**

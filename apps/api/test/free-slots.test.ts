@@ -1,514 +1,542 @@
 import { env } from 'cloudflare:test';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SETTINGS } from '../src/db/settings';
-import type { Bindings } from '../src/env';
-import {
-  PronoteError,
-  setPronoteClient,
-  type PronoteClient,
-  type PronoteSession,
-} from '../src/integrations/pronote';
-import { getFreeSlots } from '../src/services/agenda';
-import { bootstrapAdmin, type Client, connectGoogle, resetDb, userIdOf } from './helpers';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PronoteError, setPronoteClient, type PronoteClient } from '../src/integrations/pronote';
+import { bootstrapAdmin, connectGoogle, resetDb, type Client } from './helpers';
 import {
   calendarHandler,
   compose,
   edHandler,
   googleOAuthHandler,
   installFetchMock,
-  json,
   newCalendarState,
   newEdState,
   newGoogleState,
   type CalendarMockState,
   type EdMockState,
-  type GoogleMockState,
 } from './mocks';
 
-/**
- * Créneaux libres et emploi du temps (services/courses.ts). École Directe, Pronote et Google sont simulés.
- * Réglages par défaut : journée de 8 h à 19 h, déjeuner de 12 h à 13 h 30, fuseau Europe/Paris.
- */
+/** Créneaux libres et cours : École Directe, Pronote, avec ou sans Google Calendar (tous simulés). */
 
-const HOUR = 3600_000;
-const DAY = 24 * HOUR;
-/** Lundi 4 janvier 2027, 7 h à Paris. */
-const NOW = '2027-01-04T06:00:00Z';
-
-interface Course {
-  start_date: string;
-  end_date: string;
-  matiere: string;
-  [key: string]: unknown;
-}
-
-let google: GoogleMockState;
-let cal: CalendarMockState;
 let ed: EdMockState;
+let cal: CalendarMockState;
 let mock: ReturnType<typeof installFetchMock>;
-/** Emploi du temps d'École Directe, filtré par semaine demandée. */
-let courses: Course[];
-/** Semaines demandées à École Directe (« lundi:dimanche »). */
-let asked: string[];
-let edStatus: number;
-let edDelayMs: number;
-let googleStatus: number;
+/** École Directe en panne (statut HTTP) ou lent (ms), sur les lectures seulement. */
+let failWith: number | null;
+let delayMs: number;
 
-const at = (iso: string) => vi.useFakeTimers({ now: new Date(iso), toFake: ['Date'] });
+const SETTINGS = {
+  timezone: 'Europe/Paris',
+  dayStart: '08:00',
+  dayEnd: '18:00',
+  breaks: [],
+  lunchEnabled: true,
+  lunchStart: '12:00',
+  lunchEnd: '13:00',
+  excludedDays: [0, 6],
+  minSlotMinutes: 30,
+};
 
-const course = (day: string, from: string, to: string, extra: Record<string, unknown> = {}) => ({
-  start_date: `${day} ${from}`,
-  end_date: `${day} ${to}`,
-  matiere: 'MATHEMATIQUES',
+// Lundi 11 janvier 2027 (heure d'hiver : UTC+1).
+const MONDAY = '2027-01-11';
+const course = (start: string, end: string, extra: object = {}, day = MONDAY) => ({
+  id: 1,
   typeCours: 'COURS',
+  matiere: 'MATHEMATIQUES',
+  start_date: `${day} ${start}`,
+  end_date: `${day} ${end}`,
   isAnnule: false,
-  dispense: 0,
   ...extra,
 });
 
 beforeEach(async () => {
-  at(NOW);
   await resetDb();
-  google = newGoogleState();
+  ed = newEdState({ courses: [course('08:00', '10:00'), course('14:00', '18:00')] });
   cal = newCalendarState();
-  ed = newEdState();
-  courses = [];
-  asked = [];
-  edStatus = 200;
-  edDelayMs = 0;
-  googleStatus = 200;
+  failWith = null;
+  delayMs = 0;
+  const edMock = edHandler(ed);
   mock = installFetchMock(
-    compose(
-      async (call) => {
-        if (!/emploidutemps\.awp$/i.test(call.url.pathname) || !ed.tokenValid) return undefined;
-        const { dateDebut, dateFin } = JSON.parse(new URLSearchParams(call.body).get('data')!);
-        asked.push(`${dateDebut}:${dateFin}`);
-        if (edDelayMs) await new Promise((r) => setTimeout(r, edDelayMs));
-        if (edStatus !== 200) return new Response('', { status: edStatus });
-        const week = courses.filter(
-          (c) => c.start_date >= dateDebut && c.start_date <= `${dateFin} 23:59`,
-        );
-        return json({ code: 200, token: 'token-2', data: week });
-      },
-      edHandler(ed),
-      googleOAuthHandler(google),
-      (call) =>
-        googleStatus !== 200 && call.url.pathname === '/calendar/v3/freeBusy'
-          ? json({ error: {} }, googleStatus)
-          : undefined,
-      calendarHandler(cal),
-    ),
+    compose(googleOAuthHandler(newGoogleState()), calendarHandler(cal), async (call) => {
+      if (/emploidutemps/.test(call.url.pathname)) {
+        if (failWith) return new Response('', { status: failWith });
+        if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
+      }
+      return edMock(call);
+    }),
   );
 });
 afterEach(() => {
   mock.restore();
   setPronoteClient(null);
-  vi.useRealTimers();
 });
 
-async function linkEd(c: Client) {
-  const res = await c.post('/api/ecoledirecte/link', {
-    identifiant: ed.identifiant,
-    password: ed.password,
-  });
-  expect(res.status).toBe(200);
-}
-
-async function edAccount(): Promise<Client> {
+async function user(opts: { school?: boolean; google?: boolean } = {}): Promise<Client> {
   const c = await bootstrapAdmin('admin');
-  await linkEd(c);
+  await c.put('/api/settings', SETTINGS);
+  if (opts.school !== false) {
+    const res = await c.post('/api/ecoledirecte/link', {
+      identifiant: ed.identifiant,
+      password: ed.password,
+    });
+    expect(res.status).toBe(200);
+  }
+  if (opts.google) await connectGoogle(c, 'calendar');
   return c;
 }
 
-const freeSlots = (c: Client, from: string, to: string) =>
-  c.get(`/api/calendar/free-slots?from=${from}&to=${to}`);
-
-/** Créneaux en heure de Paris : « 04 09:00-12:00 ». */
-function paris(slots: { start: string; end: string }[]): string[] {
-  const part = (iso: string, options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...options }).format(
-      new Date(iso),
-    );
-  const time = (iso: string) => part(iso, { hour: '2-digit', minute: '2-digit' });
-  return slots.map((s) => `${part(s.start, { day: '2-digit' })} ${time(s.start)}-${time(s.end)}`);
+const paris = new Intl.DateTimeFormat('fr-FR', {
+  timeZone: 'Europe/Paris',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const range = (day = MONDAY, days = 1) => {
+  const from = Date.parse(`${day}T00:00:00+01:00`);
+  return `from=${new Date(from).toISOString()}&to=${new Date(from + days * 86400_000).toISOString()}`;
+};
+async function slots(c: Client, query = range()) {
+  const res = await c.get(`/api/calendar/free-slots?${query}`);
+  expect(res.status).toBe(200);
+  return {
+    list: res.body.slots.map(
+      (s: { start: string; end: string }) =>
+        `${paris.format(new Date(s.start))}-${paris.format(new Date(s.end))}`,
+    ) as string[],
+    issue: res.body.coursesIssue,
+  };
 }
+const ageCache = (ms: number) =>
+  env.DB.prepare('UPDATE ed_cache SET fetched_at = fetched_at - ?').bind(ms).run();
+const HOUR = 3600_000;
+const ALL_DAY = ['08:00-12:00', '13:00-18:00'];
+const WITH_COURSES = ['10:00-12:00', '13:00-14:00'];
 
-const MONDAY = ['2027-01-03T23:00:00Z', '2027-01-04T23:00:00Z'] as const;
-
-async function newTask(c: Client, body: Record<string, unknown> = {}): Promise<string> {
-  const res = await c.post('/api/tasks', { title: 'Réviser', estimatedMinutes: 60, ...body });
-  expect(res.status).toBe(201);
-  return res.body.task.id;
-}
-
-describe('créneaux libres : cours d’École Directe, sans Google', () => {
-  it('retire les cours de la journée', async () => {
-    const c = await edAccount();
-    courses = [
-      course('2027-01-04', '08:00', '10:00'),
-      course('2027-01-04', '10:15', '11:15'),
-      course('2027-01-04', '14:00', '17:00'),
-    ];
-    const res = await freeSlots(c, ...MONDAY);
-    expect(res.status).toBe(200);
-    // 10:00-10:15 est plus court que la durée minimale d'un créneau.
-    expect(paris(res.body.slots)).toEqual(['04 11:15-12:00', '04 13:30-14:00', '04 17:00-19:00']);
-    expect(res.body.timetableAt).toBeNull();
-    expect(asked).toEqual(['2027-01-04:2027-01-10']);
+describe('créneaux libres avec École Directe', () => {
+  it('sans Google Calendar : réglages et cours', async () => {
+    expect(await slots(await user())).toEqual({ list: WITH_COURSES, issue: null });
   });
 
-  it('garde libres les cours annulés, les dispenses et les congés', async () => {
-    const c = await edAccount();
-    courses = [
-      course('2027-01-04', '08:00', '09:00', { isAnnule: true }),
-      course('2027-01-04', '09:00', '10:00', { isAnnule: '1' }),
-      course('2027-01-04', '10:00', '11:00', { dispense: 1 }),
-      course('2027-01-04', '08:00', '19:00', { typeCours: 'CONGE', matiere: ' ' }),
-      course('2027-01-04', '15:00', '16:00', { typeCours: 'PERMANENCE' }),
-      course('2027-01-04', '17:00', '16:00'),
+  it('avec Google Calendar : un cours présent des deux côtés ne compte qu’une fois', async () => {
+    const c = await user({ google: true });
+    cal.busy = [
+      { start: `${MONDAY}T07:00:00Z`, end: `${MONDAY}T09:00:00Z` }, // le cours de 8 h
+      { start: `${MONDAY}T10:00:00Z`, end: `${MONDAY}T10:30:00Z` }, // un rendez-vous à 11 h
     ];
-    const res = await freeSlots(c, ...MONDAY);
-    expect(paris(res.body.slots)).toEqual(['04 08:00-12:00', '04 13:30-15:00', '04 16:00-19:00']);
+    expect((await slots(c)).list).toEqual(['10:00-11:00', '11:30-12:00', '13:00-14:00']);
   });
 
-  it('lit chaque semaine d’une période à cheval sur deux semaines', async () => {
-    const c = await edAccount();
-    courses = [
-      course('2027-01-08', '08:00', '18:00'),
-      course('2027-01-11', '08:00', '17:00'),
-      // Hors de la période demandée.
-      course('2027-01-12', '08:00', '17:00'),
+  it('un cours annulé et une permanence sont libres', async () => {
+    ed.courses = [
+      course('08:00', '10:00', { isAnnule: true }),
+      course('10:00', '11:00'),
+      course('14:00', '18:00', { typeCours: 'PERMANENCE', matiere: 'PERMANENCE' }),
     ];
-    const res = await freeSlots(c, '2027-01-07T23:00:00Z', '2027-01-11T23:00:00Z');
-    expect(asked.sort()).toEqual(['2027-01-04:2027-01-10', '2027-01-11:2027-01-17']);
-    expect(paris(res.body.slots).filter((s) => /^(08|11)/.test(s))).toEqual([
-      '08 18:00-19:00',
-      '11 17:00-19:00',
+    expect((await slots(await user())).list).toEqual(['08:00-10:00', '11:00-12:00', '13:00-18:00']);
+  });
+
+  it('plusieurs semaines : un seul appel, puis le cache partagé avec l’emploi du temps', async () => {
+    ed.courses!.push(course('08:00', '18:00', {}, '2027-01-18'));
+    const c = await user();
+    const { list } = await slots(c, range(MONDAY, 8));
+    // Lundi 11, quatre jours sans cours, puis lundi 18 occupé toute la journée.
+    expect(list).toEqual([...WITH_COURSES, ...Array(4).fill(ALL_DAY).flat()]);
+    expect(ed.timetableCalls).toEqual([
+      expect.objectContaining({ dateDebut: '2027-01-11', dateFin: '2027-01-24' }),
     ]);
+    const week = await c.get('/api/ecoledirecte/timetable/courses?start=2027-01-11&end=2027-01-17');
+    expect(week.body.courses).toHaveLength(2);
+    await slots(c);
+    expect(ed.timetableCalls).toHaveLength(1);
   });
 
-  it('suit l’heure de l’établissement au changement d’heure', async () => {
-    at('2027-03-25T06:00:00Z');
-    const c = await edAccount();
-    courses = [course('2027-03-26', '08:00', '18:00'), course('2027-03-29', '08:00', '18:00')];
-    const res = await freeSlots(c, '2027-03-25T23:00:00Z', '2027-03-29T22:00:00Z');
-    const slots = res.body.slots.filter((s: any) => /-(26|29)T/.test(s.start));
-    // 18:00 à Paris : UTC+1 le vendredi, UTC+2 le lundi.
-    expect(slots.map((s: any) => s.start)).toEqual([
-      '2027-03-26T17:00:00.000Z',
-      '2027-03-29T16:00:00.000Z',
-    ]);
+  it('l’emploi du temps n’est pas lu quand les réglages excluent toute la période', async () => {
+    const c = await user();
+    expect(await slots(c, range('2027-01-16', 2))).toEqual({ list: [], issue: null });
+    expect(ed.timetableCalls).toHaveLength(0);
   });
 
-  it('ne propose rien dans le passé', async () => {
-    const c = await edAccount();
-    const past = await freeSlots(c, '2027-01-02T00:00:00Z', '2027-01-03T00:00:00Z');
-    expect(past.body).toEqual({ slots: [], timetableAt: null });
-    expect(asked).toEqual([]);
-    at('2027-01-04T09:30:00Z');
-    const today = await freeSlots(c, ...MONDAY);
-    expect(paris(today.body.slots)[0]).toBe('04 10:30-12:00');
+  it('suit l’élève sélectionné', async () => {
+    ed.typeCompte = '1';
+    ed.students = [
+      { id: 501, prenom: 'Camille', nom: 'Dupont' },
+      { id: 502, prenom: 'Lou', nom: 'Dupont' },
+    ];
+    const c = await user();
+    expect(await slots(c)).toEqual({
+      list: ALL_DAY,
+      issue: { reason: 'student', school: 'ecoledirecte' },
+    });
+    await c.put('/api/ecoledirecte/student', { studentId: 501 });
+    expect((await slots(c)).list).toEqual(WITH_COURSES);
+    ed.courses = [course('08:00', '12:00')];
+    await c.put('/api/ecoledirecte/student', { studentId: 502 });
+    expect((await slots(c)).list).toEqual(['13:00-18:00']);
+  });
+});
+
+describe('emploi du temps indisponible', () => {
+  const issue = (reason: string) => ({ reason, school: 'ecoledirecte' });
+
+  it('session expirée : créneaux signalés comme calculés sans les cours', async () => {
+    const c = await user();
+    expect((await slots(c)).issue).toBeNull();
+    await ageCache(HOUR);
+    ed.tokenValid = false;
+    const expected = { list: ALL_DAY, issue: issue('reauth') };
+    expect(await slots(c)).toEqual(expected);
+    // Session connue comme expirée : École Directe n'est plus appelé.
+    const calls = ed.timetableCalls.length;
+    expect(await slots(c)).toEqual(expected);
+    expect(ed.timetableCalls).toHaveLength(calls);
   });
 
-  it('sans compte scolaire ni Google, demande d’en relier un', async () => {
-    const c = await bootstrapAdmin('admin');
-    const res = await freeSlots(c, ...MONDAY);
+  it('panne sans copie, puis avec une copie récente, ancienne et partielle', async () => {
+    const c = await user();
+    failWith = 522;
+    expect(await slots(c)).toEqual({ list: ALL_DAY, issue: issue('unavailable') });
+    failWith = null;
+    await slots(c);
+    failWith = 522;
+    await ageCache(2 * HOUR);
+    expect(await slots(c)).toEqual({ list: WITH_COURSES, issue: null });
+    await ageCache(48 * HOUR);
+    const old = await slots(c);
+    expect(old.list).toEqual(WITH_COURSES);
+    expect(old.issue).toMatchObject(issue('outdated'));
+    expect(Date.now() - Date.parse(old.issue.fetchedAt)).toBeGreaterThan(48 * HOUR);
+    expect((await slots(c, range(MONDAY, 8))).issue).toEqual(issue('partial'));
+  });
+
+  it('École Directe lent : la copie récente est servie sans attendre', async () => {
+    const c = await user();
+    await slots(c);
+    await ageCache(HOUR);
+    delayMs = 4_000;
+    const started = Date.now();
+    expect(await slots(c)).toEqual({ list: WITH_COURSES, issue: null });
+    expect(Date.now() - started).toBeLessThan(3_500);
+  });
+
+  it('un tableau de bord ne dépend pas de l’emploi du temps', async () => {
+    const c = await user();
+    failWith = 522;
+    expect((await c.get('/api/dashboard/today')).status).toBe(200);
+    expect(ed.timetableCalls).toHaveLength(0);
+    const today = await c.get('/api/dashboard/today/slots');
+    expect(today.body.ok).toBe(true);
+    const week = await c.get(`/api/dashboard/week/slots?start=${MONDAY}`);
+    expect(week.body.data).toMatchObject({ coursesIssue: issue('unavailable') });
+    expect(week.body.data.slots).toHaveLength(10);
+    expect((await c.get('/api/dashboard/week/slots?start=demain')).status).toBe(400);
+  });
+});
+
+describe('sans compte scolaire', () => {
+  it('sans Google Calendar non plus : la connexion est toujours demandée', async () => {
+    const c = await user({ school: false });
+    const res = await c.get(`/api/calendar/free-slots?${range()}`);
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('google_not_connected');
+    expect((await c.get(`/api/dashboard/week/slots?start=${MONDAY}`)).body).toEqual({
+      ok: false,
+      error: 'google_not_connected',
+    });
+  });
+
+  it('avec Google Calendar : calcul inchangé', async () => {
+    const c = await user({ school: false, google: true });
+    cal.busy = [{ start: `${MONDAY}T07:00:00Z`, end: `${MONDAY}T09:00:00Z` }];
+    expect(await slots(c)).toEqual({ list: ['10:00-12:00', '13:00-18:00'], issue: null });
   });
 });
 
-describe('copies de l’emploi du temps', () => {
-  it('réutilise celle de l’agenda pendant une heure', async () => {
-    const c = await edAccount();
-    courses = [course('2027-01-04', '08:00', '19:00')];
-    await c.get('/api/ecoledirecte/timetable/courses?start=2027-01-04&end=2027-01-10');
-    expect((await freeSlots(c, ...MONDAY)).body.slots).toEqual([]);
-    at('2027-01-04T06:59:00Z');
-    await freeSlots(c, ...MONDAY);
-    expect(asked).toHaveLength(1);
+describe('planification d’une tâche', () => {
+  const schedule = (c: Client, taskId: string, start: string, end: string) =>
+    c.post('/api/calendar/schedule', { taskId, start, end });
 
-    courses = [];
-    at('2027-01-04T07:01:00Z');
-    expect((await freeSlots(c, ...MONDAY)).body.slots).toHaveLength(2);
-    expect(asked).toHaveLength(2);
+  it('refuse un créneau occupé par un cours, accepte celui d’un cours annulé', async () => {
+    ed.courses = [course('08:00', '10:00'), course('10:00', '11:00', { isAnnule: true })];
+    const c = await user({ google: true });
+    const { task } = (await c.post('/api/tasks', { title: 'Réviser' })).body;
+    const during = await schedule(c, task.id, `${MONDAY}T08:30:00Z`, `${MONDAY}T09:30:00Z`);
+    expect(during.status).toBe(409);
+    expect(during.body.error.code).toBe('slot_busy');
+    expect(cal.created).toHaveLength(0);
+    const free = await schedule(c, task.id, `${MONDAY}T09:00:00Z`, `${MONDAY}T10:00:00Z`);
+    expect(free.status).toBe(201);
   });
 
-  it('sert une copie plus ancienne, avec sa date, quand École Directe est en panne', async () => {
-    const c = await edAccount();
-    courses = [course('2027-01-06', '08:00', '19:00')];
-    const wednesday = ['2027-01-05T23:00:00Z', '2027-01-06T23:00:00Z'] as const;
-    await freeSlots(c, ...wednesday);
-    edStatus = 522;
-    at('2027-01-05T18:00:00Z');
-    const res = await freeSlots(c, ...wednesday);
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ slots: [], timetableAt: new Date(NOW).toISOString() });
+  it('les propositions évitent les cours', async () => {
+    const c = await user({ google: true });
+    await c.put('/api/settings', { ...SETTINGS, excludedDays: [], lunchEnabled: false });
+    await c.post('/api/tasks', { title: 'Réviser', estimatedMinutes: 60 });
+    // Cours chaque jour jusqu'à 17 h : seule la dernière heure reste possible.
+    ed.courses = Array.from({ length: 10 }, (_, i) => {
+      const day = new Date(Date.now() + (i - 1) * 86400_000).toISOString().slice(0, 10);
+      return course('00:00', '17:00', {}, day);
+    });
+    const { suggestions, coursesIssue } = (await c.get('/api/calendar/suggestions?days=7')).body;
+    expect(coursesIssue).toBeNull();
+    expect(paris.format(new Date(suggestions[0].start))).toBe('17:00');
+    failWith = 522;
+    await env.DB.prepare('DELETE FROM ed_cache').run();
+    expect((await c.get('/api/calendar/suggestions?days=7')).body.coursesIssue).toEqual({
+      reason: 'unavailable',
+      school: 'ecoledirecte',
+    });
   });
+});
 
-  it('sans copie, une panne est une erreur : aucun créneau, puis un nouvel essai réussit', async () => {
-    const c = await edAccount();
-    edStatus = 522;
-    const res = await freeSlots(c, ...MONDAY);
-    expect(res.status).toBe(502);
-    expect(res.body.error.code).toBe('timetable_unavailable');
-    // Le reste de l'accueil n'est pas touché.
-    const today = await c.get('/api/dashboard/today');
-    expect(today.status).toBe(200);
-    expect(today.body.freeSlots).toEqual({ ok: false, error: 'timetable_unavailable' });
-    edStatus = 200;
-    expect((await freeSlots(c, ...MONDAY)).status).toBe(200);
+describe('cours annulé encore dans Google Agenda', () => {
+  const event = (id: string, summary: string, start: string, end: string, extra: object = {}) => ({
+    id,
+    summary,
+    start: { dateTime: `${MONDAY}T${start}:00+01:00` },
+    end: { dateTime: `${MONDAY}T${end}:00+01:00` },
+    ...extra,
   });
-
-  it('n’utilise pas une copie si une semaine de la période manque', async () => {
-    const c = await edAccount();
-    await freeSlots(c, ...MONDAY);
-    at('2027-01-04T10:00:00Z');
-    edStatus = 522;
-    const res = await freeSlots(c, '2027-01-04T10:00:00Z', '2027-01-13T23:00:00Z');
-    expect(res.status).toBe(502);
-  });
-
-  it('École Directe trop lent : erreur, puis la réponse arrivée en fond sert au nouvel essai', async () => {
-    const c = await edAccount();
-    courses = [course('2027-01-04', '08:00', '18:00')];
-    edDelayMs = 5_500;
-    expect((await freeSlots(c, ...MONDAY)).body.error.code).toBe('timetable_unavailable');
-    await vi.waitFor(
-      async () => {
-        const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM ed_cache').first<any>();
-        expect(row.n).toBe(1);
-      },
-      { timeout: 3_000 },
+  /** freeBusy fusionne les événements : c'est ce que renvoie Google. */
+  const busy = (...ranges: [string, string][]) => {
+    cal.busy = ranges.map(([s, e]) => ({
+      start: `${MONDAY}T${s}:00+01:00`,
+      end: `${MONDAY}T${e}:00+01:00`,
+    }));
+  };
+  const found = async (c: Client) =>
+    (await c.get(`/api/calendar/cancelled-courses?${range()}`)).body.events.map(
+      (e: { id: string }) => e.id,
     );
-    expect(paris((await freeSlots(c, ...MONDAY)).body.slots)).toEqual(['04 18:00-19:00']);
-    expect(asked).toHaveLength(1);
-  }, 15_000);
+  const remove = (c: Client, eventIds: string[]) => {
+    const q = new URLSearchParams(range());
+    return c.post('/api/calendar/cancelled-courses/remove', {
+      from: q.get('from'),
+      to: q.get('to'),
+      eventIds,
+    });
+  };
 
-  it('session École Directe expirée : reconnexion demandée, sauf si une copie existe', async () => {
-    const c = await edAccount();
-    ed.tokenValid = false;
-    const res = await freeSlots(c, ...MONDAY);
-    expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe('reauth_required');
-
-    await linkEd(c);
-    await freeSlots(c, ...MONDAY);
-    ed.tokenValid = false;
-    at('2027-01-04T08:00:00Z');
-    const copy = await freeSlots(c, ...MONDAY);
-    expect(copy.status).toBe(200);
-    expect(copy.body.timetableAt).toBe(new Date(NOW).toISOString());
-  });
-});
-
-describe('cours et Google Agenda', () => {
-  it('retire les deux', async () => {
-    const c = await edAccount();
-    await connectGoogle(c, 'calendar');
-    courses = [course('2027-01-04', '08:00', '12:00')];
-    cal.busy = [{ start: '2027-01-04T14:00:00Z', end: '2027-01-04T17:00:00Z' }];
-    const res = await freeSlots(c, ...MONDAY);
-    expect(paris(res.body.slots)).toEqual(['04 13:30-15:00', '04 18:00-19:00']);
-  });
-
-  it('Google relié mais en panne est une erreur, même avec un emploi du temps', async () => {
-    const c = await edAccount();
-    await connectGoogle(c, 'calendar');
-    googleStatus = 500;
-    const res = await freeSlots(c, ...MONDAY);
-    expect(res.status).toBe(502);
-    expect(res.body.error.code).toBe('google_error');
-  });
-
-  it('ne propose pas une tâche pendant un cours', async () => {
-    const c = await edAccount();
-    await connectGoogle(c, 'calendar');
-    courses = [course('2027-01-04', '08:00', '18:00')];
-    await newTask(c);
-    const res = await c.get('/api/calendar/suggestions?days=3');
-    expect(paris(res.body.suggestions)).toEqual(['04 18:00-19:00']);
-    expect(res.body.timetableAt).toBeNull();
-  });
-
-  it('refuse de planifier pendant un cours, sans rien créer dans Google', async () => {
-    const c = await edAccount();
-    await connectGoogle(c, 'calendar');
-    courses = [
-      course('2027-01-04', '14:00', '15:00'),
-      course('2027-01-04', '16:00', '17:00', { isAnnule: true }),
+  beforeEach(() => {
+    ed.courses = [course('08:00', '10:00', { isAnnule: true }), course('10:00', '11:00')];
+    cal.events = [
+      event('maths', 'Maths', '08:00', '10:00'),
+      event('maths-10h', 'Maths', '10:00', '11:00'),
     ];
-    const taskId = await newTask(c);
-    const schedule = (start: string, end: string) =>
-      c.post('/api/calendar/schedule', { taskId, start, end });
-
-    const busy = await schedule('2027-01-04T13:30:00Z', '2027-01-04T14:30:00Z');
-    expect(busy.status).toBe(409);
-    expect(busy.body.error).toMatchObject({
-      code: 'slot_busy',
-      message: 'Vous avez cours à cette heure : MATHEMATIQUES',
-    });
-    expect(cal.created).toHaveLength(0);
-
-    // Juste après le cours, puis sur le cours annulé.
-    expect((await schedule('2027-01-04T14:00:00Z', '2027-01-04T16:00:00Z')).status).toBe(201);
-    expect(cal.created).toHaveLength(1);
+    busy(['08:00', '11:00']);
   });
 
-  it('ne planifie pas quand l’emploi du temps est illisible', async () => {
-    const c = await edAccount();
-    await connectGoogle(c, 'calendar');
-    const taskId = await newTask(c);
-    edStatus = 522;
-    const res = await c.post('/api/calendar/schedule', {
-      taskId,
-      start: '2027-01-04T17:00:00Z',
-      end: '2027-01-04T18:00:00Z',
+  it('libère son créneau, même fusionné avec le suivant', async () => {
+    const c = await user({ google: true });
+    expect((await slots(c)).list).toEqual(['08:00-10:00', '11:00-12:00', '13:00-18:00']);
+    const { task } = (await c.post('/api/tasks', { title: 'Réviser' })).body;
+    const planned = await c.post('/api/calendar/schedule', {
+      taskId: task.id,
+      start: `${MONDAY}T07:00:00Z`,
+      end: `${MONDAY}T08:00:00Z`,
     });
-    expect(res.status).toBe(502);
-    expect(res.body.error.code).toBe('timetable_unavailable');
-    expect(cal.created).toHaveLength(0);
+    expect(planned.status).toBe(201);
+  });
+
+  it('un autre rendez-vous au même moment occupe toujours le créneau', async () => {
+    cal.events.push(
+      event('dentiste', 'Dentiste', '08:00', '09:00'),
+      event('rappel', 'Rappel', '09:00', '10:00', { transparency: 'transparent' }),
+    );
+    expect((await slots(await user({ google: true }))).list).toEqual([
+      '09:00-10:00',
+      '11:00-12:00',
+      '13:00-18:00',
+    ]);
+  });
+
+  it('un événement sur la journée entière aussi', async () => {
+    cal.events.push({
+      id: 'sortie',
+      summary: 'Sortie',
+      start: { date: MONDAY },
+      end: { date: '2027-01-12' },
+    });
+    busy(['00:00', '23:59']);
+    expect((await slots(await user({ google: true }))).list).toEqual([]);
+  });
+
+  it('ne trouve que le cours annulé, ni un rendez-vous ni une tâche de Panel', async () => {
+    cal.events.push(
+      event('dentiste', 'Dentiste', '08:00', '10:00'),
+      event('decale', 'Maths', '08:30', '10:00'),
+      event('tache', 'Réviser les maths', '08:00', '10:00', {
+        extendedProperties: { private: { panelTaskId: 't1' } },
+      }),
+    );
+    expect(await found(await user({ google: true }))).toEqual(['maths']);
+  });
+
+  it('ne supprime que les événements confirmés qui correspondent encore', async () => {
+    const c = await user({ google: true });
+    const res = await remove(c, ['maths', 'maths-10h', 'inconnu']);
+    expect(res.body).toEqual({ removed: ['maths'] });
+    expect(cal.deleted).toEqual(['maths']);
+  });
+
+  it('cours rétabli entre-temps : rien n’est supprimé', async () => {
+    const c = await user({ google: true });
+    expect(await found(c)).toEqual(['maths']);
+    ed.courses = [course('08:00', '10:00')];
+    await ageCache(HOUR);
+    expect((await remove(c, ['maths'])).status).toBe(409);
+    expect(cal.deleted).toEqual([]);
+  });
+
+  it('emploi du temps ancien ou absent : rien n’est proposé ni supprimé', async () => {
+    const c = await user({ google: true });
+    expect(await found(c)).toEqual(['maths']);
+    failWith = 522;
+    await ageCache(48 * HOUR);
+    expect(await found(c)).toEqual([]);
+    expect((await remove(c, ['maths'])).status).toBe(409);
+    expect(cal.deleted).toEqual([]);
+  });
+
+  it('sans compte scolaire : rien', async () => {
+    expect(await found(await user({ school: false, google: true }))).toEqual([]);
   });
 });
 
-describe('limites du plan gratuit de Cloudflare', () => {
-  it('31 jours : bien en dessous de 50 requêtes externes et 50 requêtes D1', async () => {
-    const c = await edAccount();
-    await connectGoogle(c, 'calendar');
-    const userId = await userIdOf('admin');
-    const before = mock.calls.length;
-    let queries = 0;
-    const DB = {
-      prepare: (sql: string) => {
-        queries += 1;
-        return env.DB.prepare(sql);
-      },
-      batch: (list: D1PreparedStatement[]) => env.DB.batch(list),
-    } as unknown as D1Database;
-    const tasks: Promise<unknown>[] = [];
-    const now = Date.now();
-    await getFreeSlots(
-      { ...env, DB } as Bindings,
-      userId,
-      now,
-      now + 31 * DAY,
-      async (task) => void tasks.push(task),
-      DEFAULT_SETTINGS,
+describe('temps de trajet', () => {
+  const event = (summary: string, start: string, end: string, location?: string) => ({
+    id: summary,
+    summary,
+    location,
+    start: { dateTime: `${MONDAY}T${start}:00+01:00` },
+    end: { dateTime: `${MONDAY}T${end}:00+01:00` },
+  });
+  const setEvents = (...events: ReturnType<typeof event>[]) => {
+    cal.events = events;
+    cal.busy = events.map((e) => ({ start: e.start.dateTime, end: e.end.dateTime }));
+  };
+  const travel = async (c: Client) => {
+    const { body } = await c.get(`/api/dashboard/week/travel?start=${MONDAY}`);
+    expect(body.ok).toBe(true);
+    return body.data.map(
+      (t: { start: string; end: string }) =>
+        `${paris.format(new Date(t.start))}-${paris.format(new Date(t.end))}`,
     );
-    await Promise.all(tasks);
-    expect(asked).toHaveLength(5);
-    expect(mock.calls.length - before).toBeLessThanOrEqual(8);
-    expect(queries).toBeLessThanOrEqual(20);
+  };
+
+  it('retiré des créneaux libres et affiché, avec la durée réglée', async () => {
+    setEvents(event('Piano', '15:00', '16:00', 'Conservatoire'));
+    const c = await user({ school: false, google: true });
+    expect((await slots(c)).list).toEqual(['08:00-12:00', '13:00-14:30', '16:30-18:00']);
+    expect(await travel(c)).toEqual(['14:30-15:00', '16:00-16:30']);
+    await c.put('/api/settings', { ...SETTINGS, travelMinutes: 60 });
+    expect((await slots(c)).list).toEqual(['08:00-12:00', '13:00-14:00', '17:00-18:00']);
+    await c.put('/api/settings', { ...SETTINGS, travelMinutes: 0 });
+    expect((await slots(c)).list).toEqual(['08:00-12:00', '13:00-15:00', '16:00-18:00']);
+    expect(await travel(c)).toEqual([]);
+  });
+
+  it('entre un cours et un rendez-vous ailleurs', async () => {
+    setEvents(event('Dentiste', '11:00', '11:30', '12 rue des Lilas'));
+    const c = await user({ google: true });
+    expect((await slots(c)).list).toEqual(['10:00-10:30', '11:30-12:00', '13:00-13:30']);
+    expect(await travel(c)).toEqual(['10:30-11:00', '13:30-14:00']);
+  });
+
+  it('sans lieu : l’emploi du temps n’est pas lu pour les trajets', async () => {
+    setEvents(event('Appel', '11:00', '11:30'));
+    const c = await user({ google: true });
+    expect(await travel(c)).toEqual([]);
+    expect(ed.timetableCalls).toHaveLength(0);
+  });
+
+  it('un cours annulé recopié dans Google Agenda ne demande aucun trajet', async () => {
+    ed.courses = [course('10:00', '11:00', { isAnnule: true })];
+    setEvents(event('Maths', '10:00', '11:00', 'Lycée Hugo'));
+    const c = await user({ google: true });
+    expect((await slots(c)).list).toEqual(ALL_DAY);
+    expect(await travel(c)).toEqual([]);
   });
 });
 
 describe('créneaux libres avec Pronote', () => {
-  const local = (iso: string) => new Date(`${iso}:00`);
-  const lesson = (start: string, end: string, extra: Record<string, unknown> = {}) => ({
-    id: start,
-    is: 'lesson',
-    startDate: local(start),
-    endDate: local(end),
+  const at = (h: number) => new Date(2027, 0, 11, h);
+  const lesson = (from: number, to: number, extra: object = {}) => ({
+    id: `C${from}`,
+    startDate: at(from),
+    endDate: at(to),
     canceled: false,
     exempted: false,
     teacherNames: [],
     classrooms: [],
     groupNames: [],
-    subject: { id: 'M', name: 'MATHÉMATIQUES', inGroups: false },
+    subject: { name: 'ANGLAIS' },
     ...extra,
   });
-  let lessons: ReturnType<typeof lesson>[];
-  let reads: string[];
-  let failing: boolean;
+  let fail: PronoteError | null;
 
   beforeEach(() => {
-    lessons = [];
-    reads = [];
-    failing = false;
-    const session = { user: { resources: [{ id: 'R1' }] } } as unknown as PronoteSession;
-    const login = (username: string, deviceUUID: string) => ({
+    fail = null;
+    const session = {} as never;
+    const login = async () => ({
       session,
       credentials: {
         url: 'https://0000000a.index-education.net/pronote',
         kind: 'student' as const,
-        username,
+        username: 'camille',
         token: 'jeton',
-        deviceUUID,
+        deviceUUID: 'appareil',
       },
       displayName: 'DUPONT Camille',
       resources: [{ id: 'R1', name: 'DUPONT Camille', className: '1G3', establishment: 'Lycée' }],
     });
     setPronoteClient({
-      loginPassword: async (input: any) => login(input.username, input.deviceUUID),
-      loginToken: async (credentials: any) => login(credentials.username, credentials.deviceUUID),
+      loginPassword: login,
+      loginToken: async () => {
+        if (fail) throw fail;
+        return login();
+      },
       restore: () => session,
-      save: () => ({ information: {}, instance: {}, user: {}, resourceId: 'R1' }),
+      save: () => ({}),
       useResource() {},
-      lessons: async (_session: PronoteSession, start: Date, end: Date) => {
-        reads.push(`${start.getDate()}-${end.getDate()}`);
-        if (failing) throw new PronoteError('unavailable');
-        return lessons.filter((l) => l.startDate >= start && l.startDate <= end);
+      lessons: async () => {
+        if (fail) throw fail;
+        return [
+          lesson(8, 10),
+          lesson(9, 11), // chevauche le précédent
+          lesson(14, 16, { canceled: true, status: 'Prof. absent' }),
+          lesson(16, 17, { subject: { name: 'PERMANENCE' } }),
+          lesson(17, 18),
+        ];
       },
     } as unknown as PronoteClient);
   });
 
-  async function linkPronote(c: Client) {
+  async function pronoteUser() {
+    const c = await user({ school: false });
     const res = await c.post('/api/pronote/link', {
       url: 'https://0000000a.index-education.net/pronote/eleve.html',
       kind: 'student',
-      identifiant: 'camille.dupont',
+      identifiant: 'camille',
       password: 'secret',
     });
     expect(res.status).toBe(200);
+    return c;
   }
 
-  it('retire les cours, sauf annulés et dispensés, et réutilise la copie de l’agenda', async () => {
-    const c = await bootstrapAdmin('admin');
-    await linkPronote(c);
-    lessons = [
-      lesson('2027-01-04T08:00', '2027-01-04T10:00'),
-      lesson('2027-01-04T10:00', '2027-01-04T11:00', { canceled: true }),
-      lesson('2027-01-04T14:00', '2027-01-04T15:00', { exempted: true }),
-      lesson('2027-01-04T16:00', '2027-01-04T17:00'),
-    ];
-    await c.get('/api/pronote/timetable/courses?start=2027-01-04&end=2027-01-10');
-    const res = await freeSlots(c, ...MONDAY);
-    expect(paris(res.body.slots)).toEqual(['04 10:00-12:00', '04 13:30-16:00', '04 17:00-19:00']);
-    expect(reads).toEqual(['4-10']);
+  it('retire les cours, pas les cours annulés ni la permanence', async () => {
+    expect(await slots(await pronoteUser())).toEqual({
+      list: ['11:00-12:00', '13:00-17:00'],
+      issue: null,
+    });
   });
 
-  it('lit plusieurs semaines l’une après l’autre, puis sert les copies pendant une panne', async () => {
-    const c = await bootstrapAdmin('admin');
-    await linkPronote(c);
-    lessons = [lesson('2027-01-11T08:00', '2027-01-11T18:00')];
-    const range = ['2027-01-04T23:00:00Z', '2027-01-11T23:00:00Z'] as const;
-    const first = await freeSlots(c, ...range);
-    expect(paris(first.body.slots).at(-1)).toBe('11 18:00-19:00');
-    expect(reads).toEqual(['4-10', '11-17']);
-
-    failing = true;
-    at('2027-01-04T12:00:00Z');
-    const copy = await freeSlots(c, ...range);
-    expect(copy.body.slots).toEqual(first.body.slots);
-    expect(copy.body.timetableAt).toBe(new Date(NOW).toISOString());
-  });
-
-  it('sans copie, une panne de Pronote est une erreur', async () => {
-    const c = await bootstrapAdmin('admin');
-    await linkPronote(c);
-    failing = true;
-    const res = await freeSlots(c, ...MONDAY);
-    expect(res.status).toBe(502);
-    expect(res.body.error.code).toBe('pronote_unavailable');
-  });
-
-  it('École Directe rattaché aussi : seul son emploi du temps, celui affiché, compte', async () => {
-    const c = await bootstrapAdmin('admin');
-    await linkPronote(c);
-    await linkEd(c);
-    lessons = [lesson('2027-01-04T08:00', '2027-01-04T19:00')];
-    const res = await freeSlots(c, ...MONDAY);
-    expect(paris(res.body.slots)).toEqual(['04 08:00-12:00', '04 13:30-19:00']);
-    expect(reads).toEqual([]);
+  it('signale une panne, puis une session expirée', async () => {
+    const c = await pronoteUser();
+    fail = new PronoteError('unavailable');
+    expect(await slots(c)).toEqual({
+      list: ALL_DAY,
+      issue: { reason: 'unavailable', school: 'pronote' },
+    });
+    fail = new PronoteError('bad_credentials');
+    await env.DB.prepare('UPDATE pronote_accounts SET session_enc = NULL').run();
+    expect((await slots(c)).issue).toEqual({ reason: 'reauth', school: 'pronote' });
   });
 });

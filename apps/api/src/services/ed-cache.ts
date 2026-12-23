@@ -1,5 +1,4 @@
 import type { Bindings } from '../env';
-import type { Background } from '../lib/background';
 import { decryptJson, encryptJson } from '../lib/crypto';
 import { HttpError } from '../lib/http';
 
@@ -15,6 +14,10 @@ import { HttpError } from '../lib/http';
 export const ED_CACHE_FRESH_MS = 60_000;
 export const ED_CACHE_WAIT_MS = 1_500;
 export const ED_CACHE_MAX_AGE_MS = 7 * 86400_000;
+/** Préfixe des réponses Pronote (même table). */
+export const PRONOTE_CACHE_PREFIX = 'pronote:';
+/** Lectures École Directe ou Pronote par utilisateur (`ed:api:*`, `pronote:api:*`). */
+export const SCHOOL_API_LIMIT = { limit: 300, windowSec: 600 };
 /** Au-delà (réponse chiffrée), la réponse n'est pas mise en cache (limite de taille d'une ligne D1). */
 const MAX_ENTRY_CHARS = 512_000;
 
@@ -29,65 +32,19 @@ export async function readEdCache<T>(
   studentId: number,
   key: string,
 ): Promise<EdCacheEntry<T> | null> {
-  return (await readEdCacheKeys<T>(env, userId, studentId, [key])).get(key) ?? null;
-}
-
-/** Copies de plusieurs clés, lues en une seule requête (celles qui manquent sont absentes du résultat). */
-export async function readEdCacheKeys<T>(
-  env: Bindings,
-  userId: string,
-  studentId: number,
-  keys: string[],
-): Promise<Map<string, EdCacheEntry<T>>> {
-  const { results } = await env.DB.prepare(
-    `SELECT key, data_enc, fetched_at FROM ed_cache
-     WHERE user_id = ? AND student_id = ? AND key IN (${keys.map(() => '?').join(', ')})`,
+  const row = await env.DB.prepare(
+    'SELECT data_enc, fetched_at FROM ed_cache WHERE user_id = ? AND student_id = ? AND key = ?',
   )
-    .bind(userId, String(studentId), ...keys)
-    .all<{ key: string; data_enc: string; fetched_at: number }>();
-  const entries = new Map<string, EdCacheEntry<T>>();
-  for (const row of results) {
-    if (Date.now() - row.fetched_at > ED_CACHE_MAX_AGE_MS) continue;
-    try {
-      entries.set(row.key, {
-        data: await decryptJson<T>(env, `ed-cache:${userId}`, row.data_enc),
-        fetchedAt: row.fetched_at,
-      });
-    } catch {
-      /* copie illisible : comme si elle n'existait pas */
-    }
-  }
-  return entries;
-}
-
-/** Réponse de `promise`, ou `null` si elle n'est pas arrivée en `ms`. */
-export async function within<T>(promise: Promise<T>, ms: number): Promise<{ data: T } | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const slow = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), ms);
-  });
+    .bind(userId, String(studentId), key)
+    .first<{ data_enc: string; fetched_at: number }>();
+  if (!row || Date.now() - row.fetched_at > ED_CACHE_MAX_AGE_MS) return null;
   try {
-    return await Promise.race([promise.then((data) => ({ data })), slow]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/** Réponse `fresh` de l'établissement, ou la copie s'il tarde (l'appel se termine en fond) ou est en panne. */
-export async function freshOrCopy<T>(
-  fresh: Promise<T>,
-  copy: T,
-  background: Background,
-): Promise<T> {
-  try {
-    const answer = await within(fresh, ED_CACHE_WAIT_MS);
-    if (answer) return answer.data;
-    await background(fresh);
-    return copy;
-  } catch (err) {
-    // Établissement ou relais en panne : la copie vaut mieux qu'une erreur (pas une reconnexion).
-    if (err instanceof HttpError && err.status >= 500) return copy;
-    throw err;
+    return {
+      data: await decryptJson<T>(env, `ed-cache:${userId}`, row.data_enc),
+      fetchedAt: row.fetched_at,
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -110,6 +67,32 @@ export async function writeEdCache(
   )
     .bind(userId, String(studentId), key, enc, Date.now(), ...(onlyIf?.binds ?? []))
     .run();
+}
+
+/**
+ * Réponse de l'établissement, ou `copy` s'il tarde ou est en panne (pas s'il demande une reconnexion).
+ * `background` laisse l'appel se terminer pour mettre le cache à jour.
+ */
+export async function freshOrCopy<T>(
+  copy: T,
+  fresh: Promise<T>,
+  background: (p: Promise<unknown>) => Promise<void>,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<'slow'>((resolve) => {
+    timer = setTimeout(() => resolve('slow'), ED_CACHE_WAIT_MS);
+  });
+  try {
+    const first = await Promise.race([fresh, slow]);
+    if (first !== 'slow') return first;
+    await background(fresh);
+    return copy;
+  } catch (err) {
+    if (err instanceof HttpError && err.status >= 500) return copy;
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Vide le cache d'un utilisateur, ou seulement les clés qui commencent par `prefix`. */

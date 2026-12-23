@@ -107,6 +107,8 @@ export const settingsSchema = z
     lunchEnd: hhmm.default('13:30'),
     excludedDays: z.array(z.number().int().min(0).max(6)).max(7),
     minSlotMinutes: z.number().int().min(10).max(240),
+    /** Trajet prévu quand un événement de Google Agenda a lieu ailleurs ; 0 : aucun. */
+    travelMinutes: z.number().int().min(0).max(240).default(30),
   })
   .refine((s) => s.dayStart < s.dayEnd, { message: 'La fin de journée doit suivre le début' })
   .refine((s) => !s.lunchEnabled || s.lunchStart < s.lunchEnd, {
@@ -122,6 +124,31 @@ export type SettingsInput = z.infer<typeof settingsSchema>;
 export interface Slot {
   start: string;
   end: string;
+}
+
+/**
+ * Pourquoi les cours manquent (ou datent) dans des créneaux libres :
+ * - `reauth` : session École Directe ou Pronote expirée ; `student` : aucun élève choisi ;
+ * - `unavailable` : emploi du temps injoignable, aucun cours retiré ;
+ * - `partial` : injoignable, seuls les cours d'une partie de la période sont retirés ;
+ * - `outdated` : injoignable, cours retirés d'après une copie ancienne (`fetchedAt`).
+ */
+export interface CoursesIssue {
+  reason: 'reauth' | 'student' | 'unavailable' | 'partial' | 'outdated';
+  school: 'ecoledirecte' | 'pronote';
+  fetchedAt?: string;
+}
+
+export interface FreeSlots {
+  slots: Slot[];
+  /** `null` : cours pris en compte, ou aucun compte scolaire rattaché. */
+  coursesIssue: CoursesIssue | null;
+}
+
+/** Trajet entre deux lieux ; `null` : domicile ou établissement scolaire. */
+export interface Travel extends Slot {
+  from: string | null;
+  to: string | null;
 }
 
 export interface CalendarEvent {
@@ -157,6 +184,13 @@ export const rescheduleSchema = z.object({
   end: isoDateTime,
 });
 
+/** Cours annulés à supprimer de Google Agenda : `from` et `to` sont la plage où ils ont été trouvés. */
+export const cancelledCoursesSchema = z.object({
+  from: isoDateTime,
+  to: isoDateTime,
+  eventIds: z.array(z.string().min(1).max(1024)).min(1).max(20),
+});
+
 export const suggestQuerySchema = z.object({
   days: z.coerce.number().int().min(1).max(21).default(7),
 });
@@ -165,13 +199,6 @@ export const suggestQuerySchema = z.object({
 
 /** Une section du tableau de bord peut échouer sans faire échouer les autres. */
 export type Section<T> = { ok: true; data: T } | { ok: false; error: string };
-
-/** Réponse de `/api/calendar/free-slots`. */
-export interface FreeSlotsResponse {
-  slots: Slot[];
-  /** Date de l'emploi du temps utilisé quand l'établissement n'a pas répondu (`null` : à jour). */
-  timetableAt: string | null;
-}
 
 export interface TodayView {
   date: string;
@@ -184,7 +211,6 @@ export interface TodayView {
     ecoledirecteNeedsReauth: boolean;
   };
   events: Section<CalendarEvent[]>;
-  freeSlots: Section<Slot[]>;
   tasks: Task[];
   mails: Section<{
     messages: MailSummary[];
@@ -201,7 +227,5 @@ export interface WeekView {
   timezone: string;
   days: string[];
   events: Section<CalendarEvent[]>;
-  /** Lus à part (`/api/calendar/free-slots`). Gardé pour les pages ouvertes avant ce changement. */
-  freeSlots: Section<Slot[]>;
   scheduledTasks: Task[];
 }

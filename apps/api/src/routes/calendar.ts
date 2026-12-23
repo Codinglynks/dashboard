@@ -1,24 +1,27 @@
 import { Hono } from 'hono';
 import {
+  cancelledCoursesSchema,
   rescheduleSchema,
   scheduleSchema,
   settingsSchema,
   suggestQuerySchema,
+  type FreeSlots,
 } from '@panel/shared';
 import { getSettings, saveSettings } from '../db/settings';
 import { getTask, getTaskByEvent, moveTaskSchedule, setTaskSchedule, toTask } from '../db/tasks';
 import { withGoogle } from '../integrations/google/api';
-import { createEvent, deleteEvent, freeBusy, moveEvent } from '../integrations/google/calendar';
-import { inBackground } from '../lib/background';
-import { badRequest, conflict, notFound, parseJson, validate } from '../lib/http';
+import { createEvent, deleteEvent, moveEvent } from '../integrations/google/calendar';
+import { badRequest, conflict, inBackground, notFound, parseJson, validate } from '../lib/http';
 import { guardGoogle } from '../lib/google-errors';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
 import { isValidTimeZone } from '../lib/time';
 import {
-  findCourse,
+  cancelledCourseEvents,
+  coursesAround,
   getEvents,
   getFreeSlots,
+  googleBusy,
   MAX_RANGE_MS,
   suggestSchedule,
   toSlot,
@@ -50,22 +53,17 @@ calendarRoutes.get('/events', async (c) => {
   return c.json({ events: await getEvents(c.env, auth(c).userId, from, to) });
 });
 
-/** Créneaux libres à venir : le passé de la plage demandée est ignoré. */
 calendarRoutes.get('/free-slots', async (c) => {
-  const range = parseRange(c.req.query('from'), c.req.query('to'));
-  const from = Math.max(range.from, Date.now());
-  if (from >= range.to) return c.json({ slots: [], timetableAt: null });
-  const { slots, timetableAt } = await getFreeSlots(c.env, auth(c).userId, from, range.to, (task) =>
-    inBackground(c, task),
+  const { from, to } = parseRange(c.req.query('from'), c.req.query('to'));
+  const { slots, coursesIssue } = await getFreeSlots(c.env, auth(c).userId, from, to, (p) =>
+    inBackground(c, p),
   );
-  return c.json({ slots: slots.map(toSlot), timetableAt });
+  return c.json({ slots: slots.map(toSlot), coursesIssue } satisfies FreeSlots);
 });
 
 calendarRoutes.get('/suggestions', async (c) => {
   const { days } = validate(suggestQuerySchema, { days: c.req.query('days') });
-  return c.json(
-    await suggestSchedule(c.env, auth(c).userId, days, (task) => inBackground(c, task)),
-  );
+  return c.json(await suggestSchedule(c.env, auth(c).userId, days, (p) => inBackground(c, p)));
 });
 
 /** Crée l'événement Google Calendar : uniquement sur action explicite de l'utilisateur. */
@@ -85,19 +83,19 @@ calendarRoutes.post('/schedule', async (c) => {
   if (task.calendar_event_id) throw conflict('Cette tâche est déjà planifiée', 'already_scheduled');
 
   const settings = await getSettings(c.env.DB, a.userId);
-  // Dernière vérification : le créneau est-il toujours libre, dans l'emploi du temps puis dans Google Agenda ?
-  const course = await findCourse(c.env, a.userId, start, end, settings.timezone, (work) =>
-    inBackground(c, work),
+  const range = { from: start, to: end };
+  const reading = coursesAround(c.env, a.userId, range, settings.timezone, (p) =>
+    inBackground(c, p),
   );
-  if (course) throw conflict(`Vous avez cours à cette heure : ${course.subject}`, 'slot_busy');
   const event = await guardGoogle(() =>
     withGoogle(c.env, a.userId, 'calendar', async (token) => {
-      const busy = await freeBusy(token, {
-        timeMin: input.start,
-        timeMax: input.end,
-        timeZone: settings.timezone,
-      });
-      if (busy.length > 0) throw conflict('Ce créneau n’est plus libre', 'slot_busy');
+      // Dernière vérification : le créneau est-il toujours libre ?
+      const [busy, courses] = await Promise.all([
+        googleBusy(token, range, settings.timezone, reading),
+        reading,
+      ]);
+      if (busy.length > 0 || courses.busy.some((b) => b.start < end && b.end > start))
+        throw conflict('Ce créneau n’est plus libre', 'slot_busy');
       return createEvent(token, {
         summary: task.title,
         description: task.description,
@@ -164,6 +162,43 @@ calendarRoutes.delete('/schedule/:taskId', async (c) => {
   }
   await setTaskSchedule(c.env.DB, a.userId, task.id, { start: null, end: null, eventId: null });
   return c.json({ ok: true });
+});
+
+/** Cours annulés encore présents dans Google Agenda, sur la plage affichée. Aucune écriture. */
+calendarRoutes.get('/cancelled-courses', async (c) => {
+  const range = parseRange(c.req.query('from'), c.req.query('to'));
+  const events = await cancelledCourseEvents(c.env, auth(c).userId, range, (p) =>
+    inBackground(c, p),
+  );
+  return c.json({ events });
+});
+
+/** Supprime ceux que l'utilisateur a confirmés, s'ils correspondent toujours à un cours annulé. */
+calendarRoutes.post('/cancelled-courses/remove', async (c) => {
+  const a = auth(c);
+  const input = await parseJson(c, cancelledCoursesSchema);
+  const events = await cancelledCourseEvents(
+    c.env,
+    a.userId,
+    parseRange(input.from, input.to),
+    (p) => inBackground(c, p),
+  );
+  const ids = input.eventIds.filter((id) => events.some((e) => e.id === id));
+  if (ids.length === 0)
+    throw conflict('Ce cours n’est plus annulé ou n’est plus dans Google Agenda', 'not_cancelled');
+  await guardGoogle(() =>
+    withGoogle(c.env, a.userId, 'calendar', async (token) => {
+      for (const id of ids) await deleteEvent(token, id);
+    }),
+  );
+  logEvent(c, {
+    level: 'info',
+    category: 'sync',
+    event: 'calendar_cancelled_courses_removed',
+    userId: a.userId,
+    detail: { count: ids.length },
+  });
+  return c.json({ removed: ids });
 });
 
 /** Réglages de temps libre. Montés séparément sur /api/settings. */

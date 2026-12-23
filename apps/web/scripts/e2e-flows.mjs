@@ -11,7 +11,7 @@
  * mail → tâche, Gmail (libellés, conversation, synchronisation, mails à répondre, réponse, archivage, corbeille), tâches dans le cahier de texte (création, effectuée, modification, suppression, tâche liée),
  * plan de révision d'un contrôle (réglages, validation, séance cochée, déplacée, supprimée, plan supprimé, ajout
  * partiel à Google Agenda, changements faits dans Google Agenda, contrôle déplacé puis annulé),
- * assistant IA (clé, analyse, suppression), devoir → planification → agenda, créneaux libres hors des cours, administration, déconnexion ; assistant de première connexion (parcours complet,
+ * assistant IA (clé, analyse, suppression), devoir → planification → agenda, cours annulé supprimé de Google Agenda, administration, déconnexion ; assistant de première connexion (parcours complet,
  * tout passé, reprise après rechargement, relance depuis les Paramètres, mini-tour, compte existant, réinitialisation
  * par un administrateur) ; émulation mobile tactile 390×844 DPR 3 (barre du bas, feuille « Plus », tirer pour
  * rafraîchir, glisser pour marquer fait puis annuler, réglage des gestes) ; signale toute requête externe.
@@ -808,6 +808,17 @@ const loginWith = async (page, user) => {
     },
   );
 
+  await step('agenda : supprimer un cours annulé de Google Agenda', async () => {
+    await page.goto(BASE + '/app/0/agenda');
+    await page.click('.panel-slots-notice button:has-text("Voir")');
+    await page.click('.panel-suggestions-pop-up li button:has-text("Supprimer")');
+    await page.waitForSelector('.panel-suggestions-pop-up', { state: 'detached', timeout: 5000 });
+    await page.waitForSelector('text=est encore dans Google Agenda', {
+      state: 'detached',
+      timeout: 5000,
+    });
+  });
+
   await step('devoir → planification → événement Calendar', async () => {
     await page.goto(BASE + '/app/0/homeworks');
     await page.waitForSelector('.detailed-task', { timeout: 10000 });
@@ -838,35 +849,6 @@ const loginWith = async (page, user) => {
     await page.waitForSelector('.timetable-overlay.task', { timeout: 8000 });
     if (await page.$('.header-button-list #timetable'))
       throw new Error('entrée « Emploi du temps » encore présente');
-  });
-
-  await step('agenda : créneaux libres affichés, jamais pendant un cours', async () => {
-    await page.goto(BASE + '/app/0/agenda');
-    await page.click('.timetable-layer-toggles button:has-text("Créneaux libres")');
-    // En fin de semaine, tout peut être passé : la suivante a toujours des créneaux.
-    await page.locator('button[aria-label*="uivant"]').first().click();
-    await page.waitForSelector('.timetable-overlay.slot', { timeout: 8000 });
-    const during = await page.evaluate(async () => {
-      const read = async (path) => (await fetch(path)).json();
-      const day = (d) => new Date(d - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-      const { slots } = await read('/api/calendar/free-slots');
-      const end = day(new Date(Date.now() + 7 * 86400_000));
-      const { courses } = await read(
-        `/api/ecoledirecte/timetable/courses?start=${day(new Date())}&end=${end}`,
-      );
-      if (!slots.length || !courses.length) throw new Error('créneaux ou cours absents');
-      return slots.filter((s) =>
-        courses.some(
-          (c) =>
-            !c.isAnnule &&
-            new Date(c.start_date) < new Date(s.end) &&
-            new Date(c.end_date) > new Date(s.start),
-        ),
-      ).length;
-    });
-    if (during) throw new Error(`${during} créneau(x) pendant un cours`);
-    await page.click('.timetable-layer-toggles button:has-text("Créneaux libres")');
-    await page.waitForSelector('.timetable-overlay.slot', { state: 'detached', timeout: 5000 });
   });
 
   await step('agenda : Ctrl+Alt+4 et lien cours → cahier de texte', async () => {

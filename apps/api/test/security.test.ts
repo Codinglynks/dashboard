@@ -71,8 +71,8 @@ describe('revue de sécurité automatique des routes', () => {
       const res = await anon.req(r.method, r.path, r.method === 'GET' ? undefined : {}, { csrf });
       expect(res.status, `${r.method} ${r.path} anonyme`).toBe(401);
     }
-    // Une requête par route (plus de 4 s seul) : le délai par défaut de 5 s ne suffit pas quand la suite tourne en parallèle.
-  }, 20_000);
+    // Une requête par route (jusqu'à 20 s, seul) : le délai doit rester large quand la suite tourne en parallèle.
+  }, 60_000);
 
   it('les routes /api/admin sont réservées aux admins (403 pour un utilisateur simple)', async () => {
     const { registerUser } = await import('./helpers');

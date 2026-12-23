@@ -13,7 +13,7 @@ export function isValidTimeZone(tz: string): boolean {
   }
 }
 
-/** Un format par fuseau : en créer un à chaque conversion coûte six fois plus de calcul. */
+/** Construire un `Intl.DateTimeFormat` est coûteux : un seul par fuseau. */
 const offsetFormats = new Map<string, Intl.DateTimeFormat>();
 
 function offsetFormat(tz: string): Intl.DateTimeFormat {
@@ -83,10 +83,10 @@ export function addDays(dateStr: string, n: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
-/** Lundi (YYYY-MM-DD) de la semaine contenant `dateStr`. */
-export function mondayOf(dateStr: string): string {
-  const wd = weekdayOf(dateStr); // 0 = dimanche
-  return addDays(dateStr, wd === 0 ? -6 : 1 - wd);
+/** Lundi (YYYY-MM-DD) de la semaine contenant `date`. */
+export function mondayOf(date: string): string {
+  const wd = weekdayOf(date); // 0 = dimanche
+  return addDays(date, wd === 0 ? -6 : 1 - wd);
 }
 
 /** Début (UTC ms) du jour local `dateStr` dans `tz`. */

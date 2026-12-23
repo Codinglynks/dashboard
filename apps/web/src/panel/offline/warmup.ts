@@ -43,7 +43,8 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Préchargement en fond, lancé par l’indicateur hors ligne (enveloppe des pages connectées). */
 export function useOfflineWarmup(): void {
-  const { user, edReady, google } = useIntegrations();
+  const { user, ed, edReady, google } = useIntegrations();
+  const studentId = ed?.selectedStudentId ?? null;
   const gmail = Boolean(google?.enabled && google.features.gmail && !google.needsReauth);
 
   useEffect(() => {
@@ -91,7 +92,7 @@ export function useOfflineWarmup(): void {
       await step(() => api.get('/api/dashboard/today'));
       await step(() => taskData.list());
       await step(() => api.get('/api/account'));
-      // Agenda : événements Google, tâches planifiées et créneaux libres de chaque semaine.
+      // Agenda : événements Google et tâches planifiées de chaque semaine.
       for (const monday of warmupWeeks(today)) {
         await step(() => api.get(`/api/dashboard/week?start=${localIsoDate(monday)}`));
       }
@@ -100,6 +101,7 @@ export function useOfflineWarmup(): void {
       if (edReady) {
         await step(() => edData.grades());
         await step(() => edData.storedGrades());
+        if (studentId !== null) await step(() => edData.gradeGoals(studentId));
         const upcoming = await step(() => edData.homeworkList());
         for (const day of warmupHomeworkDays(today, Object.keys(upcoming?.days ?? {}))) {
           await step(() => edData.homeworkDay(day));
@@ -112,6 +114,15 @@ export function useOfflineWarmup(): void {
         await step(() => edData.documents());
         await step(() => edData.messages('received'));
         await step(() => edData.messages('sent'));
+      }
+      // Trajets et créneaux libres, après les cours dont ils dépendent (déjà en cache côté serveur) ; aucun
+      // créneau dans le passé.
+      for (const monday of warmupWeeks(today)) {
+        await step(() => api.get(`/api/dashboard/week/travel?start=${localIsoDate(monday)}`));
+      }
+      await step(() => api.get('/api/dashboard/today/slots'));
+      for (const monday of warmupWeeks(today).slice(1)) {
+        await step(() => api.get(`/api/dashboard/week/slots?start=${localIsoDate(monday)}`));
       }
     };
 
@@ -127,5 +138,5 @@ export function useOfflineWarmup(): void {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', onVisible);
     };
-  }, [user.id, edReady, gmail]);
+  }, [user.id, edReady, studentId, gmail]);
 }

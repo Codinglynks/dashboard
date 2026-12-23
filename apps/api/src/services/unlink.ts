@@ -1,4 +1,5 @@
 import type { Bindings } from '../env';
+import { clearGradeGoalsStatement } from '../db/grade-goals';
 import { forgetCalendarStatements } from '../db/revision';
 import type { IdentityRow } from '../db/users';
 import { revokeToken } from '../integrations/google/oauth';
@@ -33,6 +34,7 @@ export async function unlinkIdentity(env: Bindings, identity: IdentityRow): Prom
     statements.push(
       db.prepare('DELETE FROM ed_grades WHERE user_id = ?').bind(userId),
       db.prepare('DELETE FROM ed_cache WHERE user_id = ?').bind(userId),
+      clearGradeGoalsStatement(db, userId, 'ecoledirecte'),
       db.prepare("DELETE FROM sync_state WHERE user_id = ? AND kind = 'ecoledirecte'").bind(userId),
     );
   }

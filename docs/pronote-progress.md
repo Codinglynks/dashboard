@@ -40,7 +40,7 @@ données dans les écrans natifs d'EDP sans les modifier.
 - **Contrôles** : Pronote ne les signale que dans l'emploi du temps (`lesson.test`), pas dans le cahier de textes. Le devoir
   de la même matière pour le même jour devient le contrôle (à plusieurs, celui dont l'énoncé parle d'un contrôle). Sans
   devoir, l'évaluation s'affiche comme un contrôle, avec un identifiant à part (au-delà de 2^32) : sa case « Effectué » est
-  gardée dans Panel (`evaluations_done`, migration 0027) et n'est jamais envoyée à Pronote. Un cours annulé ne compte pas.
+  gardée dans Panel (`evaluations_done`, migration 0030) et n'est jamais envoyée à Pronote. Un cours annulé ne compte pas.
   Si l'emploi du temps ne répond pas, les devoirs s'affichent quand même et la liste porte `complete: false` : l'interface
   n'en conclut pas qu'un contrôle est annulé. Un seul appel Pronote de plus par lecture (`timetableFromIntervals`
   accepte une période), mis en cache avec les devoirs.
