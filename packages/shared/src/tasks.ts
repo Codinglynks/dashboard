@@ -120,6 +120,25 @@ export interface Slot {
   end: string;
 }
 
+/**
+ * Pourquoi les cours manquent (ou datent) dans des créneaux libres :
+ * - `reauth` : session École Directe ou Pronote expirée ; `student` : aucun élève choisi ;
+ * - `unavailable` : emploi du temps injoignable, aucun cours retiré ;
+ * - `partial` : injoignable, seuls les cours d'une partie de la période sont retirés ;
+ * - `outdated` : injoignable, cours retirés d'après une copie ancienne (`fetchedAt`).
+ */
+export interface CoursesIssue {
+  reason: 'reauth' | 'student' | 'unavailable' | 'partial' | 'outdated';
+  school: 'ecoledirecte' | 'pronote';
+  fetchedAt?: string;
+}
+
+export interface FreeSlots {
+  slots: Slot[];
+  /** `null` : cours pris en compte, ou aucun compte scolaire rattaché. */
+  coursesIssue: CoursesIssue | null;
+}
+
 export interface CalendarEvent {
   id: string;
   title: string;
@@ -151,6 +170,13 @@ export const rescheduleSchema = z.object({
   end: isoDateTime,
 });
 
+/** Cours annulés à supprimer de Google Agenda : `from` et `to` sont la plage où ils ont été trouvés. */
+export const cancelledCoursesSchema = z.object({
+  from: isoDateTime,
+  to: isoDateTime,
+  eventIds: z.array(z.string().min(1).max(1024)).min(1).max(20),
+});
+
 export const suggestQuerySchema = z.object({
   days: z.coerce.number().int().min(1).max(21).default(7),
 });
@@ -171,7 +197,6 @@ export interface TodayView {
     ecoledirecteNeedsReauth: boolean;
   };
   events: Section<CalendarEvent[]>;
-  freeSlots: Section<Slot[]>;
   tasks: Task[];
   mails: Section<{
     messages: MailSummary[];
@@ -188,6 +213,5 @@ export interface WeekView {
   timezone: string;
   days: string[];
   events: Section<CalendarEvent[]>;
-  freeSlots: Section<Slot[]>;
   scheduledTasks: Task[];
 }

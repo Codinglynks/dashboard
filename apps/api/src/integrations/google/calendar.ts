@@ -35,38 +35,63 @@ interface RawEvent {
   location?: string;
   htmlLink?: string;
   status?: string;
+  /** `transparent` : affiché « Disponible », n'occupe pas l'agenda. */
+  transparency?: string;
+  attendees?: { self?: boolean; responseStatus?: string }[];
   start?: { dateTime?: string; date?: string };
   end?: { dateTime?: string; date?: string };
   extendedProperties?: { private?: Record<string, string> };
 }
 
-export async function listEvents(
+async function readEvents(
   token: string,
-  p: { timeMin: string; timeMax: string },
-): Promise<CalendarEvent[]> {
+  p: { timeMin: string; timeMax: string; maxResults: number },
+): Promise<RawEvent[]> {
   const q = new URLSearchParams({
     timeMin: p.timeMin,
     timeMax: p.timeMax,
     singleEvents: 'true',
     orderBy: 'startTime',
-    maxResults: '100',
+    maxResults: String(p.maxResults),
   });
   const data = await googleJson<{ items?: RawEvent[] }>(
     token,
     `${BASE}/calendars/primary/events?${q}`,
   );
-  return (data?.items ?? [])
-    .filter((e) => e.status !== 'cancelled' && (e.start?.dateTime || e.start?.date))
-    .map((e) => ({
-      id: e.id,
-      title: e.summary ?? '(sans titre)',
-      start: (e.start?.dateTime ?? e.start?.date) as string,
-      end: (e.end?.dateTime ?? e.end?.date ?? e.start?.dateTime ?? e.start?.date) as string,
-      allDay: !e.start?.dateTime,
-      location: e.location ?? null,
-      htmlLink: e.htmlLink ?? null,
-      taskId: e.extendedProperties?.private?.panelTaskId ?? null,
-    }));
+  return (data?.items ?? []).filter(
+    (e) => e.status !== 'cancelled' && (e.start?.dateTime || e.start?.date),
+  );
+}
+
+const toEvent = (e: RawEvent): CalendarEvent => ({
+  id: e.id,
+  title: e.summary ?? '(sans titre)',
+  start: (e.start?.dateTime ?? e.start?.date) as string,
+  end: (e.end?.dateTime ?? e.end?.date ?? e.start?.dateTime ?? e.start?.date) as string,
+  allDay: !e.start?.dateTime,
+  location: e.location ?? null,
+  htmlLink: e.htmlLink ?? null,
+  taskId: e.extendedProperties?.private?.panelTaskId ?? null,
+});
+
+export async function listEvents(
+  token: string,
+  p: { timeMin: string; timeMax: string },
+): Promise<CalendarEvent[]> {
+  return (await readEvents(token, { ...p, maxResults: 100 })).map(toEvent);
+}
+
+/** Tous les événements de la plage ; `busy` suit la règle de freeBusy (ni « Disponible », ni refusé). */
+export async function listAllEvents(
+  token: string,
+  p: { timeMin: string; timeMax: string },
+): Promise<(CalendarEvent & { busy: boolean })[]> {
+  return (await readEvents(token, { ...p, maxResults: 2500 })).map((e) => ({
+    ...toEvent(e),
+    busy:
+      e.transparency !== 'transparent' &&
+      !e.attendees?.some((a) => a.self && a.responseStatus === 'declined'),
+  }));
 }
 
 export async function createEvent(

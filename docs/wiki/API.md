@@ -53,17 +53,20 @@ API interne, réservée au frontend de Panel : pas de clé d'API, pas de garanti
 
 ### Tâches et agenda
 
-| Route                                     | Rôle                                                          |
-| ----------------------------------------- | ------------------------------------------------------------- |
-| `GET`, `POST /api/tasks`                  | Lister (`?status=open`, `todo`, `in_progress`, `done`), créer |
-| `GET`, `PATCH`, `DELETE /api/tasks/:id`   | Lire, modifier, supprimer                                     |
-| `GET /api/calendar/events`, `/free-slots` | Événements, créneaux libres (31 jours au plus)                |
-| `GET /api/calendar/suggestions?days=7`    | Proposer des créneaux (1 à 21 jours)                          |
-| `POST /api/calendar/schedule`             | Planifier une tâche (12 heures au plus)                       |
-| `DELETE /api/calendar/schedule/:taskId`   | Retirer une tâche de l'agenda                                 |
-| `PATCH /api/calendar/events/:eventId`     | Déplacer un événement                                         |
-| `GET`, `PUT /api/settings`                | Règles de temps libre                                         |
-| `GET /api/dashboard/today`, `/week`       | Données de l'Accueil et de l'Agenda                           |
+| Route                                           | Rôle                                                           |
+| ----------------------------------------------- | -------------------------------------------------------------- |
+| `GET`, `POST /api/tasks`                        | Lister (`?status=open`, `todo`, `in_progress`, `done`), créer  |
+| `GET`, `PATCH`, `DELETE /api/tasks/:id`         | Lire, modifier, supprimer                                      |
+| `GET /api/calendar/events`, `/free-slots`       | Événements, créneaux libres (31 jours au plus)                 |
+| `GET /api/calendar/suggestions?days=7`          | Proposer des créneaux (1 à 21 jours)                           |
+| `POST /api/calendar/schedule`                   | Planifier une tâche (12 heures au plus)                        |
+| `DELETE /api/calendar/schedule/:taskId`         | Retirer une tâche de l'agenda                                  |
+| `GET /api/calendar/cancelled-courses`           | Cours annulés encore dans Google Agenda (`?from=&to=`)         |
+| `POST /api/calendar/cancelled-courses/remove`   | Les supprimer de Google Agenda (20 au plus)                    |
+| `PATCH /api/calendar/events/:eventId`           | Déplacer un événement                                          |
+| `GET`, `PUT /api/settings`                      | Règles de temps libre                                          |
+| `GET /api/dashboard/today`, `/week`             | Données de l'Accueil et de l'Agenda                            |
+| `GET /api/dashboard/today/slots`, `/week/slots` | Leurs créneaux libres, et `coursesIssue` si les cours manquent |
 
 ### Données scolaires
 

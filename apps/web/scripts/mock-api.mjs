@@ -10,6 +10,7 @@
  *   MOCK_ANNOUNCEMENTS=0                           # aucune annonce (sinon une de chaque niveau, non lues)
  *   MOCK_PRONOTE=0                                 # Pronote désactivé (DISABLE_PRONOTE) ; MOCK_PRONOTE_LINKED=1 :
  *                                                  # Pronote rattaché à `demo` (avec MOCK_ED=0 : source affichée)
+ *   MOCK_TIMETABLE=unavailable                     # créneaux libres : emploi du temps en panne (aussi partial, outdated, reauth)
  *   MOCK_PRONOTE_REAUTH=1                          # session Pronote expirée (feuille de reconnexion)
  *   MOCK_PRONOTE_KIND=parent                       # compte Pronote rattaché en profil Parent
  *
@@ -47,6 +48,7 @@ const PRONOTE = flag('MOCK_PRONOTE');
 const PRONOTE_LINKED = flag('MOCK_PRONOTE_LINKED', '0');
 const PRONOTE_REAUTH = flag('MOCK_PRONOTE_REAUTH', '0');
 const PRONOTE_KIND = process.env.MOCK_PRONOTE_KIND === 'parent' ? 'parent' : 'student';
+const TIMETABLE = process.env.MOCK_TIMETABLE;
 const TZ = 'Europe/Paris';
 
 // --- Dates ---------------------------------------------------------------------------------------
@@ -580,12 +582,13 @@ function courses(start, end) {
     plan.forEach(([code, h1, m1, h2, m2, room], i) => {
       if ((wd === 3 && h1 >= 12) || (wd === 5 && i === 5)) return;
       const s = SUBJECTS.find((x) => x.code === (wd === 2 && i === 5 ? 'EPS' : code));
+      const permanence = wd === 2 && i === 2;
       out.push({
         id: Number(`${d.getDate()}${i}`),
-        text: s.name,
-        matiere: s.name,
-        codeMatiere: s.code,
-        typeCours: 'COURS',
+        text: permanence ? 'PERMANENCE' : s.name,
+        matiere: permanence ? 'PERMANENCE' : s.name,
+        codeMatiere: permanence ? 'PERM' : s.code,
+        typeCours: permanence ? 'PERMANENCE' : 'COURS',
         start_date: edDateTime(at(d, h1, m1)),
         end_date: edDateTime(at(d, h2, m2)),
         color: s.color,
@@ -795,10 +798,25 @@ tasks = tasks.map((t) => ({
   completedAt: t.status === 'done' ? nowIso() : null,
 }));
 
+/** Cours annulé du lundi, recopié dans Google Agenda jusqu'à sa suppression. */
+const removedEvents = new Set();
+const isCancelledCourse = (e) => e.id.startsWith('ev-annule-');
+
 function calendarEvents(from, to) {
   const out = [];
   for (let d = new Date(from); d < to; d = addDays(d, 1)) {
     const wd = d.getDay();
+    if (wd === 1 && schoolLinked() && !removedEvents.has(`ev-annule-${isoDate(d)}`))
+      out.push({
+        id: `ev-annule-${isoDate(d)}`,
+        title: 'Histoire-Géo',
+        start: at(d, 11, 15).toISOString(),
+        end: at(d, 12, 15).toISOString(),
+        allDay: false,
+        location: null,
+        htmlLink: null,
+        taskId: null,
+      });
     if (wd === 3)
       out.push({
         id: `ev-sport-${isoDate(d)}`,
@@ -855,25 +873,56 @@ function calendarEvents(from, to) {
   return out.sort((a, b) => a.start.localeCompare(b.start));
 }
 
+/** Emploi du temps manquant dans les créneaux libres (MOCK_TIMETABLE, session expirée) ; `null` : rien à signaler. */
+function coursesIssue() {
+  const school = edState.linked ? 'ecoledirecte' : 'pronote';
+  const account = edState.linked ? edState : current.pronote;
+  if (!account.linked) return null;
+  if (account.needsReauth) return { reason: 'reauth', school };
+  if (!TIMETABLE) return null;
+  return {
+    reason: TIMETABLE,
+    school,
+    ...(TIMETABLE === 'outdated' && { fetchedAt: addDays(today, -3).toISOString() }),
+  };
+}
+const schoolLinked = () => edState.linked || current.pronote.linked;
+
+/** Même calcul que l'API (services/slots.ts), en plus simple : réglages, moins l'agenda et les cours. */
 function freeSlots(from, to) {
+  const issue = coursesIssue();
+  const time = (d, hhmm) => at(d, ...hhmm.split(':').map(Number)).getTime();
   const out = [];
   for (let d = new Date(from); d < to; d = addDays(d, 1)) {
-    if (d.getDay() === 0) continue;
-    const school = d.getDay() !== 6;
-    const ranges = school
-      ? [
-          [17, 0, 18, 0],
-          [19, 15, 21, 30],
-        ]
-      : [
-          [9, 0, 12, 0],
-          [15, 0, 19, 0],
-        ];
-    for (const [h1, m1, h2, m2] of ranges)
-      out.push({ start: at(d, h1, m1).toISOString(), end: at(d, h2, m2).toISOString() });
+    if (settings.excludedDays.includes(d.getDay())) continue;
+    const midnight = at(d, 0);
+    const busy = [
+      ...settings.breaks,
+      ...(settings.lunchEnabled ? [{ start: settings.lunchStart, end: settings.lunchEnd }] : []),
+    ].map((b) => [time(d, b.start), time(d, b.end)]);
+    if (GOOGLE)
+      for (const e of calendarEvents(midnight, addDays(midnight, 1)))
+        if (!e.allDay && !isCancelledCourse(e)) busy.push([Date.parse(e.start), Date.parse(e.end)]);
+    if (schoolLinked() && (!issue || ['partial', 'outdated'].includes(issue.reason)))
+      for (const c of courses(midnight, midnight))
+        if (!c.isAnnule && c.typeCours !== 'PERMANENCE')
+          busy.push([time(d, c.start_date.slice(11)), time(d, c.end_date.slice(11))]);
+    let cursor = Math.max(time(d, settings.dayStart), Date.now());
+    const dayEnd = time(d, settings.dayEnd);
+    for (const [start, end] of [...busy.sort((a, b) => a[0] - b[0]), [dayEnd, dayEnd]]) {
+      const stop = Math.min(start, dayEnd);
+      if (stop - cursor >= settings.minSlotMinutes * 60_000)
+        out.push({ start: new Date(cursor).toISOString(), end: new Date(stop).toISOString() });
+      cursor = Math.max(cursor, end);
+    }
   }
   return out;
 }
+/** Section « créneaux libres » du tableau de bord : Google Calendar ou un compte scolaire suffit. */
+const slotsSection = (from, to) =>
+  GOOGLE || schoolLinked()
+    ? { ok: true, data: { slots: freeSlots(from, to), coursesIssue: coursesIssue() } }
+    : { ok: false, error: 'google_not_connected' };
 
 /** Libellés de l'API (services/gmail-sync.ts) : dossiers de Gmail puis libellés de l'utilisateur. */
 const mailLabels = [
@@ -2062,7 +2111,27 @@ route(
       new Date(query.get('from') ?? today),
       new Date(query.get('to') ?? addDays(today, 7)),
     ),
+    coursesIssue: coursesIssue(),
   })),
+);
+route(
+  'GET',
+  '/api/calendar/cancelled-courses',
+  needUser(({ query }) => ({
+    events: coursesIssue()
+      ? []
+      : calendarEvents(new Date(query.get('from')), new Date(query.get('to'))).filter(
+          isCancelledCourse,
+        ),
+  })),
+);
+route(
+  'POST',
+  '/api/calendar/cancelled-courses/remove',
+  needUser(({ body }) => {
+    body.eventIds.forEach((id) => removedEvents.add(id));
+    return { removed: body.eventIds };
+  }),
 );
 route(
   'GET',
@@ -2082,6 +2151,7 @@ route(
           new Date(slots[i].start).getTime() + t.estimatedMinutes * 60_000,
         ).toISOString(),
       })),
+      coursesIssue: coursesIssue(),
     };
   }),
 );
@@ -2169,7 +2239,6 @@ route(
       events: GOOGLE
         ? { ok: true, data: calendarEvents(from, to) }
         : { ok: false, error: 'google_disabled' },
-      freeSlots: { ok: true, data: freeSlots(from, to) },
       tasks: open
         .filter((t) => t.source !== 'ecoledirecte')
         .sort(
@@ -2208,9 +2277,23 @@ route(
       events: GOOGLE
         ? { ok: true, data: calendarEvents(from, to) }
         : { ok: false, error: 'google_disabled' },
-      freeSlots: { ok: true, data: freeSlots(from, to) },
       scheduledTasks: tasks.filter((t) => t.scheduledStart),
     };
+  }),
+);
+
+route(
+  'GET',
+  '/api/dashboard/today/slots',
+  needUser(() => slotsSection(today, addDays(today, 1))),
+);
+route(
+  'GET',
+  '/api/dashboard/week/slots',
+  needUser(({ query }) => {
+    const start = new Date(`${query.get('start')}T00:00:00`);
+    const from = addDays(start, -((start.getDay() + 6) % 7));
+    return slotsSection(from, addDays(from, 7));
   }),
 );
 

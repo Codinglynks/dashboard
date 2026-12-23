@@ -1,14 +1,20 @@
-import type { CalendarEvent, Slot, Suggestion } from '@panel/shared';
+import type { CalendarEvent, CoursesIssue, Slot, Suggestion } from '@panel/shared';
 import type { Bindings } from '../env';
-import { getSettings, type UserSettings } from '../db/settings';
+import { getSettings } from '../db/settings';
 import { listTasks } from '../db/tasks';
 import { withGoogle } from '../integrations/google/api';
-import { freeBusy, listEvents } from '../integrations/google/calendar';
-import { guardGoogle } from '../lib/google-errors';
+import { freeBusy, listAllEvents, listEvents } from '../integrations/google/calendar';
+import { GoogleAccessError } from '../integrations/google/tokens';
+import { guardGoogle, mapGoogleError } from '../lib/google-errors';
+import { startOfLocalDay } from '../lib/time';
+import { cancelledCourseOf } from './course-match';
+import { findSchool, readBusyCourses, type Background, type BusyCourses } from './courses';
 import { planTasks, type PlannableTask, type Unplanned } from './planner';
-import { computeFreeSlots, type Interval } from './slots';
+import { computeFreeSlots, mergeIntervals, subtractIntervals, type Interval } from './slots';
 
 export const MAX_RANGE_MS = 31 * 86400_000;
+
+const NO_COURSES: BusyCourses = { busy: [], cancelled: [], issue: null };
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -16,27 +22,118 @@ export function toSlot(i: Interval): Slot {
   return { start: iso(i.start), end: iso(i.end) };
 }
 
-/** Plages libres de l'utilisateur sur [from, to] (freeBusy + règles personnelles). */
+/**
+ * Plages occupées de Google Calendar, sans les événements qui sont des cours annulés. Les titres, absents de
+ * freeBusy, ne sont lus que si un cours annulé tombe sur une plage occupée.
+ */
+export async function googleBusy(
+  token: string,
+  range: { from: number; to: number },
+  timeZone: string,
+  courses: Promise<Pick<BusyCourses, 'cancelled'>>,
+): Promise<Interval[]> {
+  const [ranges, { cancelled }] = await Promise.all([
+    freeBusy(token, { timeMin: iso(range.from), timeMax: iso(range.to), timeZone }),
+    courses,
+  ]);
+  const busy = ranges.map((b) => ({ start: Date.parse(b.start), end: Date.parse(b.end) }));
+  const window = { start: range.from, end: range.to };
+  const overlaps = (a: Interval, b: Interval) => a.start < b.end && a.end > b.start;
+  const suspects = cancelled.filter((c) => overlaps(c, window) && busy.some((b) => overlaps(b, c)));
+  if (suspects.length === 0) return busy;
+
+  const events = await listAllEvents(token, {
+    timeMin: iso(Math.min(...suspects.map((c) => c.start))),
+    timeMax: iso(Math.max(...suspects.map((c) => c.end))),
+  });
+  const freed = mergeIntervals(events.flatMap((e) => cancelledCourseOf(e, suspects) ?? []));
+  if (freed.length === 0) return busy;
+  // Un autre rendez-vous au même moment occupe toujours le créneau.
+  const others = events
+    .filter((e) => e.busy && !cancelledCourseOf(e, suspects))
+    .map((e) =>
+      e.allDay
+        ? { start: startOfLocalDay(e.start, timeZone), end: startOfLocalDay(e.end, timeZone) }
+        : { start: Date.parse(e.start), end: Date.parse(e.end) },
+    );
+  return [...busy.flatMap((b) => subtractIntervals(b, freed)), ...others].filter((b) =>
+    overlaps(b, window),
+  );
+}
+
+/**
+ * Plages libres de l'utilisateur sur [from, to] : règles personnelles, moins Google Calendar et les cours.
+ * Google Calendar est facultatif avec un compte scolaire ; sans l'un ni l'autre, il est demandé.
+ */
 export async function getFreeSlots(
   env: Bindings,
   userId: string,
   from: number,
   to: number,
-  settings?: UserSettings,
-): Promise<{ slots: Interval[]; settings: UserSettings }> {
-  const rules = settings ?? (await getSettings(env.DB, userId));
-  const busy = await guardGoogle(() =>
+  background: Background,
+): Promise<{ slots: Interval[]; coursesIssue: CoursesIssue | null }> {
+  const [rules, school] = await Promise.all([getSettings(env.DB, userId), findSchool(env, userId)]);
+  // Hors de ces plages (soir, jours exclus), l'emploi du temps ne change rien : il n'est pas lu.
+  const candidates = computeFreeSlots({ from, to, busy: [], rules });
+  const first = candidates[0];
+  const last = candidates[candidates.length - 1];
+  const reading: Promise<BusyCourses> =
+    school && first && last
+      ? readBusyCourses(env, userId, school, {
+          from: first.start,
+          to: last.end,
+          timezone: rules.timezone,
+          background,
+        })
+      : Promise.resolve(NO_COURSES);
+  const [google, courses] = await Promise.all([
     withGoogle(env, userId, 'calendar', (token) =>
-      freeBusy(token, { timeMin: iso(from), timeMax: iso(to), timeZone: rules.timezone }),
+      googleBusy(token, { from, to }, rules.timezone, reading),
+    ).catch((err: unknown) => {
+      // Agenda pas connecté : facultatif avec un compte scolaire.
+      if (
+        school &&
+        err instanceof GoogleAccessError &&
+        (err.code === 'not_linked' || err.code === 'scope_missing')
+      )
+        return [];
+      throw mapGoogleError(err) ?? err;
+    }),
+    reading,
+  ]);
+  const busy = [...google, ...courses.busy];
+  return { slots: computeFreeSlots({ from, to, busy, rules }), coursesIssue: courses.issue };
+}
+
+/** Cours autour d'un créneau. Emploi du temps indisponible : aucun, l'utilisateur en a été averti. */
+export async function coursesAround(
+  env: Bindings,
+  userId: string,
+  range: { from: number; to: number },
+  timezone: string,
+  background: Background,
+): Promise<BusyCourses> {
+  const school = await findSchool(env, userId);
+  if (!school) return NO_COURSES;
+  return readBusyCourses(env, userId, school, { ...range, timezone, background });
+}
+
+/** Événements de Google Agenda qui sont des cours annulés. Rien si l'emploi du temps manque ou date. */
+export async function cancelledCourseEvents(
+  env: Bindings,
+  userId: string,
+  range: { from: number; to: number },
+  background: Background,
+): Promise<CalendarEvent[]> {
+  const { timezone } = await getSettings(env.DB, userId);
+  const { cancelled, issue } = await coursesAround(env, userId, range, timezone, background);
+  if (issue || cancelled.length === 0) return [];
+  const events = await guardGoogle(() =>
+    withGoogle(env, userId, 'calendar', (token) =>
+      listAllEvents(token, { timeMin: iso(range.from), timeMax: iso(range.to) }),
     ),
   );
-  const slots = computeFreeSlots({
-    from,
-    to,
-    busy: busy.map((b) => ({ start: Date.parse(b.start), end: Date.parse(b.end) })),
-    rules,
-  });
-  return { slots, settings: rules };
+  return events.filter((e) => cancelledCourseOf(e, cancelled)).map(({ busy: _, ...e }) => e);
 }
 
 export async function getEvents(
@@ -57,10 +154,15 @@ export async function suggestSchedule(
   env: Bindings,
   userId: string,
   days: number,
-): Promise<{ suggestions: Suggestion[]; unplanned: Unplanned[] }> {
+  background: Background,
+): Promise<{
+  suggestions: Suggestion[];
+  unplanned: Unplanned[];
+  coursesIssue: CoursesIssue | null;
+}> {
   const now = Date.now();
   const to = now + days * 86400_000;
-  const { slots } = await getFreeSlots(env, userId, now, to);
+  const { slots, coursesIssue } = await getFreeSlots(env, userId, now, to, background);
   const rows = (await listTasks(env.DB, userId, { status: 'open' })).filter(
     (t) => !t.calendar_event_id,
   );
@@ -81,5 +183,6 @@ export async function suggestSchedule(
       end: iso(p.end),
     })),
     unplanned,
+    coursesIssue,
   };
 }
