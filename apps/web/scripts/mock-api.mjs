@@ -247,6 +247,7 @@ let settings = {
   lunchEnd: '13:30',
   excludedDays: [0],
   minSlotMinutes: 30,
+  travelMinutes: 30,
 };
 
 // --- Données École Directe ---------------------------------------------------------------------
@@ -828,6 +829,17 @@ function calendarEvents(from, to) {
         htmlLink: null,
         taskId: null,
       });
+    if (wd === 3)
+      out.push({
+        id: `ev-dentiste-${isoDate(d)}`,
+        title: 'Dentiste',
+        start: at(d, 17).toISOString(),
+        end: at(d, 17, 45).toISOString(),
+        allDay: false,
+        location: '12 rue des Lilas, Paris',
+        htmlLink: null,
+        taskId: null,
+      });
     if (wd === 2 || wd === 4)
       out.push({
         id: `ev-piano-${isoDate(d)}`,
@@ -888,6 +900,37 @@ function coursesIssue() {
 }
 const schoolLinked = () => edState.linked || current.pronote.linked;
 
+/** Trajets (services/travel.ts), en plus simple : sans les cours. */
+function travel(from, to) {
+  const out = [];
+  const duration = settings.travelMinutes * 60_000;
+  if (!duration) return out;
+  const add = (start, end, a, b) =>
+    end > start &&
+    out.push({
+      start: new Date(start).toISOString(),
+      end: new Date(end).toISOString(),
+      from: a,
+      to: b,
+    });
+  for (let d = new Date(from); d < to; d = addDays(d, 1)) {
+    let last = null;
+    for (const e of calendarEvents(d, addDays(d, 1)).filter((e) => e.location)) {
+      const start = Date.parse(e.start);
+      if (last?.location !== e.location)
+        add(
+          Math.max(start - duration, last ? Date.parse(last.end) : 0),
+          start,
+          last?.location ?? null,
+          e.location,
+        );
+      last = e;
+    }
+    if (last) add(Date.parse(last.end), Date.parse(last.end) + duration, last.location, null);
+  }
+  return out;
+}
+
 /** Même calcul que l'API (services/slots.ts), en plus simple : réglages, moins l'agenda et les cours. */
 function freeSlots(from, to) {
   const issue = coursesIssue();
@@ -903,6 +946,9 @@ function freeSlots(from, to) {
     if (GOOGLE)
       for (const e of calendarEvents(midnight, addDays(midnight, 1)))
         if (!e.allDay && !isCancelledCourse(e)) busy.push([Date.parse(e.start), Date.parse(e.end)]);
+    if (GOOGLE)
+      for (const t of travel(midnight, addDays(midnight, 1)))
+        busy.push([Date.parse(t.start), Date.parse(t.end)]);
     if (schoolLinked() && (!issue || ['partial', 'outdated'].includes(issue.reason)))
       for (const c of courses(midnight, midnight))
         if (!c.isAnnule && c.typeCours !== 'PERMANENCE')
@@ -2282,6 +2328,17 @@ route(
   }),
 );
 
+route(
+  'GET',
+  '/api/dashboard/week/travel',
+  needUser(({ query }) => {
+    const start = new Date(`${query.get('start')}T00:00:00`);
+    const from = addDays(start, -((start.getDay() + 6) % 7));
+    return GOOGLE
+      ? { ok: true, data: travel(from, addDays(from, 7)) }
+      : { ok: false, error: 'google_disabled' };
+  }),
+);
 route(
   'GET',
   '/api/dashboard/today/slots',
