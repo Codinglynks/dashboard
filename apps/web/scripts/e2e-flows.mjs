@@ -5,9 +5,11 @@
  *   MOCK_LOGGED_IN=0 MOCK_ANNOUNCEMENTS=0 node apps/web/scripts/mock-api.mjs   # terminal 1
  *   pnpm --filter @panel/web run dev                        # terminal 2
  *   node apps/web/scripts/e2e-flows.mjs                     # nécessite le paquet « playwright »
+ *   E2E_ONLY='révision|mobile : connexion' node …           # seulement ces étapes (et la première connexion)
  *
  * Connexions (compte Panel, TOTP, École Directe avec et sans QCM, Google), invitation, ancienne page Tâches,
  * mail → tâche, Gmail (libellés, conversation, synchronisation, mails à répondre, réponse, archivage, corbeille), tâches dans le cahier de texte (création, effectuée, modification, suppression, tâche liée),
+ * plan de révision d'un contrôle (réglages, validation, séance cochée, déplacée, supprimée, plan supprimé),
  * assistant IA (clé, analyse, suppression), devoir → planification → agenda, créneaux libres hors des cours, administration, déconnexion ; assistant de première connexion (parcours complet,
  * tout passé, reprise après rechargement, relance depuis les Paramètres, mini-tour, compte existant, réinitialisation
  * par un administrateur) ; émulation mobile tactile 390×844 DPR 3 (barre du bas, feuille « Plus », tirer pour
@@ -30,7 +32,10 @@ const SETTINGS_PAGES = [
   'avance',
 ];
 const results = [];
+/** E2E_ONLY=expression : étapes à lancer ; les connexions, dont les suivantes dépendent, le sont toujours. */
+const ONLY = process.env.E2E_ONLY && new RegExp(`connexion compte|${process.env.E2E_ONLY}`);
 async function step(name, fn) {
+  if (ONLY && !ONLY.test(name)) return;
   try {
     await fn();
     results.push(`OK   ${name}`);
@@ -536,30 +541,112 @@ const loginWith = async (page, user) => {
       throw new Error('tâche encore en base');
   });
 
+  await step('tâche liée à un contrôle : affichée après le devoir', async () => {
+    const day = await page
+      .locator('.notebook-day:has(h4:has-text("PHYSIQUE-CHIMIE"))')
+      .first()
+      .getAttribute('id');
+    await page.goto(`${BASE}/app/0/homeworks#${day};`);
+    await card('Réviser le contrôle de physique').waitFor({ timeout: 8000 });
+    // Les devoirs École Directe arrivent après les tâches : on attend leur contenu avant de lire l'ordre.
+    await card('PHYSIQUE-CHIMIE').waitFor({ timeout: 8000 });
+    const titles = await selectedTitles();
+    if (titles[titles.indexOf('PHYSIQUE-CHIMIE') + 1] !== 'Réviser le contrôle de physique')
+      throw new Error(`ordre inattendu : ${titles.join(', ')}`);
+  });
+
+  const REVISION = 'Réviser : MATHEMATIQUES';
+  const sessions = async () => (await tasksApi()).filter((t) => t.title === REVISION);
+  const openExam = async (p) => {
+    const day = await p.evaluate(async () => {
+      const { days } = await (await fetch('/api/ecoledirecte/homework')).json();
+      return Object.keys(days).find((d) => days[d].some((h) => h.idDevoir === 9107));
+    });
+    await p.goto(`${BASE}/app/0/homeworks#${day};9107`);
+    await p.waitForSelector('#task-9107 .panel-linked-task-button', { timeout: 8000 });
+    // DetailedTask d'EDP fait défiler jusqu'au devoir après 200 ms : changer de jour avant lève une erreur.
+    await p.waitForTimeout(400);
+  };
+  const openRevision = async (p) => {
+    await openExam(p);
+    await p.click('#task-9107 .panel-linked-task-button');
+    await p.waitForSelector('.panel-revision-sessions li', { timeout: 8000 });
+  };
+  const rows = (p) => p.locator('.panel-revision-sessions li');
+
+  await step('contrôle : plan de révision proposé, réglé, puis validé une seule fois', async () => {
+    await openRevision(page);
+    if ((await rows(page).count()) !== 3) throw new Error('trois séances attendues');
+    await page.locator('.panel-revision-settings input').first().fill('4');
+    await page.waitForFunction(
+      () => document.querySelectorAll('.panel-revision-sessions li').length === 4,
+    );
+    await rows(page).nth(0).locator('button:has-text("Retirer")').click();
+    if ((await sessions()).length) throw new Error('séances enregistrées avant validation');
+    await page.click('.panel-revision-pop-up button[type=submit]');
+    await page.waitForSelector('.panel-revision-pop-up', { state: 'detached', timeout: 5000 });
+    if ((await sessions()).length !== 3) throw new Error('trois séances enregistrées attendues');
+    await page.waitForSelector('#task-9107 :text("0 séance sur 3 faite")', { timeout: 5000 });
+    // Une seconde demande rouvre le même plan.
+    await openRevision(page);
+    await page.waitForSelector('button:has-text("Supprimer le plan")', { timeout: 5000 });
+    await page.click('.panel-revision-pop-up button[type=submit]');
+    await page.waitForSelector('.panel-revision-pop-up', { state: 'detached', timeout: 5000 });
+    if ((await sessions()).length !== 3) throw new Error('séances en double');
+  });
+
+  await step('plan de révision : heure prise refusée, séance cochée, puis supprimée', async () => {
+    await openRevision(page);
+    const time = rows(page).nth(2).locator('input[type=time]');
+    const free = await time.inputValue();
+    await time.fill('08:15');
+    await rows(page).nth(2).locator('.panel-form-error:has-text("Vous avez cours")').waitFor();
+    if (await page.isEnabled('.panel-revision-pop-up button[type=submit]'))
+      throw new Error('« Valider » devrait être désactivé');
+    await time.fill(free);
+    await page.click('.panel-revision-pop-up button:has-text("Annuler")');
+    const [first] = (await sessions()).sort((a, b) =>
+      a.scheduledStart.localeCompare(b.scheduledStart),
+    );
+    await page.goto(`${BASE}/app/0/homeworks#${first.scheduledStart.slice(0, 10)};`);
+    await card(REVISION).locator('.task-header .check-box').click();
+    await page.waitForSelector(`.detailed-task.done:has(h4:text-is("${REVISION}"))`);
+    await openExam(page);
+    await page.waitForSelector('#task-9107 :text("1 séance sur 3 faite")', { timeout: 5000 });
+    await page.goto(`${BASE}/app/0/homeworks#${first.scheduledStart.slice(0, 10)};`);
+    await card(REVISION).locator('button:has-text("Supprimer")').click();
+    await page.click('.panel-task-delete-pop-up button:has-text("Supprimer")');
+    await card(REVISION).waitFor({ state: 'detached', timeout: 5000 });
+    if ((await sessions()).length !== 2) throw new Error('deux séances attendues');
+  });
+
   await step(
-    'tâche liée à un contrôle : affichée après le devoir, « Réviser » en crée une',
+    'plan de révision : séance déplacée dans l’agenda, plan supprimé d’un coup',
     async () => {
-      const day = await page
-        .locator('.notebook-day:has(h4:has-text("PHYSIQUE-CHIMIE"))')
-        .first()
-        .getAttribute('id');
-      await page.goto(`${BASE}/app/0/homeworks#${day};`);
-      await card('Réviser le contrôle de physique').waitFor({ timeout: 8000 });
-      // Les devoirs École Directe arrivent après les tâches : on attend leur contenu avant de lire l'ordre.
-      await card('PHYSIQUE-CHIMIE').waitFor({ timeout: 8000 });
-      let titles = await selectedTitles();
-      if (titles[titles.indexOf('PHYSIQUE-CHIMIE') + 1] !== 'Réviser le contrôle de physique')
-        throw new Error(`ordre inattendu : ${titles.join(', ')}`);
-      await card('PHYSIQUE-CHIMIE').locator('.panel-linked-task-button').click();
-      await page.waitForSelector('.panel-task-editor', { timeout: 5000 });
-      const prefilled = await page.inputValue('.panel-task-editor input[type=text]');
-      if (prefilled !== 'Réviser : PHYSIQUE-CHIMIE')
-        throw new Error(`titre proposé : ${prefilled}`);
-      await page.click('.panel-task-editor button[type=submit]');
-      await card('Réviser : PHYSIQUE-CHIMIE').waitFor({ timeout: 5000 });
-      titles = await selectedTitles();
-      if (titles.indexOf('Réviser : PHYSIQUE-CHIMIE') <= titles.indexOf('PHYSIQUE-CHIMIE'))
-        throw new Error(`ordre inattendu : ${titles.join(', ')}`);
+      const before = await tasksApi();
+      await page.goto(BASE + '/app/0/agenda');
+      const block = page.locator(`button.timetable-overlay.task:has-text("${REVISION}")`);
+      for (let i = 0; i < 4 && !(await block.count()); i++) {
+        await page.locator('#timetable-page button[aria-label*="uivant"]').first().click();
+        await page.waitForTimeout(800);
+      }
+      await block.first().click();
+      const times = page.locator('.panel-move-event input[type=time]');
+      await times.nth(0).fill('20:00');
+      await times.nth(1).fill('21:00');
+      await page.click('.panel-move-event button[type=submit]');
+      await page.waitForSelector('.panel-move-event', { state: 'detached', timeout: 5000 });
+      if (!(await sessions()).some((t) => t.estimatedMinutes === 60))
+        throw new Error('séance non déplacée');
+      await openRevision(page);
+      await page.click('button:has-text("Supprimer le plan")');
+      await page.click('.panel-task-delete-pop-up button:has-text("Supprimer")');
+      await page.waitForSelector('.panel-task-delete-pop-up', { state: 'detached', timeout: 5000 });
+      const left = await tasksApi();
+      if (left.length !== before.length - 2) throw new Error('d’autres tâches ont été touchées');
+      await openExam(page);
+      if (await page.locator('#task-9107 .panel-homework-event').count())
+        throw new Error('avancement encore affiché');
     },
   );
 
@@ -821,6 +908,25 @@ const loginWith = async (page, user) => {
       await mp.waitForTimeout(600);
       if ((await checked()) !== before) throw new Error('annulation sans effet');
     });
+    await step('mobile : plan de révision au doigt (régler, valider, supprimer)', async () => {
+      await openExam(mp);
+      await mp.locator('#task-9107 .panel-linked-task-button').tap();
+      await rows(mp).first().waitFor({ timeout: 8000 });
+      await rows(mp).nth(0).locator('button:has-text("Retirer")').tap();
+      const small = await mp
+        .locator('.panel-revision-pop-up :is(button, input):visible')
+        .evaluateAll((list) => list.filter((e) => e.getBoundingClientRect().height < 40).length);
+      if (small) throw new Error(`${small} commandes trop petites`);
+      await mp.locator('.panel-revision-pop-up button[type=submit]').tap();
+      await mp.waitForSelector('.panel-revision-pop-up', { state: 'detached', timeout: 5000 });
+      await mp.waitForSelector('#task-9107 :text("0 séance sur 2 faite")', { timeout: 5000 });
+      await mp.locator('#task-9107 .panel-linked-task-button').tap();
+      await mp.locator('button:has-text("Supprimer le plan")').tap();
+      await mp.locator('.panel-task-delete-pop-up button:has-text("Supprimer")').tap();
+      await mp.waitForSelector('.panel-task-delete-pop-up', { state: 'detached', timeout: 5000 });
+      await mp.waitForSelector('#task-9107 .panel-homework-event', { state: 'detached' });
+    });
+
     await step('mobile : Paramètres, menu puis sous-page et retour', async () => {
       await mp.goto(BASE + '/app/0/settings');
       await mp.waitForSelector('.panel-settings-menu');

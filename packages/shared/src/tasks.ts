@@ -15,7 +15,7 @@ const isoDateTime = z.string().datetime({ offset: true });
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format AAAA-MM-JJ');
 
 // Sans valeurs par défaut : zod les appliquerait aussi aux champs absents d'une modification.
-const taskFields = z.object({
+export const taskFields = z.object({
   title: z.string().trim().min(1, 'Titre requis').max(200),
   description: z.string().max(5000).nullable().optional(),
   estimatedMinutes: z.number().int().min(5).max(1440).nullable().optional(),
@@ -85,6 +85,8 @@ export interface Task {
   linkedRef: string | null;
   linkedDate: string | null;
   linkedSubject: string | null;
+  /** Plan de révision dont la tâche est une séance (absent d'une copie hors ligne antérieure aux plans). */
+  planId?: string | null;
 }
 
 // --- Réglages de temps libre ------------------------------------------------------------------

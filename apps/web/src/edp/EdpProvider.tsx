@@ -18,7 +18,7 @@ import {
 } from 'react';
 import type { Context, ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import type { Task } from '@panel/shared';
+import type { RevisionPlan, RevisionResult, Task } from '@panel/shared';
 import { errorMessage, isOfflineError } from '../api';
 import { getOfflineState, subscribeOffline } from '../panel/offline/status';
 import { todayStr } from '../format';
@@ -330,6 +330,11 @@ export interface EdpContextValue {
   /** Tâche créée ou modifiée : remplace (ou ajoute) la tâche dans la liste. */
   applyPanelTask: (task: Task) => void;
   forgetPanelTask: (id: string) => void;
+  /** Plans de révision enregistrés ; leurs séances sont des tâches (`planId`). */
+  revisionPlans: RevisionPlan[];
+  /** Plan enregistré ou modifié, avec toutes ses séances. */
+  applyRevision: (result: RevisionResult) => void;
+  forgetRevision: (planId: string) => void;
   /** Fenêtre d'action en cours (éditeur, suppression, planification), affichée par `PanelTaskHost`. */
   taskAction: PanelTaskAction | null;
   openTaskAction: (action: PanelTaskAction | null) => void;
@@ -352,14 +357,15 @@ export interface LinkedHomework {
   ref: string;
   date: string;
   subject: string;
-  isInterrogation: boolean;
 }
 
 export type PanelTaskAction =
   | { kind: 'create'; linkedTo?: LinkedHomework; date?: string }
   | { kind: 'edit'; task: Task }
   | { kind: 'delete'; task: Task }
-  | { kind: 'plan'; task: Task };
+  | { kind: 'plan'; task: Task }
+  | { kind: 'revision'; exam: LinkedHomework; alreadyPlanned?: boolean }
+  | { kind: 'delete-revision'; plan: RevisionPlan };
 
 /** Rendus fournis par le panel (src/edp/taskFooter.tsx) aux points d'extension de DetailedTask. */
 export interface TaskRenderers {
@@ -439,6 +445,7 @@ export function EdpProvider({
 
   // --- Panel : tâches fusionnées dans le Cahier de textes ---
   const [panelTasks, setPanelTasks] = useState<Task[] | undefined>(undefined);
+  const [revisionPlans, setRevisionPlans] = useState<RevisionPlan[]>([]);
   const [timezone, setTimezone] = useState('Europe/Paris');
   const [taskAction, setTaskAction] = useState<PanelTaskAction | null>(null);
   const [taskError, setTaskError] = useState<string | null>(null);
@@ -461,7 +468,9 @@ export function EdpProvider({
 
   const reloadPanelTasks = useCallback(async () => {
     try {
-      setPanelTasks(await taskData.list());
+      const list = await taskData.list();
+      setPanelTasks(list.tasks);
+      setRevisionPlans(list.revisionPlans);
     } catch (err) {
       console.error(err);
     }
@@ -501,6 +510,15 @@ export function EdpProvider({
   }, []);
   const forgetPanelTask = useCallback((id: string) => {
     setPanelTasks((list) => list?.filter((t) => t.id !== id));
+  }, []);
+  const forgetRevision = useCallback((planId: string) => {
+    setRevisionPlans((list) => list.filter((p) => p.id !== planId));
+    setPanelTasks((list) => list?.filter((t) => t.planId !== planId));
+  }, []);
+  const applyRevision = useCallback(({ plan, tasks }: RevisionResult) => {
+    if (!plan) return;
+    setRevisionPlans((list) => [...list.filter((p) => p.id !== plan.id), plan]);
+    setPanelTasks((list) => [...tasks, ...(list ?? []).filter((t) => t.planId !== plan.id)]);
   }, []);
 
   useEffect(() => setIsLoggedIn(edReady), [edReady]);
@@ -1200,6 +1218,9 @@ export function EdpProvider({
       reloadPanelTasks,
       applyPanelTask,
       forgetPanelTask,
+      revisionPlans,
+      applyRevision,
+      forgetRevision,
       taskAction,
       openTaskAction: setTaskAction,
       taskError,
@@ -1259,6 +1280,9 @@ export function EdpProvider({
       reloadPanelTasks,
       applyPanelTask,
       forgetPanelTask,
+      revisionPlans,
+      applyRevision,
+      forgetRevision,
       taskAction,
       taskError,
       taskRenderers,

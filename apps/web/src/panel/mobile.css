@@ -115,6 +115,15 @@
 /* - - - Navigation : barre d'onglets du bas (étape 3) - - - */
 
 @media (max-width: 767.98px) {
+  /* Déplacer un événement ou une séance : le jour sur sa ligne, les deux heures sur la suivante. */
+  .panel-move-event .panel-plan-duration {
+    flex-wrap: wrap;
+  }
+
+  .panel-move-event .panel-input:not(.panel-time-input) {
+    flex-basis: 100%;
+  }
+
   :root {
     --tabbar-h: 6.8rem;
   }

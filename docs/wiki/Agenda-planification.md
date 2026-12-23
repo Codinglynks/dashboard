@@ -16,7 +16,7 @@ L'Agenda superpose jusqu'à quatre couches, à afficher ou masquer une par une. 
 Avec un compte scolaire, la couche **Créneaux libres** est masquée au départ.
 
 Toucher un événement ouvre son détail : on peut le **déplacer**, l'ouvrir dans Google Agenda ou, pour une tâche, la
-**retirer de l'agenda**. Seul le calendrier Google principal est pris en compte. Les événements sur la journée entière ne
+**retirer de l'agenda**. Une séance de révision se déplace et se supprime au même endroit, avec ou sans Google. Seul le calendrier Google principal est pris en compte. Les événements sur la journée entière ne
 sont pas dessinés dans la grille.
 
 ## Comment sont calculés les créneaux libres
@@ -27,7 +27,8 @@ Panel part de la journée définie dans **Paramètres → Temps libre**, puis re
 2. la pause déjeuner et les autres pauses ;
 3. les cours d'École Directe ou de Pronote, sauf les cours annulés, les dispenses et les congés ;
 4. les plages occupées dans Google Agenda ;
-5. les créneaux plus courts que la durée minimale.
+5. les séances à faire des [plans de révision](Cahier-de-texte-taches.md#réviser-avant-un-contrôle) ;
+6. les créneaux plus courts que la durée minimale.
 
 Un compte scolaire ou Google Calendar suffit. Si les deux comptes scolaires sont rattachés, seul l'emploi du temps affiché,
 celui d'École Directe, compte. Une permanence n'est pas un créneau libre.

@@ -1,4 +1,5 @@
 import type { Priority, Task, TaskInput, TaskPatch, TaskSource, TaskStatus } from '@panel/shared';
+import { deleteEmptyPlans } from './revision';
 import { nowIso, randomId } from './util';
 
 export interface TaskRow {
@@ -22,7 +23,12 @@ export interface TaskRow {
   linked_ref: string | null;
   linked_date: string | null;
   linked_subject: string | null;
+  plan_id: string | null;
+  calendar_state: CalendarState | null;
 }
+
+/** Séance de révision dans Google Agenda (`null` : gardée dans Panel seulement). */
+export type CalendarState = 'pending' | 'synced' | 'removing';
 
 export function toTask(r: TaskRow): Task {
   return {
@@ -45,6 +51,7 @@ export function toTask(r: TaskRow): Task {
     linkedRef: r.linked_ref,
     linkedDate: r.linked_date,
     linkedSubject: r.linked_subject,
+    planId: r.plan_id,
   };
 }
 
@@ -126,6 +133,11 @@ export async function updateTask(
   const status = patch.status ?? current.status;
   const completedAt =
     status === 'done' ? (current.status === 'done' ? current.completed_at : now) : null;
+  // Le contrôle et le jour d'une séance de révision ne changent qu'avec son plan (services/revision.ts).
+  if (current.plan_id) {
+    const { status, title, description, priority } = patch;
+    patch = { status, title, description, priority };
+  }
   const linkedRef = patch.linkedRef === undefined ? current.linked_ref : patch.linkedRef;
   await db
     .prepare(
@@ -157,12 +169,13 @@ export async function updateTask(
   return getTask(db, userId, id);
 }
 
+/** Supprime une tâche ; la dernière séance d'un plan de révision emporte le plan. */
 export async function deleteTask(db: D1Database, userId: string, id: string): Promise<boolean> {
-  const res = await db
-    .prepare('DELETE FROM tasks WHERE id = ? AND user_id = ?')
-    .bind(id, userId)
-    .run();
-  return (res.meta.changes ?? 0) > 0;
+  const [res] = await db.batch([
+    db.prepare('DELETE FROM tasks WHERE id = ? AND user_id = ?').bind(id, userId),
+    deleteEmptyPlans(db, userId),
+  ]);
+  return (res?.meta.changes ?? 0) > 0;
 }
 
 export async function setTaskSchedule(

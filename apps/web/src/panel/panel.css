@@ -456,6 +456,72 @@
   text-transform: capitalize;
 }
 
+/* « Réviser » : réglages sur une ligne, puis une séance par cadre (`.task` d'EDP). */
+.panel-revision-settings {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--edp-pad-section);
+}
+
+.panel-revision-shortage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--edp-gap-s);
+  margin-bottom: var(--edp-pad-card);
+}
+
+.panel-revision-sessions {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--edp-gap-s);
+  margin: 0 0 var(--edp-gap-s);
+  padding: 0;
+}
+
+.panel-revision-sessions li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--edp-gap-s);
+  padding: var(--edp-gap-s) var(--edp-pad-card);
+  border: var(--edp-border-card);
+  border-radius: var(--edp-radius-card);
+}
+
+.panel-revision-session-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--edp-gap-s);
+  color: rgb(var(--text-color-main));
+  font-weight: var(--font-weight-semi-bold);
+}
+
+.panel-revision-session-time {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--edp-gap-s);
+  color: rgb(var(--text-color-main));
+}
+
+.panel-revision-session-time > .panel-date-input {
+  flex: 1;
+  width: auto;
+}
+
+.panel-revision-session-time > span {
+  display: flex;
+  align-items: center;
+  gap: var(--edp-gap-s);
+  white-space: nowrap;
+}
+
+.panel-revision-form .button {
+  margin: 0;
+  text-decoration: none;
+}
+
 /* Créneau sélectionnable : même cote que `.task-footer-button` d'EDP (padding 8px, rayon 10px). */
 .panel-slots {
   display: flex;
@@ -552,11 +618,17 @@ label.panel-slot {
   overscroll-behavior-y: contain;
 }
 
-.panel-overlay-card.event {
+/* Tâche ou séance placée à l'heure d'un cours annulé : devant lui (`.timetable-course` a la valeur 3), lisible et
+   cliquable. */
+#timetable-page .timetable-overlay.task {
+  z-index: calc(3 + var(--z-raised));
+}
+
+.panel-overlay-card.panel-overlay-event {
   --course-color: rgb(var(--background-color-header));
 }
 
-.panel-overlay-card.task {
+.panel-overlay-card.panel-overlay-task {
   --course-color: rgb(var(--background-color-warning-1));
 }
 
@@ -1226,6 +1298,18 @@ label.panel-slot {
   background-color: rgba(var(--background-color-warning-1), 0.3);
   border-color: rgba(var(--background-color-warning-1), 0.6);
   color: rgb(var(--text-color-main));
+}
+
+/* Heure d'une séance de révision : couleurs de `.task-footer-button`, le rouge reste aux évaluations. */
+:is(.task, .detailed-task) .interrogation-alert.panel-badge-session {
+  background-color: rgba(var(--background-color-3), 0.5);
+  border-color: rgba(var(--text-color-alt), 0.3);
+  color: rgb(var(--text-color-alt));
+}
+
+/* Avancement ou créneau d'un devoir, à côté des boutons de sa carte. */
+.panel-homework-event {
+  align-self: center;
 }
 
 /* Titre long (titre de tâche, plus long qu'une matière) : la case « Effectué » ne se comprime pas et le titre

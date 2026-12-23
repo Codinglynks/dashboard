@@ -15,6 +15,8 @@
  *
  *   MOCK_TIMETABLE=down                            # créneaux libres : emploi du temps illisible, sans copie ;
  *                                                  # copy : calculés avec la copie de la veille
+ *   MOCK_REVISION=google                           # plan de révision : Google Agenda en panne ;
+ *                                                  # loading : la réponse ne vient pas
  *   MOCK_PUSH=fail                                 # Notifications : l'essai échoue (service push injoignable)
  *   MOCK_AI=1                                      # IA déjà reliée ; invalid_key, quota ou error : dans cet état
  *   MOCK_ADMIN_TOTP=0                              # admin sans double authentification (écran d'ajout imposé) ;
@@ -491,6 +493,15 @@ const homework = [
     test: false,
     text: '<p>Compte rendu du TP sur la mitose (1 page).</p>',
   },
+  // Assez loin pour un plan de révision complet (J-7, J-3, J-1).
+  {
+    day: 9,
+    code: 'MATHS',
+    id: 9107,
+    done: false,
+    test: true,
+    text: '<p>Contrôle sur la dérivation : nombre dérivé, tangente et variations.</p>',
+  },
 ];
 const hwDate = (h) => isoDate(schoolDay(h.day));
 const hwSubject = (code) => SUBJECTS.find((s) => s.code === code);
@@ -790,7 +801,13 @@ const TASK_DEFAULTS = {
   linkedRef: null,
   linkedDate: null,
   linkedSubject: null,
+  planId: null,
 };
+/** Plans de révision ; leurs séances sont des tâches (`planId`). */
+let revisionPlans = [];
+/** Comme l'API : la dernière séance supprimée emporte le plan. */
+const dropEmptyPlans = () =>
+  (revisionPlans = revisionPlans.filter((p) => tasks.some((t) => t.planId === p.id)));
 tasks = tasks.map((t) => ({
   ...TASK_DEFAULTS,
   ...t,
@@ -868,8 +885,12 @@ const courseHours = (from, to) =>
         .map((c) => ({ ...c, start: new Date(c.start_date), end: new Date(c.end_date) }))
     : [];
 
+/** Séances à faire des plans de révision, sauf celles de `exceptPlanId`. */
+const revisionSessions = (exceptPlanId) =>
+  tasks.filter((t) => t.planId && t.planId !== exceptPlanId && t.status !== 'done');
+
 /** Journée des réglages « Temps libre », moins le déjeuner, les pauses, les cours et Google Agenda. */
-function freeSlots(from, to) {
+function freeSlots(from, to, without = () => false) {
   const out = [];
   const first = new Date(from);
   first.setHours(0, 0, 0, 0);
@@ -879,7 +900,11 @@ function freeSlots(from, to) {
       start: new Date(e.start),
       end: new Date(e.end),
     })),
-  ];
+    ...revisionSessions(null).map((t) => ({
+      start: new Date(t.scheduledStart),
+      end: new Date(t.scheduledEnd),
+    })),
+  ].filter((b) => !without(b));
   const pauses = [
     ...settings.breaks,
     ...(settings.lunchEnabled ? [{ start: settings.lunchStart, end: settings.lunchEnd }] : []),
@@ -2011,6 +2036,7 @@ route(
       tasks: tasks
         .filter((t) => !status || t.status === status)
         .map((t) => ({ ...TASK_DEFAULTS, ...t })),
+      revisionPlans,
     };
   }),
 );
@@ -2065,7 +2091,169 @@ route(
 route(
   'DELETE',
   /^\/api\/tasks\/([^/]+)$/,
-  needUser(({ match }) => ((tasks = tasks.filter((t) => t.id !== match[1])), { ok: true })),
+  needUser(({ match }) => {
+    tasks = tasks.filter((t) => t.id !== match[1]);
+    dropEmptyPlans();
+    return { ok: true };
+  }),
+);
+
+// Plans de révision : mêmes règles que apps/api/src/services/revision.ts (la répartition est dans la fenêtre).
+const MINUTE = 60_000;
+/** Cours, événements et séances des autres plans avant le contrôle. */
+const revisionBusy = (from, to, planId, google) => {
+  const own = new Set(tasks.filter((t) => t.planId === planId).map((t) => t.calendarEventId));
+  return [
+    ...courseHours(from, to).map((c) => ({ ...c, kind: 'course', label: c.matiere })),
+    ...(GOOGLE && google ? calendarEvents(from, to) : [])
+      .filter((e) => !own.has(e.id))
+      .map((e) => ({ start: e.start, end: e.end, kind: 'event', label: e.title })),
+    ...revisionSessions(planId).map((t) => ({
+      start: t.scheduledStart,
+      end: t.scheduledEnd,
+      kind: 'session',
+      label: t.title,
+    })),
+  ].map(({ start, end, kind, label }) => ({
+    start: new Date(start).toISOString(),
+    end: new Date(end).toISOString(),
+    kind,
+    label,
+  }));
+};
+const REVISION_STATE = process.env.MOCK_REVISION ?? '';
+route(
+  'GET',
+  '/api/revision/availability',
+  needUser(async ({ query, res }) => {
+    if (REVISION_STATE === 'loading') await new Promise((r) => setTimeout(r, 60_000));
+    const google = query.get('google') !== '0';
+    if (REVISION_STATE === 'google' && google)
+      return err(res, 502, 'google_error', 'Google est momentanément indisponible.');
+    if (TIMETABLE === 'down' && schoolLinked()) {
+      const e = slotsError();
+      return err(res, e.status, e.code, e.message);
+    }
+    const exam = new Date(`${query.get('examDate')}T00:00:00`);
+    const from = new Date(Math.max(Date.now(), addDays(exam, -14)));
+    const planId = query.get('planId');
+    if (exam <= from) return { timezone: TZ, slots: [], busy: [], timetableAt: null };
+    const own = tasks
+      .filter((t) => t.planId && t.planId === planId)
+      .map((t) => +new Date(t.scheduledStart));
+    return {
+      timezone: TZ,
+      slots: freeSlots(from, exam, (b) => own.includes(+b.start)),
+      busy: revisionBusy(at(from, 0), exam, planId, google),
+      timetableAt: timetableAt(),
+    };
+  }),
+);
+/** Séances prises par un cours ou un événement : `issues` comme l'API, sinon `null`. */
+function busySession(res, sessions, examDate, planId, google) {
+  const issues = sessions.flatMap((s, i) => {
+    const [start, end] = [Date.parse(s.start), Date.parse(s.start) + s.minutes * MINUTE];
+    const hit = revisionBusy(today, new Date(`${examDate}T00:00:00`), planId, google).find(
+      (b) => Date.parse(b.start) < end && Date.parse(b.end) > start,
+    );
+    if (!hit) return [];
+    const message =
+      hit.kind === 'course'
+        ? `Vous avez cours à cette heure : ${hit.label}.`
+        : `Déjà pris dans votre agenda : ${hit.label}.`;
+    return [{ path: `sessions.${i}`, message }];
+  });
+  if (issues.length === 0) return null;
+  res.writeHead(409, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify({ error: { code: 'slot_busy', message: issues[0].message, issues } }));
+  return issues;
+}
+const sessionTimes = (s) => {
+  const end = new Date(Date.parse(s.start) + s.minutes * MINUTE);
+  return {
+    scheduledStart: new Date(s.start).toISOString(),
+    scheduledEnd: end.toISOString(),
+    estimatedMinutes: s.minutes,
+    dueAt: at(end, 23, 59).toISOString(),
+  };
+};
+const newSession = (plan, s) => ({
+  ...TASK_DEFAULTS,
+  id: randomUUID(),
+  title: `Réviser : ${plan.subject}`,
+  description: null,
+  priority: 'normal',
+  status: 'todo',
+  source: 'manual',
+  sourceUrl: null,
+  calendarEventId: null,
+  createdAt: nowIso(),
+  updatedAt: nowIso(),
+  linkedRef: plan.homeworkRef,
+  linkedDate: plan.examDate,
+  linkedSubject: plan.subject,
+  planId: plan.id,
+  ...sessionTimes(s),
+});
+const planSessions = (id) =>
+  tasks
+    .filter((t) => t.planId === id)
+    .sort((a, b) => a.scheduledStart.localeCompare(b.scheduledStart));
+route(
+  'POST',
+  '/api/revision/plans',
+  needUser(({ body, res }) => {
+    const existing = revisionPlans.find((p) => p.homeworkRef === body.homeworkRef);
+    if (existing) return { plan: existing, tasks: planSessions(existing.id), created: false };
+    if (busySession(res, body.sessions, body.examDate, null, body.google)) return undefined;
+    const { homeworkRef, subject, examDate } = body;
+    const plan = { id: randomUUID(), homeworkRef, subject, examDate };
+    revisionPlans.push(plan);
+    tasks.unshift(...body.sessions.map((s) => newSession(plan, s)));
+    return { plan, tasks: planSessions(plan.id), created: true };
+  }),
+);
+route(
+  'PUT',
+  /^\/api\/revision\/plans\/([^/]+)$/,
+  needUser(({ match, body, res }) => {
+    const plan = revisionPlans.find((p) => p.id === match[1]);
+    if (!plan) return err(res, 404, 'not_found', 'Plan introuvable');
+    if (busySession(res, body.sessions, body.examDate, plan.id, body.google)) return undefined;
+    const { homeworkRef, subject, examDate } = body;
+    Object.assign(plan, { homeworkRef, subject, examDate });
+    tasks = tasks.filter(
+      (t) =>
+        t.planId !== plan.id || t.status === 'done' || body.sessions.some((s) => s.id === t.id),
+    );
+    for (const s of body.sessions) {
+      const t = tasks.find((x) => x.id === s.id);
+      if (t) Object.assign(t, sessionTimes(s));
+      else tasks.unshift(newSession(plan, s));
+    }
+    dropEmptyPlans();
+    return { plan, tasks: planSessions(plan.id), created: false };
+  }),
+);
+route(
+  'DELETE',
+  /^\/api\/revision\/plans\/([^/]+)$/,
+  needUser(({ match }) => {
+    tasks = tasks.filter((t) => t.planId !== match[1]);
+    dropEmptyPlans();
+    return { ok: true };
+  }),
+);
+route(
+  'PATCH',
+  /^\/api\/revision\/sessions\/([^/]+)$/,
+  needUser(({ match, body, res }) => {
+    const t = tasks.find((x) => x.id === match[1] && x.planId);
+    if (!t) return err(res, 404, 'not_found', 'Séance introuvable');
+    if (busySession(res, [body], t.linkedDate, t.planId, true)) return undefined;
+    Object.assign(t, sessionTimes(body));
+    return { task: t };
+  }),
 );
 route(
   'GET',
