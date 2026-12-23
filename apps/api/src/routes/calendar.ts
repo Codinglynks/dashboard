@@ -28,6 +28,10 @@ import type { AppEnv } from '../types';
 export const calendarRoutes = new Hono<AppEnv>();
 calendarRoutes.use('*', requireAuth);
 
+/** Une séance de révision a toujours une heure : elle se déplace et se supprime avec son plan (routes/revision.ts). */
+const revisionSession = () =>
+  conflict('Cette séance fait partie d’un plan de révision.', 'revision_session');
+
 /** Lit ?from=&to= (ISO). Défaut : maintenant → +7 jours. Plage limitée à 31 jours. */
 export function parseRange(
   from: string | undefined,
@@ -76,6 +80,7 @@ calendarRoutes.post('/schedule', async (c) => {
 
   const task = await getTask(c.env.DB, a.userId, input.taskId);
   if (!task) throw notFound('Tâche introuvable');
+  if (task.plan_id) throw revisionSession();
   if (task.status === 'done') throw conflict('Cette tâche est déjà terminée', 'task_done');
   if (task.calendar_event_id) throw conflict('Cette tâche est déjà planifiée', 'already_scheduled');
 
@@ -149,6 +154,7 @@ calendarRoutes.delete('/schedule/:taskId', async (c) => {
   const a = auth(c);
   const task = await getTask(c.env.DB, a.userId, c.req.param('taskId'));
   if (!task) throw notFound('Tâche introuvable');
+  if (task.plan_id) throw revisionSession();
   if (task.calendar_event_id) {
     const eventId = task.calendar_event_id;
     await guardGoogle(() =>

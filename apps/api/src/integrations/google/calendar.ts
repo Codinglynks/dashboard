@@ -69,6 +69,48 @@ export async function listEvents(
     }));
 }
 
+export interface BusyEvent {
+  id: string;
+  title: string;
+  /** Date et heure ISO, ou jour (AAAA-MM-JJ) d'un événement sur la journée. */
+  start: string;
+  end: string;
+}
+
+/** Événements qui occupent l'agenda, comme freeBusy : ni annulés, ni refusés, ni marqués « disponible ». */
+export async function listBusyEvents(
+  token: string,
+  p: { timeMin: string; timeMax: string },
+): Promise<BusyEvent[]> {
+  const q = new URLSearchParams({
+    timeMin: p.timeMin,
+    timeMax: p.timeMax,
+    singleEvents: 'true',
+    maxResults: '2500',
+    fields: 'items(id,summary,status,transparency,start,end,attendees(self,responseStatus))',
+  });
+  const data = await googleJson<{
+    items?: (RawEvent & {
+      transparency?: string;
+      attendees?: { self?: boolean; responseStatus?: string }[];
+    })[];
+  }>(token, `${BASE}/calendars/primary/events?${q}`);
+  return (data?.items ?? [])
+    .filter(
+      (e) =>
+        e.status !== 'cancelled' &&
+        e.transparency !== 'transparent' &&
+        !e.attendees?.some((a) => a.self && a.responseStatus === 'declined'),
+    )
+    .map((e) => ({
+      id: e.id,
+      title: e.summary ?? '(sans titre)',
+      start: e.start?.dateTime ?? e.start?.date ?? '',
+      end: e.end?.dateTime ?? e.end?.date ?? '',
+    }))
+    .filter((e) => e.start && e.end);
+}
+
 export async function createEvent(
   token: string,
   e: {

@@ -19,7 +19,8 @@ en `_ts` sont en secondes ; les autres dates sont en ISO 8601 UTC, sauf quelques
 | `rate_limits`        | Compteurs de tentatives                                                             |
 | `user_settings`      | Règles de temps libre                                                               |
 | `user_avatars`       | Photos de profil                                                                    |
-| `tasks`              | Tâches, devoir lié et créneau planifié                                              |
+| `tasks`              | Tâches, devoir lié et créneau planifié ; séances de révision (`plan_id`)            |
+| `revision_plans`     | Plans de révision : un par contrôle, supprimé avec sa dernière séance               |
 | `ed_grades`          | Dernières notes École Directe, chiffrées                                            |
 | `ed_cache`           | Réponses École Directe et Pronote, chiffrées                                        |
 | `pronote_accounts`   | Compte Pronote : jeton et session chiffrés, verrou                                  |

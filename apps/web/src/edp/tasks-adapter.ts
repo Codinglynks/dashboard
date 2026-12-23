@@ -11,8 +11,8 @@
  *   affichées : c'est le devoir qui fait office de carte.
  */
 import { homeworkRef } from '@panel/shared';
-import type { Priority, Task, TaskStatus } from '@panel/shared';
-import { dayOf, fmtDateTime, fmtDuration, fmtTime } from '../format';
+import type { Priority, RevisionPlan, Task, TaskStatus } from '@panel/shared';
+import { dayOf, fmtDateTime, fmtDayLong, fmtDuration, fmtTime } from '../format';
 import { fnv1a } from '../vendor/edp/utils/utils';
 
 /** Code et libellé « matière » d'une tâche du panel. */
@@ -84,6 +84,17 @@ export function findTaskByNumericId(tasks: Task[] | undefined, id: number): Task
   return tasks?.find((t) => panelTaskNumericId(t.id) === id);
 }
 
+/** Plan de révision d'un contrôle et ses séances ; un plan sans séance n'existe plus (l'API le supprime). */
+export function revisionOf(
+  ref: string,
+  plans: RevisionPlan[],
+  tasks: Task[] | undefined,
+): { plan: RevisionPlan; sessions: Task[] } | null {
+  const plan = plans.find((p) => p.homeworkRef === ref);
+  const sessions = plan ? (tasks ?? []).filter((t) => t.planId === plan.id) : [];
+  return plan && sessions.length > 0 ? { plan, sessions } : null;
+}
+
 // --- Conversion -------------------------------------------------------------------------------------
 
 const escapeOnce = (text: string) =>
@@ -104,13 +115,13 @@ function toBase64Utf8(text: string): string {
   return btoa(binary);
 }
 
-/** Contenu détaillé d'une tâche (HTML encodé comme les devoirs École Directe) : jamais vide. */
 /** Créneau Google Agenda d'une tâche planifiée (« mar. 2 déc., 17:00 – 17:30 »), sinon null. */
 export function scheduledLabel(task: Task, tz?: string): string | null {
   if (!task.scheduledStart || !task.scheduledEnd) return null;
   return `${fmtDateTime(task.scheduledStart, tz)} – ${fmtTime(task.scheduledEnd, tz)}`;
 }
 
+/** Contenu détaillé d'une tâche (HTML encodé comme les devoirs École Directe) : jamais vide. */
 export function taskContentHtml(task: Task, tz?: string): string {
   const parts: string[] = [];
   const description = task.description?.trim();
@@ -118,6 +129,12 @@ export function taskContentHtml(task: Task, tz?: string): string {
     for (const paragraph of description.split(/\n{2,}/)) {
       parts.push(`<p>${paragraph.split('\n').map(escapeText).join('<br>')}</p>`);
     }
+  }
+  if (task.planId && task.linkedSubject && task.linkedDate) {
+    const exam = `${task.linkedSubject} du ${fmtDayLong(task.linkedDate)}`;
+    parts.push(`<p>Pour le contrôle de ${escapeText(exam)}.</p>`);
+    parts.push(`<p>Séance : ${escapeText(scheduledLabel(task, tz) ?? '')}</p>`);
+    return parts.join('');
   }
   if (task.linkedRef && task.linkedSubject) {
     parts.push(`<p>Pour le devoir de ${escapeText(task.linkedSubject)}.</p>`);
@@ -133,6 +150,8 @@ export function taskContentHtml(task: Task, tz?: string): string {
 
 /** Jour (AAAA-MM-JJ) où la tâche apparaît dans le Cahier de textes. */
 export function taskNotebookDate(task: Task, tz: string, today: string): string {
+  // Séance de révision : le jour où elle a lieu, et non celui du contrôle.
+  if (task.planId && task.scheduledStart) return dayOf(task.scheduledStart, tz);
   if (task.linkedRef && task.linkedDate) return task.linkedDate;
   if (task.dueAt) return dayOf(task.dueAt, tz);
   // Sans échéance : aujourd'hui tant qu'elle est ouverte, puis le jour où elle a été faite.
@@ -155,8 +174,11 @@ export function taskToEdpHomework(task: Task, tz?: string): PanelTaskItem {
     sessionContent: '',
     sessionContentFiles: [],
     panelTask: task,
-    panelBadge: PRIORITY_BADGE[task.priority] ?? null,
-    panelBadgeClass: `panel-badge panel-badge-${task.priority}`,
+    panelBadge:
+      task.planId && task.scheduledStart
+        ? fmtTime(task.scheduledStart, tz)
+        : (PRIORITY_BADGE[task.priority] ?? null),
+    panelBadgeClass: `panel-badge panel-badge-${task.planId ? 'session' : task.priority}`,
   };
 }
 
@@ -183,6 +205,7 @@ function compareTasks(a: Task, b: Task): number {
   return (
     PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] ||
     (a.dueAt ?? '9').localeCompare(b.dueAt ?? '9') ||
+    (a.scheduledStart ?? '9').localeCompare(b.scheduledStart ?? '9') ||
     a.createdAt.localeCompare(b.createdAt) ||
     a.id.localeCompare(b.id)
   );

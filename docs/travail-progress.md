@@ -49,6 +49,8 @@ En cas de reprise : relire ce fichier et `git log`, puis reprendre à « Prochai
 - **Toutes** les tâches ED déjà importées sont supprimées par la migration `0004` (choix de l'utilisatrice). Les
   événements Google Calendar déjà créés restent dans l'agenda Google.
 - Une tâche liée à un devoir (`linkedRef`, `linkedDate`, `linkedSubject`) apparaît le jour du devoir, juste après lui.
+- Depuis le plan de révision ([roadmap](roadmap.md#plan-de-révision-avant-un-contrôle)), « Réviser » ne crée plus une tâche
+  liée mais ouvre `panel/revision/RevisionPopUp.tsx`. Une séance est une tâche (`planId`) affichée le jour où elle a lieu.
 - Les suggestions de créneaux passent dans l'Agenda.
 
 ## Sous-étapes

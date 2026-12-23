@@ -4,7 +4,8 @@ Améliorations possibles, établies le 2026-12-22 à partir du code, du README e
 
 - notifications push (nouvelles notes, nouveaux devoirs, nouveaux mails, rappel du soir) ;
 - créneaux libres qui tiennent compte des cours d'École Directe et de Pronote, avec ou sans Google Calendar (étape 1 du
-  [plan de révision](#plan-de-révision-avant-un-contrôle)).
+  [plan de révision](#plan-de-révision-avant-un-contrôle)) ;
+- agenda complet quand la vue trois jours est à cheval sur deux semaines (étape 2).
 
 L'effort est une estimation relative : petit, moyen, gros.
 
@@ -12,12 +13,11 @@ Toute amélioration visible suit la règle n°1 d'[`AGENTS.md`](../AGENTS.md) : 
 
 ## 1. À corriger en premier
 
-| Amélioration                      | Constat                                                                                                                                    | Effort |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| Agenda à cheval sur deux semaines | En vue trois jours (téléphone), les événements Google et les tâches de la seconde semaine manquent : `/api/dashboard/week` n'en lit qu'une | petit  |
-| `lint:edp` dans la CI             | Le contrôle de la règle n°1 est dans `pnpm run check`, pas dans `.github/workflows/ci.yml`                                                 | petit  |
-| Codes de secours TOTP             | Le TOTP est obligatoire pour les admins, sans codes en cas de perte du téléphone                                                           | petit  |
-| Test sur de vrais comptes         | D'après le README, École Directe et Pronote n'ont été validés que sur des données simulées (README à mettre à jour si c'est déjà fait)     | petit  |
+| Amélioration              | Constat                                                                                                                                | Effort |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `lint:edp` dans la CI     | Le contrôle de la règle n°1 est dans `pnpm run check`, pas dans `.github/workflows/ci.yml`                                             | petit  |
+| Codes de secours TOTP     | Le TOTP est obligatoire pour les admins, sans codes en cas de perte du téléphone                                                       | petit  |
+| Test sur de vrais comptes | D'après le README, École Directe et Pronote n'ont été validés que sur des données simulées (README à mettre à jour si c'est déjà fait) | petit  |
 
 ## 2. Fonctions les plus utiles au quotidien
 
@@ -31,12 +31,18 @@ Toute amélioration visible suit la règle n°1 d'[`AGENTS.md`](../AGENTS.md) : 
 ### Plan de révision avant un contrôle
 
 Modèle EDP : « Simuler une note » (`Grades/GradeSimulation.jsx`), une fenêtre de valeurs proposées, à ajuster puis à valider.
-Une étape est livrée à la fois.
+
+- La répartition (J-7, J-3, J-1, resserrée si le contrôle est proche) est une fonction pure,
+  `packages/shared/src/revision-planner.ts` : la fenêtre s'en sert à chaque réglage, sans nouvelle requête, et l'API revérifie
+  chaque heure à la validation.
+- Les séances sont des tâches (`tasks.plan_id`) : case « Effectué », hors ligne, geste mobile et rappel du soir fonctionnent
+  sans code de plus.
+- `vendor/edp/` n'est pas modifié.
 
 | Étape                                                          | État                      |
 | -------------------------------------------------------------- | ------------------------- |
 | 1. Créneaux libres justes : cours retirés, avec ou sans Google | fait                      |
-| 2. Créer et suivre un plan dans Panel                          | à faire                   |
+| 2. Créer et suivre un plan dans Panel                          | fait                      |
 | 3. Séances dans Google Calendar, dans les deux sens            | à faire                   |
 | 4. Contrôle déplacé ou annulé : proposer d'adapter le plan     | à faire                   |
 | 5. Contrôles signalés par Pronote                              | à faire                   |

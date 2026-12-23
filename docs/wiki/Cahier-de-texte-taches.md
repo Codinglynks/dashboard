@@ -32,7 +32,31 @@ Une tâche sans échéance apparaît à la date du jour tant qu'elle n'est pas f
 - **Effectué** : l'état est aussi envoyé à l'établissement.
 - **Contenu de séance**, **Fichiers** : quand le devoir en contient.
 - **Planifier** : réserver un créneau pour ce devoir. Il reste affiché une seule fois dans le cahier.
-- **Réviser** (contrôle) ou **Tâche liée** (devoir) : créer une tâche affichée le même jour, juste après lui.
+- **Tâche liée** : créer une tâche affichée le même jour, juste après lui.
+- **Réviser** (contrôle) : préparer un plan de révision.
+
+## Réviser avant un contrôle
+
+1. Sur le contrôle, choisir **Réviser**. Panel propose des séances de 45 minutes à J-7, J-3 et J-1, dans vos créneaux libres.
+   Si le contrôle est proche, elles se resserrent sur les jours restants ; la veille, il n'y en a qu'une.
+2. Régler le nombre de séances (1 à 6), leur durée (15 à 180 minutes), leur jour et leur heure, ou en **retirer**.
+3. **Valider**. Rien n'est enregistré avant.
+
+Chaque séance est ensuite une carte du Cahier de texte, le jour où elle a lieu, et un bloc de l'Agenda. On peut la cocher, la
+déplacer (**Modifier**, ou depuis l'Agenda) ou la **supprimer**. Le contrôle affiche l'avancement, par exemple « Révisions :
+1 séance sur 3 faite », et **Réviser** rouvre le plan, avec **Supprimer le plan**.
+
+| Situation                             | Ce que fait Panel                                                         |
+| ------------------------------------- | ------------------------------------------------------------------------- |
+| Pas assez de place                    | Il dit combien de séances tiennent et en propose de plus courtes          |
+| Heure d'un cours ou d'un événement    | L'erreur s'affiche sous la séance, **Valider** est désactivé              |
+| Emploi du temps illisible             | Aucune proposition, **Réessayer**                                         |
+| Google Agenda illisible               | **Réessayer**, ou **Continuer sans Google Agenda**                        |
+| Plan déjà créé (autre appareil, etc.) | C'est lui qui s'ouvre : un contrôle n'a qu'un plan                        |
+| Contrôle aujourd'hui ou passé         | **Réviser** est désactivé, sauf pour revoir ou supprimer un plan existant |
+
+Une séance choisie en dehors des horaires de **Temps libre** est acceptée, tant qu'elle ne tombe pas sur un cours, un événement
+ou une autre séance.
 
 ## Créer une tâche depuis un mail
 

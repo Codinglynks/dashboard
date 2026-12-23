@@ -1,5 +1,11 @@
 import { Hono } from 'hono';
-import { taskInputSchema, taskPatchSchema, taskStatusSchema } from '@panel/shared';
+import {
+  taskInputSchema,
+  taskPatchSchema,
+  taskStatusSchema,
+  type TasksResponse,
+} from '@panel/shared';
+import { listPlans, toPlan } from '../db/revision';
 import { createTask, deleteTask, getTask, listTasks, toTask, updateTask } from '../db/tasks';
 import { badRequest, notFound, parseJson } from '../lib/http';
 import { auth, requireAuth } from '../lib/middleware';
@@ -17,8 +23,13 @@ taskRoutes.get('/', async (c) => {
     if (!parsed.success) throw badRequest('Statut invalide');
     status = parsed.data;
   }
-  const rows = await listTasks(c.env.DB, auth(c).userId, { status });
-  return c.json({ tasks: rows.map(toTask) });
+  const { userId } = auth(c);
+  const [rows, plans] = await Promise.all([
+    listTasks(c.env.DB, userId, { status }),
+    listPlans(c.env.DB, userId),
+  ]);
+  const body: TasksResponse = { tasks: rows.map(toTask), revisionPlans: plans.map(toPlan) };
+  return c.json(body);
 });
 
 taskRoutes.post('/', async (c) => {
