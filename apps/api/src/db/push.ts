@@ -21,11 +21,12 @@ export const pushContext = (userId: string) => `push:${userId}`;
 
 export async function getPushSettings(db: D1Database, userId: string): Promise<PushSettings> {
   const row = await db
-    .prepare('SELECT grades, mails, reminder FROM push_settings WHERE user_id = ?')
+    .prepare('SELECT grades, homework, mails, reminder FROM push_settings WHERE user_id = ?')
     .bind(userId)
     .first<Record<PushKind, number>>();
   return {
     grades: row?.grades !== 0,
+    homework: row?.homework !== 0,
     mails: row?.mails !== 0,
     reminder: row?.reminder !== 0,
   };

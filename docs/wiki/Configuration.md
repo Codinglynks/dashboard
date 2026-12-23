@@ -60,7 +60,7 @@ Horaires en UTC, dans `apps/api/wrangler.toml`. Ils doivent rester identiques au
 
 Chaque passage traite `SYNC_BATCH_SIZE` utilisateurs, en commençant par les moins récemment synchronisés. Avec beaucoup de
 comptes, un utilisateur donné n'est donc pas mis à jour à chaque passage. Pronote n'a pas de synchronisation planifiée.
-Les notifications des nouvelles notes et des nouveaux mails partent à la fin de ces synchronisations ; elles ne demandent
+Les notifications des nouvelles notes, des nouveaux devoirs et des nouveaux mails partent à la fin de ces synchronisations ; elles ne demandent
 aucune variable.
 
 ## Vérifier l'état

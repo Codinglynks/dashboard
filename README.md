@@ -379,8 +379,8 @@ Le service worker n'est actif qu'en production (`pnpm --filter @panel/web build`
 Notifications push de l'application installée (Android, ordinateur, iPhone et iPad une fois Panel sur l'écran d'accueil),
 activées appareil par appareil dans **Paramètres → Notifications** :
 
-- **Alertes** : nouvelles notes (matière et intitulé, jamais la note), nouveaux mails Gmail non lus, rappel du soir à
-  partir de 18 h (contrôles, devoirs et tâches du lendemain). Elles sont envoyées par les Cron Triggers : elles peuvent
+- **Alertes** : nouvelles notes (matière et intitulé, jamais la note), nouveaux devoirs et contrôles (matière et
+  échéance), nouveaux mails Gmail non lus, rappel du soir à partir de 18 h (contrôles, devoirs et tâches du lendemain). Elles sont envoyées par les Cron Triggers : elles peuvent
   donc arriver avec du retard. Celles d'École Directe demandent une session valide ou le mot de passe enregistré.
   Pronote n'a pas de synchronisation planifiée : ni ses notes ni ses devoirs ne sont annoncés.
 - **Fonctionnement** : Web Push standard (`apps/api/src/lib/webpush.ts`), sans compte Firebase ni variable à définir. Les
