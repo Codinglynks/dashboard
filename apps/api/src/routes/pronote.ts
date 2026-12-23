@@ -21,8 +21,10 @@ import {
   edStudentSchema,
   homeworkRef,
   pronoteLinkSchema,
+  PRONOTE_HOMEWORK_DAYS,
   type LoginResult,
 } from '@panel/shared';
+import { listEvaluationsDone, setEvaluationDone } from '../db/evaluations';
 import { getSettings } from '../db/settings';
 import { toTask, upsertDerivedTask } from '../db/tasks';
 import {
@@ -32,6 +34,7 @@ import {
   pronoteHostAllowed,
   setPronoteAllowedHosts,
   type PronoteAssignment,
+  type PronoteLesson,
   type PronoteSession,
 } from '../integrations/pronote';
 import { sha256Hex } from '../lib/crypto';
@@ -71,6 +74,7 @@ import {
 import {
   assignmentIds,
   discussionIds,
+  isEvaluationId,
   lessonContentOwner,
   lessonResourceIds,
   localDate,
@@ -315,41 +319,91 @@ pronoteRoutes.get('/notes', async (c) =>
   ),
 );
 
-/** Devoirs à venir (aujourd'hui et quatre semaines), groupés par date. */
-pronoteRoutes.get('/homework', async (c) =>
-  c.json({
-    days: await cached(c, 'homework:', async (session) => {
-      const start = today();
-      const assignments = await getPronoteClient().assignments(
-        session,
-        start,
-        localDate(pronoteIsoDate(addDays(start, 28)), true),
-      );
-      return toEdHomeworkList(assignments);
-    }),
-  }),
-);
+/** Cours de la période, pour leurs évaluations ; `null` si l'emploi du temps ne répond pas. */
+async function readEvaluations(
+  c: Ctx,
+  session: PronoteSession,
+  start: Date,
+  end: Date,
+): Promise<PronoteLesson[] | null> {
+  try {
+    return await getPronoteClient().lessons(session, start, end);
+  } catch (err) {
+    // Session fermée par Pronote : `withPronote` se reconnecte et recommence.
+    if (!(err instanceof PronoteError) || err.code === 'session_expired') throw err;
+    logEvent(c, {
+      level: 'warn',
+      category: 'sync',
+      event: 'pronote_evaluations_failed',
+      userId: auth(c).userId,
+      method: 'pronote',
+      detail: { reason: err.code, detail: err.detail },
+    });
+    return null;
+  }
+}
+
+/** Évaluations sans devoir cochées « Effectué » : lues dans Panel à chaque fois, hors du cache des lectures. */
+async function evaluationsDone(c: Ctx, studentId: number): Promise<(id: unknown) => boolean> {
+  const done = await listEvaluationsDone(c.env.DB, auth(c).userId);
+  return (id) => done.has(homeworkRef(studentId, Number(id), 'pronote'));
+}
+
+/** Devoirs à venir (aujourd'hui et quatre semaines), groupés par date, avec les évaluations de l'emploi du temps. */
+pronoteRoutes.get('/homework', async (c) => {
+  const list = await cached(c, 'homework:upcoming', async (session, ctx) => {
+    const start = today();
+    const end = localDate(pronoteIsoDate(addDays(start, PRONOTE_HOMEWORK_DAYS)), true);
+    const assignments = await getPronoteClient().assignments(session, start, end);
+    const lessons = await readEvaluations(c, session, start, end);
+    return {
+      studentId: ctx.studentId,
+      days: toEdHomeworkList(assignments, lessons ?? []),
+      complete: lessons !== null,
+    };
+  });
+  const isDone = await evaluationsDone(c, list.studentId);
+  return c.json({
+    days: Object.fromEntries(
+      Object.entries(list.days).map(([date, items]) => [
+        date,
+        items.map((h) => (isDone(h.idDevoir) ? { ...h, effectue: true } : h)),
+      ]),
+    ),
+    // `false` : des contrôles manquent peut-être, leur absence ne veut rien dire.
+    complete: list.complete,
+  });
+});
 
 /** Détail d'un jour : devoirs pour ce jour et contenus des séances de ce jour. */
 pronoteRoutes.get('/homework/:date', async (c) => {
   const date = edDateParamSchema.safeParse(c.req.param('date'));
   if (!date.success) throw badRequest('Date invalide', 'invalid_date');
   const iso = date.data;
-  return c.json(
-    await cached(c, `homework:${iso}`, async (session) => {
-      const client = getPronoteClient();
-      const start = localDate(iso);
-      const end = localDate(iso, true);
-      const assignments = await client.assignments(session, start, end);
-      // Séances du jour, et celles où les devoirs du jour ont été donnés (« Donné le »).
-      const lessons = await client.lessonContents(
-        session,
-        new Date(start.getTime() - 21 * DAY_MS),
-        end,
-      );
-      return toEdHomeworkDay(iso, assignments, lessons);
-    }),
-  );
+  const day = await cached(c, `homework:day:${iso}`, async (session, ctx) => {
+    const client = getPronoteClient();
+    const start = localDate(iso);
+    const end = localDate(iso, true);
+    const assignments = await client.assignments(session, start, end);
+    // Séances du jour, et celles où les devoirs du jour ont été donnés (« Donné le »).
+    const lessons = await client.lessonContents(
+      session,
+      new Date(start.getTime() - 21 * DAY_MS),
+      end,
+    );
+    const timetable = await readEvaluations(c, session, start, end);
+    return {
+      studentId: ctx.studentId,
+      ...toEdHomeworkDay(iso, assignments, lessons, timetable ?? []),
+    };
+  });
+  const isDone = await evaluationsDone(c, day.studentId);
+  return c.json({
+    date: day.date,
+    matieres: day.matieres.map((m) =>
+      isDone(m.id) ? { ...m, aFaire: { ...(m.aFaire as object), effectue: true } } : m,
+    ),
+  });
 });
 
 /** Tâche dérivée d'un devoir (pour le planifier) : comme pour École Directe, sans appel à Pronote. */
@@ -358,13 +412,11 @@ pronoteRoutes.post('/homework/:id/task', async (c) => {
   if (!Number.isSafeInteger(id) || id <= 0) throw badRequest('Devoir invalide', 'invalid_homework');
   const body = await parseJson(c, derivedTaskSchema);
   const a = auth(c);
-  const data = await readPronoteData(c.env, a.userId);
-  if (!data) throw new HttpError(404, 'pronote_not_linked', 'Pronote non rattaché');
-  if (!data.selectedStudentId) throw new HttpError(409, 'student_required', 'Choisissez un élève');
+  const studentId = await selectedStudent(c);
   const settings = await getSettings(c.env.DB, a.userId);
   const dueMs = zonedToUtcMs(body.date, '23:59', settings.timezone);
   const row = await upsertDerivedTask(c.env.DB, a.userId, {
-    sourceRef: homeworkRef(data.selectedStudentId, id, 'pronote'),
+    sourceRef: homeworkRef(studentId, id, 'pronote'),
     title: `${body.subject} — devoir pour le ${body.date.split('-').reverse().slice(0, 2).join('/')}`,
     dueAt: new Date(dueMs).toISOString(),
     done: false,
@@ -372,32 +424,57 @@ pronoteRoutes.post('/homework/:id/task', async (c) => {
   return c.json({ task: toTask(row) });
 });
 
+const NOTHING_FOUND = new Map<number, PronoteAssignment>();
+
+/** Élève choisi, sans appel à Pronote. */
+async function selectedStudent(c: Ctx): Promise<number> {
+  const data = await readPronoteData(c.env, await limited(c, API_LIMIT));
+  if (!data) throw new HttpError(404, 'pronote_not_linked', 'Pronote non rattaché');
+  if (!data.selectedStudentId) throw new HttpError(409, 'student_required', 'Choisissez un élève');
+  return data.selectedStudentId;
+}
+
 /** Marque des devoirs comme faits / à faire, sur Pronote et dans les tâches dérivées. */
 pronoteRoutes.put('/homework/done', async (c) => {
   const input = await parseJson(c, edHomeworkDoneSchema);
   if (input.done.length + input.notDone.length > MAX_PRONOTE_HOMEWORK_DONE) {
     throw badRequest(`${MAX_PRONOTE_HOMEWORK_DONE} devoirs au plus par envoi`, 'too_many_homework');
   }
+  // Évaluations sans devoir : rien à cocher dans Pronote, l'état reste dans Panel.
+  const inPronote = [...input.done, ...input.notDone].filter((id) => !isEvaluationId(id));
   // Seuls les devoirs retrouvés dans Pronote sont modifiés, ici et dans les tâches dérivées.
-  const { studentId, found } = await call(c, async (session, ctx) => {
-    const found = await findAssignments(session, [...input.done, ...input.notDone]);
-    const client = getPronoteClient();
-    for (const [ids, value] of [
-      [input.done, true],
-      [input.notDone, false],
-    ] as const) {
-      for (const id of ids) {
-        const a = found.get(id);
-        if (a) await client.setAssignmentDone(session, a.id, value);
-      }
-    }
-    return { studentId: ctx.studentId, found };
-  });
-  const done = input.done.filter((id) => found.has(id));
-  const notDone = input.notDone.filter((id) => found.has(id));
+  const { studentId, found } = await (inPronote.length > 0
+    ? call(c, async (session, ctx) => {
+        const found = await findAssignments(session, inPronote);
+        const client = getPronoteClient();
+        for (const [ids, value] of [
+          [input.done, true],
+          [input.notDone, false],
+        ] as const) {
+          for (const id of ids) {
+            const a = found.get(id);
+            if (a) await client.setAssignmentDone(session, a.id, value);
+          }
+        }
+        return { studentId: ctx.studentId, found };
+      })
+    : selectedStudent(c).then((studentId) => ({ studentId, found: NOTHING_FOUND })));
+  const known = (id: number) => found.has(id) || isEvaluationId(id);
+  const done = input.done.filter(known);
+  const notDone = input.notDone.filter(known);
   const userId = auth(c).userId;
   const now = new Date().toISOString();
   const statements = [
+    ...[...done, ...notDone]
+      .filter(isEvaluationId)
+      .map((id) =>
+        setEvaluationDone(
+          c.env.DB,
+          userId,
+          homeworkRef(studentId, id, 'pronote'),
+          done.includes(id),
+        ),
+      ),
     ...done.map((id) =>
       c.env.DB.prepare(
         `UPDATE tasks SET status = 'done', completed_at = COALESCE(completed_at, ?), updated_at = ?

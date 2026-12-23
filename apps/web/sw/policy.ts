@@ -38,6 +38,8 @@ const NEVER_CACHED: RegExp[] = [
   /^\/api\/(ecoledirecte|pronote)\/files\//,
   // IA reliée : état et liste des modèles lus en direct.
   /^\/api\/ai(\/|$)/,
+  // Temps libre avant un contrôle : lu en direct, une copie ferait proposer des heures déjà prises.
+  /^\/api\/revision\/availability$/,
   // Notifications : clé du serveur et alertes choisies, lues en direct.
   /^\/api\/push$/,
   // Administration : comptes, adresses IP et journaux.

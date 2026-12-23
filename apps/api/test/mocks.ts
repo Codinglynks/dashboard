@@ -523,21 +523,43 @@ export function edHandler(state: EdMockState): MockHandler {
 
 export interface CalendarMockState {
   busy: { start: string; end: string }[];
+  /** Agenda simulé, événements supprimés compris (`status: 'cancelled'`). */
   events: any[];
   created: any[];
   deleted: string[];
   moved: { id: string; body: any }[];
+  /**
+   * Échec d'un appel : un statut HTTP refuse la requête ; `lost` l'exécute, mais la réponse n'arrive jamais.
+   * `n` compte les appels de cette méthode depuis le début, à partir de 1.
+   */
+  fail: ((method: string, path: string, n: number) => number | 'lost' | undefined) | null;
+  calls: string[];
 }
 
 export function newCalendarState(over: Partial<CalendarMockState> = {}): CalendarMockState {
-  return { busy: [], events: [], created: [], deleted: [], moved: [], ...over };
+  return {
+    busy: [],
+    events: [],
+    created: [],
+    deleted: [],
+    moved: [],
+    fail: null,
+    calls: [],
+    ...over,
+  };
 }
 
+const CALENDAR = '/calendar/v3/calendars/primary/events';
+const eventTime = (t: any): number => Date.parse(t?.dateTime ?? t?.date);
+
 export function calendarHandler(state: CalendarMockState): MockHandler {
-  return (call) => {
-    if (call.url.origin !== 'https://www.googleapis.com') return undefined;
+  const link = (id: string) => ({ id, htmlLink: `https://calendar.google.com/event?eid=${id}` });
+  const answer = (call: RecordedCall): Response | undefined => {
     const p = call.url.pathname;
-    if (!call.headers.get('Authorization')?.startsWith('Bearer ')) return json({ error: {} }, 401);
+    const q = call.url.searchParams;
+    const between = (e: any, min: number, max: number) =>
+      e.status !== 'cancelled' &&
+      (Number.isNaN(eventTime(e.start)) || (eventTime(e.end) > min && eventTime(e.start) < max));
     if (p === '/calendar/v3/freeBusy') {
       const body = JSON.parse(call.body);
       const min = Date.parse(body.timeMin);
@@ -545,32 +567,61 @@ export function calendarHandler(state: CalendarMockState): MockHandler {
       const busy = state.busy.filter((b) => Date.parse(b.end) > min && Date.parse(b.start) < max);
       return json({ calendars: { primary: { busy } } });
     }
-    if (p === '/calendar/v3/calendars/primary/events' && call.method === 'GET') {
-      const min = Date.parse(call.url.searchParams.get('timeMin')!);
-      const max = Date.parse(call.url.searchParams.get('timeMax')!);
-      const time = (t: any) => Date.parse(t.dateTime ?? t.date);
-      const inRange = (e: any) => time(e.end) > min && time(e.start) < max;
+    if (p === CALENDAR && call.method === 'GET') {
+      const min = q.has('timeMin') ? Date.parse(q.get('timeMin')!) : -Infinity;
+      const max = q.has('timeMax') ? Date.parse(q.get('timeMax')!) : Infinity;
       return json({
-        items: state.events.filter((e) => !e.end || !e.start || inRange(e)),
+        items: state.events.filter(
+          (e) =>
+            between(e, min, max) &&
+            q.getAll('privateExtendedProperty').every((property) => {
+              const [key = '', value] = property.split('=');
+              return e.extendedProperties?.private?.[key] === value;
+            }),
+        ),
       });
     }
-    if (p === '/calendar/v3/calendars/primary/events' && call.method === 'POST') {
+    if (p === CALENDAR && call.method === 'POST') {
       const body = JSON.parse(call.body);
-      const id = `evt-${state.created.length + 1}`;
-      state.created.push({ id, ...body });
-      return json({ id, htmlLink: `https://calendar.google.com/event?eid=${id}` });
+      const id = body.id ?? `evt-${state.created.length + 1}`;
+      if (state.events.some((e) => e.id === id)) {
+        return json({ error: { errors: [{ reason: 'duplicate' }] } }, 409);
+      }
+      state.created.push({ ...body, id });
+      state.events.push({ status: 'confirmed', ...body, id });
+      return json(link(id));
     }
-    const del = /\/calendar\/v3\/calendars\/primary\/events\/(.+)$/.exec(p);
-    if (del && call.method === 'DELETE') {
-      state.deleted.push(decodeURIComponent(del[1]!));
+    if (!p.startsWith(`${CALENDAR}/`)) return undefined;
+    const id = decodeURIComponent(p.slice(CALENDAR.length + 1));
+    const event = state.events.find((e) => e.id === id);
+    if (call.method === 'GET') {
+      return event ? json(event) : json({ error: { errors: [{ reason: 'notFound' }] } }, 404);
+    }
+    if (call.method === 'DELETE') {
+      state.deleted.push(id);
+      if (event) event.status = 'cancelled';
       return new Response(null, { status: 204 });
     }
-    if (del && call.method === 'PATCH') {
-      const id = decodeURIComponent(del[1]!);
-      state.moved.push({ id, body: JSON.parse(call.body) });
-      return json({ id, htmlLink: `https://calendar.google.com/event?eid=${id}` });
+    if (call.method === 'PATCH') {
+      const body = JSON.parse(call.body);
+      state.moved.push({ id, body });
+      if (!event) return json({ error: { errors: [{ reason: 'notFound' }] } }, 404);
+      Object.assign(event, body);
+      return json(link(id));
     }
     return undefined;
+  };
+  return (call) => {
+    if (call.url.origin !== 'https://www.googleapis.com') return undefined;
+    if (!call.url.pathname.startsWith('/calendar/')) return undefined;
+    if (!call.headers.get('Authorization')?.startsWith('Bearer ')) return json({ error: {} }, 401);
+    state.calls.push(call.method);
+    const n = state.calls.filter((m) => m === call.method).length;
+    const failure = state.fail?.(call.method, call.url.pathname, n);
+    if (typeof failure === 'number') return json({ error: {} }, failure);
+    const response = answer(call);
+    if (failure === 'lost') throw new TypeError('network connection lost');
+    return response;
   };
 }
 

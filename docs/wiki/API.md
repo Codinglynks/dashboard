@@ -53,21 +53,29 @@ API interne, réservée au frontend de Panel : pas de clé d'API, pas de garanti
 
 ### Tâches et agenda
 
-| Route                                           | Rôle                                                           |
-| ----------------------------------------------- | -------------------------------------------------------------- |
-| `GET`, `POST /api/tasks`                        | Lister (`?status=open`, `todo`, `in_progress`, `done`), créer  |
-| `GET`, `PATCH`, `DELETE /api/tasks/:id`         | Lire, modifier, supprimer                                      |
-| `GET /api/calendar/events`, `/free-slots`       | Événements, créneaux libres (31 jours au plus)                 |
-| `GET /api/calendar/suggestions?days=7`          | Proposer des créneaux (1 à 21 jours)                           |
-| `POST /api/calendar/schedule`                   | Planifier une tâche (12 heures au plus)                        |
-| `DELETE /api/calendar/schedule/:taskId`         | Retirer une tâche de l'agenda                                  |
-| `GET /api/calendar/cancelled-courses`           | Cours annulés encore dans Google Agenda (`?from=&to=`)         |
-| `POST /api/calendar/cancelled-courses/remove`   | Les supprimer de Google Agenda (20 au plus)                    |
-| `PATCH /api/calendar/events/:eventId`           | Déplacer un événement                                          |
-| `GET`, `PUT /api/settings`                      | Règles de temps libre                                          |
-| `GET /api/dashboard/today`, `/week`             | Données de l'Accueil et de l'Agenda                            |
-| `GET /api/dashboard/today/slots`, `/week/slots` | Leurs créneaux libres, et `coursesIssue` si les cours manquent |
-| `GET /api/dashboard/week/travel`                | Temps de trajet de la semaine                                  |
+| Route                                           | Rôle                                                                                       |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `GET`, `POST /api/tasks`                        | Lister (`?status=open`, `todo`, `in_progress`, `done`), avec les plans de révision ; créer |
+| `GET`, `PATCH`, `DELETE /api/tasks/:id`         | Lire, modifier, supprimer                                                                  |
+| `GET /api/calendar/events`, `/free-slots`       | Événements, créneaux libres (31 jours au plus)                                             |
+| `GET /api/calendar/suggestions?days=7`          | Proposer des créneaux (1 à 21 jours)                                                       |
+| `POST /api/calendar/schedule`                   | Planifier une tâche (12 heures au plus)                                                    |
+| `DELETE /api/calendar/schedule/:taskId`         | Retirer une tâche de l'agenda                                                              |
+| `GET /api/calendar/cancelled-courses`           | Cours annulés encore dans Google Agenda (`?from=&to=`)                                     |
+| `POST /api/calendar/cancelled-courses/remove`   | Les supprimer de Google Agenda (20 au plus)                                                |
+| `PATCH /api/calendar/events/:eventId`           | Déplacer un événement                                                                      |
+| `GET /api/revision/availability`                | Temps libre et occupé avant un contrôle (`?examDate=`)                                     |
+| `POST /api/revision/objectives`                 | Objectif de chaque séance, proposé par l'IA reliée (rien n'est enregistré)                 |
+| `POST /api/revision/plans`                      | Créer un plan de révision (renvoie l'existant s'il y en a un)                              |
+| `PUT`, `DELETE /api/revision/plans/:id`         | Remplacer les séances à faire ; supprimer le plan                                          |
+| `PATCH /api/revision/plans/:id`                 | Garder le plan tel quel malgré un contrôle déplacé ou annulé                               |
+| `PATCH /api/revision/sessions/:id`              | Déplacer une séance                                                                        |
+| `POST /api/revision/plans/:id/sync`             | Ajouter le plan à Google Agenda, ou envoyer ce qui manque                                  |
+| `POST /api/revision/sync`                       | Envoyer ce qui attend, reprendre les changements de Google                                 |
+| `GET`, `PUT /api/settings`                      | Règles de temps libre                                                                      |
+| `GET /api/dashboard/today`, `/week`             | Données de l'Accueil et de l'Agenda                                                        |
+| `GET /api/dashboard/today/slots`, `/week/slots` | Leurs créneaux libres, et `coursesIssue` si les cours manquent                             |
+| `GET /api/dashboard/week/travel`                | Temps de trajet de la semaine                                                              |
 
 ### Données scolaires
 

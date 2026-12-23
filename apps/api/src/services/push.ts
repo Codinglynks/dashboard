@@ -22,7 +22,7 @@ import type { EdGrade, EdHomework } from '../integrations/ecoledirecte';
 import { decryptJson, encryptJson } from '../lib/crypto';
 import { nowIso, nowSec } from '../lib/http';
 import { writeLog } from '../lib/logger';
-import { addDays, isValidTimeZone, localDateStr, zonedToUtcMs } from '../lib/time';
+import { addDays, isValidTimeZone, localDateStr, zonedToUtcMs, longDay } from '../lib/time';
 import { generateVapidKeys, sendWebPush, type VapidKeys } from '../lib/webpush';
 import { fetchUpcomingHomework } from './ed';
 import { BULK_LABELS } from './mail-replies';
@@ -171,15 +171,6 @@ export async function notifyNewGrades(
   });
 }
 
-/** « mardi 1 décembre » */
-const longDay = (date: string) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString('fr-FR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'UTC',
-  });
-
 export function homeworkMessage(
   homework: Pick<EdHomework, 'subject' | 'dueDate' | 'test'>[],
 ): PushMessage {
@@ -304,6 +295,7 @@ async function remind(env: Bindings, userId: string, tomorrow: string, tz: strin
   // Une tâche dérivée d'un devoir (source `ecoledirecte`) ferait doublon avec lui.
   const tasks = await env.DB.prepare(
     `SELECT title FROM tasks WHERE user_id = ? AND status <> 'done' AND source <> 'ecoledirecte'
+        AND calendar_state IS NOT 'removing'
         AND unixepoch(due_at) >= unixepoch(?) AND unixepoch(due_at) < unixepoch(?)
       ORDER BY due_at LIMIT 20`,
   )

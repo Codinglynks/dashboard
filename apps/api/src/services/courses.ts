@@ -193,7 +193,7 @@ const cacheKey = (school: School, week: Week) =>
   `${school.source === 'pronote' ? PRONOTE_CACHE_PREFIX : ''}courses:${week.start}:${week.end}`;
 
 export interface BusyCourses {
-  busy: Interval[];
+  busy: (Interval & { subject: string })[];
   cancelled: CancelledCourse[];
   issue: CoursesIssue | null;
 }

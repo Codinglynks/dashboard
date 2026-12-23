@@ -68,6 +68,7 @@ describe('service worker : stratégie par requête', () => {
       '/api/pronote/files/devoir/12',
       '/api/ai',
       '/api/ai/models',
+      '/api/revision/availability?examDate=2027-01-12&google=1',
       '/api/admin/users',
       '/api/admin/logs?limit=50',
     ]) {

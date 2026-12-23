@@ -56,13 +56,17 @@ export function cancelledCourses(courses: RawCourse[], timezone: string): Cancel
 }
 
 /** Heures où l'élève a réellement cours : sans les cours annulés, la permanence ni les congés. */
-export function busyCourses(courses: RawCourse[], timezone: string): Interval[] {
+export function busyCourses(
+  courses: RawCourse[],
+  timezone: string,
+): (Interval & { subject: string })[] {
   return courses.flatMap((c) => {
     if (isTrue(c.isAnnule)) return [];
     const label = subjectOf(c).normalize('NFD').replace(/\p{M}/gu, '');
     if (FREE_TYPES.has(String(c.typeCours ?? '').toUpperCase()) || FREE_LABEL.test(label))
       return [];
-    return courseInterval(c, timezone) ?? [];
+    const interval = courseInterval(c, timezone);
+    return interval ? [{ ...interval, subject: subjectOf(c) }] : [];
   });
 }
 

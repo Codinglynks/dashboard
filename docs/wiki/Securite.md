@@ -51,6 +51,10 @@ Avec une IA reliée (facultatif), l'expéditeur, l'objet et le début des mails 
 l'utilisateur. Le mail est traité comme une donnée non fiable : l'IA n'a aucun outil, et sa réponse se limite à trois valeurs
 vérifiées (réponse attendue, minutes, date).
 
+Quand l'utilisateur demande des objectifs de révision, la matière, le début de l'énoncé du contrôle, la durée des séances et
+les jours restants sont envoyés au même fournisseur. L'énoncé est traité comme une donnée non fiable, et n'est ni enregistré
+ni journalisé. La réponse se limite à un texte court par séance, que l'utilisateur relit avant de valider.
+
 Les notifications passent par le service du navigateur (Google, Mozilla, Apple ou Microsoft), qui ne reçoit qu'un contenu
 chiffré pour l'appareil. Panel n'envoie que vers les domaines connus de ces services. Le texte peut s'afficher sur un écran
 verrouillé : une nouvelle note est annoncée sans sa valeur.

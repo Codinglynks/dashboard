@@ -1,7 +1,7 @@
 /**
  * Création / modification d'une tâche du panel dans une fenêtre PopUp d'EDP (variante large) : titre,
  * description, durée estimée, priorité et échéance. Une tâche peut être liée à un devoir École Directe
- * (« Réviser pour ce contrôle ») : elle s'affiche alors dans le Cahier de textes juste après ce devoir.
+ * (« Tâche liée ») : elle s'affiche alors dans le Cahier de textes juste après ce devoir.
  */
 import { useState } from 'react';
 import type { Priority, Task } from '@panel/shared';
@@ -27,9 +27,7 @@ interface Props {
 }
 
 export function TaskEditor({ task, linkedTo, defaultDate, tz, onClose, onSaved, onDelete }: Props) {
-  const [title, setTitle] = useState(
-    task?.title ?? (linkedTo?.isInterrogation ? `Réviser : ${linkedTo.subject}` : ''),
-  );
+  const [title, setTitle] = useState(task?.title ?? '');
   const [description, setDescription] = useState(task?.description ?? '');
   const [minutes, setMinutes] = useState(
     task?.estimatedMinutes ? String(task.estimatedMinutes) : '',

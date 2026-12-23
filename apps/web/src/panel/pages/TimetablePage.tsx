@@ -11,10 +11,20 @@ import type { CalendarEvent, FreeSlots, Section, Task, Travel, WeekView } from '
 import { api, errorMessage } from '../../api';
 import { useEdp } from '../../edp/EdpProvider';
 import { localIsoDate } from '../../edp/data';
+import { taskData } from '../../edp/tasks';
+import { examOf } from '../../edp/taskFooter';
+import { changeText } from '../revision/exam-changes';
 import { BottomSheet, Button, WarningMessage } from '../../edp/components';
 import VTimetable from '../../vendor/edp/components/app/Timetable/Timetable';
 import { zonedToUtcMs } from '@panel/shared';
-import { dayOf, fmtDateTime, fmtTime, minutesInDay } from '../../format';
+import {
+  dayOf,
+  durationMinutes,
+  fmtDateTime,
+  fmtDayLong,
+  fmtTime,
+  minutesInDay,
+} from '../../format';
 import { useIntegrations } from '../AppShell';
 import { useAction, useLoad } from '../ui';
 import { useRefreshHandler } from '../mobile/refresh';
@@ -85,17 +95,15 @@ function writeLayers(layers: Partial<Layers>): void {
   }
 }
 
-/** Déplacement d'un événement Google Agenda : nouveau jour et nouvelles heures. */
+/** Déplacement d'un événement Google Agenda ou d'une séance de révision : nouveau jour et nouvelles heures. */
 function MoveEventForm({
   item,
-  eventId,
   tz,
-  onMoved,
+  onMove,
 }: {
   item: OverlayItem;
-  eventId: string;
   tz: string;
-  onMoved: () => Promise<void>;
+  onMove: (start: string, end: string) => Promise<void>;
 }) {
   const startIso = item.start.toISOString();
   const endIso = item.end.toISOString();
@@ -112,13 +120,7 @@ function MoveEventForm({
       onSubmit={(e) => {
         e.preventDefault();
         if (invalid) return;
-        void move.run(async () => {
-          await api.patch(`/api/calendar/events/${encodeURIComponent(eventId)}`, {
-            start: new Date(start).toISOString(),
-            end: new Date(end).toISOString(),
-          });
-          await onMoved();
-        });
+        void move.run(() => onMove(new Date(start).toISOString(), new Date(end).toISOString()));
       }}
     >
       <h4>Déplacer</h4>
@@ -288,16 +290,28 @@ export function TimetablePage() {
       ? cancelled.data
       : null;
 
+  const { syncRevisions } = edp;
   const reloadAgenda = async () => {
-    await Promise.all([weekData.reload(), free.reload(), travel.reload(), cancelled.reload()]);
+    await Promise.all([
+      weekData.reload(),
+      free.reload(),
+      travel.reload(),
+      cancelled.reload(),
+      syncRevisions(true),
+    ]);
   };
   useRefreshHandler(reloadAgenda);
 
-  const onPeriodChange = useCallback((start: Date, end: Date) => {
-    const next = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7);
-    setWeekStart(localIsoDate(start));
-    setNextWeekStart(end >= next ? localIsoDate(next) : null);
-  }, []);
+  const onPeriodChange = useCallback(
+    (start: Date, end: Date) => {
+      const next = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7);
+      setWeekStart(localIsoDate(start));
+      setNextWeekStart(end >= next ? localIsoDate(next) : null);
+      // Séances déplacées dans Google Agenda (l'API limite elle-même la fréquence de lecture).
+      void syncRevisions();
+    },
+    [syncRevisions],
+  );
 
   const toggle = (layer: Layer) => {
     const next = { ...chosenLayers, [layer]: !layers[layer] };
@@ -305,15 +319,22 @@ export function TimetablePage() {
     writeLayers(next);
   };
 
+  // Séances de révision : lues avec les tâches, déjà à jour quand on les coche, les déplace ou les supprime.
+  const sessions = useMemo(() => edp.panelTasks?.filter((t) => t.planId) ?? [], [edp.panelTasks]);
   const overlayItems = useMemo<OverlayItem[]>(() => {
-    if (!week) return [];
     const items: OverlayItem[] = [];
     const eventTaskIds = new Set<string>();
-    if (week.events.ok) {
+    const sessionEvents = new Map<string, CalendarEvent>();
+    if (week?.events.ok) {
       for (const e of week.events.data) {
+        // Une séance se dessine une fois, à l'heure de Panel ; supprimée de Panel, son événement est ordinaire.
+        if (e.taskId && e.planId && sessions.some((t) => t.id === e.taskId)) {
+          sessionEvents.set(e.taskId, e);
+          continue;
+        }
         if (e.allDay) continue;
         if (e.taskId) eventTaskIds.add(e.taskId);
-        const kind = e.taskId ? 'task' : 'event';
+        const kind = e.taskId && !e.planId ? 'task' : 'event';
         if (!layers[kind]) continue;
         items.push({
           id: e.id,
@@ -326,7 +347,7 @@ export function TimetablePage() {
       }
     }
     if (layers.task) {
-      for (const t of week.scheduledTasks) {
+      for (const t of [...(week?.scheduledTasks.filter((t) => !t.planId) ?? []), ...sessions]) {
         if (!t.scheduledStart || !t.scheduledEnd || eventTaskIds.has(t.id)) continue;
         items.push({
           id: t.id,
@@ -335,6 +356,7 @@ export function TimetablePage() {
           start: new Date(t.scheduledStart),
           end: new Date(t.scheduledEnd),
           task: t,
+          event: sessionEvents.get(t.id),
         });
       }
     }
@@ -358,7 +380,7 @@ export function TimetablePage() {
       });
     }
     return items;
-  }, [week, layers, trips, freeSlots]);
+  }, [week, sessions, layers, trips, freeSlots]);
 
   const available: Layer[] = [
     ...(edLinked ? (['courses'] as const) : []),
@@ -435,6 +457,25 @@ export function TimetablePage() {
     item.task ?? week?.scheduledTasks.find((t) => t.id === item.event?.taskId) ?? null;
   const tz = week?.timezone ?? 'Europe/Paris';
   const studentMissing = edLinked && layers.courses && !coursesReady && !ed?.needsReauth;
+  const session = selected?.task?.planId ? selected.task : null;
+  const plan = session && edp.revisionPlans.find((p) => p.id === session.planId);
+  const examChange = plan && edp.examChanges.get(plan.id);
+  const moveSelected = async (item: OverlayItem, start: string, end: string) => {
+    if (item.task?.planId) {
+      const minutes = durationMinutes(start, end);
+      const task = await taskData.moveSession(item.task.id, { start, minutes });
+      edp.applyPanelTask(task);
+      setSelected(null);
+      if (plan && task.calendarState === 'pending')
+        edp.openTaskAction({ kind: 'revision-calendar', exam: examOf(plan), error: null });
+      return;
+    }
+    const eventId = item.event?.id ?? item.task?.calendarEventId;
+    await api.patch(`/api/calendar/events/${encodeURIComponent(eventId!)}`, { start, end });
+    setSelected(null);
+    await reloadAgenda();
+    await edp.reloadPanelTasks();
+  };
 
   return (
     <>
@@ -490,8 +531,8 @@ export function TimetablePage() {
           firstResizingBreakpoint={1}
         >
           <article className="course-details panel-overlay-details">
-            <div className={`course-status-card panel-overlay-card ${selected.kind}`}>
-              <span>{KIND_LABELS[selected.kind]}</span>
+            <div className={`course-status-card panel-overlay-card panel-overlay-${selected.kind}`}>
+              <span>{session ? 'Révision' : KIND_LABELS[selected.kind]}</span>
               <strong>{fmtDateTime(selected.start.toISOString(), tz)}</strong>
               <p>
                 {fmtTime(selected.start.toISOString(), tz)} –{' '}
@@ -499,6 +540,21 @@ export function TimetablePage() {
               </p>
             </div>
             <dl>
+              {plan && (
+                <div>
+                  <dt>Contrôle</dt>
+                  <dd>
+                    {plan.subject}, {fmtDayLong(plan.examDate)}
+                    {examChange && `. ${changeText(examChange)}`}
+                  </dd>
+                </div>
+              )}
+              {session?.calendarState === 'pending' && (
+                <div>
+                  <dt>Google Agenda</dt>
+                  <dd>Pas encore {session.calendarEventId ? 'à jour' : 'ajoutée'}</dd>
+                </div>
+              )}
               {selected.event?.location && (
                 <div>
                   <dt>Lieu</dt>
@@ -519,26 +575,22 @@ export function TimetablePage() {
               )}
               {taskOf(selected)?.description && (
                 <div>
-                  <dt>Description</dt>
+                  <dt>{session ? 'Objectif' : 'Description'}</dt>
                   <dd>{taskOf(selected)?.description}</dd>
                 </div>
               )}
             </dl>
-            {canPlan &&
-              selected.kind !== 'slot' &&
-              (selected.event?.id ?? selected.task?.calendarEventId) && (
-                <MoveEventForm
-                  key={selected.id}
-                  item={selected}
-                  eventId={(selected.event?.id ?? selected.task?.calendarEventId) as string}
-                  tz={tz}
-                  onMoved={async () => {
-                    setSelected(null);
-                    await reloadAgenda();
-                    await edp.reloadPanelTasks();
-                  }}
-                />
-              )}
+            {(session ||
+              (canPlan &&
+                selected.kind !== 'slot' &&
+                (selected.event?.id ?? selected.task?.calendarEventId))) && (
+              <MoveEventForm
+                key={selected.id}
+                item={selected}
+                tz={tz}
+                onMove={(start, end) => moveSelected(selected, start, end)}
+              />
+            )}
             {action.error && <p className="panel-form-error">{action.error}</p>}
             <div className="panel-pop-up-buttons">
               {selected.event?.htmlLink && (
@@ -551,23 +603,46 @@ export function TimetablePage() {
                   Ouvrir dans Google Agenda
                 </a>
               )}
-              {selected.kind === 'task' && (selected.task?.id ?? selected.event?.taskId) && (
+              {session && plan && (
                 <Button
-                  state={action.busy ? 'submitting' : ''}
-                  disabled={action.busy}
-                  onClick={() =>
-                    void action.run(async () => {
-                      await api.del(
-                        `/api/calendar/schedule/${selected.task?.id ?? selected.event?.taskId}`,
-                      );
-                      setSelected(null);
-                      await reloadAgenda();
-                    })
-                  }
+                  onClick={() => {
+                    setSelected(null);
+                    edp.openTaskAction({ kind: 'revision', exam: examOf(plan) });
+                  }}
                 >
-                  Retirer de l’agenda
+                  {examChange ? 'Adapter le plan' : 'Modifier le plan'}
                 </Button>
               )}
+              {session && (
+                <Button
+                  className="panel-danger-button"
+                  onClick={() => {
+                    setSelected(null);
+                    edp.openTaskAction({ kind: 'delete', task: session });
+                  }}
+                >
+                  Supprimer
+                </Button>
+              )}
+              {!session &&
+                selected.kind === 'task' &&
+                (selected.task?.id ?? selected.event?.taskId) && (
+                  <Button
+                    state={action.busy ? 'submitting' : ''}
+                    disabled={action.busy}
+                    onClick={() =>
+                      void action.run(async () => {
+                        await api.del(
+                          `/api/calendar/schedule/${selected.task?.id ?? selected.event?.taskId}`,
+                        );
+                        setSelected(null);
+                        await reloadAgenda();
+                      })
+                    }
+                  >
+                    Retirer de l’agenda
+                  </Button>
+                )}
             </div>
           </article>
         </BottomSheet>

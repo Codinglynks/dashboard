@@ -7,6 +7,7 @@ import {
   mergeTasksIntoHomeworks,
   panelTaskNumericId,
   remapUpcomingAssignments,
+  revisionOf,
   routeDone,
   stripPanelItems,
   taskNotebookDate,
@@ -63,6 +64,55 @@ function edHomeworks(): EdpHomeworks {
 }
 
 const opts = { tz: TZ, today: TODAY, studentId: STUDENT, edExpected: true };
+
+describe('séances de révision', () => {
+  const session = task({
+    title: 'Réviser : FRANCAIS',
+    planId: 'plan-1',
+    dueAt: '2026-12-01T22:59:00.000Z',
+    scheduledStart: '2026-12-01T16:30:00.000Z',
+    scheduledEnd: '2026-12-01T17:15:00.000Z',
+    linkedRef: `${STUDENT}:112`,
+    linkedDate: '2026-12-02',
+    linkedSubject: 'FRANCAIS',
+  });
+
+  it('s’affichent le jour où elles ont lieu, avec leur heure et leur contrôle', () => {
+    expect(taskNotebookDate(session, TZ, TODAY)).toBe('2026-12-01');
+    const merged = mergeTasksIntoHomeworks(edHomeworks(), [session], opts)!;
+    expect(merged['2026-12-01']!.map((i) => i.subject)).toEqual(['Réviser : FRANCAIS']);
+    expect(merged['2026-12-02']).toHaveLength(2);
+    const item = taskToEdpHomework(session, TZ);
+    expect(item.panelBadge).toBe('17:30');
+  });
+
+  it('signale un contrôle déplacé ou annulé sur les séances de son plan', () => {
+    const changes = new Map([['plan-1', { kind: 'cancelled', key: 'cancelled' } as const]]);
+    const other = { ...session, id: 'autre', planId: 'plan-2' };
+    const merged = mergeTasksIntoHomeworks(edHomeworks(), [session, other], {
+      ...opts,
+      examChanges: changes,
+    })!;
+    const badges = merged['2026-12-01']!.map((i) => i.panelBadge);
+    expect(badges.sort()).toEqual(['17:30', 'contrôle annulé']);
+  });
+
+  it('retrouve le plan d’un contrôle, sauf s’il n’a plus de séance', () => {
+    const plan = {
+      id: 'plan-1',
+      homeworkRef: `${STUDENT}:112`,
+      subject: 'FRANCAIS',
+      examDate: '2026-12-02',
+      dismissedChange: null,
+    };
+    expect(revisionOf(plan.homeworkRef, [plan], [session, task()])).toEqual({
+      plan,
+      sessions: [session],
+    });
+    expect(revisionOf(plan.homeworkRef, [plan], [task()])).toBeNull();
+    expect(revisionOf(`${STUDENT}:111`, [plan], [session])).toBeNull();
+  });
+});
 
 describe('conversion tâche → devoir EDP', () => {
   it('donne un id négatif stable et les champs lus par Task / DetailedTask', () => {

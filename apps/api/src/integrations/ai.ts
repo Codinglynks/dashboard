@@ -72,7 +72,7 @@ const chatBody = (model: string, p: AiPrompt, maxTokens: string) => ({
   ],
   response_format: {
     type: 'json_schema',
-    json_schema: { name: 'mails', strict: true, schema: p.schema },
+    json_schema: { name: 'reponse', strict: true, schema: p.schema },
   },
 });
 
