@@ -10,6 +10,7 @@ import { Button } from '../../edp/components';
 import { useEdp } from '../../edp/EdpProvider';
 import { fmtDateTime, fmtTime } from '../../format';
 import { PanelEmpty, PanelModal, useAction } from '../ui';
+import { TimetableCopyNote } from './TimetableCopyNote';
 
 const REASONS: Record<string, string> = {
   too_long: 'trop longue pour les créneaux disponibles',
@@ -20,6 +21,7 @@ const REASONS: Record<string, string> = {
 interface SuggestResponse {
   suggestions: Suggestion[];
   unplanned: { taskId: string; reason: string }[];
+  timetableAt: string | null;
 }
 
 export function SuggestionsPopUp({
@@ -54,6 +56,7 @@ export function SuggestionsPopUp({
         Proposer des créneaux
       </Button>
       {action.error && <p className="panel-form-error">{action.error}</p>}
+      <TimetableCopyNote date={result?.timetableAt} tz={tz} />
       {result && result.suggestions.length === 0 && result.unplanned.length === 0 && (
         <PanelEmpty>Rien à planifier : ajoutez une durée estimée à vos tâches.</PanelEmpty>
       )}

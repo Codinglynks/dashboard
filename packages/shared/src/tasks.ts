@@ -160,6 +160,13 @@ export const suggestQuerySchema = z.object({
 /** Une section du tableau de bord peut échouer sans faire échouer les autres. */
 export type Section<T> = { ok: true; data: T } | { ok: false; error: string };
 
+/** Réponse de `/api/calendar/free-slots`. */
+export interface FreeSlotsResponse {
+  slots: Slot[];
+  /** Date de l'emploi du temps utilisé quand l'établissement n'a pas répondu (`null` : à jour). */
+  timetableAt: string | null;
+}
+
 export interface TodayView {
   date: string;
   timezone: string;
@@ -188,6 +195,7 @@ export interface WeekView {
   timezone: string;
   days: string[];
   events: Section<CalendarEvent[]>;
+  /** Lus à part (`/api/calendar/free-slots`). Gardé pour les pages ouvertes avant ce changement. */
   freeSlots: Section<Slot[]>;
   scheduledTasks: Task[];
 }

@@ -57,7 +57,7 @@ API interne, réservée au frontend de Panel : pas de clé d'API, pas de garanti
 | ----------------------------------------- | ------------------------------------------------------------- |
 | `GET`, `POST /api/tasks`                  | Lister (`?status=open`, `todo`, `in_progress`, `done`), créer |
 | `GET`, `PATCH`, `DELETE /api/tasks/:id`   | Lire, modifier, supprimer                                     |
-| `GET /api/calendar/events`, `/free-slots` | Événements, créneaux libres (31 jours au plus)                |
+| `GET /api/calendar/events`, `/free-slots` | Événements ; créneaux libres hors cours (31 jours au plus)    |
 | `GET /api/calendar/suggestions?days=7`    | Proposer des créneaux (1 à 21 jours)                          |
 | `POST /api/calendar/schedule`             | Planifier une tâche (12 heures au plus)                       |
 | `DELETE /api/calendar/schedule/:taskId`   | Retirer une tâche de l'agenda                                 |

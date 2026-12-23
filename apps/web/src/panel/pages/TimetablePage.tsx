@@ -1,22 +1,22 @@
 /**
  * Agenda (`/agenda`, et `/timetable` qui y redirige) : seule vue de l'emploi du temps. Composant Timetable
- * d'EDP (couche « Cours » École Directe) avec, en surcouche, les événements Google Calendar, les créneaux
- * libres et les tâches planifiées (`/api/dashboard/week`). Chaque couche peut être affichée ou masquée
- * (préférence gardée localement).
+ * d'EDP (couche « Cours » École Directe) avec, en surcouche, les événements Google Calendar et les tâches
+ * planifiées (`/api/dashboard/week`), puis les créneaux libres (`/api/calendar/free-slots`, lus à part : ils
+ * attendent l'emploi du temps). Chaque couche peut être affichée ou masquée (préférence gardée localement).
  */
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ComponentType } from 'react';
-import type { CalendarEvent, Task, WeekView } from '@panel/shared';
-import { api } from '../../api';
+import type { CalendarEvent, FreeSlotsResponse, Task, WeekView } from '@panel/shared';
+import { api, errorMessage } from '../../api';
 import { useEdp } from '../../edp/EdpProvider';
 import { localIsoDate } from '../../edp/data';
 import { BottomSheet, Button } from '../../edp/components';
 import VTimetable from '../../vendor/edp/components/app/Timetable/Timetable';
-import { zonedToUtcMs } from '@panel/shared';
+import { addDays, startOfLocalDay, zonedToUtcMs } from '@panel/shared';
 import { dayOf, fmtDateTime, fmtTime, minutesInDay } from '../../format';
 import { useIntegrations } from '../AppShell';
-import { useAction } from '../ui';
+import { useAction, useLoad } from '../ui';
 import { useRefreshHandler } from '../mobile/refresh';
 import { toHHMM } from '../tasks/plan-time';
 import { SuggestionsPopUp } from '../tasks/SuggestionsPopUp';
@@ -32,9 +32,8 @@ const LAYERS_KEY = 'panel:layers:agenda';
 const LEGACY_LAYERS_KEY = 'panel:layers:timetable';
 
 /**
- * Couches par défaut : cours, agenda Google et tâches planifiées. Les créneaux libres, calculés sur le seul
- * agenda Google, ne tiennent pas compte des cours : masqués par défaut quand École Directe est rattaché
- * (ils recouvriraient les cours), affichés sinon.
+ * Couches par défaut : cours, agenda Google et tâches planifiées. Les créneaux libres, qui remplissent le reste
+ * de la journée, sont masqués par défaut quand un compte scolaire est rattaché, affichés sinon.
  */
 function defaultLayers(edLinked: boolean): Layers {
   return { courses: true, event: true, slot: !edLinked, task: true };
@@ -170,6 +169,8 @@ export function TimetablePage() {
   const [week, setWeek] = useState<WeekView | null>(null);
   const [weekError, setWeekError] = useState<string | null>(null);
   const [weekStart, setWeekStart] = useState<string | null>(null);
+  /** Dernier jour affiché : la vue trois jours peut être à cheval sur deux semaines. */
+  const [periodEnd, setPeriodEnd] = useState<string | null>(null);
   const [selected, setSelected] = useState<OverlayItem | null>(null);
   const action = useAction();
   const navigate = useNavigate();
@@ -186,14 +187,26 @@ export function TimetablePage() {
     }
   }, []);
 
-  useRefreshHandler(async () => {
-    if (weekStart) await loadWeek(weekStart);
-  });
+  // Les cours ou Google Agenda suffisent au calcul des créneaux libres.
+  const slotsShown = layers.slot && (edLinked || googleCalendar);
+  const slots = useLoad(async () => {
+    if (!slotsShown || !weekStart || !periodEnd) return [];
+    const from = new Date(startOfLocalDay(weekStart, edp.timezone)).toISOString();
+    const to = new Date(startOfLocalDay(addDays(periodEnd, 1), edp.timezone)).toISOString();
+    const query = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+    return (await api.get<FreeSlotsResponse>(`/api/calendar/free-slots?${query}`)).slots;
+  }, [slotsShown, weekStart, periodEnd, edp.timezone]);
+
+  const reload = async () => {
+    if (weekStart) await Promise.all([loadWeek(weekStart), slots.reload()]);
+  };
+  useRefreshHandler(reload);
 
   const onPeriodChange = useCallback(
-    (start: Date) => {
+    (start: Date, end: Date) => {
       const iso = localIsoDate(start);
       setWeekStart(iso);
+      setPeriodEnd(localIsoDate(end));
       void loadWeek(iso);
     },
     [loadWeek],
@@ -205,11 +218,11 @@ export function TimetablePage() {
     writeLayers(next);
   };
 
+  const freeSlots = slotsShown && !slots.error ? slots.data : undefined;
   const overlayItems = useMemo<OverlayItem[]>(() => {
-    if (!week) return [];
     const items: OverlayItem[] = [];
     const eventTaskIds = new Set<string>();
-    if (week.events.ok) {
+    if (week?.events.ok) {
       for (const e of week.events.data) {
         if (e.allDay) continue;
         if (e.taskId) eventTaskIds.add(e.taskId);
@@ -226,7 +239,7 @@ export function TimetablePage() {
       }
     }
     if (layers.task) {
-      for (const t of week.scheduledTasks) {
+      for (const t of week?.scheduledTasks ?? []) {
         if (!t.scheduledStart || !t.scheduledEnd || eventTaskIds.has(t.id)) continue;
         items.push({
           id: t.id,
@@ -238,24 +251,22 @@ export function TimetablePage() {
         });
       }
     }
-    if (layers.slot && week.freeSlots.ok) {
-      for (const s of week.freeSlots.data) {
-        items.push({
-          id: s.start,
-          kind: 'slot',
-          title: 'Créneau libre',
-          start: new Date(s.start),
-          end: new Date(s.end),
-        });
-      }
+    for (const s of freeSlots ?? []) {
+      items.push({
+        id: s.start,
+        kind: 'slot',
+        title: 'Créneau libre',
+        start: new Date(s.start),
+        end: new Date(s.end),
+      });
     }
     return items;
-  }, [week, layers]);
+  }, [week, freeSlots, layers]);
 
   const available: Layer[] = [
     ...(edLinked ? (['courses'] as const) : []),
-    // Événements et créneaux libres viennent de Google Agenda.
-    ...(googleCalendar ? (['event', 'slot'] as const) : []),
+    ...(googleCalendar ? (['event'] as const) : []),
+    ...(edLinked || googleCalendar ? (['slot'] as const) : []),
     'task',
   ];
 
@@ -319,14 +330,17 @@ export function TimetablePage() {
       {weekError && (
         <div className="panel-floating-error" role="alert">
           <p>Agenda : {weekError}</p>
-          <Button onClick={() => weekStart && void loadWeek(weekStart)}>Réessayer</Button>
+          <Button onClick={() => void reload()}>Réessayer</Button>
+        </div>
+      )}
+      {!weekError && !suggesting && slotsShown && Boolean(slots.error) && (
+        <div className="panel-floating-error" role="alert">
+          <p>Créneaux libres : {errorMessage(slots.error)}</p>
+          <Button onClick={() => void slots.reload()}>Réessayer</Button>
         </div>
       )}
       {suggesting && (
-        <SuggestionsPopUp
-          onClose={() => setSuggesting(false)}
-          onScheduled={() => weekStart && void loadWeek(weekStart)}
-        />
+        <SuggestionsPopUp onClose={() => setSuggesting(false)} onScheduled={() => void reload()} />
       )}
       {selected && (
         <BottomSheet
@@ -367,7 +381,7 @@ export function TimetablePage() {
                   tz={tz}
                   onMoved={async () => {
                     setSelected(null);
-                    if (weekStart) await loadWeek(weekStart);
+                    await reload();
                     await edp.reloadPanelTasks();
                   }}
                 />
@@ -394,7 +408,7 @@ export function TimetablePage() {
                         `/api/calendar/schedule/${selected.task?.id ?? selected.event?.taskId}`,
                       );
                       setSelected(null);
-                      if (weekStart) await loadWeek(weekStart);
+                      await reload();
                     })
                   }
                 >
