@@ -6,6 +6,8 @@
  * listés ici (liste blanche), pour ne transmettre au navigateur que ce que l'interface utilise.
  */
 
+import type { EdRecipient, EdRecipientType } from './ecoledirecte';
+
 type Raw = Record<string, unknown>;
 
 function isObject(v: unknown): v is Raw {
@@ -311,6 +313,32 @@ export function pickEdMessage(data: unknown): Raw {
   const m = pickMessageSummary(raw);
   m.content = typeof raw.content === 'string' ? raw.content : '';
   return m;
+}
+
+const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+
+/** Contacts de `messagerie/contacts/*.awp`, tels que renvoyés (ils sont retransmis à l'envoi). */
+export function edContacts(data: unknown): Raw[] {
+  const raw = isObject(data) ? data : {};
+  return Array.isArray(raw.contacts)
+    ? raw.contacts.filter(isObject).filter((c) => Number.isInteger(c.id) && Number(c.id) > 0)
+    : [];
+}
+
+/** Contact affiché dans le choix des destinataires (ni adresse, ni téléphone). */
+export function toEdRecipient(contact: Raw, type: EdRecipientType): EdRecipient {
+  const classes = Array.isArray(contact.classes) ? contact.classes.filter(isObject) : [];
+  const role = isObject(contact.fonction) ? contact.fonction.libelle : contact.fonction;
+  const subjects = [...new Set(classes.map((c) => text(c.matiere)).filter(Boolean))].join(', ');
+  return {
+    type,
+    id: Number(contact.id),
+    name:
+      [contact.civilite, contact.particule, contact.nom].map(text).filter(Boolean).join(' ') ||
+      text(contact.name) ||
+      'Destinataire',
+    detail: text(contact.matiere) || subjects || text(role) || null,
+  };
 }
 
 // --- Vie scolaire, documents, timeline ------------------------------------------------------------------

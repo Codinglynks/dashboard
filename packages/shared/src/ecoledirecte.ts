@@ -135,6 +135,31 @@ export const edMessageMoveSchema = z.object({
   folderId: z.number().int().positive(),
 });
 
+/** Destinataires possibles : enseignants (`P`) et personnels de l'établissement (`A`). */
+export const edRecipientTypeSchema = z.enum(['P', 'A']);
+export type EdRecipientType = z.infer<typeof edRecipientTypeSchema>;
+
+export interface EdRecipient {
+  type: EdRecipientType;
+  id: number;
+  name: string;
+  /** Matière enseignée ou fonction, si École Directe l'indique. */
+  detail: string | null;
+}
+
+/** Envoi d'un message. Tailles bornées : le relais (deploy/ed-proxy) refuse les corps de plus de 64 Ko. */
+export const ED_MESSAGE_MAX_LENGTH = 10_000;
+export const ED_MESSAGE_MAX_RECIPIENTS = 20;
+export const edSendMessageSchema = z.object({
+  recipients: z
+    .array(z.object({ type: edRecipientTypeSchema, id: z.number().int().positive() }))
+    .min(1)
+    .max(ED_MESSAGE_MAX_RECIPIENTS),
+  subject: z.string().trim().min(1).max(200),
+  body: z.string().trim().min(1).max(ED_MESSAGE_MAX_LENGTH),
+});
+export type EdSendMessageInput = z.infer<typeof edSendMessageSchema>;
+
 export const edFolderSchema = z.object({ name: z.string().trim().min(1).max(60) });
 
 export const edFolderIdSchema = z.coerce.number().int().positive();

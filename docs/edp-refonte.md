@@ -93,6 +93,8 @@ affiche la feuille de reconnexion d'EDP, `LoginBottomSheet`). Pas de proxy g√©n√
 | GET                   | `/messages?folder&classeur`                                                                          | `messages.awp`                                                     |
 | GET                   | `/messages/:id?mode`                                                                                 | `messages/{id}.awp`                                                |
 | POST                  | `/messages/unread`, `/messages/archive`, `/messages/unarchive`, `/messages/move`, `/messages/delete` | `messages.awp?verbe=put`                                           |
+| GET                   | `/messages/recipients`                                                                               | `messagerie/contacts/{professeurs,personnels}.awp`                 |
+| POST                  | `/messages/send`                                                                                     | `messages.awp?verbe=post`                                          |
 | POST / PATCH / DELETE | `/folders`, `/folders/:id`                                                                           | `messagerie/classeurs.awp`, `messagerie/classeur/{id}.awp`         |
 | GET                   | `/schoollife`                                                                                        | `viescolaire.awp`                                                  |
 | GET                   | `/documents?year`                                                                                    | `elevesDocuments.awp` / `familleDocuments.awp`                     |
