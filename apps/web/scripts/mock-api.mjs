@@ -503,29 +503,42 @@ const homework = [
     text: '<p>Contrôle sur la dérivation : nombre dérivé, tangente et variations.</p>',
   },
 ];
+/** Pronote : évaluation annoncée dans l'emploi du temps, sans devoir (identifiant de l'API, au-delà de 2^32). */
+const pronoteEvaluations = [
+  {
+    day: 7,
+    code: 'AGL1',
+    id: 2 ** 32 + 9108,
+    done: false,
+    test: true,
+    text: '<p>Évaluation de 10:00 à 11:00, salle A104.</p>',
+    alone: true,
+  },
+];
+const homeworkOf = (pronote) => (pronote ? [...homework, ...pronoteEvaluations] : homework);
 const hwDate = (h) => isoDate(schoolDay(h.day));
 const hwSubject = (code) => SUBJECTS.find((s) => s.code === code);
 
-function homeworkList() {
+function homeworkList(pronote) {
   const out = {};
-  for (const h of homework) {
+  for (const h of homeworkOf(pronote)) {
     const s = hwSubject(h.code);
     (out[hwDate(h)] ??= []).push({
       matiere: s.name,
       codeMatiere: s.code,
       aFaire: true,
       idDevoir: h.id,
-      donneLe: isoDate(addDays(today, -2)),
+      donneLe: h.alone ? '' : isoDate(addDays(today, -2)),
       effectue: h.done,
       interrogation: h.test,
       rendreEnLigne: false,
     });
   }
-  return out;
+  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)));
 }
 
-function homeworkDay(date) {
-  const items = homework.filter((h) => hwDate(h) === date);
+function homeworkDay(date, pronote) {
+  const items = homeworkOf(pronote).filter((h) => hwDate(h) === date);
   const matieres = items.map((h) => {
     const s = hwSubject(h.code);
     return {
@@ -538,7 +551,7 @@ function homeworkDay(date) {
         idDevoir: h.id,
         contenu: b64(h.text),
         rendreEnLigne: false,
-        donneLe: isoDate(addDays(today, -2)),
+        donneLe: h.alone ? '' : isoDate(addDays(today, -2)),
         effectue: h.done,
         documents:
           h.code === 'MATHS'
@@ -553,7 +566,7 @@ function homeworkDay(date) {
               ]
             : [],
         contenuDeSeance: {
-          contenu: b64('<p>Correction de l’exercice 12, rappel du cours.</p>'),
+          contenu: h.alone ? '' : b64('<p>Correction de l’exercice 12, rappel du cours.</p>'),
           documents: [],
         },
       },
@@ -1801,12 +1814,15 @@ route(
 route(
   'GET',
   '/api/ecoledirecte/homework',
-  edGuard(() => ({ days: homeworkList() })),
+  edGuard(({ pronote }) => ({
+    days: homeworkList(pronote),
+    ...(pronote && { complete: true }),
+  })),
 );
 route(
   'GET',
   /^\/api\/ecoledirecte\/homework\/(\d{4}-\d{2}-\d{2})$/,
-  edGuard(({ match }) => homeworkDay(match[1])),
+  edGuard(({ match, pronote }) => homeworkDay(match[1], pronote)),
 );
 // Tâche dérivée d'un devoir (créée à la demande pour le planifier), même tâche à chaque appel.
 route(
@@ -1850,8 +1866,8 @@ route(
 route(
   'PUT',
   '/api/ecoledirecte/homework/done',
-  edGuard(({ body }) => {
-    for (const h of homework) {
+  edGuard(({ body, pronote }) => {
+    for (const h of homeworkOf(pronote)) {
       if (body.done?.includes(h.id)) h.done = true;
       if (body.notDone?.includes(h.id)) h.done = false;
     }

@@ -11,10 +11,12 @@ import {
   type PronoteAssignment,
   type PronoteClient,
   type PronoteCredentials,
+  type PronoteErrorCode,
+  type PronoteLesson,
   type PronoteSession,
 } from '../src/integrations/pronote';
 import { numericId, subjectCode } from '../src/services/pronote-adapter';
-import { bootstrapAdmin, registerUser, resetDb } from './helpers';
+import { bootstrapAdmin, registerUser, resetDb, type Client } from './helpers';
 
 /**
  * Intégration Pronote. Le client pawnote est remplacé par un faux (aucune requête réseau) : ces tests
@@ -37,6 +39,9 @@ interface FakeState {
   restores: number;
   /** Élèves du compte (les identifiants de ressource changent à chaque session, comme dans Pronote). */
   students: { id: string; name: string; className: string }[];
+  /** Emploi du temps. */
+  lessons: PronoteLesson[];
+  lessonsError?: PronoteErrorCode;
   /** Appelé pendant une reconnexion par jeton, une fois le jeton consommé. */
   onTokenLogin?: () => Promise<void>;
   /** Appelé pendant chaque lecture Pronote. */
@@ -117,6 +122,29 @@ function assignments(): PronoteAssignment[] {
   }));
 }
 
+/** Cours de 8 h à 9 h, avec M. Robert en B12. */
+const lesson = (day: Date, name: string, over: Partial<PronoteLesson> = {}): PronoteLesson => ({
+  id: `C-${name}-${day.getTime()}`,
+  is: 'lesson',
+  startDate: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 8),
+  endDate: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9),
+  blockLength: 1,
+  blockPosition: 0,
+  weekNumber: 15,
+  kind: 0,
+  canceled: false,
+  exempted: false,
+  test: false,
+  virtualClassrooms: [],
+  personalNames: [],
+  teacherNames: ['M. Robert'],
+  classrooms: ['B12'],
+  groupNames: [],
+  subject: subject(name),
+  backgroundColor: '#7e88e8',
+  ...over,
+});
+
 async function track<T>(run: () => Promise<T>): Promise<T> {
   state.inFlight += 1;
   state.maxInFlight = Math.max(state.maxInFlight, state.inFlight);
@@ -161,30 +189,11 @@ const fakeClient: PronoteClient = {
       state.done[baseId(id)] = done;
     }),
   lessonContents: () => track(async () => []),
-  lessons: () =>
-    track(async () => [
-      {
-        id: 'C1',
-        is: 'lesson' as const,
-        startDate: d(2026, 12, 14, 8),
-        endDate: d(2026, 12, 14, 9),
-        blockLength: 1,
-        blockPosition: 0,
-        weekNumber: 15,
-        kind: 0,
-        canceled: true,
-        status: 'Cours annulé',
-        exempted: false,
-        test: false,
-        virtualClassrooms: [],
-        personalNames: [],
-        teacherNames: ['M. Robert'],
-        classrooms: ['B12'],
-        groupNames: [],
-        subject: subject('MATHÉMATIQUES'),
-        backgroundColor: '#7e88e8',
-      },
-    ]),
+  lessons: (_s, start, end) =>
+    track(async () => {
+      if (state.lessonsError) throw new PronoteError(state.lessonsError);
+      return state.lessons.filter((l) => l.startDate >= start && l.endDate <= end);
+    }),
   grades: () =>
     track(async () => ({
       subjectsAverages: [
@@ -295,6 +304,7 @@ beforeEach(async () => {
     maxInFlight: 0,
     restores: 0,
     students: [{ id: 'R1', name: 'DUPONT Camille', className: '1G3' }],
+    lessons: [lesson(d(2026, 12, 14), 'MATHÉMATIQUES', { canceled: true, status: 'Cours annulé' })],
   };
   setPronoteClient(fakeClient);
 });
@@ -479,6 +489,148 @@ describe('données au format École Directe', () => {
       .bind(created.body.task.id)
       .first<{ status: string }>();
     expect(row?.status).toBe('done');
+  });
+
+  describe('évaluations de l’emploi du temps', () => {
+    /** Demain (jour des devoirs du faux Pronote), plus `days`. */
+    const inDays = (days: number) => {
+      const day = new Date();
+      return new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1 + days);
+    };
+    const homework = async (admin: Client) => {
+      const { body } = await admin.get('/api/pronote/homework');
+      return {
+        complete: body.complete as boolean,
+        items: Object.entries(body.days as Record<string, any[]>).flatMap(([date, list]) =>
+          list.map((h) => ({ date, ...h })),
+        ),
+      };
+    };
+    const html = (content: string) =>
+      new TextDecoder().decode(Uint8Array.from(atob(content), (ch) => ch.charCodeAt(0)));
+
+    it('le devoir de la même matière ce jour-là devient un contrôle, dans la liste et le détail', async () => {
+      state.lessons = [
+        lesson(inDays(0), 'MATHÉMATIQUES', { test: true }),
+        lesson(inDays(0), 'ANGLAIS LV1'),
+      ];
+      const admin = await linked();
+      const { items, complete } = await homework(admin);
+      expect(complete).toBe(true);
+      expect(items.map((h) => [h.matiere, h.interrogation])).toEqual([
+        ['MATHÉMATIQUES', true],
+        ['ANGLAIS LV1', false],
+      ]);
+      const day = await admin.get(`/api/pronote/homework/${items[0].date}`);
+      expect(day.body.matieres.map((m: any) => [m.id, m.interrogation])).toEqual(
+        items.map((h) => [h.idDevoir, h.interrogation]),
+      );
+      // Un seul identifiant par devoir, évaluation ou non : la case et le plan de révision suivent.
+      state.lessons = [];
+      await env.DB.prepare('DELETE FROM ed_cache').run();
+      const after = await homework(admin);
+      expect(after.items.map((h) => h.idDevoir)).toEqual(items.map((h) => h.idDevoir));
+      expect(after.items.some((h) => h.interrogation)).toBe(false);
+    });
+
+    it('ignore un cours annulé, une autre matière et un autre jour', async () => {
+      state.lessons = [
+        lesson(inDays(0), 'MATHÉMATIQUES', { test: true, canceled: true }),
+        lesson(inDays(3), 'MATHÉMATIQUES', { test: true }),
+      ];
+      const { items } = await homework(await linked());
+      expect(items.filter((h) => h.interrogation).map((h) => h.matiere)).toEqual(['MATHÉMATIQUES']);
+      expect(items.find((h) => h.interrogation).date).toBe(items.at(-1).date);
+      expect(items).toHaveLength(3);
+    });
+
+    it('sans devoir, elle s’affiche comme un contrôle, une fois par matière et par jour', async () => {
+      const second = inDays(2);
+      state.lessons = [
+        lesson(second, 'SVT', { test: true }),
+        lesson(second, 'SVT', {
+          test: true,
+          startDate: new Date(second.getTime() + 10 * 3600_000),
+          endDate: new Date(second.getTime() + 11 * 3600_000),
+          classrooms: [],
+        }),
+      ];
+      const admin = await linked();
+      const { items } = await homework(admin);
+      const exam = items.at(-1);
+      expect(items).toHaveLength(3);
+      expect(exam).toMatchObject({
+        matiere: 'SVT',
+        interrogation: true,
+        aFaire: true,
+        donneLe: '',
+      });
+      await expireSession();
+      const day = await admin.get(`/api/pronote/homework/${exam.date}`);
+      expect(day.body.matieres).toHaveLength(1);
+      const [detail] = day.body.matieres;
+      expect(detail).toMatchObject({
+        id: exam.idDevoir,
+        nomProf: 'M. Robert',
+        interrogation: true,
+        aFaire: { idDevoir: exam.idDevoir, effectue: false },
+      });
+      expect(html(detail.aFaire.contenu)).toBe(
+        '<p>Évaluation de 08:00 à 09:00, salle B12 et de 10:00 à 11:00.</p>',
+      );
+    });
+
+    it('sans devoir, « Effectué » reste dans Panel et n’est jamais envoyé à Pronote', async () => {
+      state.lessons = [lesson(inDays(2), 'SVT', { test: true })];
+      const admin = await linked();
+      const exam = (await homework(admin)).items.at(-1);
+      const maths = await mathsHomeworkId(admin);
+      const planned = await admin.post(`/api/pronote/homework/${exam.idDevoir}/task`, {
+        date: exam.date,
+        subject: 'SVT',
+      });
+      const restores = state.restores;
+      const put = (body: object) => admin.put('/api/pronote/homework/done', body);
+      expect((await put({ done: [exam.idDevoir] })).status).toBe(200);
+      expect(state.restores).toBe(restores);
+      expect(state.done).toEqual({});
+      const isDone = async () => {
+        const day = await admin.get(`/api/pronote/homework/${exam.date}`);
+        return [
+          (await homework(admin)).items.at(-1).effectue,
+          day.body.matieres[0].aFaire.effectue,
+          (await admin.get('/api/tasks')).body.tasks.find((t: any) => t.id === planned.body.task.id)
+            .status,
+        ];
+      };
+      expect(await isDone()).toEqual([true, true, 'done']);
+      // Avec un vrai devoir dans le même envoi : seul celui-ci part à Pronote.
+      expect((await put({ done: [maths], notDone: [exam.idDevoir] })).status).toBe(200);
+      expect(state.done).toEqual({ A1: true });
+      expect(await isDone()).toEqual([false, false, 'todo']);
+    });
+
+    it('emploi du temps en panne : les devoirs s’affichent, et la liste se dit incomplète', async () => {
+      state.lessonsError = 'unavailable';
+      const admin = await linked();
+      const { items, complete } = await homework(admin);
+      expect(complete).toBe(false);
+      expect(items.map((h) => h.interrogation)).toEqual([false, false]);
+      const day = await admin.get(`/api/pronote/homework/${items[0].date}`);
+      expect(day.body.matieres).toHaveLength(2);
+    });
+
+    it('détacher Pronote oublie les évaluations cochées', async () => {
+      state.lessons = [lesson(inDays(2), 'SVT', { test: true })];
+      const admin = await linked();
+      const exam = (await homework(admin)).items.at(-1);
+      await admin.put('/api/pronote/homework/done', { done: [exam.idDevoir] });
+      const count = () =>
+        env.DB.prepare('SELECT COUNT(*) AS n FROM evaluations_done').first<{ n: number }>();
+      expect((await count())?.n).toBe(1);
+      await admin.del('/api/pronote');
+      expect((await count())?.n).toBe(0);
+    });
   });
 
   it('notes, emploi du temps, vie scolaire et messagerie', async () => {

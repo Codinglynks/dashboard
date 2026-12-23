@@ -44,6 +44,8 @@ Modèle EDP : « Simuler une note » (`Grades/GradeSimulation.jsx`), une fenêtr
   requête de plus. Rien n'est conclu d'une liste vide, enregistrée hors ligne ou d'un autre élève. Pronote change
   l'identifiant d'un devoir avec son énoncé ou sa date : même jour, le plan suit sans rien demander ; autre jour, il
   « semble déplacé ».
+- Contrôles Pronote (`apps/api/src/services/pronote-adapter.ts`) : signalés par les évaluations de l'emploi du temps, voir
+  [`pronote-progress.md`](pronote-progress.md).
 - `vendor/edp/` n'est pas modifié.
 
 | Étape                                                          | État                      |
@@ -52,7 +54,7 @@ Modèle EDP : « Simuler une note » (`Grades/GradeSimulation.jsx`), une fenêtr
 | 2. Créer et suivre un plan dans Panel                          | fait                      |
 | 3. Séances dans Google Calendar, dans les deux sens            | fait                      |
 | 4. Contrôle déplacé ou annulé : proposer d'adapter le plan     | fait                      |
-| 5. Contrôles signalés par Pronote                              | à faire                   |
+| 5. Contrôles signalés par Pronote                              | fait                      |
 | 6. Objectif de chaque séance par l'IA reliée                   | à décider après l'étape 4 |
 
 ## 3. Enrichissements

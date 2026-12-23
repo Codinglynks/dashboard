@@ -64,6 +64,9 @@ Avec Google Calendar, les deux agendas restent d'accord :
 - un plan créé sans Google Agenda y va avec **Ajouter à Google Agenda**, dans la fenêtre **Réviser** ;
 - si Google est déconnecté, le plan reste dans Panel et les événements restent dans Google Agenda.
 
+Avec Pronote, les contrôles viennent des évaluations de l'emploi du temps, même sans devoir dans le cahier. La case
+« Effectué » d'une évaluation sans devoir reste dans Panel : Pronote n'a rien à cocher.
+
 Si le professeur déplace ou annule le contrôle, les séances portent le badge **contrôle déplacé** ou **contrôle annulé**. **Adapter le plan** replace les séances à faire avant la nouvelle date (celles déjà faites restent) et demande de valider. Vous pouvez aussi garder le plan tel quel, ou le supprimer. Si le contrôle a disparu du cahier, Panel dit qu'il _semble_ déplacé ou annulé : vérifiez avec votre professeur.
 
 Une séance choisie en dehors des horaires de **Temps libre** est acceptée, tant qu'elle ne tombe pas sur un cours, un événement
