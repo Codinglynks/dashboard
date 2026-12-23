@@ -162,3 +162,5 @@ champs de `vendor/edp` (recherche Messagerie), vérification sur appareil réel 
   barre d'état Android est `public/icons/badge-96.png` (silhouette blanche).
 - **Vérifié** : clair et sombre à 1440, 768, 390 et 375 px, états bloqué, non pris en charge et erreur ; réception et
   toucher avec le vrai service worker dans Chromium. Pas encore essayé sur un vrai téléphone Android.
+- **Nouveaux devoirs** (2026-12-22) : même case que « Nouvelles notes ». Réglage et erreur vérifiés au doigt à 375, 390 et
+  768 px, et à 1440 px, en clair et sombre.

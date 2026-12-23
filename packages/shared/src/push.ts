@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** Notifications push (Web Push) : types d'alerte, activables séparément pour tout le compte. */
-export const PUSH_KINDS = ['grades', 'mails', 'reminder'] as const;
+export const PUSH_KINDS = ['grades', 'homework', 'mails', 'reminder'] as const;
 export type PushKind = (typeof PUSH_KINDS)[number];
 export type PushSettings = Record<PushKind, boolean>;
 
@@ -9,7 +9,12 @@ export type PushSettings = Record<PushKind, boolean>;
 export const PUSH_REMINDER_HOUR = 18;
 
 export const pushSettingsSchema = z
-  .object({ grades: z.boolean(), mails: z.boolean(), reminder: z.boolean() })
+  .object({
+    grades: z.boolean(),
+    homework: z.boolean(),
+    mails: z.boolean(),
+    reminder: z.boolean(),
+  })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: 'Aucune modification' });
 export type PushSettingsInput = z.infer<typeof pushSettingsSchema>;
