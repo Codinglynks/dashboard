@@ -86,12 +86,24 @@ describe('séances de révision', () => {
     expect(item.panelBadge).toBe('17:30');
   });
 
+  it('signale un contrôle déplacé ou annulé sur les séances de son plan', () => {
+    const changes = new Map([['plan-1', { kind: 'cancelled', key: 'cancelled' } as const]]);
+    const other = { ...session, id: 'autre', planId: 'plan-2' };
+    const merged = mergeTasksIntoHomeworks(edHomeworks(), [session, other], {
+      ...opts,
+      examChanges: changes,
+    })!;
+    const badges = merged['2026-12-01']!.map((i) => i.panelBadge);
+    expect(badges.sort()).toEqual(['17:30', 'contrôle annulé']);
+  });
+
   it('retrouve le plan d’un contrôle, sauf s’il n’a plus de séance', () => {
     const plan = {
       id: 'plan-1',
       homeworkRef: `${STUDENT}:112`,
       subject: 'FRANCAIS',
       examDate: '2026-12-02',
+      dismissedChange: null,
     };
     expect(revisionOf(plan.homeworkRef, [plan], [session, task()])).toEqual({
       plan,

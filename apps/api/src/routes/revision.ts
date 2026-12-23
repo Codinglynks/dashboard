@@ -2,13 +2,21 @@ import { Hono, type Context } from 'hono';
 import {
   revisionAvailabilityQuerySchema,
   revisionCreateSchema,
+  revisionKeepSchema,
   revisionSessionSchema,
   revisionSyncSchema,
   revisionUpdateSchema,
   type RevisionCalendar,
   type RevisionResult,
 } from '@panel/shared';
-import { deletePlan, getPlan, listRemovals, listSessions, toPlan } from '../db/revision';
+import {
+  deletePlan,
+  dismissChange,
+  getPlan,
+  listRemovals,
+  listSessions,
+  toPlan,
+} from '../db/revision';
 import { toTask } from '../db/tasks';
 import { inBackground } from '../lib/background';
 import { notFound, parseJson, validate } from '../lib/http';
@@ -72,6 +80,15 @@ revisionRoutes.put('/plans/:id', async (c) => {
     calendarError: res?.calendarError ?? null,
   };
   return c.json(body);
+});
+
+/** Contrôle déplacé ou annulé, mais plan gardé tel quel : ce changement n'est plus signalé. */
+revisionRoutes.patch('/plans/:id', async (c) => {
+  const { dismissedChange } = await parseJson(c, revisionKeepSchema);
+  const { env, userId } = await request(c);
+  const plan = await dismissChange(env.DB, userId, c.req.param('id'), dismissedChange);
+  if (!plan) throw notFound('Plan introuvable');
+  return c.json({ plan: toPlan(plan) });
 });
 
 /** Supprime le plan ; ses événements sont retirés de Google Agenda, sans toucher aux autres. */

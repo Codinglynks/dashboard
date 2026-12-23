@@ -1319,6 +1319,12 @@ label.panel-slot {
   color: rgb(var(--text-color-main));
 }
 
+/* « contrôle déplacé » : sur une ligne à côté de « Donné le », comme « évaluation ». */
+:is(.task, .detailed-task) .interrogation-alert.panel-badge {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 /* Heure d'une séance de révision : couleurs de `.task-footer-button`, le rouge reste aux évaluations. */
 :is(.task, .detailed-task) .interrogation-alert.panel-badge-session {
   background-color: rgba(var(--background-color-3), 0.5);

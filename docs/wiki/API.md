@@ -65,6 +65,7 @@ API interne, réservée au frontend de Panel : pas de clé d'API, pas de garanti
 | `GET /api/revision/availability`          | Temps libre et occupé avant un contrôle (`?examDate=`)                                     |
 | `POST /api/revision/plans`                | Créer un plan de révision (renvoie l'existant s'il y en a un)                              |
 | `PUT`, `DELETE /api/revision/plans/:id`   | Remplacer les séances à faire ; supprimer le plan                                          |
+| `PATCH /api/revision/plans/:id`           | Garder le plan tel quel malgré un contrôle déplacé ou annulé                               |
 | `PATCH /api/revision/sessions/:id`        | Déplacer une séance                                                                        |
 | `POST /api/revision/plans/:id/sync`       | Ajouter le plan à Google Agenda, ou envoyer ce qui manque                                  |
 | `POST /api/revision/sync`                 | Envoyer ce qui attend, reprendre les changements de Google                                 |

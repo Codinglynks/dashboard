@@ -13,6 +13,7 @@ import { useEdp } from '../../edp/EdpProvider';
 import { localIsoDate } from '../../edp/data';
 import { taskData } from '../../edp/tasks';
 import { examOf } from '../../edp/taskFooter';
+import { changeText } from '../revision/exam-changes';
 import { BottomSheet, Button } from '../../edp/components';
 import VTimetable from '../../vendor/edp/components/app/Timetable/Timetable';
 import { addDays, startOfLocalDay, weekdayOf, zonedToUtcMs } from '@panel/shared';
@@ -347,6 +348,7 @@ export function TimetablePage() {
   const tz = week?.timezone ?? 'Europe/Paris';
   const session = selected?.task?.planId ? selected.task : null;
   const plan = session && edp.revisionPlans.find((p) => p.id === session.planId);
+  const examChange = plan && edp.examChanges.get(plan.id);
   const moveSelected = async (item: OverlayItem, start: string, end: string) => {
     if (item.task?.planId) {
       const minutes = durationMinutes(start, end);
@@ -427,6 +429,7 @@ export function TimetablePage() {
                   <dt>Contrôle</dt>
                   <dd>
                     {plan.subject}, {fmtDayLong(plan.examDate)}
+                    {examChange && `. ${changeText(examChange)}`}
                   </dd>
                 </div>
               )}
@@ -479,7 +482,7 @@ export function TimetablePage() {
                     edp.openTaskAction({ kind: 'revision', exam: examOf(plan) });
                   }}
                 >
-                  Modifier le plan
+                  {examChange ? 'Adapter le plan' : 'Modifier le plan'}
                 </Button>
               )}
               {session && (

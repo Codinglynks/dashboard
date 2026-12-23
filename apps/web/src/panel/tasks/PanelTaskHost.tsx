@@ -11,7 +11,7 @@ import { taskData } from '../../edp/tasks';
 import { revisionOf, scheduledLabel } from '../../edp/tasks-adapter';
 import { examOf } from '../../edp/taskFooter';
 import { CalendarPopUp } from '../revision/CalendarPopUp';
-import { RevisionPopUp } from '../revision/RevisionPopUp';
+import { ExamCancelledPopUp, RevisionPopUp } from '../revision/RevisionPopUp';
 import { PanelModal, useAction } from '../ui';
 import { PlanPopUp } from './PlanPopUp';
 import { TaskEditor } from './TaskEditor';
@@ -61,6 +61,7 @@ export function PanelTaskHost() {
     action?.kind === 'revision'
       ? revisionOf(action.exam.ref, edp.revisionPlans, edp.panelTasks)
       : null;
+  const change = revision ? edp.examChanges.get(revision.plan.id) : undefined;
 
   return (
     <>
@@ -99,11 +100,20 @@ export function PanelTaskHost() {
             : `« ${action.task.title} » sera supprimée définitivement. Un créneau déjà planifié reste dans votre agenda Google.`}
         </DeleteTaskPopUp>
       )}
-      {action?.kind === 'revision' && (
+      {action?.kind === 'revision' && revision && change?.kind === 'cancelled' && (
+        <ExamCancelledPopUp
+          plan={revision.plan}
+          change={change}
+          onClose={close}
+          onDelete={(plan) => open({ kind: 'delete-revision', plan })}
+        />
+      )}
+      {action?.kind === 'revision' && change?.kind !== 'cancelled' && (
         <RevisionPopUp
-          // Plan créé ailleurs entre-temps : la fenêtre repart de ses séances.
-          key={revision?.plan.id ?? 'new'}
-          exam={action.exam}
+          // Plan créé ailleurs entre-temps, ou contrôle déplacé : la fenêtre repart de ses séances.
+          key={`${revision?.plan.id}${change?.key}`}
+          exam={change?.exam ?? action.exam}
+          change={change}
           plan={revision?.plan ?? null}
           sessions={revision?.sessions ?? []}
           alreadyPlanned={action.alreadyPlanned}
@@ -111,7 +121,7 @@ export function PanelTaskHost() {
           onClose={close}
           onSaved={(result) => {
             edp.applyRevision(result);
-            if (revision || result.created) closeOrWarn(action.exam, result);
+            if (revision || result.created) closeOrWarn(change?.exam ?? action.exam, result);
             else open({ ...action, alreadyPlanned: true });
           }}
           onDelete={(plan) => open({ kind: 'delete-revision', plan })}

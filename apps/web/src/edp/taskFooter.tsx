@@ -12,7 +12,7 @@ import { useState, type MouseEvent, type ReactNode } from 'react';
 import { ClockIcon, EditIcon, PlusIcon, RefreshIcon, TrashIcon } from './components';
 import { useEdp } from './EdpProvider';
 import type { LinkedHomework, TaskRenderers } from './EdpProvider';
-import { todayStr } from '../format';
+import { fmtDayLong, todayStr } from '../format';
 import { calendarGaps, revisionOf, scheduledLabel } from './tasks-adapter';
 import type { EdpHomeworkItem, PanelTaskItem } from './tasks-adapter';
 import { taskData } from './tasks';
@@ -90,7 +90,7 @@ function PanelTaskFooter({ item }: { item: PanelTaskItem }) {
           )
         }
       >
-        Modifier
+        {plan && edp.examChanges.has(plan.id) ? 'Adapter le plan' : 'Modifier'}
       </FooterButton>
       <FooterButton
         className="panel-task-delete"
@@ -154,10 +154,17 @@ function HomeworkFooterExtra({ homework, day }: { homework: EdpHomeworkItem; day
   const derived = edp.panelTasks?.find(
     (t) => t.source === 'ecoledirecte' && t.sourceRef === ref && t.calendarEventId,
   );
-  const revision = isInterrogation ? revisionOf(ref, edp.revisionPlans, edp.panelTasks) : null;
+  // Plan d'un contrôle déplacé ici : il porte encore l'ancienne date, ou un autre devoir.
+  const [movedPlanId] =
+    [...edp.examChanges].find(([, c]) => c.kind === 'moved' && c.exam.ref === ref) ?? [];
+  const movedPlan = edp.revisionPlans.find((p) => p.id === movedPlanId);
+  const revision = isInterrogation
+    ? revisionOf(movedPlan?.homeworkRef ?? ref, edp.revisionPlans, edp.panelTasks)
+    : null;
   const linkedTo = { ref, date: day, subject: homework.subject };
+  const exam = movedPlan ? examOf(movedPlan) : linkedTo;
   const gaps = isInterrogation
-    ? calendarGaps(ref, revision?.sessions ?? [], edp.revisionRemovals)
+    ? calendarGaps(exam.ref, revision?.sessions ?? [], edp.revisionRemovals)
     : null;
   return (
     <>
@@ -174,10 +181,15 @@ function HomeworkFooterExtra({ homework, day }: { homework: EdpHomeworkItem; day
           Révisions : {progressLabel(revision.sessions)}
         </span>
       )}
+      {movedPlan && (
+        <span className="add-date panel-homework-event">
+          Plan prévu pour le {fmtDayLong(movedPlan.examDate)}
+        </span>
+      )}
       {gaps && (
         <>
           <span className="add-date panel-homework-event">Google Agenda n’est pas à jour</span>
-          <RetryCalendarButton exam={linkedTo} planId={revision?.plan.id} />
+          <RetryCalendarButton exam={exam} planId={revision?.plan.id} />
         </>
       )}
       <FooterButton
@@ -186,11 +198,11 @@ function HomeworkFooterExtra({ homework, day }: { homework: EdpHomeworkItem; day
         disabled={isInterrogation && !revision && day <= todayStr(edp.timezone)}
         onClick={() =>
           edp.openTaskAction(
-            isInterrogation ? { kind: 'revision', exam: linkedTo } : { kind: 'create', linkedTo },
+            isInterrogation ? { kind: 'revision', exam } : { kind: 'create', linkedTo },
           )
         }
       >
-        {isInterrogation ? 'Réviser' : 'Tâche liée'}
+        {movedPlan ? 'Adapter le plan' : isInterrogation ? 'Réviser' : 'Tâche liée'}
       </FooterButton>
     </>
   );

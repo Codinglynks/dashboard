@@ -9,7 +9,8 @@
  *
  * Connexions (compte Panel, TOTP, École Directe avec et sans QCM, Google), invitation, ancienne page Tâches,
  * mail → tâche, Gmail (libellés, conversation, synchronisation, mails à répondre, réponse, archivage, corbeille), tâches dans le cahier de texte (création, effectuée, modification, suppression, tâche liée),
- * plan de révision d'un contrôle (réglages, validation, séance cochée, déplacée, supprimée, plan supprimé),
+ * plan de révision d'un contrôle (réglages, validation, séance cochée, déplacée, supprimée, plan supprimé, ajout
+ * partiel à Google Agenda, changements faits dans Google Agenda, contrôle déplacé puis annulé),
  * assistant IA (clé, analyse, suppression), devoir → planification → agenda, créneaux libres hors des cours, administration, déconnexion ; assistant de première connexion (parcours complet,
  * tout passé, reprise après rechargement, relance depuis les Paramètres, mini-tour, compte existant, réinitialisation
  * par un administrateur) ; émulation mobile tactile 390×844 DPR 3 (barre du bas, feuille « Plus », tirer pour
@@ -706,6 +707,59 @@ const loginWith = async (page, user) => {
     await notice.locator('button:has-text("Réessayer")').click();
     await notice.waitFor({ state: 'detached', timeout: 5000 });
     if ((await sessions()).length) throw new Error('le plan existe encore');
+  });
+
+  await step('plan de révision : contrôle déplacé, plan adapté, puis contrôle annulé', async () => {
+    const mockHomework = (body) =>
+      page.evaluate(
+        (json) =>
+          fetch('/api/mock/homework', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: json,
+          }),
+        JSON.stringify(body),
+      );
+    await openRevision(page);
+    await page.click('.panel-revision-pop-up button[type=submit]');
+    await page.waitForSelector('.panel-revision-pop-up', { state: 'detached', timeout: 5000 });
+    const [first] = await sessions();
+    await page.goto(`${BASE}/app/0/homeworks#${first.scheduledStart.slice(0, 10)};`);
+    await card(REVISION).locator('.task-header .check-box').click();
+    await page.waitForSelector(`.detailed-task.done:has(h4:text-is("${REVISION}"))`);
+
+    await mockHomework({ id: 9107, day: 7 });
+    await page.reload();
+    await card(REVISION).locator('.interrogation-alert:text-is("contrôle déplacé")').waitFor();
+    await card(REVISION).locator('button:has-text("Adapter le plan")').click();
+    await page.waitForSelector('.panel-revision-pop-up :text("est déplacé au")');
+    await rows(page).nth(2).waitFor();
+    await page.click('.panel-revision-pop-up button[type=submit]');
+    await page.waitForSelector('.panel-revision-pop-up', { state: 'detached', timeout: 5000 });
+    const adapted = await sessions();
+    if (adapted.length !== 3 || !adapted.some((t) => t.id === first.id && t.status === 'done'))
+      throw new Error('la séance faite et deux séances replacées étaient attendues');
+    if (adapted.some((t) => t.scheduledStart.slice(0, 10) >= t.linkedDate))
+      throw new Error('séance après le contrôle');
+    await openExam(page);
+    if (await page.locator('#task-9107 :text("Adapter le plan")').count())
+      throw new Error('changement encore signalé');
+
+    // Annulé : « Garder », puis plus rien n'est signalé, même après rechargement.
+    await mockHomework({ id: 9107, remove: true });
+    await page.goto(`${BASE}/app/0/homeworks#${first.scheduledStart.slice(0, 10)};`);
+    await page.reload();
+    await card(REVISION).locator('.interrogation-alert:text-is("contrôle annulé")').waitFor();
+    await card(REVISION).locator('button:has-text("Adapter le plan")').click();
+    await page.click('.panel-exam-cancelled-pop-up button:has-text("Garder")');
+    await page.waitForSelector('.panel-exam-cancelled-pop-up', { state: 'detached' });
+    await page.reload();
+    await card(REVISION).locator('button:has-text("Modifier")').click();
+    await page.click('button:has-text("Supprimer le plan")');
+    await page.click('.panel-task-delete-pop-up button:has-text("Supprimer")');
+    await page.waitForSelector('.panel-task-delete-pop-up', { state: 'detached', timeout: 5000 });
+    await mockHomework({ id: 9107, restore: true });
+    await page.reload();
   });
 
   await step('devoir → planification → événement Calendar', async () => {

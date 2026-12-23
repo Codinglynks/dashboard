@@ -101,7 +101,7 @@ export function useOfflineWarmup(): void {
         await step(() => edData.grades());
         await step(() => edData.storedGrades());
         const upcoming = await step(() => edData.homeworkList());
-        for (const day of warmupHomeworkDays(today, Object.keys(upcoming ?? {}))) {
+        for (const day of warmupHomeworkDays(today, Object.keys(upcoming?.days ?? {}))) {
           await step(() => edData.homeworkDay(day));
         }
         for (const [start, end] of warmupCourseRanges(today)) {

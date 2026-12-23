@@ -7,6 +7,9 @@ import type { EdStatus } from './ecoledirecte';
  * d'Ecole Directe Plus. École Directe reste la source par défaut quand les deux sont rattachés.
  */
 
+/** Devoirs à venir demandés à Pronote : aujourd'hui et quatre semaines. */
+export const PRONOTE_HOMEWORK_DAYS = 28;
+
 export const pronoteAccountKindSchema = z.enum(['student', 'parent']);
 export type PronoteAccountKind = z.infer<typeof pronoteAccountKindSchema>;
 

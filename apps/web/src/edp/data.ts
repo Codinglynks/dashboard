@@ -10,7 +10,7 @@
  * n'a que Pronote, `setSchoolSource('pronote')` y dirige toutes les lectures et écritures.
  */
 import type { DerivedTaskInput, EdGradeInfo, EdStatus, PronoteStatus, Task } from '@panel/shared';
-import { api, ApiError, isOfflineError } from '../api';
+import { api, ApiError, isOfflineError, isSavedResponse } from '../api';
 import {
   applyToHomeworkDay,
   applyToHomeworkList,
@@ -125,8 +125,14 @@ export const edData = {
   storedGrades: async () => (await api.get<{ grades: EdGradeInfo[] }>(`${ED}/grades`)).grades,
 
   // Les devoirs cochés hors ligne (outbox.ts) restent cochés tant qu'ils n'ont pas été envoyés.
-  homeworkList: async () =>
-    applyToHomeworkList((await api.get<{ days: Record<string, Raw[]> }>(`${ED}/homework`)).days),
+  homeworkList: async () => {
+    const list = await api.get<{ days: Record<string, Raw[]> }>(`${ED}/homework`);
+    return {
+      days: applyToHomeworkList(list.days),
+      /** Liste à jour : un contrôle absent a bien disparu. */
+      sure: !isSavedResponse(list),
+    };
+  },
   homeworkDay: async (date: Date | string) => {
     const day = await api.get<{ date: string; matieres: Raw[] }>(
       `${ED}/homework/${typeof date === 'string' ? date : localIsoDate(date)}`,

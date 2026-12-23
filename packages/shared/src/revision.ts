@@ -47,6 +47,9 @@ export const revisionSessionSchema = z.object(sessionFields);
 /** `force` : rafraîchissement demandé par l'utilisateur, sans attendre le délai entre deux lectures de Google Agenda. */
 export const revisionSyncSchema = z.object({ force: z.boolean().default(false) });
 
+/** Changement du contrôle pour lequel le plan est gardé tel quel. */
+export const revisionKeepSchema = z.object({ dismissedChange: z.string().min(1).max(200) });
+
 export const revisionAvailabilityQuerySchema = z.object({
   examDate: isoDate,
   /** Plan modifié : ses propres séances ne comptent pas comme occupées. */
@@ -60,6 +63,8 @@ export interface RevisionPlan {
   subject: string;
   /** Jour du contrôle (AAAA-MM-JJ). */
   examDate: string;
+  /** Changement du contrôle déjà signalé, pour lequel le plan est gardé tel quel. */
+  dismissedChange: string | null;
 }
 
 export interface BusyTime extends Slot {

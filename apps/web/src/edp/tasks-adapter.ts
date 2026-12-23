@@ -13,6 +13,8 @@
 import { homeworkRef } from '@panel/shared';
 import type { Priority, RevisionPlan, RevisionRemoval, Task, TaskStatus } from '@panel/shared';
 import { dayOf, fmtDateTime, fmtDayLong, fmtDuration, fmtTime } from '../format';
+import { changeBadge, changeText } from '../panel/revision/exam-changes';
+import type { ExamChange } from '../panel/revision/exam-changes';
 import { fnv1a } from '../vendor/edp/utils/utils';
 
 /** Code et libellé « matière » d'une tâche du panel. */
@@ -147,7 +149,7 @@ export function scheduledLabel(task: Task, tz?: string): string | null {
 }
 
 /** Contenu détaillé d'une tâche (HTML encodé comme les devoirs École Directe) : jamais vide. */
-export function taskContentHtml(task: Task, tz?: string): string {
+export function taskContentHtml(task: Task, tz?: string, change?: ExamChange): string {
   const parts: string[] = [];
   const description = task.description?.trim();
   if (description) {
@@ -158,6 +160,7 @@ export function taskContentHtml(task: Task, tz?: string): string {
   if (task.planId && task.linkedSubject && task.linkedDate) {
     const exam = `${task.linkedSubject} du ${fmtDayLong(task.linkedDate)}`;
     parts.push(`<p>Pour le contrôle de ${escapeText(exam)}.</p>`);
+    if (change) parts.push(`<p>${escapeText(changeText(change))}</p>`);
     parts.push(`<p>Séance : ${escapeText(scheduledLabel(task, tz) ?? '')}</p>`);
     if (task.calendarState === 'pending') {
       const state = task.calendarEventId ? 'à jour dans' : 'ajoutée à';
@@ -188,7 +191,17 @@ export function taskNotebookDate(task: Task, tz: string, today: string): string 
   return today;
 }
 
-export function taskToEdpHomework(task: Task, tz?: string): PanelTaskItem {
+/** Badge d'une carte : contrôle à revoir, heure d'une séance, ou priorité haute. */
+function badgeOf(task: Task, tz?: string, change?: ExamChange) {
+  if (change) return { text: changeBadge(change), type: 'high' };
+  if (task.planId && task.scheduledStart)
+    return { text: fmtTime(task.scheduledStart, tz), type: 'session' };
+  return { text: PRIORITY_BADGE[task.priority] ?? null, type: task.priority };
+}
+
+/** `change` : le contrôle de cette séance de révision a été déplacé ou annulé. */
+export function taskToEdpHomework(task: Task, tz?: string, change?: ExamChange): PanelTaskItem {
+  const badge = badgeOf(task, tz, change);
   return {
     id: panelTaskNumericId(task.id),
     type: 'task',
@@ -198,16 +211,13 @@ export function taskToEdpHomework(task: Task, tz?: string): PanelTaskItem {
     isInterrogation: false,
     isDone: task.status === 'done',
     teacher: PANEL_TEACHER,
-    content: toBase64Utf8(taskContentHtml(task, tz)),
+    content: toBase64Utf8(taskContentHtml(task, tz, change)),
     files: [],
     sessionContent: '',
     sessionContentFiles: [],
     panelTask: task,
-    panelBadge:
-      task.planId && task.scheduledStart
-        ? fmtTime(task.scheduledStart, tz)
-        : (PRIORITY_BADGE[task.priority] ?? null),
-    panelBadgeClass: `panel-badge panel-badge-${task.planId ? 'session' : task.priority}`,
+    panelBadge: badge.text,
+    panelBadgeClass: `panel-badge panel-badge-${badge.type}`,
   };
 }
 
@@ -223,6 +233,8 @@ export interface MergeOptions {
   edExpected: boolean;
   /** Source des devoirs affichés (préfixe des références Pronote, voir `homeworkRef`). */
   school?: 'ecoledirecte' | 'pronote';
+  /** Contrôles déplacés ou annulés, par plan de révision. */
+  examChanges?: ReadonlyMap<string, ExamChange>;
 }
 
 /** Tâche jamais affichée : dérivée d'un devoir, ou importée pour un devoir déjà présent. */
@@ -263,6 +275,8 @@ export function mergeTasksIntoHomeworks(
     }
   }
 
+  const toItem = (task: Task) =>
+    taskToEdpHomework(task, opts.tz, opts.examChanges?.get(task.planId ?? ''));
   const byDate = new Map<string, Task[]>();
   for (const task of [...tasks].sort(compareTasks)) {
     if (isHiddenTask(task, edRefs)) continue;
@@ -286,9 +300,9 @@ export function mergeTasksIntoHomeworks(
     const day: EdpHomeworkItem[] = [];
     items.forEach((item, index) => {
       day.push(item);
-      for (const task of afterHomework.get(index) ?? []) day.push(taskToEdpHomework(task, opts.tz));
+      for (const task of afterHomework.get(index) ?? []) day.push(toItem(task));
     });
-    for (const task of unplaced) day.push(taskToEdpHomework(task, opts.tz));
+    for (const task of unplaced) day.push(toItem(task));
     merged[date] = day;
   }
   return merged;

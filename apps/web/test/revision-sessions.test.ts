@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RevisionAvailability, Task } from '@panel/shared';
 import { addDays, zonedToUtcMs } from '@panel/shared';
 import {
+  adapt,
   arrange,
   rowProblem,
   rowSlot,
@@ -136,5 +137,40 @@ describe('rowProblem', () => {
   it('laisse une séance faite', () => {
     const [done] = rowsOfPlan([task('a', '2027-01-11', '10:00', { status: 'done' })], TZ);
     expect(check(done!)).toBeNull();
+  });
+});
+
+describe('adapt', () => {
+  const rows = rowsOfPlan(
+    [
+      task('a', '2027-01-04', '17:30', { status: 'done' }),
+      task('b', '2027-01-08', '17:30'),
+      task('c', '2027-01-11', '17:30'),
+    ],
+    TZ,
+  );
+
+  it('garde les séances faites et replace les autres sans les recréer', () => {
+    const sooner = adapt({ ...base, exam: { date: '2027-01-08' }, rows });
+    expect(sooner.rows.map((r) => r.task?.id)).toEqual(['a', 'b', 'c']);
+    expect(dates(sooner.rows)[0]).toBe('2027-01-04 17:30 (45)');
+    expect(sooner.rows.slice(1).every((r) => r.date < '2027-01-08')).toBe(true);
+    expect(sooner.shortage).toBeNull();
+  });
+
+  it('dit quand la place manque avant la nouvelle date', () => {
+    const { rows: left, shortage } = adapt({
+      ...base,
+      availability: { ...availability, slots: [] },
+      exam: { date: '2027-01-06' },
+      rows,
+    });
+    expect(left.map((r) => r.task?.id)).toEqual(['a']);
+    expect(shortage).toMatchObject({ placed: 1 });
+  });
+
+  it('ne propose rien de plus quand tout est déjà fait', () => {
+    const all = rowsOfPlan([task('a', '2027-01-04', '17:30', { status: 'done' })], TZ);
+    expect(adapt({ ...base, rows: all }).rows).toEqual(all);
   });
 });

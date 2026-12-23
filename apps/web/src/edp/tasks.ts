@@ -58,6 +58,13 @@ export const taskData = {
     plan
       ? api.put<RevisionResult>(`/api/revision/plans/${encodeURIComponent(plan.id)}`, input)
       : api.post<RevisionResult>('/api/revision/plans', input),
+  /** Garde le plan tel quel : ce changement du contrôle n'est plus signalé. */
+  keepRevision: async (planId: string, dismissedChange: string) =>
+    (
+      await api.patch<{ plan: RevisionPlan }>(`/api/revision/plans/${encodeURIComponent(planId)}`, {
+        dismissedChange,
+      })
+    ).plan,
   moveSession: async (id: string, input: { start: string; minutes: number }) =>
     (await api.patch<{ task: Task }>(`/api/revision/sessions/${encodeURIComponent(id)}`, input))
       .task,

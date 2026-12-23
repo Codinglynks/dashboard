@@ -207,7 +207,11 @@ describe('création d’un plan', () => {
     const res = await create(c);
     expect(res.status).toBe(201);
     expect(res.body.created).toBe(true);
-    expect(res.body.plan).toEqual({ id: expect.any(String), ...EXAM });
+    expect(res.body.plan).toEqual({
+      id: expect.any(String),
+      ...EXAM,
+      dismissedChange: null,
+    });
     const { tasks, revisionPlans } = await list(c);
     expect(revisionPlans).toEqual([res.body.plan]);
     expect(starts(tasks)).toEqual(SESSIONS.map((s) => s.start));
@@ -331,6 +335,9 @@ describe('création d’un plan', () => {
     expect(
       (await bob.put(`/api/revision/plans/${plan.id}`, { ...EXAM, sessions: SESSIONS })).status,
     ).toBe(404);
+    expect(
+      (await bob.patch(`/api/revision/plans/${plan.id}`, { dismissedChange: 'cancelled' })).status,
+    ).toBe(404);
     const task = (await list(alice)).tasks[0]!;
     expect(
       (await bob.patch(`/api/revision/sessions/${task.id}`, session('2027-01-06', '10:00'))).status,
@@ -424,6 +431,25 @@ describe('suivi d’un plan', () => {
     for (const t of (await list(c)).tasks) {
       expect(t).toMatchObject({ linkedRef: '4242:9999', linkedDate: '2027-01-20' });
     }
+  });
+
+  it('garde le plan tel quel malgré un contrôle déplacé ou annulé, jusqu’au prochain changement', async () => {
+    const { c, plan, tasks } = await planned();
+    expect(plan.dismissedChange).toBeNull();
+    const url = `/api/revision/plans/${plan.id}`;
+    const kept = await c.patch(url, { dismissedChange: 'cancelled' });
+    expect(kept.body.plan).toEqual({ ...plan, dismissedChange: 'cancelled' });
+    expect((await list(c)).tasks).toHaveLength(tasks.length);
+    // Modifier les séances ne fait pas revenir le signal ; suivre un autre contrôle, si.
+    const same = await update(c, plan, { sessions: tasks.map(keep) });
+    expect(same.body.plan.dismissedChange).toBe('cancelled');
+    const moved = await c.put(url, { ...EXAM, examDate: '2027-01-14', sessions: tasks.map(keep) });
+    expect(moved.body.plan.dismissedChange).toBeNull();
+
+    expect((await c.patch(url, { dismissedChange: '' })).status).toBe(400);
+    expect((await c.patch('/api/revision/plans/inconnu', { dismissedChange: 'x' })).status).toBe(
+      404,
+    );
   });
 
   it('ne rattache pas un plan à un contrôle qui en a déjà un', async () => {

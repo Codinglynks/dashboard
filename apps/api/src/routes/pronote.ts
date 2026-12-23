@@ -21,6 +21,7 @@ import {
   edStudentSchema,
   homeworkRef,
   pronoteLinkSchema,
+  PRONOTE_HOMEWORK_DAYS,
   type LoginResult,
 } from '@panel/shared';
 import { getSettings } from '../db/settings';
@@ -307,7 +308,7 @@ pronoteRoutes.get('/homework', async (c) =>
       const assignments = await getPronoteClient().assignments(
         session,
         start,
-        localDate(pronoteIsoDate(addDays(start, 28)), true),
+        localDate(pronoteIsoDate(addDays(start, PRONOTE_HOMEWORK_DAYS)), true),
       );
       return toEdHomeworkList(assignments);
     }),
