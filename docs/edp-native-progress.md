@@ -201,6 +201,16 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
   et sans mot de passe, erreur), panel verrouillé et ouvert, fenêtre du code (connexion, Admin avec erreur, réglage),
   Paramètres ; aucun débordement.
 
+## Phrases d'encouragement (2026-12-23)
+
+- **Modèles EDP** : phrases tirées au hasard de `UpcomingAssignments`, `.no-homework-placeholder` (Cahier de textes),
+  `.selected-coefficient` (Informations) et `.score-high-score` (record de streak). Du texte seul, sans nouveau composant.
+- **Choix** : règles et phrases dans `edp/encouragement-phrases.ts`, sans IA ni réseau. La phrase d'un élément reste la
+  même toute la journée. Note : badges d'EDP, puis au-dessus ou au-dessous de la moitié du barème.
+- **Rien d'affiché** : note simulée, absence, dispense, compétence seule, jour passé, notes en cours de chargement.
+- **Rendu** : `edp/encouragements.tsx`, par trois points d'extension (`NOTICE.md`).
+- **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375 px, thèmes clair et sombre.
+
 ## Paramètres en sous-menus
 
 - **Navigation** : route `settings/:section?`, catégories dans `panel/settings/sections.ts` ; les anciennes ancres
