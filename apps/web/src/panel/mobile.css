@@ -665,6 +665,11 @@
   :root .windows-layout:has(> .allow-overflow-event) {
     row-gap: var(--space-12);
   }
+
+  /* Notes : même écart sous le choix du trimestre. `!important` : le panel y pose déjà son `gap`. */
+  :root .results-container:has(.allow-overflow-event) {
+    row-gap: var(--space-12) !important;
+  }
 }
 
 /* Texte d'attente du lecteur de messages : le `top: 50%` d'EDP ne s'applique pas dans la page qui défile, seul le
