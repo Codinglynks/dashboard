@@ -6,6 +6,7 @@
  *   MOCK_PORT=9000 MOCK_LOGGED_IN=0 node …        # port, session initiale (1 = connecté en admin)
  *   MOCK_GOOGLE=0 MOCK_ED=0 MOCK_ED_SERVER=0      # désactive Google, École Directe, le relais ÉD
  *   MOCK_GMAIL_READONLY=1                          # Gmail sans les autorisations « envoi » et « modification »
+ *   MOCK_ED_CONTACTS=0                             # aucun destinataire École Directe ; error : liste en erreur
  *   MOCK_USER=u-new                                # utilisateur connecté d'office (voir ci-dessous)
  *   MOCK_ANNOUNCEMENTS=0                           # aucune annonce (sinon une de chaque niveau, non lues)
  *   MOCK_PRONOTE=0                                 # Pronote désactivé (DISABLE_PRONOTE) ; MOCK_PRONOTE_LINKED=1 :
@@ -688,6 +689,21 @@ const edSent = [
     days: 2,
     body: '<p>Bonjour, Camille sera absente vendredi matin (rendez-vous médical).</p>',
   },
+];
+const edRecipients = [
+  { type: 'P', id: 1, name: 'M. Fontaine', detail: 'Physique-chimie' },
+  { type: 'P', id: 2, name: 'Mme Bernard', detail: 'Mathématiques' },
+  {
+    type: 'P',
+    id: 3,
+    name: 'M. Lefèvre',
+    detail: 'Histoire-géographie, Enseignement moral et civique',
+  },
+  { type: 'P', id: 4, name: 'Mme Garcia', detail: 'Espagnol' },
+  { type: 'P', id: 5, name: 'M. Petit', detail: 'Éducation physique et sportive' },
+  { type: 'P', id: 6, name: 'Mme Dubois', detail: 'Français' },
+  { type: 'A', id: 1, name: 'Vie scolaire', detail: null },
+  { type: 'A', id: 2, name: 'Mme Roux', detail: 'Secrétariat' },
 ];
 const edFolders = [{ id: 7, libelle: 'Mathématiques' }];
 
@@ -2003,6 +2019,35 @@ route(
         draft: [],
       },
     };
+  }),
+);
+route(
+  'GET',
+  '/api/ecoledirecte/messages/recipients',
+  edGuard(({ res }) => {
+    if (process.env.MOCK_ED_CONTACTS === 'error')
+      return err(res, 502, 'ecoledirecte_error', 'École Directe est en erreur');
+    return { recipients: process.env.MOCK_ED_CONTACTS === '0' ? [] : edRecipients };
+  }),
+);
+route(
+  'POST',
+  '/api/ecoledirecte/messages/send',
+  edGuard(({ body, res }) => {
+    if (/refus/i.test(body.subject))
+      return err(res, 502, 'ed_send_refused', 'École Directe a refusé l’envoi du message.');
+    const to = body.recipients.map(
+      ({ type, id }) => edRecipients.find((r) => r.type === type && r.id === id).name,
+    );
+    edSent.unshift({
+      id: 900 + edSent.length,
+      subject: body.subject,
+      to: to.join(', '),
+      days: 0,
+      body: `<p>${body.body.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`,
+    });
+    res.statusCode = 201;
+    return { ok: true };
   }),
 );
 route(
@@ -3325,7 +3370,7 @@ route(
 );
 /** Actions propres à la messagerie d'École Directe, refusées par l'API pour Pronote. */
 const PRONOTE_UNSUPPORTED =
-  /^\/api\/pronote\/(messages\/(unread|archive|unarchive|delete|move)|folders)/;
+  /^\/api\/pronote\/(messages\/(unread|archive|unarchive|delete|move|send)|folders)/;
 
 createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://localhost');

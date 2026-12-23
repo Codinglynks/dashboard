@@ -705,14 +705,30 @@ label.panel-slot {
   right: calc(2 * var(--edp-gap-xs) + var(--control-height-md));
 }
 
+/* Messagerie École Directe : « Modifier le dossier » laisse le bord à « Envoyer un message ». */
+#messaging
+  .inbox-window-header:has(.panel-mail-send)
+  .edit-folder-tooltip:not(.panel-mail-send, .panel-mail-sync) {
+  right: calc(2 * var(--edp-gap-xs) + var(--control-height-md));
+}
+
 /* Titre centré entre le menu des dossiers et les deux icônes. */
-#messaging.panel-gmail .inbox-window-header {
+#messaging
+  .inbox-window-header:has(.panel-mail-send):has(.edit-folder-tooltip:not(.panel-mail-send)) {
   padding-inline: calc(var(--edp-gap-xs) + var(--control-height-md))
     calc(2 * (var(--edp-gap-xs) + var(--control-height-md)));
 }
 
-.panel-gmail .MessagesTitle-container {
+#messaging .inbox-window-header:has(.panel-mail-send) .MessagesTitle-container {
   max-width: 100%;
+}
+
+/* La marge de l'en-tête réserve déjà la place des icônes, qu'EDP déduit de la largeur du champ. */
+#messaging
+  .inbox-window-header:has(.panel-mail-send)
+  .edit-folder-tooltip
+  ~ .edit-folder-name-container {
+  width: 100%;
 }
 
 .panel-mail-header-button {
@@ -819,6 +835,30 @@ label.panel-slot {
 
 .panel-mail-message-toggle[aria-expanded='true'] .panel-mail-message-arrow {
   transform: rotate(180deg);
+}
+
+/* Choix des destinataires : liste de cases à cocher d'EDP, sous un champ de recherche. */
+.panel-recipients {
+  display: flex;
+  flex-direction: column;
+  gap: var(--edp-gap-s);
+  max-height: 20dvh;
+  margin-top: var(--edp-gap-xs);
+  overflow-y: auto;
+  font-weight: normal;
+}
+
+.panel-recipients .check-box {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+}
+
+.panel-recipients .check-box input {
+  flex-shrink: 0;
+}
+
+.panel-recipients .text-label {
+  overflow-wrap: anywhere;
 }
 
 /* Texte cité d'une réponse. */

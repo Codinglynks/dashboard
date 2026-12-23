@@ -5,16 +5,20 @@ import {
   ED_BASE_URL,
   ED_MOBILE_API_VERSION,
   ED_MAX_DETAIL_DAYS,
+  edContacts,
   edPaths,
   formBody,
   homeworkDays,
   loginPayload,
   normalizeGrades,
   normalizeTimetable,
+  sendMessagePayload,
   toEdAccount,
   type EdTimetableEvent,
   type RawTimetableItem,
   type EdAccount,
+  type EdMessageRecipients,
+  type EdRecipientType,
   type EdProtocol,
   type EdGrade,
   type EdHomework,
@@ -499,6 +503,30 @@ export function edMessagesAction(
         ? { action: 'supprimer', ids: action.ids, anneeMessages: schoolYear, idDossier: -5 }
         : { action: action.action, ids: action.ids, anneeMessages: schoolYear };
   return edAuthed<unknown>(edPaths.messagesPut(owner), token, payload);
+}
+
+/** Contacts d'une catégorie ; liste vide si l'établissement n'autorise pas à lui écrire (code 403). */
+export async function edGetContacts(token: string, type: EdRecipientType) {
+  const r = await edAuthed<unknown>(edPaths.contacts(type), token, {}, [200, 403]);
+  return { contacts: edContacts(r.data), token: r.token };
+}
+
+/** Envoi d'un message. Un refus (403 compris) n'est pas une session expirée. */
+export async function edSendMessage(
+  token: string,
+  owner: string,
+  schoolYear: string,
+  message: { subject: string; body: string },
+  recipients: EdMessageRecipients[],
+): Promise<{ token: string }> {
+  const { body, token: next } = await edPost(
+    edPaths.messagesPost(owner),
+    sendMessagePayload(message, recipients, schoolYear),
+    { token },
+  );
+  if (body.code === 403) throw new EdError('unexpected', body.code);
+  assertOk(body);
+  return { token: next ?? token };
 }
 
 export function edCreateFolder(token: string, name: string) {
