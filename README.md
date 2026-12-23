@@ -324,7 +324,7 @@ mobile. L'application reste **Panel** (nom, logo et textes propres). Le plan dé
 | ------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `/login`, `/invite/:token`, `/setup`                    | Connexion (compte Panel + TOTP, École Directe + QCM, Google), invitation, installation |
 | `/app/:userId/dashboard`                                | Accueil d'EDP + agenda du jour, créneaux libres, tâches prioritaires, mails non lus    |
-| `/app/:userId/grades`                                   | Notes d'EDP (périodes réelles, simulation, graphiques, points forts, série)            |
+| `/app/:userId/grades`                                   | Notes d'EDP (périodes réelles, simulation, objectifs, graphiques, points forts, série) |
 | `/app/:userId/homeworks` (`/tasks` y redirige)          | Cahier de texte d'EDP : devoirs et tâches mélangés, création, planification            |
 | `/app/:userId/agenda`                                   | Agenda : emploi du temps d'EDP (couche Cours) + Google Calendar, créneaux, tâches      |
 | `/app/:userId/messaging`, `/gmail`                      | Messagerie École Directe d'EDP + dossier Gmail                                         |

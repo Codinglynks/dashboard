@@ -1690,6 +1690,40 @@ route(
   '/api/ecoledirecte/notes',
   edGuard(() => grades()),
 );
+/** Objectifs de moyenne, par élève (gardés le temps du serveur : retrouvés après un rechargement). */
+const gradeGoals = new Map();
+const GOALS_PATH = /^\/api\/ecoledirecte\/goals\/(\d+)$/;
+const goalsOf = ({ match, pronote }) => {
+  const key = `${pronote ? 'pronote' : 'ed'}:${match[1]}`;
+  if (!gradeGoals.has(key)) gradeGoals.set(key, []);
+  return gradeGoals.get(key);
+};
+const removeGoal = (list, { period, subject }) => {
+  const i = list.findIndex((g) => g.period === period && g.subject === subject);
+  if (i >= 0) list.splice(i, 1);
+};
+route(
+  'GET',
+  GOALS_PATH,
+  edGuard((ctx) => ({ goals: goalsOf(ctx) })),
+);
+route(
+  'PUT',
+  GOALS_PATH,
+  edGuard((ctx) => {
+    removeGoal(goalsOf(ctx), ctx.body);
+    goalsOf(ctx).push(ctx.body);
+    return { ok: true };
+  }),
+);
+route(
+  'DELETE',
+  GOALS_PATH,
+  edGuard((ctx) => {
+    removeGoal(goalsOf(ctx), Object.fromEntries(ctx.query));
+    return { ok: true };
+  }),
+);
 route(
   'GET',
   '/api/ecoledirecte/timeline',

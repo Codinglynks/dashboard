@@ -1,7 +1,8 @@
 # Roadmap de Panel
 
 Améliorations possibles, établies le 2026-12-22 à partir du code, du README et des fichiers de suivi. Fait depuis :
-notifications push (nouvelles notes, nouveaux devoirs, nouveaux mails, rappel du soir). L'effort est une estimation relative : petit, moyen, gros.
+notifications push (nouvelles notes, nouveaux devoirs, nouveaux mails, rappel du soir), objectif
+de moyenne par matière. L'effort est une estimation relative : petit, moyen, gros.
 
 Toute amélioration visible suit la règle n°1 d'[`AGENTS.md`](../AGENTS.md) : partir d'un écran d'EDP existant.
 
@@ -26,7 +27,6 @@ Toute amélioration visible suit la règle n°1 d'[`AGENTS.md`](../AGENTS.md) : 
 
 ## 3. Enrichissements
 
-- **Notes** : objectif par matière, avec la note nécessaire au prochain contrôle, en complément de la simulation (moyen).
 - **Agenda** : plusieurs calendriers Google, au lieu du seul calendrier principal (moyen).
 - **Agenda** : export iCal des cours et des devoirs (moyen).
 - **Gmail** : envoi de pièces jointes (moyen).

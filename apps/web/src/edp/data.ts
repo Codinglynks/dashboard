@@ -9,7 +9,15 @@
  * Pronote (facultatif) expose les mêmes endpoints, au même format, sous `/api/pronote/*` : quand le compte
  * n'a que Pronote, `setSchoolSource('pronote')` y dirige toutes les lectures et écritures.
  */
-import type { DerivedTaskInput, EdGradeInfo, EdStatus, PronoteStatus, Task } from '@panel/shared';
+import type {
+  DerivedTaskInput,
+  EdGradeInfo,
+  EdStatus,
+  GradeGoal,
+  GradeGoalKey,
+  PronoteStatus,
+  Task,
+} from '@panel/shared';
 import { api, ApiError, isOfflineError } from '../api';
 import {
   applyToHomeworkDay,
@@ -123,6 +131,14 @@ export const edData = {
   grades: (year = '') => api.get<EdRawGradesResponse>(`${ED}/notes${qs({ year })}`),
   /** Notes enregistrées par la synchronisation (repli quand École Directe est injoignable). */
   storedGrades: async () => (await api.get<{ grades: EdGradeInfo[] }>(`${ED}/grades`)).grades,
+
+  /** Objectifs de moyenne d'un élève (enregistrés par le panel, jamais envoyés à École Directe). */
+  gradeGoals: async (studentId: number) =>
+    (await api.get<{ goals: GradeGoal[] }>(`${ED}/goals/${studentId}`)).goals,
+  saveGradeGoal: (studentId: number, goal: GradeGoal) =>
+    api.put<{ ok: true }>(`${ED}/goals/${studentId}`, goal),
+  deleteGradeGoal: (studentId: number, { period, subject }: GradeGoalKey) =>
+    api.del<{ ok: true }>(`${ED}/goals/${studentId}${qs({ period, subject })}`),
 
   // Les devoirs cochés hors ligne (outbox.ts) restent cochés tant qu'ils n'ont pas été envoyés.
   homeworkList: async () =>

@@ -7,9 +7,15 @@
 La page reprend celle d'Ecole Directe Plus : résultats par période, moyennes, graphiques, points forts et score de streak.
 
 - **Simuler une note** : le « + » d'une matière ajoute une note fictive, pour voir son effet sur la moyenne.
+- **Fixer un objectif** : la cible, à côté de l'œil, enregistre une moyenne à atteindre pour la matière et le coefficient
+  du prochain contrôle. La ligne indique ensuite la note minimale à obtenir, ou que l'objectif est atteint ou impossible
+  en un seul contrôle. Toucher cette ligne permet de modifier ou de supprimer l'objectif.
 - **Exclure une matière** : l'œil, à côté du « + », la retire de la moyenne générale. Le choix est gardé sur l'appareil.
 - **Compétences** : affichées en pastilles colorées, une par compétence.
 - **Encouragements** : une phrase accompagne le score de streak et le détail d'une note. Elle change chaque jour et est choisie sur l'appareil, sans IA.
+
+L'objectif suit la moyenne affichée : coefficients, notes non comptées, barème choisi et notes simulées. Il vaut pour un
+seul trimestre et se retrouve sur tous les appareils. Il est supprimé quand on détache École Directe ou Pronote.
 
 Ces calculs restent dans Panel : rien n'est modifié dans École Directe ou Pronote.
 
