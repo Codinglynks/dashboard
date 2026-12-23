@@ -12,6 +12,8 @@
 import type {
   DerivedTaskInput,
   EdGradeInfo,
+  EdRecipient,
+  EdSendMessageInput,
   EdStatus,
   GradeGoal,
   GradeGoalKey,
@@ -188,6 +190,11 @@ export const edData = {
   deleteMessages: (ids: number[]) => api.post<{ ok: true }>(`${ED}/messages/delete`, { ids }),
   moveMessages: (ids: number[], folderId: number) =>
     api.post<{ ok: true }>(`${ED}/messages/move`, { ids, folderId }),
+
+  recipients: async () =>
+    (await api.get<{ recipients: EdRecipient[] }>(`${ED}/messages/recipients`)).recipients,
+  sendMessage: (message: EdSendMessageInput) =>
+    api.post<{ ok: true }>(`${ED}/messages/send`, message),
 
   createFolder: (name: string) =>
     api.post<{ folder: { id?: number; libelle?: string } }>(`${ED}/folders`, { name }),

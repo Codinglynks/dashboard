@@ -2,13 +2,22 @@
  * Messagerie (`/messaging`) et Gmail (`/gmail`) : messagerie École Directe d'EDP (dossiers, lecture,
  * archivage, déplacement, pièces jointes) et, dans la même interface, un dossier « Gmail ».
  */
-import { useEffect, type ComponentType } from 'react';
+import { useEffect, useState, type ComponentType } from 'react';
 import { Link } from 'react-router-dom';
-import { MessagingIcon } from '../../edp/components';
+import {
+  MessagingIcon,
+  SendIcon,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '../../edp/components';
+import { replySubject } from '../../edp/gmail-adapter';
 import { useEdp } from '../../edp/EdpProvider';
 import VMessaging from '../../vendor/edp/components/app/Messaging/Messaging';
 import { useIntegrations } from '../AppShell';
+import { EdComposePopUp, type EdDraft } from '../mail/EdComposePopUp';
 import { GmailView } from '../mail/GmailView';
+import { useNotify } from '../mail/useNotify';
 import { MailIcon } from '../icons';
 import { EdNotLinked } from './EdNotLinked';
 import { PanelNotice } from '../ui';
@@ -17,9 +26,18 @@ import { RefreshRegistrar } from '../mobile/refresh';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Messaging = VMessaging as ComponentType<any>;
 
+/** Message de `sortedMessages` (champs lus ici). */
+interface EdMessage {
+  folderId: number;
+  subject: string | null;
+  from: EdDraft['replyTo'];
+}
+
 export function MessagingPage({ source }: { source: 'ecoledirecte' | 'gmail' }) {
   const edp = useEdp();
   const { ed, google, school, schoolName } = useIntegrations();
+  const notify = useNotify();
+  const [draft, setDraft] = useState<EdDraft | null>(null);
   const edLinked = Boolean(ed?.linked);
   const gmailAvailable = Boolean(google?.enabled && google.gmailEnabled);
   // Messagerie Pronote : lecture seule (ni classeurs, ni archivage, ni suppression). Classe posée sur
@@ -95,6 +113,47 @@ export function MessagingPage({ source }: { source: 'ecoledirecte' | 'gmail' }) 
         edEnabled={edLinked}
         source={source}
         gmailView={gmailView}
+        inboxHeaderActions={
+          readOnly ? null : (
+            <Tooltip
+              className="edit-folder-tooltip panel-mail-send"
+              placement="bottom"
+              onClick={(e: React.MouseEvent) => e.stopPropagation()}
+            >
+              <TooltipTrigger>
+                <button
+                  type="button"
+                  className="panel-mail-header-button"
+                  aria-label="Envoyer un message"
+                  onClick={() => setDraft({ subject: '' })}
+                >
+                  <SendIcon className="edit-folder-icon" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>Envoyer un message</TooltipContent>
+            </Tooltip>
+          )
+        }
+        renderMessageActions={(message: EdMessage) =>
+          // Ni « Envoyés », ni « Brouillons » : l'expéditeur est l'utilisateur.
+          readOnly || message.folderId === -1 || message.folderId === -4 ? null : (
+            <Tooltip className="action-button-main">
+              <TooltipTrigger>
+                <button
+                  type="button"
+                  className="action-button"
+                  aria-label="Répondre"
+                  onClick={() =>
+                    setDraft({ subject: replySubject(message.subject), replyTo: message.from })
+                  }
+                >
+                  <SendIcon />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>Répondre</TooltipContent>
+            </Tooltip>
+          )
+        }
         gmailFolderLink={
           gmailAvailable ? (
             <Link to="../gmail" className="folder-button">
@@ -104,6 +163,13 @@ export function MessagingPage({ source }: { source: 'ecoledirecte' | 'gmail' }) 
           ) : null
         }
       />
+      {draft && (
+        <EdComposePopUp
+          initial={draft}
+          onClose={() => setDraft(null)}
+          onSent={() => notify('Message envoyé.')}
+        />
+      )}
     </>
   );
 }

@@ -629,6 +629,9 @@ Perez, CC BY 4.0).
   de réception, sans dossiers ni archivage), pas de fil d'actualité, de documents ni de synchronisation par le cron.
   Validé contre des mocks, pas sur un espace réel ; si Pronote refusait les IP de Cloudflare, il faudrait un relais
   comme pour École Directe.
+- **Envoi de messages École Directe** (`messages.awp?verbe=post` et `messagerie/contacts/*.awp`, dans
+  `packages/shared/src/ed-protocol.ts`) : format non documenté, validé contre des mocks, pas sur un compte réel. Un refus
+  s'affiche dans la fenêtre d'envoi ; `sendMessagePayload` est alors le seul endroit à corriger. Sans pièce jointe.
 - **Emploi du temps École Directe** (`/E/{id}/emploidutemps.awp`, dans `packages/shared/src/ed-protocol.ts`) : ce chemin et
   le format des champs (`start_date`, `end_date`, `matiere`, `salle`, `prof`, `isAnnule`) sont issus de la documentation
   communautaire, pas vérifiés sur un compte réel. Si l'affichage est vide ou en erreur, vérifiez-les d'abord.

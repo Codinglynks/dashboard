@@ -369,6 +369,21 @@ const loginWith = async (page, user) => {
     await page.waitForSelector('.notebook-day h4:has-text("Match de samedi")', { timeout: 8000 });
   });
 
+  await step('Messagerie École Directe : envoyer un message, puis répondre', async () => {
+    await page.goto(BASE + '/app/0/messaging');
+    await page.click('button[aria-label="Envoyer un message"]');
+    await page.fill('input[aria-label="Rechercher un destinataire"]', 'mathematiques');
+    await page.click('.panel-recipients .check-box:has-text("Mme Bernard")');
+    await page.fill('.panel-compose-pop-up input[placeholder="Objet"]', 'Question sur le DM');
+    await page.fill('.panel-compose-pop-up textarea', 'Bonjour');
+    await page.click('.panel-compose-pop-up button[type=submit]');
+    await page.waitForSelector('text=Message envoyé.', { timeout: 5000 });
+    await page.waitForSelector('.panel-compose-pop-up', { state: 'detached' });
+    await page.click('#inbox li:has-text("M. Fontaine")');
+    await page.click('button[aria-label="Répondre"]');
+    await page.waitForSelector('.panel-recipients .check-box:has-text("M. Fontaine") :checked');
+  });
+
   const inboxRow = (name) => page.locator(`#inbox li:has(.author-name:has-text("${name}"))`);
   await step(
     'Gmail : conversation (messages repliés, le dernier ouvert) et pièce jointe',

@@ -31,9 +31,13 @@ Ces calculs restent dans Panel : rien n'est modifié dans École Directe ou Pron
 | Lire les messages et pièces jointes      | Oui           | Oui     |
 | Marquer comme non lu, archiver, déplacer | Oui           | Non     |
 | Créer et gérer des dossiers              | Oui           | Non     |
-| Écrire un message                        | Non           | Non     |
+| Écrire un message, répondre              | Oui           | Non     |
 
 Ouvrir un message École Directe le marque comme lu.
+
+**Envoyer un message** (icône à droite du titre de la liste) propose les enseignants et personnels à qui votre
+établissement vous permet d'écrire : 20 destinataires au plus, texte simple, sans pièce jointe. **Répondre**, sous un
+message reçu, présélectionne son expéditeur s'il fait partie de cette liste.
 
 ## Gmail
 
