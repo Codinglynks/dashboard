@@ -21,6 +21,7 @@ en `_ts` sont en secondes ; les autres dates sont en ISO 8601 UTC, sauf quelques
 | `user_avatars`       | Photos de profil                                                                    |
 | `tasks`              | Tâches, devoir lié et créneau planifié                                              |
 | `ed_grades`          | Dernières notes École Directe, chiffrées                                            |
+| `grade_goals`        | Objectifs de moyenne par élève, matière et période, chiffrés                        |
 | `ed_cache`           | Réponses École Directe et Pronote, chiffrées                                        |
 | `pronote_accounts`   | Compte Pronote : jeton et session chiffrés, verrou                                  |
 | `gmail_messages`     | En-têtes de mails                                                                   |

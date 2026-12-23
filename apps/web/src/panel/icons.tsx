@@ -224,3 +224,14 @@ export function BellIcon(props: IconProps) {
     </Svg>
   );
 }
+
+/** Cible : objectif de moyenne d'une matière (Notes), à côté du « + » de simulation et de l'œil. */
+export function TargetIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="50" cy="50" r="42" className="stroke-text-main" strokeWidth="9" />
+      <circle cx="50" cy="50" r="21" className="stroke-text-main" strokeWidth="9" />
+      <circle cx="50" cy="50" r="6" className="fill-text-main" />
+    </Svg>
+  );
+}
