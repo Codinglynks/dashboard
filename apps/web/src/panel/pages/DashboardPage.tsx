@@ -1,16 +1,16 @@
 /**
  * Accueil : tableau de bord d'EDP (dernières notes, devoirs surveillés, cahier de texte) et, dans la colonne
  * de droite, les fenêtres du panel : agenda du jour, créneaux libres, tâches prioritaires, mails à répondre et non lus
- * (`/api/dashboard/today`).
+ * (`/api/dashboard/today`, `/api/dashboard/today/slots`).
  */
 import type { ComponentType } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type {
   CalendarEvent,
+  FreeSlots,
   MailSummary,
   MailToReply,
   Section,
-  Slot,
   Task,
   TodayView,
 } from '@panel/shared';
@@ -30,6 +30,7 @@ import {
 } from '../../format';
 import { useIntegrations } from '../AppShell';
 import { PanelEmpty, PanelError, PanelLoading, PanelNotice, PanelWindowBody, useLoad } from '../ui';
+import { CoursesNotice } from '../tasks/CoursesNotice';
 import { schoolNotice } from './EdNotLinked';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -89,32 +90,41 @@ function AgendaWindow({ today, tz }: { today: TodayView | undefined; tz: string 
   );
 }
 
-function SlotsWindow({ today, tz }: { today: TodayView | undefined; tz: string }) {
+/** Chargée à part : un emploi du temps lent ne retarde pas les autres fenêtres. */
+function SlotsWindow({ tz }: { tz: string }) {
   const navigate = useNavigate();
-  const slots: Slot[] = today?.freeSlots.ok ? today.freeSlots.data : [];
+  const free = useLoad(() => api.get<Section<FreeSlots>>('/api/dashboard/today/slots'));
+  const issue = free.data?.ok ? free.data.data.coursesIssue : null;
   return (
-    <Window className="panel-window panel-slots-window">
+    <Window className="panel-window panel-slots-window" growthFactor={issue ? 1.5 : 1}>
       <WindowHeader onClick={() => navigate('../agenda')}>
         <h2>Créneaux libres</h2>
       </WindowHeader>
       <PanelWindowBody>
-        {!today ? (
+        {free.error ? (
+          <PanelError error={free.error} onRetry={() => void free.reload()} />
+        ) : !free.data ? (
           <PanelLoading />
-        ) : !today.freeSlots.ok ? (
-          <SectionError section={today.freeSlots} />
-        ) : slots.length === 0 ? (
-          <PanelEmpty>Aucun créneau libre aujourd’hui.</PanelEmpty>
+        ) : !free.data.ok ? (
+          <SectionError section={free.data} />
         ) : (
-          <ul className="panel-slots">
-            {slots.map((s) => (
-              <li key={s.start} className="panel-slot">
-                <strong>
-                  {fmtTime(s.start, tz)} – {fmtTime(s.end, tz)}
-                </strong>
-                <span className="add-date">{fmtDuration(durationMinutes(s.start, s.end))}</span>
-              </li>
-            ))}
-          </ul>
+          <>
+            <CoursesNotice issue={issue} tz={tz} />
+            {free.data.data.slots.length === 0 ? (
+              <PanelEmpty>Aucun créneau libre aujourd’hui.</PanelEmpty>
+            ) : (
+              <ul className="panel-slots">
+                {free.data.data.slots.map((s) => (
+                  <li key={s.start} className="panel-slot">
+                    <strong>
+                      {fmtTime(s.start, tz)} – {fmtTime(s.end, tz)}
+                    </strong>
+                    <span className="add-date">{fmtDuration(durationMinutes(s.start, s.end))}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </PanelWindowBody>
     </Window>
@@ -265,7 +275,8 @@ export function DashboardPage() {
       ) : null}
       {gmailEnabled && <ReplyWindow today={today.data} tz={tz} />}
       {googleEnabled && <AgendaWindow today={today.data} tz={tz} />}
-      <SlotsWindow today={today.data} tz={tz} />
+      {/* Autre élève ou reconnexion : les créneaux sont recalculés. */}
+      <SlotsWindow key={`${ed?.selectedStudentId}:${ed?.needsReauth}`} tz={edp.timezone} />
       <TasksWindow today={today.data} tz={tz} />
       {gmailEnabled && <MailWindow today={today.data} tz={tz} />}
     </>

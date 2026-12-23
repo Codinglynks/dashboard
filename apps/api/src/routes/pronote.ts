@@ -36,7 +36,14 @@ import {
 } from '../integrations/pronote';
 import { sha256Hex } from '../lib/crypto';
 import { contentDisposition } from '../lib/files';
-import { badRequest, clientNetwork, HttpError, notFound, parseJson } from '../lib/http';
+import {
+  badRequest,
+  clientNetwork,
+  HttpError,
+  inBackground,
+  notFound,
+  parseJson,
+} from '../lib/http';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
 import { enforceRateLimit, POLICIES, resetRateLimit } from '../lib/ratelimit';
@@ -44,8 +51,10 @@ import { zonedToUtcMs } from '../lib/time';
 import {
   clearEdCache,
   ED_CACHE_FRESH_MS,
-  ED_CACHE_WAIT_MS,
+  freshOrCopy,
+  PRONOTE_CACHE_PREFIX,
   readEdCache,
+  SCHOOL_API_LIMIT,
   writeEdCache,
 } from '../services/ed-cache';
 import {
@@ -84,8 +93,8 @@ type Ctx = Context<AppEnv>;
 const DOWNLOAD_HEADERS_TIMEOUT_MS = 30_000;
 
 /** Préfixe des réponses Pronote dans le cache des lectures (table ed_cache, services/ed-cache.ts). */
-const CACHE_PREFIX = 'pronote:';
-const API_LIMIT = { limit: 300, windowSec: 600 };
+const CACHE_PREFIX = PRONOTE_CACHE_PREFIX;
+const API_LIMIT = SCHOOL_API_LIMIT;
 const DOWNLOAD_LIMIT = { limit: 60, windowSec: 600 };
 const MAX_TIMETABLE_DAYS = 14;
 /** Devoirs cochés par requête : un appel Pronote chacun, dans le budget de sous-requêtes d'un Worker. */
@@ -208,16 +217,6 @@ async function call<T>(c: Ctx, run: Run<T>, limit = API_LIMIT): Promise<T> {
   return result;
 }
 
-/** Termine une tâche après la réponse (waitUntil), ou l'attend hors Worker (tests). */
-async function inBackground(c: Ctx, p: Promise<unknown>): Promise<void> {
-  const settled = p.catch(() => undefined);
-  try {
-    c.executionCtx.waitUntil(settled);
-  } catch {
-    await settled;
-  }
-}
-
 /**
  * Lecture mise en cache, comme pour École Directe (services/ed-cache.ts) : une réponse récente est servie
  * sans appeler Pronote ; si Pronote tarde ou est en panne, la copie est servie et mise à jour en fond.
@@ -257,21 +256,7 @@ async function cached<T>(c: Ctx, key: string, run: Run<T>): Promise<T> {
   });
   if (!copy) return fresh;
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const slow = new Promise<'slow'>((resolve) => {
-    timer = setTimeout(() => resolve('slow'), ED_CACHE_WAIT_MS);
-  });
-  try {
-    const first = await Promise.race([fresh, slow]);
-    if (first !== 'slow') return first;
-    await inBackground(c, fresh);
-    return copy.data;
-  } catch (err) {
-    if (err instanceof HttpError && err.status >= 500) return copy.data;
-    throw err;
-  } finally {
-    clearTimeout(timer);
-  }
+  return freshOrCopy(copy.data, fresh, (p) => inBackground(c, p));
 }
 
 function query<T>(c: Ctx, schema: { safeParse: (v: unknown) => { success: boolean; data?: T } }) {

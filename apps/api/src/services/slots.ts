@@ -1,3 +1,4 @@
+import { parseEdDateTime } from '@panel/shared';
 import { addDays, localDateStr, minutesOfTime, weekdayOf, zonedToUtcMs } from '../lib/time';
 
 export interface Interval {
@@ -19,6 +20,33 @@ export interface SlotRules {
   /** 0 = dimanche … 6 = samedi */
   excludedDays: number[];
   minSlotMinutes: number;
+}
+
+/** Cours de l'emploi du temps au format École Directe (Pronote est converti dans ce format). */
+export type RawCourse = Record<string, unknown>;
+
+/** Permanence et congés : inscrits à l'emploi du temps, mais l'élève n'a pas cours. */
+const FREE_TYPES = new Set(['PERMANENCE', 'CONGE']);
+const FREE_LABEL = /^(perm|permanences?|conges?)\b/i;
+
+/** Même lecture des indicateurs que l'emploi du temps d'EDP (`apiBoolean`). */
+const isTrue = (v: unknown) => v === true || v === 1 || v === '1' || v === 'true';
+
+/** Heures où l'élève a réellement cours : sans les cours annulés, la permanence ni les congés. */
+export function busyCourses(courses: RawCourse[], timezone: string): Interval[] {
+  return courses.flatMap((c) => {
+    if (isTrue(c.isAnnule)) return [];
+    const label = String(c.matiere || c.text || '')
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .trim();
+    if (FREE_TYPES.has(String(c.typeCours ?? '').toUpperCase()) || FREE_LABEL.test(label))
+      return [];
+    const start = parseEdDateTime(String(c.start_date ?? ''), timezone);
+    const end = parseEdDateTime(String(c.end_date ?? ''), timezone);
+    if (!start || !end) return [];
+    return [{ start: Date.parse(start), end: Date.parse(end) }];
+  });
 }
 
 /** Fusionne des intervalles triés/chevauchants. */
@@ -53,7 +81,7 @@ export function subtractIntervals(window: Interval, blocked: Interval[]): Interv
 /**
  * Calcule les plages libres entre `from` et `to` :
  *  - uniquement dans la journée de travail de l'utilisateur (début/fin, fuseau configurable) ;
- *  - hors jours exclus, hors pauses, hors plages occupées (freeBusy) ;
+ *  - hors jours exclus, hors pauses, hors plages occupées (Google Calendar et cours) ;
  *  - en ne gardant que les créneaux d'au moins `minSlotMinutes`.
  * Fonction pure : aucune I/O, testable sans Google.
  */

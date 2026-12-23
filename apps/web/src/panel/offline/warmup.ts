@@ -91,7 +91,7 @@ export function useOfflineWarmup(): void {
       await step(() => api.get('/api/dashboard/today'));
       await step(() => taskData.list());
       await step(() => api.get('/api/account'));
-      // Agenda : événements Google, tâches planifiées et créneaux libres de chaque semaine.
+      // Agenda : événements Google et tâches planifiées de chaque semaine.
       for (const monday of warmupWeeks(today)) {
         await step(() => api.get(`/api/dashboard/week?start=${localIsoDate(monday)}`));
       }
@@ -112,6 +112,11 @@ export function useOfflineWarmup(): void {
         await step(() => edData.documents());
         await step(() => edData.messages('received'));
         await step(() => edData.messages('sent'));
+      }
+      // Créneaux libres, après les cours dont ils dépendent (déjà en cache côté serveur) ; aucun dans le passé.
+      await step(() => api.get('/api/dashboard/today/slots'));
+      for (const monday of warmupWeeks(today).slice(1)) {
+        await step(() => api.get(`/api/dashboard/week/slots?start=${localIsoDate(monday)}`));
       }
     };
 

@@ -6,12 +6,14 @@
 
 L'Agenda superpose jusqu'à quatre couches, à afficher ou masquer une par une. Le choix est gardé sur l'appareil.
 
-| Couche            | Condition                |
-| ----------------- | ------------------------ |
-| Cours             | Compte scolaire rattaché |
-| Agenda Google     | Google Calendar connecté |
-| Créneaux libres   | Google Calendar connecté |
-| Tâches planifiées | Toujours disponible      |
+| Couche            | Condition                                            |
+| ----------------- | ---------------------------------------------------- |
+| Cours             | Compte scolaire rattaché                             |
+| Agenda Google     | Google Calendar connecté                             |
+| Créneaux libres   | Compte scolaire rattaché ou Google Calendar connecté |
+| Tâches planifiées | Toujours disponible                                  |
+
+Avec un compte scolaire rattaché, la couche Créneaux libres est masquée au départ : la toucher pour l'afficher.
 
 Toucher un événement ouvre son détail : on peut le **déplacer**, l'ouvrir dans Google Agenda ou, pour une tâche, la
 **retirer de l'agenda**. Seul le calendrier Google principal est pris en compte. Les événements sur la journée entière ne
@@ -23,10 +25,20 @@ Panel part de la journée définie dans **Paramètres → Temps libre**, puis re
 
 1. les jours sans créneau libre ;
 2. la pause déjeuner et les autres pauses ;
-3. les plages occupées dans Google Agenda ;
-4. les créneaux plus courts que la durée minimale.
+3. les cours d'École Directe ou de Pronote de l'élève sélectionné ;
+4. les plages occupées dans Google Agenda, s'il est connecté ;
+5. les créneaux plus courts que la durée minimale.
 
-**Les cours d'École Directe ou de Pronote ne sont pas retirés**, sauf s'ils figurent aussi dans Google Agenda.
+Un **cours annulé** libère son créneau et une heure de **permanence** compte comme du temps libre. Un cours présent aussi
+dans Google Agenda n'est retiré qu'une fois ; s'il est annulé, son événement Google continue d'occuper le créneau tant
+qu'il n'est pas supprimé.
+
+### Si l'emploi du temps est indisponible
+
+- **Copie de moins de 24 heures** : elle est utilisée, sans message.
+- **Copie de 1 à 7 jours** : elle est utilisée, et Panel indique sa date.
+- **Aucune copie, ou session expirée** : les créneaux restent affichés avec « Vos cours ne sont pas pris en compte » et la
+  raison. Vérifier son emploi du temps avant de planifier.
 
 Par défaut : journée de 8 h à 19 h, déjeuner de 12 h à 13 h 30, créneau d'au moins 30 minutes, fuseau Europe/Paris.
 
@@ -39,7 +51,7 @@ Google Calendar doit être connecté.
 3. Choisir un créneau des 7 prochains jours et, si besoin, l'heure de début.
 4. Valider avec **Ajouter à l'agenda**.
 
-Panel vérifie une dernière fois que le créneau est libre, puis crée l'événement dans Google Agenda. Il ne crée jamais
+Panel vérifie une dernière fois que le créneau est libre, cours compris, puis crée l'événement dans Google Agenda. Il ne crée jamais
 d'événement sans cette validation.
 
 ## Laisser Panel proposer
