@@ -1344,3 +1344,35 @@ label.panel-slot {
   min-width: 72px;
   padding-inline: var(--space-1-5);
 }
+
+/* Phrases d'encouragement (src/edp/encouragements.tsx) : style des textes secondaires d'EDP
+   (`.no-homework-placeholder`, `.selected-coefficient`) et du record de streak. */
+.grade-encouragement,
+.day-encouragement {
+  text-align: center;
+  color: rgb(var(--text-color-alt));
+}
+
+.grade-encouragement {
+  margin-top: var(--edp-gap-xs);
+}
+
+.streak-score .window-content:has(.streak-encouragement) {
+  display: flex;
+  flex-flow: column nowrap;
+}
+
+.streak-score .window-content:has(.streak-encouragement) .score {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.streak-encouragement {
+  padding-inline: var(--edp-gap-s);
+  /* place du record, en bas à gauche de la fenêtre */
+  padding-bottom: var(--space-8);
+  text-align: center;
+  font-size: var(--font-size-16);
+  color: rgba(var(--text-color-main), 0.8);
+}
