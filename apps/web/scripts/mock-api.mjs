@@ -191,6 +191,7 @@ const newUserState = (over = {}) => ({
   adminUnlockedUntil: 0,
   onboarding: { ...IDLE_ONBOARDING },
   homePage: 'dashboard',
+  goalMaxGrade: 18,
   privacyAccepted: true,
   ...over,
 });
@@ -1264,6 +1265,7 @@ route('GET', '/api/auth/session', ({ user }) =>
           role: user.role,
           onboarding: userStates[user.id]?.onboarding ?? IDLE_ONBOARDING,
           homePage: userStates[user.id]?.homePage ?? 'dashboard',
+          goalMaxGrade: userStates[user.id]?.goalMaxGrade ?? 18,
           avatarVersion: null,
           privacyAccepted: userStates[user.id]?.privacyAccepted ?? true,
           totpSetupRequired: needsTotp(user),
@@ -1462,10 +1464,10 @@ route(
   '/api/account/preferences',
   needUser(({ body, res }) => {
     const pages = ['dashboard', 'homeworks', 'agenda', 'grades', 'messaging', 'gmail'];
-    if (!pages.includes(body.homePage))
+    if (body.homePage !== undefined && !pages.includes(body.homePage))
       return err(res, 400, 'validation_error', 'Page d’accueil inconnue');
-    current.homePage = body.homePage;
-    return { ok: true, homePage: body.homePage };
+    Object.assign(current, body);
+    return { ok: true, ...body };
   }),
 );
 

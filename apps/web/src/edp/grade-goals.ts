@@ -1,5 +1,5 @@
 /**
- * Objectif de moyenne d'une matière : note minimale à obtenir au prochain contrôle.
+ * Objectif de moyenne d'une matière : note minimale à obtenir au prochain contrôle, ou aux suivants.
  *
  * Le calcul suit `calcAverage` d'EDP, avec le contrôle à venir ajouté comme le fait la simulation : simuler la
  * note annoncée fait atteindre l'objectif sur la page (coefficients, notes non significatives, « Abs », notes
@@ -62,6 +62,43 @@ export function goalResult(
     status: 'needed',
     value: Math.min(scale, Math.max(high / 100, exactGrade(grades, target, coef, scale))),
   };
+}
+
+/** Au-delà, un trimestre n'a plus assez de contrôles : Panel n'en propose pas davantage. */
+const MAX_AUTO_TESTS = 10;
+
+export type GoalPlan = GoalResult & {
+  /** Nombre de contrôles à venir, tous avec le même coefficient et la même note. */
+  tests: number;
+};
+
+/**
+ * Répartit l'objectif sur plusieurs contrôles quand un seul ne suffit pas, ou demanderait une note trop difficile.
+ * @param tests nombre de contrôles fixé à la main ; sinon, le plus petit qui convient
+ * @param maxGrade note (sur 20) à ne pas dépasser. Un objectif aussi haut ne peut pas la respecter : il est alors
+ * réparti seulement s'il est impossible.
+ */
+export function planGoal(
+  grades: AverageGrade[],
+  { target, coef, tests }: { target: number; coef: number; tests?: number },
+  scale: number,
+  maxGrade: number,
+): GoalPlan {
+  // Des contrôles de même note et de même coefficient pèsent autant qu'un seul de coefficient total.
+  const plan = (count: number): GoalPlan => ({
+    ...goalResult(grades, { target, coef: coef * count }, scale),
+    tests: count,
+  });
+  if (tests) return plan(tests);
+  const limit = target < maxGrade ? toDisplayedScale(maxGrade, scale) : scale;
+  let result = plan(1);
+  while (
+    result.tests < MAX_AUTO_TESTS &&
+    (result.status === 'impossible' || (result.status === 'needed' && result.value > limit))
+  ) {
+    result = plan(result.tests + 1);
+  }
+  return result;
 }
 
 /** Note qui donne exactement la moyenne visée, sans arrondi, au centième supérieur. */
