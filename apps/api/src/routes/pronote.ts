@@ -34,6 +34,7 @@ import {
   type PronoteAssignment,
   type PronoteSession,
 } from '../integrations/pronote';
+import { inBackground } from '../lib/background';
 import { sha256Hex } from '../lib/crypto';
 import { contentDisposition } from '../lib/files';
 import { badRequest, clientNetwork, HttpError, notFound, parseJson } from '../lib/http';
@@ -44,7 +45,7 @@ import { zonedToUtcMs } from '../lib/time';
 import {
   clearEdCache,
   ED_CACHE_FRESH_MS,
-  ED_CACHE_WAIT_MS,
+  freshOrCopy,
   readEdCache,
   writeEdCache,
 } from '../services/ed-cache';
@@ -208,16 +209,6 @@ async function call<T>(c: Ctx, run: Run<T>, limit = API_LIMIT): Promise<T> {
   return result;
 }
 
-/** Termine une tâche après la réponse (waitUntil), ou l'attend hors Worker (tests). */
-async function inBackground(c: Ctx, p: Promise<unknown>): Promise<void> {
-  const settled = p.catch(() => undefined);
-  try {
-    c.executionCtx.waitUntil(settled);
-  } catch {
-    await settled;
-  }
-}
-
 /**
  * Lecture mise en cache, comme pour École Directe (services/ed-cache.ts) : une réponse récente est servie
  * sans appeler Pronote ; si Pronote tarde ou est en panne, la copie est servie et mise à jour en fond.
@@ -256,22 +247,7 @@ async function cached<T>(c: Ctx, key: string, run: Run<T>): Promise<T> {
     return result;
   });
   if (!copy) return fresh;
-
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const slow = new Promise<'slow'>((resolve) => {
-    timer = setTimeout(() => resolve('slow'), ED_CACHE_WAIT_MS);
-  });
-  try {
-    const first = await Promise.race([fresh, slow]);
-    if (first !== 'slow') return first;
-    await inBackground(c, fresh);
-    return copy.data;
-  } catch (err) {
-    if (err instanceof HttpError && err.status >= 500) return copy.data;
-    throw err;
-  } finally {
-    clearTimeout(timer);
-  }
+  return freshOrCopy(fresh, copy.data, (task) => inBackground(c, task));
 }
 
 function query<T>(c: Ctx, schema: { safeParse: (v: unknown) => { success: boolean; data?: T } }) {

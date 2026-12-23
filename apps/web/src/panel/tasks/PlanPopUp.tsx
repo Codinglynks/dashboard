@@ -4,12 +4,13 @@
  * l'événement Google Calendar (`POST /api/calendar/schedule`).
  */
 import { useMemo, useState } from 'react';
-import type { Slot, Task } from '@panel/shared';
+import type { FreeSlotsResponse, Slot, Task } from '@panel/shared';
 import { api } from '../../api';
 import { Button, NumberInput } from '../../edp/components';
 import { durationMinutes, fmtDayShort, fmtDuration, fmtTime, minutesInDay } from '../../format';
 import { PanelEmpty, PanelError, PanelLoading, PanelModal, useAction, useLoad } from '../ui';
 import { startBounds, startInSlot, toHHMM } from './plan-time';
+import { TimetableCopyNote } from './TimetableCopyNote';
 
 const DAY = 86400_000;
 
@@ -28,7 +29,7 @@ export function PlanPopUp({ task, tz, onClose, onScheduled }: Props) {
   const slots = useLoad(() => {
     const from = new Date();
     const to = new Date(from.getTime() + 7 * DAY);
-    return api.get<{ slots: Slot[] }>(
+    return api.get<FreeSlotsResponse>(
       `/api/calendar/free-slots?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`,
     );
   });
@@ -90,6 +91,7 @@ export function PlanPopUp({ task, tz, onClose, onScheduled }: Props) {
         />
         <span>minutes</span>
       </label>
+      <TimetableCopyNote date={slots.data?.timetableAt} tz={tz} />
       <div className="panel-plan-slots">
         {slots.loading ? (
           <PanelLoading />

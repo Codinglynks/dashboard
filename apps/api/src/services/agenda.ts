@@ -4,7 +4,11 @@ import { getSettings, type UserSettings } from '../db/settings';
 import { listTasks } from '../db/tasks';
 import { withGoogle } from '../integrations/google/api';
 import { freeBusy, listEvents } from '../integrations/google/calendar';
-import { guardGoogle } from '../lib/google-errors';
+import { GoogleAccessError } from '../integrations/google/tokens';
+import type { Background } from '../lib/background';
+import { guardGoogle, mapGoogleError } from '../lib/google-errors';
+import { HttpError } from '../lib/http';
+import { type CourseHours, readSchoolHours } from './courses';
 import { planTasks, type PlannableTask, type Unplanned } from './planner';
 import { computeFreeSlots, type Interval } from './slots';
 
@@ -16,27 +20,84 @@ export function toSlot(i: Interval): Slot {
   return { start: iso(i.start), end: iso(i.end) };
 }
 
-/** Plages libres de l'utilisateur sur [from, to] (freeBusy + règles personnelles). */
+/** Plages occupées dans Google Agenda ; `null` s'il n'est pas connecté. */
+async function readGoogleBusy(
+  env: Bindings,
+  userId: string,
+  from: number,
+  to: number,
+  timeZone: string,
+): Promise<Interval[] | null> {
+  try {
+    const busy = await withGoogle(env, userId, 'calendar', (token) =>
+      freeBusy(token, { timeMin: iso(from), timeMax: iso(to), timeZone }),
+    );
+    return busy.map((b) => ({ start: Date.parse(b.start), end: Date.parse(b.end) }));
+  } catch (err) {
+    if (
+      err instanceof GoogleAccessError &&
+      (err.code === 'not_linked' || err.code === 'scope_missing')
+    )
+      return null;
+    throw mapGoogleError(err) ?? err;
+  }
+}
+
+export interface FreeSlots {
+  slots: Interval[];
+  settings: UserSettings;
+  /** Date (ISO) de la copie de l'emploi du temps utilisée si l'établissement n'a pas répondu. */
+  timetableAt: string | null;
+}
+
+/**
+ * Plages libres de l'utilisateur sur [from, to] : règles personnelles, moins les cours et Google Agenda. Un seul
+ * des deux suffit ; une source reliée mais illisible est une erreur, un créneau pourrait tomber sur un cours.
+ */
 export async function getFreeSlots(
   env: Bindings,
   userId: string,
   from: number,
   to: number,
+  background: Background,
   settings?: UserSettings,
-): Promise<{ slots: Interval[]; settings: UserSettings }> {
+): Promise<FreeSlots> {
   const rules = settings ?? (await getSettings(env.DB, userId));
-  const busy = await guardGoogle(() =>
-    withGoogle(env, userId, 'calendar', (token) =>
-      freeBusy(token, { timeMin: iso(from), timeMax: iso(to), timeZone: rules.timezone }),
-    ),
-  );
+  const [busy, school] = await Promise.all([
+    readGoogleBusy(env, userId, from, to, rules.timezone),
+    readSchoolHours(env, userId, from, to, rules.timezone, background),
+  ]);
+  if (!busy && !school) {
+    throw new HttpError(
+      409,
+      'google_not_connected',
+      'Reliez votre compte scolaire ou Google Calendar dans les paramètres.',
+    );
+  }
   const slots = computeFreeSlots({
     from,
     to,
-    busy: busy.map((b) => ({ start: Date.parse(b.start), end: Date.parse(b.end) })),
+    busy: [...(busy ?? []), ...(school?.courses ?? [])],
     rules,
   });
-  return { slots, settings: rules };
+  return {
+    slots,
+    settings: rules,
+    timetableAt: school?.copyAt ? iso(school.copyAt) : null,
+  };
+}
+
+/** Premier cours qui chevauche [start, end], s'il y en a un. */
+export async function findCourse(
+  env: Bindings,
+  userId: string,
+  start: number,
+  end: number,
+  tz: string,
+  background: Background,
+): Promise<CourseHours | null> {
+  const school = await readSchoolHours(env, userId, start, end, tz, background);
+  return school?.courses[0] ?? null;
 }
 
 export async function getEvents(
@@ -57,10 +118,11 @@ export async function suggestSchedule(
   env: Bindings,
   userId: string,
   days: number,
-): Promise<{ suggestions: Suggestion[]; unplanned: Unplanned[] }> {
+  background: Background,
+): Promise<{ suggestions: Suggestion[]; unplanned: Unplanned[]; timetableAt: string | null }> {
   const now = Date.now();
   const to = now + days * 86400_000;
-  const { slots } = await getFreeSlots(env, userId, now, to);
+  const { slots, timetableAt } = await getFreeSlots(env, userId, now, to, background);
   const rows = (await listTasks(env.DB, userId, { status: 'open' })).filter(
     (t) => !t.calendar_event_id,
   );
@@ -81,5 +143,6 @@ export async function suggestSchedule(
       end: iso(p.end),
     })),
     unplanned,
+    timetableAt,
   };
 }

@@ -350,7 +350,7 @@ export async function persistEdImport(
 }
 
 /** Appel École Directe ; jeton expiré : une seule reconnexion avec le mot de passe enregistré, s'il y en a un. */
-async function withRelogin<T>(
+export async function withRelogin<T>(
   env: Bindings,
   identity: IdentityRow,
   data: EdIdentityData,

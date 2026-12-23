@@ -432,6 +432,11 @@
   margin-bottom: var(--edp-pad-card);
 }
 
+/* Créneaux calculés avec une copie de l'emploi du temps. */
+.panel-timetable-note {
+  margin: var(--edp-gap-s) 0 var(--edp-pad-card);
+}
+
 .panel-plan-slots {
   display: flex;
   flex-direction: column;
@@ -492,6 +497,19 @@ label.panel-slot {
 .panel-slot.is-selected {
   background-color: rgb(var(--background-color-3));
   border-color: rgb(var(--border-color-1));
+}
+
+/* Accueil : la fenêtre est basse, le message et « Réessayer » tiennent sur une ligne. */
+.panel-slots-window .panel-error {
+  flex-direction: row;
+  justify-content: space-between;
+  padding: var(--edp-gap-s) var(--edp-pad-card);
+  text-align: start;
+}
+
+.panel-slots-window .panel-error .button {
+  flex: none;
+  margin: 0;
 }
 
 /* Emploi du temps / Agenda */

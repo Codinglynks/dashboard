@@ -13,18 +13,30 @@ export function isValidTimeZone(tz: string): boolean {
   }
 }
 
+/** Un format par fuseau : en créer un à chaque conversion coûte six fois plus de calcul. */
+const offsetFormats = new Map<string, Intl.DateTimeFormat>();
+
+function offsetFormat(tz: string): Intl.DateTimeFormat {
+  let format = offsetFormats.get(tz);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    offsetFormats.set(tz, format);
+  }
+  return format;
+}
+
 /** Décalage (ms) du fuseau `tz` par rapport à UTC à l'instant `utcMs`. */
 export function tzOffsetMs(utcMs: number, tz: string): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: tz,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).formatToParts(new Date(utcMs));
+  const parts = offsetFormat(tz).formatToParts(new Date(utcMs));
   const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
   const asUtc = Date.UTC(
     get('year'),
@@ -69,6 +81,12 @@ export function addDays(dateStr: string, n: number): string {
   const [y, m, d] = dateStr.split('-').map(Number) as [number, number, number];
   const dt = new Date(Date.UTC(y, m - 1, d + n));
   return dt.toISOString().slice(0, 10);
+}
+
+/** Lundi (YYYY-MM-DD) de la semaine contenant `dateStr`. */
+export function mondayOf(dateStr: string): string {
+  const wd = weekdayOf(dateStr); // 0 = dimanche
+  return addDays(dateStr, wd === 0 ? -6 : 1 - wd);
 }
 
 /** Début (UTC ms) du jour local `dateStr` dans `tz`. */

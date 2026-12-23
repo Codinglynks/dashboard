@@ -71,6 +71,7 @@ import {
   type EdMfaAuth,
   type FaToken,
 } from '../integrations/ecoledirecte';
+import { inBackground } from '../lib/background';
 import { encryptJson, sha256Hex } from '../lib/crypto';
 import { contentDisposition } from '../lib/files';
 import {
@@ -123,7 +124,7 @@ import {
 import {
   clearEdCache,
   ED_CACHE_FRESH_MS,
-  ED_CACHE_WAIT_MS,
+  freshOrCopy,
   readEdCache,
   writeEdCache,
 } from '../services/ed-cache';
@@ -647,16 +648,6 @@ async function edContext(c: Ctx, limit: { limit: number; windowSec: number }): P
   return { identity, data, session };
 }
 
-/** Termine une tâche après la réponse (waitUntil), ou l'attend hors Worker (tests). */
-async function inBackground(c: Ctx, p: Promise<unknown>): Promise<void> {
-  const settled = p.catch(() => undefined);
-  try {
-    c.executionCtx.waitUntil(settled);
-  } catch {
-    await settled;
-  }
-}
-
 /** Appelle École Directe : enregistre le jeton renouvelé et traduit les erreurs (jeton expiré → 409). */
 async function callEd<T>(c: Ctx, ctx: EdContext, run: EdRun<T>): Promise<T> {
   const { identity, session } = ctx;
@@ -745,24 +736,7 @@ async function withEdCached<T>(c: Ctx, key: string, run: EdRun<T>): Promise<T> {
     return data;
   });
   if (!cached) return fresh;
-
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const slow = new Promise<'slow'>((resolve) => {
-    timer = setTimeout(() => resolve('slow'), ED_CACHE_WAIT_MS);
-  });
-  try {
-    const first = await Promise.race([fresh, slow]);
-    if (first !== 'slow') return first;
-    // École Directe tarde : la copie est servie, la réponse mettra le cache à jour en fond.
-    await inBackground(c, fresh);
-    return cached.data;
-  } catch (err) {
-    // École Directe ou le relais en panne : la copie vaut mieux qu'une erreur (pas une reconnexion).
-    if (err instanceof HttpError && err.status >= 500) return cached.data;
-    throw err;
-  } finally {
-    clearTimeout(timer);
-  }
+  return freshOrCopy(fresh, cached.data, (task) => inBackground(c, task));
 }
 
 function query<T>(c: Ctx, schema: { safeParse: (v: unknown) => { success: boolean; data?: T } }) {

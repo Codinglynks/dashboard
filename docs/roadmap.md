@@ -1,28 +1,46 @@
 # Roadmap de Panel
 
 Améliorations possibles, établies le 2026-12-22 à partir du code, du README et des fichiers de suivi. Fait depuis :
-notifications push (nouvelles notes, nouveaux devoirs, nouveaux mails, rappel du soir). L'effort est une estimation relative : petit, moyen, gros.
+
+- notifications push (nouvelles notes, nouveaux devoirs, nouveaux mails, rappel du soir) ;
+- créneaux libres qui tiennent compte des cours d'École Directe et de Pronote, avec ou sans Google Calendar (étape 1 du
+  [plan de révision](#plan-de-révision-avant-un-contrôle)).
+
+L'effort est une estimation relative : petit, moyen, gros.
 
 Toute amélioration visible suit la règle n°1 d'[`AGENTS.md`](../AGENTS.md) : partir d'un écran d'EDP existant.
 
 ## 1. À corriger en premier
 
-| Amélioration                                  | Constat                                                                                                                                                 | Effort |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| Créneaux libres qui tiennent compte des cours | Le calcul ne regarde que Google Calendar et les réglages personnels (`apps/api/src/services/agenda.ts`) : une tâche peut être proposée pendant un cours | moyen  |
-| Créneaux libres sans Google                   | Sans Google Calendar, aucun créneau n'est calculé, alors que l'emploi du temps pourrait suffire                                                         | moyen  |
-| `lint:edp` dans la CI                         | Le contrôle de la règle n°1 est dans `pnpm run check`, pas dans `.github/workflows/ci.yml`                                                              | petit  |
-| Codes de secours TOTP                         | Le TOTP est obligatoire pour les admins, sans codes en cas de perte du téléphone                                                                        | petit  |
-| Test sur de vrais comptes                     | D'après le README, École Directe et Pronote n'ont été validés que sur des données simulées (README à mettre à jour si c'est déjà fait)                  | petit  |
+| Amélioration                      | Constat                                                                                                                                    | Effort |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| Agenda à cheval sur deux semaines | En vue trois jours (téléphone), les événements Google et les tâches de la seconde semaine manquent : `/api/dashboard/week` n'en lit qu'une | petit  |
+| `lint:edp` dans la CI             | Le contrôle de la règle n°1 est dans `pnpm run check`, pas dans `.github/workflows/ci.yml`                                                 | petit  |
+| Codes de secours TOTP             | Le TOTP est obligatoire pour les admins, sans codes en cas de perte du téléphone                                                           | petit  |
+| Test sur de vrais comptes         | D'après le README, École Directe et Pronote n'ont été validés que sur des données simulées (README à mettre à jour si c'est déjà fait)     | petit  |
 
 ## 2. Fonctions les plus utiles au quotidien
 
-| Amélioration                       | Intérêt                                                                                      | Effort |
-| ---------------------------------- | -------------------------------------------------------------------------------------------- | ------ |
-| Découpage des longues tâches       | Répartir 3 h de révisions sur plusieurs créneaux ; une tâche trop longue n'est pas planifiée | moyen  |
-| Plan de révision avant un contrôle | Proposer des séances à J-7, J-3 et J-1                                                       | moyen  |
-| Tâches récurrentes et sous-tâches  | « Vocabulaire chaque lundi », étapes d'un exposé                                             | moyen  |
-| Recherche Gmail                    | La messagerie École Directe a une recherche, pas la page Gmail                               | petit  |
+| Amélioration                       | Intérêt                                                                                                   | Effort |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------- | ------ |
+| Découpage des longues tâches       | Répartir 3 h de révisions sur plusieurs créneaux ; une tâche trop longue n'est pas planifiée              | moyen  |
+| Plan de révision avant un contrôle | Proposer des séances à J-7, J-3 et J-1 ; en cours, [voir les étapes](#plan-de-révision-avant-un-contrôle) | gros   |
+| Tâches récurrentes et sous-tâches  | « Vocabulaire chaque lundi », étapes d'un exposé                                                          | moyen  |
+| Recherche Gmail                    | La messagerie École Directe a une recherche, pas la page Gmail                                            | petit  |
+
+### Plan de révision avant un contrôle
+
+Modèle EDP : « Simuler une note » (`Grades/GradeSimulation.jsx`), une fenêtre de valeurs proposées, à ajuster puis à valider.
+Une étape est livrée à la fois.
+
+| Étape                                                          | État                      |
+| -------------------------------------------------------------- | ------------------------- |
+| 1. Créneaux libres justes : cours retirés, avec ou sans Google | fait                      |
+| 2. Créer et suivre un plan dans Panel                          | à faire                   |
+| 3. Séances dans Google Calendar, dans les deux sens            | à faire                   |
+| 4. Contrôle déplacé ou annulé : proposer d'adapter le plan     | à faire                   |
+| 5. Contrôles signalés par Pronote                              | à faire                   |
+| 6. Objectif de chaque séance par l'IA reliée                   | à décider après l'étape 4 |
 
 ## 3. Enrichissements
 
@@ -43,10 +61,10 @@ Toute amélioration visible suit la règle n°1 d'[`AGENTS.md`](../AGENTS.md) : 
 
 ## Ordre conseillé
 
-1. **Fiabilité** : cours dans les créneaux libres, `lint:edp` en CI, codes de secours.
-2. **Planification** : découpage des tâches, puis plan de révision ; les deux dépendent de créneaux justes.
+1. **Planification** : plan de révision, étape par étape, puis découpage des tâches.
+2. **Fiabilité** : `lint:edp` en CI, codes de secours, test sur de vrais comptes.
 3. **Le reste**, selon les besoins.
 
 ## À décider avant de coder
 
-Aucun modèle EDP n'est encore identifié pour la recherche globale et le plan de révision : le choisir d'abord.
+Aucun modèle EDP n'est encore identifié pour la recherche globale : le choisir d'abord.

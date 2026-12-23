@@ -4,6 +4,7 @@ export {
   isValidTimeZone,
   localDateStr,
   minutesOfTime,
+  mondayOf,
   startOfLocalDay,
   tzOffsetMs,
   weekdayOf,

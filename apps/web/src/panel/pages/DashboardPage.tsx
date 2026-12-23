@@ -14,7 +14,7 @@ import type {
   Task,
   TodayView,
 } from '@panel/shared';
-import { api } from '../../api';
+import { api, ApiError } from '../../api';
 import { useEdp } from '../../edp/EdpProvider';
 import { mailHash } from '../../edp/gmail-adapter';
 import { Window, WindowHeader } from '../../edp/components';
@@ -40,6 +40,14 @@ const SECTION_ERRORS: Record<string, string> = {
   google_not_connected: 'Connectez Google Calendar dans les paramètres pour afficher votre agenda.',
   google_reauth_required: 'La connexion Google a expiré : reconnectez-la dans les paramètres.',
   google_error: 'Google est momentanément indisponible.',
+};
+
+/** Raisons propres aux créneaux libres, calculés avec les cours et Google Agenda. */
+const SLOTS_ERRORS: Record<string, string> = {
+  google_not_connected:
+    'Reliez votre compte scolaire ou Google Calendar dans les paramètres pour voir vos créneaux libres.',
+  reauth_required: 'La connexion à votre compte scolaire a expiré : reconnectez-la.',
+  student_required: 'Choisissez l’élève dans les paramètres pour voir vos créneaux libres.',
 };
 
 function SectionError({ section }: { section: Section<unknown> }) {
@@ -89,8 +97,17 @@ function AgendaWindow({ today, tz }: { today: TodayView | undefined; tz: string 
   );
 }
 
-function SlotsWindow({ today, tz }: { today: TodayView | undefined; tz: string }) {
+function SlotsWindow({
+  today,
+  tz,
+  onRetry,
+}: {
+  today: TodayView | undefined;
+  tz: string;
+  onRetry: () => void;
+}) {
   const navigate = useNavigate();
+  const error = today && !today.freeSlots.ok ? today.freeSlots.error : null;
   const slots: Slot[] = today?.freeSlots.ok ? today.freeSlots.data : [];
   return (
     <Window className="panel-window panel-slots-window">
@@ -100,8 +117,15 @@ function SlotsWindow({ today, tz }: { today: TodayView | undefined; tz: string }
       <PanelWindowBody>
         {!today ? (
           <PanelLoading />
-        ) : !today.freeSlots.ok ? (
-          <SectionError section={today.freeSlots} />
+        ) : error ? (
+          SLOTS_ERRORS[error] || SECTION_ERRORS[error] ? (
+            <p className="panel-muted">{SLOTS_ERRORS[error] ?? SECTION_ERRORS[error]}</p>
+          ) : (
+            <PanelError
+              error={new ApiError(502, error, 'L’emploi du temps ne répond pas.')}
+              onRetry={onRetry}
+            />
+          )
         ) : slots.length === 0 ? (
           <PanelEmpty>Aucun créneau libre aujourd’hui.</PanelEmpty>
         ) : (
@@ -265,7 +289,7 @@ export function DashboardPage() {
       ) : null}
       {gmailEnabled && <ReplyWindow today={today.data} tz={tz} />}
       {googleEnabled && <AgendaWindow today={today.data} tz={tz} />}
-      <SlotsWindow today={today.data} tz={tz} />
+      <SlotsWindow today={today.data} tz={tz} onRetry={() => void today.reload()} />
       <TasksWindow today={today.data} tz={tz} />
       {gmailEnabled && <MailWindow today={today.data} tz={tz} />}
     </>

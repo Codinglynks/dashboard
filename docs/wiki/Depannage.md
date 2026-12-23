@@ -38,13 +38,15 @@ enregistré.
 
 ### Aucun créneau libre
 
-Vérifier que Google Calendar est connecté, puis les règles de **Paramètres → Temps libre** : durée minimale, pauses, jours
-exclus.
+Vérifier qu'un compte scolaire ou Google Calendar est relié, puis les règles de **Paramètres → Temps libre** : durée minimale,
+pauses, jours exclus.
+
+« L'emploi du temps ne répond pas » : Panel n'a pas pu lire les cours et n'en a pas de copie. Toucher **Réessayer**.
 
 ### Un créneau libre tombe pendant un cours
 
-Seul Google Agenda est pris en compte, pas l'emploi du temps de l'établissement. Ajouter les cours à Google Agenda ou
-adapter les règles de temps libre.
+Le cours est annulé ou dispensé, ou il a été ajouté depuis la dernière lecture de l'emploi du temps : Panel la garde une heure,
+ou plus longtemps si l'établissement ne répond pas. Ouvrir l'**Agenda** relit l'emploi du temps.
 
 ### « Planifier » n'apparaît pas
 
