@@ -15,7 +15,7 @@ import { canScroll } from "../../../utils/DOM";
 import "./Notebook.css";
 import { loadConfetti } from "../../../utils/vendorLibs";
 export default function Notebook({ hideDateController = false }) {
-    const { isLoggedIn, actualDisplayTheme, useUserData, useUserSettings, fetchHomeworks, isTabletLayout } = useContext(AppContext);
+    const { isLoggedIn, actualDisplayTheme, useUserData, useUserSettings, fetchHomeworks, isTabletLayout, renderDayEncouragement } = useContext(AppContext);
     const settings = useUserSettings();
     const userHomeworks = useUserData("sortedHomeworks");
     const location = useLocation();
@@ -355,6 +355,8 @@ export default function Notebook({ hideDateController = false }) {
                                         }
                                         return result.flat()
                                     })}
+                                    {/* Panel : phrase quand tous les devoirs du jour sont faits, src/edp/encouragements.tsx. */}
+                                    {selectedDate === el && progression === 1 && renderDayEncouragement?.(tasks, el)}
                                     {sessionContents.length !== 0 && (selectedDate === el
                                         ? <div className="detailed-section-separator"><hr /><span>Contenus de Séances</span><hr /></div>
                                         : <hr className="section-separator" />)
