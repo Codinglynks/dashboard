@@ -451,7 +451,11 @@
   text-transform: capitalize;
 }
 
-/* Avertissement entre le bouton et les propositions. */
+/* Avertissement et liste : détachés du texte et du bouton qui les précèdent. */
+.panel-suggestions-pop-up .panel-task-list {
+  margin-top: var(--edp-gap-s);
+}
+
 .panel-suggestions-pop-up .warning-message {
   margin-block: var(--edp-gap-s);
 }
@@ -547,8 +551,8 @@ label.panel-slot {
   flex: none;
 }
 
-/* Un cours annulé libère son créneau : la carte d'EDP, translucide, laisserait lire « Créneau libre » dessous. */
-.day-column:has(.timetable-overlay.slot) .timetable-course.cancelled {
+/* La carte d'EDP d'un cours annulé, translucide, laisserait lire le créneau libre ou l'événement dessous. */
+.day-column:has(.timetable-overlay) .timetable-course.cancelled {
   background-color: rgb(var(--background-color-1));
   opacity: 1;
 }

@@ -49,7 +49,8 @@ est annulé ou une permanence : ces heures comptent comme libres.
 
 ### Un cours annulé ne libère pas son créneau
 
-Le cours est sans doute aussi dans Google Agenda. Y supprimer l'événement.
+Le cours est sans doute aussi dans Google Agenda, avec d'autres heures ou un titre qui ne nomme pas la matière : Panel ne
+le reconnaît pas. Y supprimer l'événement.
 
 ### « Planifier » n'apparaît pas
 

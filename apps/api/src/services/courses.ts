@@ -19,7 +19,8 @@ import {
 } from './ed-cache';
 import { pronoteEnabled, readPronoteData, withPronote } from './pronote';
 import { localDate, toEdCourses } from './pronote-adapter';
-import { busyCourses, type Interval, type RawCourse } from './slots';
+import type { CancelledCourse } from './course-match';
+import { busyCourses, cancelledCourses, type Interval, type RawCourse } from './slots';
 
 /**
  * Cours de l'élève sélectionné, pour les créneaux libres. Même source que l'interface (École Directe, sinon
@@ -191,15 +192,22 @@ async function loadWeeks(
 const cacheKey = (school: School, week: Week) =>
   `${school.source === 'pronote' ? PRONOTE_CACHE_PREFIX : ''}courses:${week.start}:${week.end}`;
 
-/** Heures de cours entre `from` et `to`. Ne lève pas d'erreur : `issue` dit ce qui manque. */
+export interface BusyCourses {
+  busy: Interval[];
+  cancelled: CancelledCourse[];
+  issue: CoursesIssue | null;
+}
+
+/** Heures de cours et cours annulés entre `from` et `to`. Ne lève pas d'erreur : `issue` dit ce qui manque. */
 export async function readBusyCourses(
   env: Bindings,
   userId: string,
   school: School,
   p: { from: number; to: number; timezone: string; background: Background },
-): Promise<{ busy: Interval[]; issue: CoursesIssue | null }> {
+): Promise<BusyCourses> {
   const missing = (reason: CoursesIssue['reason']) => ({
     busy: [],
+    cancelled: [],
     issue: { reason, school: school.source },
   });
   if (school.needsReauth) return missing('reauth');
@@ -245,11 +253,10 @@ export async function readBusyCourses(
       : Date.now() - oldest >= COPY_TRUSTED_MS
         ? 'outdated'
         : null;
+  const raw = known.flatMap((c) => c.data);
   return {
-    busy: busyCourses(
-      known.flatMap((c) => c.data),
-      p.timezone,
-    ),
+    busy: busyCourses(raw, p.timezone),
+    cancelled: cancelledCourses(raw, p.timezone),
     issue: reason && {
       reason,
       school: school.source,

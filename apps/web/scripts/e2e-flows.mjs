@@ -8,7 +8,7 @@
  *
  * Connexions (compte Panel, TOTP, École Directe avec et sans QCM, Google), invitation, ancienne page Tâches,
  * mail → tâche, Gmail (libellés, conversation, synchronisation, mails à répondre, réponse, archivage, corbeille), tâches dans le cahier de texte (création, effectuée, modification, suppression, tâche liée),
- * assistant IA (clé, analyse, suppression), devoir → planification → agenda, administration, déconnexion ; assistant de première connexion (parcours complet,
+ * assistant IA (clé, analyse, suppression), devoir → planification → agenda, cours annulé supprimé de Google Agenda, administration, déconnexion ; assistant de première connexion (parcours complet,
  * tout passé, reprise après rechargement, relance depuis les Paramètres, mini-tour, compte existant, réinitialisation
  * par un administrateur) ; émulation mobile tactile 390×844 DPR 3 (barre du bas, feuille « Plus », tirer pour
  * rafraîchir, glisser pour marquer fait puis annuler, réglage des gestes) ; signale toute requête externe.
@@ -562,6 +562,17 @@ const loginWith = async (page, user) => {
         throw new Error(`ordre inattendu : ${titles.join(', ')}`);
     },
   );
+
+  await step('agenda : supprimer un cours annulé de Google Agenda', async () => {
+    await page.goto(BASE + '/app/0/agenda');
+    await page.click('.panel-slots-notice button:has-text("Voir")');
+    await page.click('.panel-suggestions-pop-up li button:has-text("Supprimer")');
+    await page.waitForSelector('.panel-suggestions-pop-up', { state: 'detached', timeout: 5000 });
+    await page.waitForSelector('text=est encore dans Google Agenda', {
+      state: 'detached',
+      timeout: 5000,
+    });
+  });
 
   await step('devoir → planification → événement Calendar', async () => {
     await page.goto(BASE + '/app/0/homeworks');

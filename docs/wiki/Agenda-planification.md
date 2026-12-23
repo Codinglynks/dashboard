@@ -30,8 +30,16 @@ Panel part de la journée définie dans **Paramètres → Temps libre**, puis re
 5. les créneaux plus courts que la durée minimale.
 
 Un **cours annulé** libère son créneau et une heure de **permanence** compte comme du temps libre. Un cours présent aussi
-dans Google Agenda n'est retiré qu'une fois ; s'il est annulé, son événement Google continue d'occuper le créneau tant
-qu'il n'est pas supprimé.
+dans Google Agenda n'est retiré qu'une fois.
+
+### Cours annulés dans Google Agenda
+
+Si un cours annulé figure aussi dans Google Agenda, Panel ignore cet événement dans les créneaux libres et l'Agenda
+affiche « 1 cours annulé est encore dans Google Agenda ». **Voir** ouvre la liste, puis **Supprimer** ou **Tout supprimer**
+l'efface de Google Agenda, où il reste 30 jours dans la corbeille. Panel ne supprime jamais rien sans cette validation.
+
+L'événement est reconnu s'il a exactement les heures du cours et si son titre contient la matière ou son sigle
+(« Maths », « SVT »). Rien n'est proposé si l'emploi du temps est indisponible ou date de plus de 24 heures.
 
 ### Si l'emploi du temps est indisponible
 

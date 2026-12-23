@@ -2,7 +2,7 @@
 
 Améliorations possibles, établies le 2026-12-22 à partir du code, du README et des fichiers de suivi. Fait depuis :
 notifications push (nouvelles notes, nouveaux devoirs, nouveaux mails, rappel du soir) ; créneaux libres qui tiennent compte des cours d'École Directe
-ou de Pronote, avec ou sans Google Calendar (2026-12-23). L'effort est une estimation relative : petit, moyen, gros.
+ou de Pronote, avec ou sans Google Calendar, et suppression des cours annulés de Google Agenda (2026-12-23). L'effort est une estimation relative : petit, moyen, gros.
 
 Toute amélioration visible suit la règle n°1 d'[`AGENTS.md`](../AGENTS.md) : partir d'un écran d'EDP existant.
 

@@ -546,7 +546,13 @@ export function calendarHandler(state: CalendarMockState): MockHandler {
       return json({ calendars: { primary: { busy } } });
     }
     if (p === '/calendar/v3/calendars/primary/events' && call.method === 'GET') {
-      return json({ items: state.events });
+      const min = Date.parse(call.url.searchParams.get('timeMin')!);
+      const max = Date.parse(call.url.searchParams.get('timeMax')!);
+      const time = (t: any) => Date.parse(t.dateTime ?? t.date);
+      const inRange = (e: any) => time(e.end) > min && time(e.start) < max;
+      return json({
+        items: state.events.filter((e) => !e.end || !e.start || inRange(e)),
+      });
     }
     if (p === '/calendar/v3/calendars/primary/events' && call.method === 'POST') {
       const body = JSON.parse(call.body);
