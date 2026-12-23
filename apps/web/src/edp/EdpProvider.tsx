@@ -43,6 +43,7 @@ import {
 } from './data';
 import { flushOutbox } from './outbox';
 import type { EdMessageFolderType, EdpAccount, Raw } from './data';
+import type { EdpGrade } from './encouragement-phrases';
 import { taskData } from './tasks';
 import {
   findTaskByNumericId,
@@ -339,6 +340,10 @@ export interface EdpContextValue {
   renderPanelTaskFooter?: (task: PanelTaskItem, day: string) => ReactNode;
   /** Bouton ajouté au pied de carte d'un devoir École Directe (tâche liée). */
   renderHomeworkFooterExtra?: (homework: EdpHomeworkItem, day: string) => ReactNode;
+  /** Phrases d'encouragement (src/edp/encouragements.tsx) : note, streak et journée terminée. */
+  renderGradeEncouragement?: EncouragementRenderers['grade'];
+  renderStreakEncouragement?: EncouragementRenderers['streak'];
+  renderDayEncouragement?: EncouragementRenderers['day'];
 }
 
 /** Devoir École Directe auquel rattacher une nouvelle tâche. */
@@ -360,6 +365,13 @@ export type PanelTaskAction =
 export interface TaskRenderers {
   panelTaskFooter: (task: PanelTaskItem, day: string) => ReactNode;
   homeworkFooterExtra: (homework: EdpHomeworkItem, day: string) => ReactNode;
+}
+
+/** Rendus des phrases d'encouragement, fournis aux points d'extension de Grades et Notebook. */
+export interface EncouragementRenderers {
+  grade: (grade: EdpGrade) => ReactNode;
+  streak: (streak: number, record: number) => ReactNode;
+  day: (tasks: EdpHomeworkItem[], day: string) => ReactNode;
 }
 
 /** Devoir École Directe à planifier, tel que transmis par le composant DetailedTask d'EDP. */
@@ -397,6 +409,7 @@ interface ProviderProps {
   /** Google Calendar connecté : tâches et devoirs planifiables. */
   canPlan?: boolean;
   taskRenderers?: TaskRenderers;
+  encouragementRenderers?: EncouragementRenderers;
 }
 
 export function EdpProvider({
@@ -409,6 +422,7 @@ export function EdpProvider({
   studentId = null,
   canPlan = false,
   taskRenderers,
+  encouragementRenderers,
 }: ProviderProps) {
   // Données (sortedGrades, sortedHomeworks…) : lues en direct depuis la ref, rendu déclenché par `version`.
   const dataRef = useRef<Record<number, Record<string, unknown>>>({});
@@ -1192,6 +1206,9 @@ export function EdpProvider({
       setTaskError,
       renderPanelTaskFooter: taskRenderers?.panelTaskFooter,
       renderHomeworkFooterExtra: taskRenderers?.homeworkFooterExtra,
+      renderGradeEncouragement: encouragementRenderers?.grade,
+      renderStreakEncouragement: encouragementRenderers?.streak,
+      renderDayEncouragement: encouragementRenderers?.day,
     }),
     // `version` : nouvelle valeur à chaque modification des données ou réglages.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1245,6 +1262,7 @@ export function EdpProvider({
       taskAction,
       taskError,
       taskRenderers,
+      encouragementRenderers,
     ],
   );
 

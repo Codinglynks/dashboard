@@ -9,6 +9,7 @@ La page reprend celle d'Ecole Directe Plus : résultats par période, moyennes, 
 - **Simuler une note** : le « + » d'une matière ajoute une note fictive, pour voir son effet sur la moyenne.
 - **Exclure une matière** : l'œil, à côté du « + », la retire de la moyenne générale. Le choix est gardé sur l'appareil.
 - **Compétences** : affichées en pastilles colorées, une par compétence.
+- **Encouragements** : une phrase accompagne le score de streak et le détail d'une note. Elle change chaque jour et est choisie sur l'appareil, sans IA.
 
 Ces calculs restent dans Panel : rien n'est modifié dans École Directe ou Pronote.
 
