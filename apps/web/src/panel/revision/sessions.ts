@@ -22,6 +22,8 @@ export interface SessionRow {
   /** HH:MM */
   time: string;
   minutes: number;
+  /** Objectif de la séance (`null` : aucun, le champ ne s'affiche pas). */
+  objective: string | null;
   /** Enregistrée ou réglée à la main : un autre nombre de séances ne la déplace pas. */
   kept: boolean;
 }
@@ -33,7 +35,11 @@ export interface Exam {
 
 export const isDone = (row: SessionRow) => row.task?.status === 'done';
 
-const toRow = (slot: Slot, tz: string, rest: Pick<SessionRow, 'key' | 'kept' | 'task'>) => ({
+const toRow = (
+  slot: Slot,
+  tz: string,
+  rest: Pick<SessionRow, 'key' | 'kept' | 'task' | 'objective'>,
+) => ({
   ...rest,
   date: localDateStr(Date.parse(slot.start), tz),
   time: toHHMM(minutesInDay(slot.start, tz)),
@@ -49,6 +55,7 @@ export function rowsOfPlan(tasks: Task[], tz: string): SessionRow[] {
       toRow({ start: task.scheduledStart!, end: task.scheduledEnd! }, tz, {
         key: task.id,
         task,
+        objective: task.description,
         kept: true,
       }),
     );
@@ -107,9 +114,17 @@ export function arrange(p: {
     minutes,
     kept: kept.flatMap((r) => rowSlot(r, tz) ?? []),
   });
+  // Les objectifs déjà proposés passent aux séances replacées.
+  const objectives = p.rows.filter((r) => !r.kept && !isDone(r)).map((r) => r.objective);
   const rows = [
     ...kept,
-    ...sessions.map((s) => toRow(s, tz, { key: `new-${++created}`, kept: false })),
+    ...sessions.map((s) =>
+      toRow(s, tz, {
+        key: `new-${++created}`,
+        objective: objectives.shift() ?? null,
+        kept: false,
+      }),
+    ),
   ].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   return {
     rows,
@@ -137,7 +152,9 @@ export function adapt(p: {
     // Même séance, autre heure : son événement Google Agenda est déplacé, pas recréé.
     rows: arranged.rows.map((row) => {
       const before = isDone(row) ? undefined : open.shift();
-      return before ? { ...row, key: before.key, task: before.task } : row;
+      return before
+        ? { ...row, key: before.key, task: before.task, objective: before.objective }
+        : row;
     }),
   };
 }

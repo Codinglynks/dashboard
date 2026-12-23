@@ -7,6 +7,8 @@ import type {
   RevisionCalendar,
   RevisionCreateInput,
   RevisionPlan,
+  RevisionObjectives,
+  RevisionObjectivesInput,
   RevisionResult,
   RevisionUpdateInput,
   Task,
@@ -58,6 +60,9 @@ export const taskData = {
     plan
       ? api.put<RevisionResult>(`/api/revision/plans/${encodeURIComponent(plan.id)}`, input)
       : api.post<RevisionResult>('/api/revision/plans', input),
+  /** Objectifs des séances à faire, par l'IA reliée. */
+  proposeObjectives: async (input: RevisionObjectivesInput) =>
+    (await api.post<RevisionObjectives>('/api/revision/objectives', input)).objectives,
   /** Garde le plan tel quel : ce changement du contrôle n'est plus signalé. */
   keepRevision: async (planId: string, dismissedChange: string) =>
     (

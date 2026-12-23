@@ -130,7 +130,9 @@ export function PrivacyPage() {
             <strong>Assistant IA</strong> (facultatif) : si vous reliez une IA avec votre clé API,
             cette clé, chiffrée, et le résultat de l&apos;analyse de vos mails (réponse attendue,
             temps estimé, date limite). Le texte des mails n&apos;est pas enregistré. La clé et les
-            analyses sont effacées quand vous supprimez la clé dans les paramètres.
+            analyses sont effacées quand vous supprimez la clé dans les paramètres. Les objectifs
+            proposés pour vos séances de révision sont enregistrés seulement si vous validez le
+            plan.
           </li>
           <li>
             <strong>Notifications</strong> (facultatif) : si vous les activez sur un appareil,
@@ -215,8 +217,10 @@ export function PrivacyPage() {
           <li>
             <strong>Le fournisseur d&apos;IA que vous choisissez</strong>, uniquement si vous reliez
             une IA dans les paramètres : l&apos;expéditeur, l&apos;objet et le début de vos mails
-            lui sont envoyés pour savoir s&apos;ils attendent une réponse. Il les traite selon sa
-            propre politique de confidentialité.
+            lui sont envoyés pour savoir s&apos;ils attendent une réponse. Si vous demandez des
+            objectifs de révision, la matière, l&apos;énoncé du contrôle, la durée des séances et le
+            nombre de jours restants lui sont aussi envoyés. Il les traite selon sa propre politique
+            de confidentialité.
           </li>
           <li>
             <strong>Le service de notifications de votre navigateur</strong> (Google pour Chrome et

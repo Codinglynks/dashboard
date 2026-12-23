@@ -20,6 +20,7 @@ const now = Date.parse(iso('2027-01-04', '07:00'));
 const availability: RevisionAvailability = {
   timezone: TZ,
   timetableAt: null,
+  aiLinked: false,
   slots: Array.from({ length: 8 }, (_, i) => addDays('2027-01-04', i)).map((d) => ({
     start: iso(d, d === '2027-01-11' ? '17:00' : '08:00'),
     end: iso(d, '19:00'),
@@ -97,6 +98,19 @@ describe('arrange', () => {
       ['a', 45],
       ['c', 60],
     ]);
+  });
+
+  it('garde les objectifs déjà proposés quand la durée ou le nombre change', () => {
+    const { rows } = arrange({ ...base, rows: [] });
+    expect(rows.map((r) => r.objective)).toEqual([null, null, null]);
+    const proposed = rows.map((r, i) => ({ ...r, objective: `Objectif ${i + 1}`, kept: i === 1 }));
+    const more = arrange({ ...base, rows: proposed, count: 4, minutes: 30 }).rows;
+    expect(more.find((r) => r.key === rows[1]!.key)!.objective).toBe('Objectif 2');
+    expect(more.map((r) => r.objective).filter(Boolean)).toHaveLength(3);
+    const saved = rowsOfPlan([task('a', '2027-01-05', '10:00', { description: 'Fiche' })], TZ);
+    expect(saved[0]!.objective).toBe('Fiche');
+    const moved = adapt({ ...base, exam: { date: '2027-01-10' }, rows: saved });
+    expect(moved.rows[0]).toMatchObject({ key: 'a', objective: 'Fiche' });
   });
 
   it('dit combien de séances tiennent et propose plus court', () => {

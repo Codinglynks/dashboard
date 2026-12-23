@@ -40,7 +40,9 @@ Une tâche sans échéance apparaît à la date du jour tant qu'elle n'est pas f
 1. Sur le contrôle, choisir **Réviser**. Panel propose des séances de 45 minutes à J-7, J-3 et J-1, dans vos créneaux libres.
    Si le contrôle est proche, elles se resserrent sur les jours restants ; la veille, il n'y en a qu'une.
 2. Régler le nombre de séances (1 à 6), leur durée (15 à 180 minutes), leur jour et leur heure, ou en **retirer**.
-3. **Valider**. Rien n'est enregistré avant. Si Google Calendar est connecté, les séances y sont ajoutées aussi.
+3. Avec une IA reliée dans les [paramètres](Parametres), **Proposer des objectifs** en donne un à chaque séance, à modifier
+   ou à effacer. L'énoncé du contrôle est transmis à cette IA à ce moment-là seulement. Elle ne choisit pas les horaires.
+4. **Valider**. Rien n'est enregistré avant. Si Google Calendar est connecté, les séances y sont ajoutées aussi.
 
 Chaque séance est ensuite une carte du Cahier de texte, le jour où elle a lieu, et un bloc de l'Agenda. On peut la cocher, la
 déplacer (**Modifier**, ou depuis l'Agenda) ou la **supprimer**. Le contrôle affiche l'avancement, par exemple « Révisions :

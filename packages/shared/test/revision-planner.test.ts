@@ -34,7 +34,7 @@ function availability(
   for (let d = TODAY; d < until; d = addDays(d, 1)) {
     for (const [from, to] of days[d] ?? [['08:00', '19:00']]) slots.push(range(d, from, to));
   }
-  return { timezone: TZ, slots, busy, timetableAt: null };
+  return { timezone: TZ, slots, busy, timetableAt: null, aiLinked: false };
 }
 
 /** Séances en heure de Paris : « 05 17:30-18:15 ». */
@@ -234,7 +234,7 @@ describe('proposeRevision', () => {
   it('aucun créneau : ni séance ni alternative', () => {
     const p = proposeRevision({
       examDate: '2027-01-12',
-      availability: { timezone: TZ, slots: [], busy: [], timetableAt: null },
+      availability: { timezone: TZ, slots: [], busy: [], timetableAt: null, aiLinked: false },
       now: NOW,
     });
     expect(p).toEqual({ sessions: [], wanted: 3, alternative: null });
@@ -248,7 +248,7 @@ describe('proposeRevision', () => {
       slots.push(range(d, '08:00', '19:00'));
     const p = proposeRevision({
       examDate: '2027-03-30',
-      availability: { timezone: TZ, slots, busy: [], timetableAt: null },
+      availability: { timezone: TZ, slots, busy: [], timetableAt: null, aiLinked: false },
       now,
     });
     expect(paris(p.sessions)).toEqual(['23 10:00-10:45', '27 10:00-10:45', '29 10:00-10:45']);
