@@ -27,6 +27,7 @@ interface SessionJoinRow extends OnboardingColumns {
   active: number;
   avatar_updated_at: string | null;
   privacy_version: string | null;
+  goal_max_grade: number;
   admin_unlocked_until_ts: number | null;
   authenticated_at_ts: number;
   admin_password_enc: string | null;
@@ -96,7 +97,7 @@ export async function resolveSession(c: Context<AppEnv>): Promise<AuthContext | 
   const now = nowSec();
   const row = await c.env.DB.prepare(
     `SELECT s.id, s.user_id, s.csrf_token, s.expires_at_ts, s.last_seen_ts,
-            u.display_name, u.role, u.active, u.privacy_version, ${ONBOARDING_SELECT},
+            u.display_name, u.role, u.active, u.privacy_version, u.goal_max_grade, ${ONBOARDING_SELECT},
             (SELECT updated_at FROM user_avatars WHERE user_id = u.id) AS avatar_updated_at,
             s.admin_unlocked_until_ts,
             COALESCE(s.reauth_at_ts, s.created_at_ts) AS authenticated_at_ts,
@@ -127,6 +128,7 @@ export async function resolveSession(c: Context<AppEnv>): Promise<AuthContext | 
     role: row.role,
     onboarding: rowToOnboarding(row),
     homePage: rowToHomePage(row),
+    goalMaxGrade: row.goal_max_grade,
     avatarVersion: row.avatar_updated_at,
     privacyAccepted: row.privacy_version === PRIVACY_POLICY_VERSION,
     totpSetupRequired:

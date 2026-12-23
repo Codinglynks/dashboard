@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { EdGradeInfo } from '@panel/shared';
 import { EDP_ACCOUNT, EDP_PERIOD_CODE, toEdRaw } from '../src/edp/adapter';
-import { goalPeriod, goalResult, goalSubject, toDisplayedScale } from '../src/edp/grade-goals';
+import {
+  goalPeriod,
+  goalResult,
+  goalSubject,
+  planGoal,
+  toDisplayedScale,
+} from '../src/edp/grade-goals';
 import type { AverageGrade } from '../src/edp/grade-goals';
 import { createGradesStore } from '../src/vendor/edp/gradesStore';
 
@@ -126,6 +132,79 @@ describe('note à obtenir au prochain contrôle', () => {
             ).toBe(true);
           }
     expect(checked).toBeGreaterThan(100);
+  });
+});
+
+describe('objectif réparti sur plusieurs contrôles', () => {
+  const french = [grade(12, 2), grade(14), grade(11.5, 3)]; // 72,5 / 6 = 12,08
+  const plan = (target: number, maxGrade = 18, more: { tests?: number; coef?: number } = {}) =>
+    planGoal(french, { target, coef: 1, ...more }, 20, maxGrade);
+
+  it('garde un seul contrôle quand la note reste accessible', () => {
+    expect(plan(12.5)).toEqual({ status: 'needed', value: 15, tests: 1 });
+    expect(plan(12)).toEqual({ status: 'reached', tests: 1 });
+  });
+
+  it('répartit un objectif impossible, ou trop difficile, sur le moins de contrôles possible', () => {
+    // Un contrôle : impossible ; deux : 19,75, trop difficile ; trois : (14 × 9 − 72,5) / 3
+    expect(plan(14)).toEqual({ status: 'needed', value: 17.84, tests: 3 });
+    // Un contrôle : (13 × 7 − 72,5) = 18,5, possible mais trop difficile
+    expect(plan(13)).toEqual({ status: 'needed', value: 15.75, tests: 2 });
+    expect(plan(13, 19)).toEqual({ status: 'needed', value: 18.5, tests: 1 });
+    expect(plan(14, 16)).toEqual({ status: 'needed', value: 15.92, tests: 6 });
+  });
+
+  it('répartit un objectif au-dessus du seuil seulement s’il est impossible', () => {
+    const good = [grade(18.4)];
+    const at = (target: number, maxGrade = 18) => planGoal(good, { target, coef: 1 }, 20, maxGrade);
+    expect(at(19)).toEqual({ status: 'needed', value: 19.6, tests: 1 });
+    expect(at(19.5)).toEqual({ status: 'needed', value: 19.87, tests: 3 });
+    expect(planGoal([], { target: 18, coef: 1 }, 20, 18)).toEqual({
+      status: 'needed',
+      value: 18,
+      tests: 1,
+    });
+  });
+
+  it('respecte le nombre de contrôles fixé à la main', () => {
+    expect(plan(14, 18, { tests: 5 })).toEqual({ status: 'needed', value: 16.3, tests: 5 });
+    expect(plan(14, 18, { tests: 2 })).toEqual({ status: 'needed', value: 19.75, tests: 2 });
+    expect(plan(14, 18, { tests: 1 })).toEqual({ status: 'impossible', tests: 1 });
+  });
+
+  it('s’arrête à 10 contrôles', () => {
+    expect(plan(18)).toEqual({ status: 'impossible', tests: 10 });
+    expect(plan(17.5)).toMatchObject({ status: 'impossible', tests: 10 });
+    // Possible, mais encore au-dessus du seuil : la répartition la plus accessible.
+    expect(plan(16)).toEqual({ status: 'needed', value: 18.35, tests: 10 });
+    expect(plan(18, 18, { tests: 20 })).toMatchObject({ status: 'needed', tests: 20 });
+  });
+
+  it('tient compte du coefficient et du barème choisi', () => {
+    expect(plan(14, 18, { coef: 2 })).toEqual({ status: 'needed', value: 16.88, tests: 2 });
+    expect(planGoal(french, { target: 14, coef: 1 }, 10, 18)).toEqual({
+      status: 'needed',
+      value: 8.92,
+      tests: 3,
+    });
+  });
+
+  it('obtenir cette note à chaque contrôle atteint l’objectif, avec un contrôle de moins il manque', () => {
+    for (const coef of [0.1, 0.5, 1, 3])
+      for (let target = 12.5; target < 18; target += 0.31) {
+        const result = plan(target, 18, { coef });
+        if (result.status !== 'needed') continue;
+        const next = Array.from({ length: result.tests }, () => grade(result.value, coef));
+        const after = (tests: AverageGrade[]) =>
+          goalResult([...french, ...tests], goal(target, coef), 20).status;
+        expect(after(next)).toBe('reached');
+        if (result.tests > 1) {
+          const less = plan(target, 18, { coef, tests: result.tests - 1 });
+          expect(
+            less.status === 'impossible' || (less.status === 'needed' && less.value > 18),
+          ).toBe(true);
+        }
+      }
   });
 });
 

@@ -217,6 +217,9 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
   `SubjectExclusionTrigger.jsx`. Composants `PopUp`, `NumberInput` et `Button` ; couleurs `good` / `bad` des moyennes.
 - **Calcul** : `edp/grade-goals.ts` cherche la plus petite note avec `calcAverage` d'EDP, donc avec les mêmes règles que
   la moyenne affichée. Enregistré sur 20, affiché dans le barème choisi.
+- **Plusieurs contrôles** : `planGoal` prend le plus petit nombre de contrôles dont la note reste sous le seuil
+  (`users.goal_max_grade`, 18 par défaut, migration `0027`), 10 au plus. Nombre fixé à la main : case et `NumberInput`
+  inactif, comme « Tous les barèmes sur » des Paramètres d'EDP ; saisir un nombre coche la case.
 - **Clé** : nom de la matière et année scolaire + période (`2026:A001`), car les codes de période reviennent chaque année.
 - **Rendu** : `panel/grades/GradeGoals.tsx`, par un point d'extension (`NOTICE.md`). Si les objectifs ne se chargent pas,
   une notification le dit et la page reste celle d'EDP.
