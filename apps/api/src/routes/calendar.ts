@@ -4,17 +4,25 @@ import {
   scheduleSchema,
   settingsSchema,
   suggestQuerySchema,
+  type FreeSlots,
 } from '@panel/shared';
 import { getSettings, saveSettings } from '../db/settings';
 import { getTask, moveTaskSchedule, setTaskSchedule, toTask } from '../db/tasks';
 import { withGoogle } from '../integrations/google/api';
 import { createEvent, deleteEvent, freeBusy, moveEvent } from '../integrations/google/calendar';
-import { badRequest, conflict, notFound, parseJson, validate } from '../lib/http';
+import { badRequest, conflict, inBackground, notFound, parseJson, validate } from '../lib/http';
 import { guardGoogle } from '../lib/google-errors';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
 import { isValidTimeZone } from '../lib/time';
-import { getEvents, getFreeSlots, MAX_RANGE_MS, suggestSchedule, toSlot } from '../services/agenda';
+import {
+  getEvents,
+  getFreeSlots,
+  hasCourseDuring,
+  MAX_RANGE_MS,
+  suggestSchedule,
+  toSlot,
+} from '../services/agenda';
 import type { AppEnv } from '../types';
 
 export const calendarRoutes = new Hono<AppEnv>();
@@ -40,13 +48,15 @@ calendarRoutes.get('/events', async (c) => {
 
 calendarRoutes.get('/free-slots', async (c) => {
   const { from, to } = parseRange(c.req.query('from'), c.req.query('to'));
-  const { slots } = await getFreeSlots(c.env, auth(c).userId, from, to);
-  return c.json({ slots: slots.map(toSlot) });
+  const { slots, coursesIssue } = await getFreeSlots(c.env, auth(c).userId, from, to, (p) =>
+    inBackground(c, p),
+  );
+  return c.json({ slots: slots.map(toSlot), coursesIssue } satisfies FreeSlots);
 });
 
 calendarRoutes.get('/suggestions', async (c) => {
   const { days } = validate(suggestQuerySchema, { days: c.req.query('days') });
-  return c.json(await suggestSchedule(c.env, auth(c).userId, days));
+  return c.json(await suggestSchedule(c.env, auth(c).userId, days, (p) => inBackground(c, p)));
 });
 
 /** Crée l'événement Google Calendar : uniquement sur action explicite de l'utilisateur. */
@@ -65,15 +75,21 @@ calendarRoutes.post('/schedule', async (c) => {
   if (task.calendar_event_id) throw conflict('Cette tâche est déjà planifiée', 'already_scheduled');
 
   const settings = await getSettings(c.env.DB, a.userId);
+  const duringCourse = hasCourseDuring(c.env, a.userId, start, end, settings.timezone, (p) =>
+    inBackground(c, p),
+  );
   const event = await guardGoogle(() =>
     withGoogle(c.env, a.userId, 'calendar', async (token) => {
       // Dernière vérification : le créneau est-il toujours libre ?
-      const busy = await freeBusy(token, {
-        timeMin: input.start,
-        timeMax: input.end,
-        timeZone: settings.timezone,
-      });
-      if (busy.length > 0) throw conflict('Ce créneau n’est plus libre', 'slot_busy');
+      const [busy, course] = await Promise.all([
+        freeBusy(token, {
+          timeMin: input.start,
+          timeMax: input.end,
+          timeZone: settings.timezone,
+        }),
+        duringCourse,
+      ]);
+      if (busy.length > 0 || course) throw conflict('Ce créneau n’est plus libre', 'slot_busy');
       return createEvent(token, {
         summary: task.title,
         description: task.description,

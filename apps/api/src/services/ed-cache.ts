@@ -1,5 +1,6 @@
 import type { Bindings } from '../env';
 import { decryptJson, encryptJson } from '../lib/crypto';
+import { HttpError } from '../lib/http';
 
 /**
  * Cache des réponses École Directe lues par l'interface (notes, cahier de textes, messages…), chiffré en
@@ -13,6 +14,10 @@ import { decryptJson, encryptJson } from '../lib/crypto';
 export const ED_CACHE_FRESH_MS = 60_000;
 export const ED_CACHE_WAIT_MS = 1_500;
 export const ED_CACHE_MAX_AGE_MS = 7 * 86400_000;
+/** Préfixe des réponses Pronote (même table). */
+export const PRONOTE_CACHE_PREFIX = 'pronote:';
+/** Lectures École Directe ou Pronote par utilisateur (`ed:api:*`, `pronote:api:*`). */
+export const SCHOOL_API_LIMIT = { limit: 300, windowSec: 600 };
 /** Au-delà (réponse chiffrée), la réponse n'est pas mise en cache (limite de taille d'une ligne D1). */
 const MAX_ENTRY_CHARS = 512_000;
 
@@ -62,6 +67,32 @@ export async function writeEdCache(
   )
     .bind(userId, String(studentId), key, enc, Date.now(), ...(onlyIf?.binds ?? []))
     .run();
+}
+
+/**
+ * Réponse de l'établissement, ou `copy` s'il tarde ou est en panne (pas s'il demande une reconnexion).
+ * `background` laisse l'appel se terminer pour mettre le cache à jour.
+ */
+export async function freshOrCopy<T>(
+  copy: T,
+  fresh: Promise<T>,
+  background: (p: Promise<unknown>) => Promise<void>,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<'slow'>((resolve) => {
+    timer = setTimeout(() => resolve('slow'), ED_CACHE_WAIT_MS);
+  });
+  try {
+    const first = await Promise.race([fresh, slow]);
+    if (first !== 'slow') return first;
+    await background(fresh);
+    return copy;
+  } catch (err) {
+    if (err instanceof HttpError && err.status >= 500) return copy;
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Vide le cache d'un utilisateur, ou seulement les clés qui commencent par `prefix`. */

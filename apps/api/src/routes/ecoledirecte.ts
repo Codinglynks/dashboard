@@ -78,6 +78,7 @@ import {
   conflict,
   clientNetwork,
   HttpError,
+  inBackground,
   notFound,
   parseJson,
   unauthorized,
@@ -123,8 +124,9 @@ import {
 import {
   clearEdCache,
   ED_CACHE_FRESH_MS,
-  ED_CACHE_WAIT_MS,
+  freshOrCopy,
   readEdCache,
+  SCHOOL_API_LIMIT,
   writeEdCache,
 } from '../services/ed-cache';
 import type { AppEnv } from '../types';
@@ -597,7 +599,7 @@ edRoutes.get('/timetable', async (c) => {
 // sont ceux de l'identité de la session (isolation par user_id).
 
 /** Limite par utilisateur (lecture de l'interface) et pour les téléchargements. */
-const ED_API_LIMIT = { limit: 300, windowSec: 600 };
+const ED_API_LIMIT = SCHOOL_API_LIMIT;
 const ED_DOWNLOAD_LIMIT = { limit: 60, windowSec: 600 };
 
 interface EdSession {
@@ -645,16 +647,6 @@ async function edContext(c: Ctx, limit: { limit: number; windowSec: number }): P
     userId: a.userId,
   };
   return { identity, data, session };
-}
-
-/** Termine une tâche après la réponse (waitUntil), ou l'attend hors Worker (tests). */
-async function inBackground(c: Ctx, p: Promise<unknown>): Promise<void> {
-  const settled = p.catch(() => undefined);
-  try {
-    c.executionCtx.waitUntil(settled);
-  } catch {
-    await settled;
-  }
 }
 
 /** Appelle École Directe : enregistre le jeton renouvelé et traduit les erreurs (jeton expiré → 409). */
@@ -746,23 +738,7 @@ async function withEdCached<T>(c: Ctx, key: string, run: EdRun<T>): Promise<T> {
   });
   if (!cached) return fresh;
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const slow = new Promise<'slow'>((resolve) => {
-    timer = setTimeout(() => resolve('slow'), ED_CACHE_WAIT_MS);
-  });
-  try {
-    const first = await Promise.race([fresh, slow]);
-    if (first !== 'slow') return first;
-    // École Directe tarde : la copie est servie, la réponse mettra le cache à jour en fond.
-    await inBackground(c, fresh);
-    return cached.data;
-  } catch (err) {
-    // École Directe ou le relais en panne : la copie vaut mieux qu'une erreur (pas une reconnexion).
-    if (err instanceof HttpError && err.status >= 500) return cached.data;
-    throw err;
-  } finally {
-    clearTimeout(timer);
-  }
+  return freshOrCopy(cached.data, fresh, (p) => inBackground(c, p));
 }
 
 function query<T>(c: Ctx, schema: { safeParse: (v: unknown) => { success: boolean; data?: T } }) {

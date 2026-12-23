@@ -451,6 +451,11 @@
   text-transform: capitalize;
 }
 
+/* Avertissement entre le bouton et les propositions. */
+.panel-suggestions-pop-up .warning-message {
+  margin-block: var(--edp-gap-s);
+}
+
 /* Créneau sélectionnable : même cote que `.task-footer-button` d'EDP (padding 8px, rayon 10px). */
 .panel-slots {
   display: flex;
@@ -523,9 +528,29 @@ label.panel-slot {
 }
 
 /* Bouton d'action ajouté à la barre d'outils de l'agenda : cotes des boutons de `.timetable-output-actions`. */
-.timetable-view-actions > .button {
+.timetable-view-actions > .button,
+.panel-slots-notice .button {
   margin: 0;
   font-size: var(--font-size-14);
+}
+
+/* Emploi du temps absent des créneaux libres : sous les boutons de couches, sans recouvrir la grille. */
+.panel-slots-notice {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--edp-gap-s);
+  flex-basis: 100%;
+}
+
+.panel-slots-notice .button {
+  flex: none;
+}
+
+/* Un cours annulé libère son créneau : la carte d'EDP, translucide, laisserait lire « Créneau libre » dessous. */
+.day-column:has(.timetable-overlay.slot) .timetable-course.cancelled {
+  background-color: rgb(var(--background-color-1));
+  opacity: 1;
 }
 
 /* Hauteur d'heure minimale atteinte (`MIN_HOUR_HEIGHT` de Timetable.jsx) : la grille défile sous l'en-tête des jours. */
