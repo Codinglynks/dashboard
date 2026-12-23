@@ -20,7 +20,7 @@ import DeleteIcon from "../../graphics/DeleteIcon";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../generic/PopUps/Tooltip";
 
 
-export default function MessageReader({ selectedMessage, fetchMessageMarkAsUnread, setSelectedMessage, archiveMessage, unarchiveMessage, moveMessage, deleteMessage }) {
+export default function MessageReader({ selectedMessage, fetchMessageMarkAsUnread, setSelectedMessage, archiveMessage, unarchiveMessage, moveMessage, deleteMessage, renderMessageActions }) {
 
     // States
     const location = useLocation();
@@ -196,6 +196,8 @@ export default function MessageReader({ selectedMessage, fetchMessageMarkAsUnrea
                                 }><DeleteIcon /></button></TooltipTrigger><TooltipContent>Supprimer</TooltipContent></Tooltip>
                             ) : null}
                             <Tooltip className="action-button-main"><TooltipTrigger><button className="action-button" onClick={(event) => handleMarkAsUnread(event, message)}><MarkAsUnread /></button></TooltipTrigger><TooltipContent>Marquer comme non lu</TooltipContent></Tooltip>
+                            {/* Panel : actions ajoutées (« Répondre ») */}
+                            {message && renderMessageActions?.(message)}
                         </div>
                     </div>
                 </div>

@@ -137,6 +137,10 @@ export interface EdMockState {
   students: { id: number; prenom: string; nom: string }[];
   requireMfa: boolean;
   tokenValid: boolean;
+  /** Codes renvoyés aux prochains envois de messages (ensuite 200 : accepté). */
+  sendCodes: number[];
+  /** Catégories de contacts refusées (code 403). */
+  contactsForbidden: string[];
   homework: Record<string, { matiere: string; idDevoir: number; effectue: boolean }[]>;
   /** Mots de passe reçus par le faux serveur (pour vérifier qu'ils ne fuient pas). */
   received: string[];
@@ -161,6 +165,8 @@ export function newEdState(over: Partial<EdMockState> = {}): EdMockState {
     students: [],
     requireMfa: false,
     tokenValid: true,
+    sendCodes: [],
+    contactsForbidden: [],
     homework: {
       '2099-12-01': [{ matiere: 'MATHEMATIQUES', idDevoir: 111, effectue: false }],
       '2099-12-02': [{ matiere: 'FRANCAIS', idDevoir: 222, effectue: false }],
@@ -365,6 +371,8 @@ export function edHandler(state: EdMockState): MockHandler {
       if (!state.tokenValid) return json({ code: 520 });
       if (call.url.searchParams.get('verbe') === 'put')
         return json({ code: 200, data: {} }, 200, edHeaders);
+      if (call.url.searchParams.get('verbe') === 'post')
+        return json({ code: state.sendCodes.shift() ?? 200, data: {} }, 200, edHeaders);
       return json(
         {
           code: 200,
@@ -412,6 +420,26 @@ export function edHandler(state: EdMockState): MockHandler {
         200,
         edHeaders,
       );
+    }
+    const contacts = /\/v3\/messagerie\/contacts\/(professeurs|personnels)\.awp$/.exec(path);
+    if (contacts) {
+      if (!state.tokenValid) return json({ code: 520 });
+      if (state.contactsForbidden.includes(contacts[1]!)) return json({ code: 403 });
+      const list =
+        contacts[1] === 'professeurs'
+          ? [
+              {
+                id: 31,
+                civilite: 'M.',
+                nom: 'DURAND',
+                prenom: 'P.',
+                email: 'secret@x',
+                classes: [{ id: 1, matiere: 'MATHEMATIQUES' }],
+              },
+              { id: 32, civilite: 'Mme', nom: 'ROY' },
+            ]
+          : [{ id: 31, civilite: 'Mme', nom: 'LEGRAND', fonction: { id: 2, libelle: 'CPE' } }];
+      return json({ code: 200, data: { contacts: list } }, 200, edHeaders);
     }
     if (/\/v3\/messagerie\/classeurs?(\/\d+)?\.awp$/i.test(path)) {
       if (!state.tokenValid) return json({ code: 520 });

@@ -587,6 +587,7 @@ for (const path of [
   '/messages/unarchive',
   '/messages/delete',
   '/messages/move',
+  '/messages/send',
   '/folders',
 ]) {
   pronoteRoutes.post(path, unsupported);

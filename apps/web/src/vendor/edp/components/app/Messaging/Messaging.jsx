@@ -31,7 +31,8 @@ import TextInput from "../../generic/UserInputs/TextInput";
 // Panel : dossier « Gmail » ajouté à la liste des dossiers (`gmailFolderLink`) ; quand il est ouvert
 // (`source === "gmail"`), la vue Gmail du panel (`gmailView`) remplace les fenêtres École Directe. Sans École
 // Directe rattaché (`edEnabled`), aucun message École Directe n'est chargé.
-export default function Messaging({ isLoggedIn, activeAccount, fetchMessages, fetchMessageContent, fetchMessageMarkAsUnread, renameFolder, deleteFolder, createFolder, archiveMessage, unarchiveMessage, moveMessage, deleteMessage, edEnabled = true, source = "ecoledirecte", gmailFolderLink = null, gmailView = null }) {
+// Panel : `inboxHeaderActions` (bouton « Envoyer un message ») et `renderMessageActions(message)` (« Répondre »).
+export default function Messaging({ isLoggedIn, activeAccount, fetchMessages, fetchMessageContent, fetchMessageMarkAsUnread, renameFolder, deleteFolder, createFolder, archiveMessage, unarchiveMessage, moveMessage, deleteMessage, edEnabled = true, source = "ecoledirecte", gmailFolderLink = null, gmailView = null, inboxHeaderActions = null, renderMessageActions }) {
     // States
     const navigate = useNavigate();
     const location = useLocation();
@@ -353,6 +354,7 @@ export default function Messaging({ isLoggedIn, activeAccount, fetchMessages, fe
                                         </h2>
                                     </div>
                             )}
+                            {inboxHeaderActions}
                         </WindowHeader>
                         <WindowContent>
                             <Inbox selectedMessage={selectedMessage} setSelectedMessage={setSelectedMessage} selectedFolder={selectedFolder} fetchMessageMarkAsUnread={fetchMessageMarkAsUnread} />
@@ -363,7 +365,7 @@ export default function Messaging({ isLoggedIn, activeAccount, fetchMessages, fe
                             <h2>Message</h2>
                         </WindowHeader>
                         <WindowContent>
-                            <MessageReader selectedMessage={selectedMessage} fetchMessageMarkAsUnread={fetchMessageMarkAsUnread} setSelectedMessage={setSelectedMessage} archiveMessage={archiveMessage} unarchiveMessage={unarchiveMessage} moveMessage={moveMessage} deleteMessage={deleteMessage} />
+                            <MessageReader selectedMessage={selectedMessage} fetchMessageMarkAsUnread={fetchMessageMarkAsUnread} setSelectedMessage={setSelectedMessage} archiveMessage={archiveMessage} unarchiveMessage={unarchiveMessage} moveMessage={moveMessage} deleteMessage={deleteMessage} renderMessageActions={renderMessageActions} />
                         </WindowContent>
                     </Window>
                 </WindowsLayout>

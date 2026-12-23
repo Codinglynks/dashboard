@@ -103,6 +103,11 @@ Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache dis
   comme `task.panelBadge` ; l'Inbox n'affiche que du texte et n'a pas d'autre point d'entrée. À réappliquer lors d'une
   mise à jour d'EDP. Son style est dans `apps/web/src/panel/panel.css`.
 
+- **Envoi de messages** : `Messaging/Messaging.jsx`, props `inboxHeaderActions` (bouton « Envoyer un message », en fin
+  d'en-tête de la liste) et `renderMessageActions(message)`, transmise à `Messaging/MessageReader.jsx`, qui l'appelle après
+  « Marquer comme non lu » (« Répondre »). EDP ne sait que lire les messages. Les rendus sont dans
+  `apps/web/src/panel/pages/MessagingPage.tsx`. À réappliquer lors d'une mise à jour d'EDP.
+
 - **Tâches du panel dans le Cahier de textes** : les tâches sont converties en « devoirs » et fusionnées dans
   `sortedHomeworks` par `apps/web/src/edp/EdpProvider.tsx` (voir `apps/web/src/edp/tasks-adapter.ts`) ; le tri et
   l'affichage d'EDP sont inchangés. Points d'extension ajoutés (à réappliquer lors d'une mise à jour d'EDP) :

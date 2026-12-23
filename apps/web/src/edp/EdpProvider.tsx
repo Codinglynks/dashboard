@@ -19,7 +19,13 @@ import {
 import type { Context, ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { addDays, PRONOTE_HOMEWORK_DAYS } from '@panel/shared';
-import type { RevisionPlan, RevisionRemoval, RevisionResult, Task } from '@panel/shared';
+import type {
+  EdSendMessageInput,
+  RevisionPlan,
+  RevisionRemoval,
+  RevisionResult,
+  Task,
+} from '@panel/shared';
 import { errorMessage, isOfflineError } from '../api';
 import { getOfflineState, subscribeOffline } from '../panel/offline/status';
 import { followExams } from '../panel/revision/exam-changes';
@@ -289,6 +295,7 @@ export interface EdpContextValue {
   fetchMessages: (folderId?: number) => Promise<void>;
   fetchMessageContent: (id: number) => Promise<void>;
   fetchMessageMarkAsUnread: (ids: number[]) => Promise<void>;
+  sendMessage: (message: EdSendMessageInput) => Promise<void>;
   renameFolder: (id: number, name: string) => Promise<void>;
   deleteFolder: (id: number) => Promise<boolean | undefined>;
   createFolder: (name: string) => Promise<number | undefined>;
@@ -1065,6 +1072,34 @@ export function EdpProvider({
     [getUserData, changeUserData],
   );
 
+  /** Envoi d'un message ; l'erreur est rendue à la fenêtre d'envoi, qui l'affiche. */
+  const sendMessage = useCallback(
+    async (message: EdSendMessageInput) => {
+      try {
+        await edData.sendMessage(message);
+      } catch (err) {
+        if (isReauthError(err)) {
+          setIsLoggedIn(false);
+          onReauthRequired();
+        }
+        throw err;
+      }
+      // « Envoyés » déjà ouvert : le message y est ajouté, en arrière-plan. Sinon, il sera lu à l'ouverture.
+      const folders = getUserData('messageFolders') as
+        { id: number; fetchInitiated: boolean }[] | undefined;
+      if (!folders?.find((f) => f.id === -1)?.fetchInitiated) return;
+      void guard(() => edData.messages('sent')).then((response) => {
+        if (!response) return;
+        const sent = sorters.sortMessages(response, 'sent') as Raw[];
+        updateMessages((list) => [
+          ...list,
+          ...sent.filter((m) => !list.some((known) => known.id === m.id)),
+        ]);
+      });
+    },
+    [guard, sorters, getUserData, updateMessages, onReauthRequired],
+  );
+
   const renameFolder = useCallback(
     async (id: number, name: string) => {
       const ok = await guard(() => edData.renameFolder(id, name));
@@ -1267,6 +1302,7 @@ export function EdpProvider({
       fetchMessages,
       fetchMessageContent,
       fetchMessageMarkAsUnread,
+      sendMessage,
       renameFolder,
       deleteFolder,
       createFolder,
@@ -1342,6 +1378,7 @@ export function EdpProvider({
       fetchMessages,
       fetchMessageContent,
       fetchMessageMarkAsUnread,
+      sendMessage,
       renameFolder,
       deleteFolder,
       createFolder,

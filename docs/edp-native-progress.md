@@ -260,3 +260,15 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
 - **Au doigt** : la carte garde la hauteur de sa durée (44px la glisseraient sous l'événement voisin) ; sa zone cliquable
   déborde par un pseudo-élément (`mobile.css`).
 - **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375 px, thèmes clair et sombre ; aucun débordement.
+
+## Envoi de messages École Directe (2026-12-23)
+
+- **Modèles EDP** : « Modifier le dossier » de `Messaging.jsx` (`.edit-folder-tooltip`) pour « Envoyer un message »,
+  actions du `MessageReader` pour « Répondre », `PopUp` pour la fenêtre, identique à celle de Gmail
+  (`panel/mail/ComposePopUp.tsx`). Composants : `Tooltip`, `SendIcon`, `TextInput`, `CheckBox`, `Button`.
+- **Destinataires** : liste de `CheckBox` sous un champ « Rechercher » (nom ou matière) ; pour une réponse, l'expéditeur est
+  coché et placé en tête. EDP n'a pas de champ à choix multiple.
+- **Pronote** : lecture seule, les deux boutons sont absents.
+- **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375, thèmes clair et sombre ; envoi, refus, réponse ;
+  liste vide, en erreur et en chargement à 1000 (clair) et 375 (sombre). Non vérifié : envoi sur un vrai compte École
+  Directe, appareil réel.

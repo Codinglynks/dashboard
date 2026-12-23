@@ -6,7 +6,7 @@
  * ⚠️ API non officielle : elle peut changer sans préavis. Référence : github.com/Scolup/docsdirecte
  */
 
-import type { EdSkill, EdTimetableEvent } from './ecoledirecte';
+import type { EdRecipientType, EdSkill, EdTimetableEvent } from './ecoledirecte';
 import { zonedToUtcMs } from './time';
 
 export const ED_BASE_URL = 'https://api.ecoledirecte.com/v3';
@@ -87,6 +87,9 @@ export const edPaths = {
   message: (owner: string, id: number, mode: string) =>
     `/${owner}/messages/${id}.awp?verbe=get&mode=${encodeURIComponent(mode)}&v=${ED_API_VERSION}`,
   messagesPut: (owner: string) => `/${owner}/messages.awp?verbe=put&v=${ED_API_VERSION}`,
+  messagesPost: (owner: string) => `/${owner}/messages.awp?verbe=post&v=${ED_API_VERSION}`,
+  contacts: (type: EdRecipientType) =>
+    `/messagerie/contacts/${type === 'P' ? 'professeurs' : 'personnels'}.awp?verbe=get&v=${ED_API_VERSION}`,
   folderCreate: () => `/messagerie/classeurs.awp?verbe=post&v=${ED_API_VERSION}`,
   folderRename: (id: number) => `/messagerie/classeur/${id}.awp?verbe=put&v=${ED_API_VERSION}`,
   folderDelete: (id: number) => `/messagerie/classeur/${id}.awp?verbe=delete&v=${ED_API_VERSION}`,
@@ -164,6 +167,57 @@ export function loginPayload(
 /** Corps `application/x-www-form-urlencoded` attendu par l'API : `data=<json encodé>`. */
 export function formBody(payload: unknown): string {
   return `data=${encodeURIComponent(JSON.stringify(payload))}`;
+}
+
+/** Texte saisi → HTML en base64 (UTF-8), format du contenu des messages. */
+export function encodeMessageBody(body: string): string {
+  const html = body
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .split(/\r?\n/)
+    .map((line) => `<p>${line || '&nbsp;'}</p>`)
+    .join('');
+  let binary = '';
+  for (const byte of new TextEncoder().encode(html)) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+export interface EdMessageRecipients {
+  type: EdRecipientType;
+  /** Contacts tels que renvoyés par École Directe. */
+  contacts: Record<string, unknown>[];
+}
+
+/**
+ * Corps de `messages.awp?verbe=post`. Format non documenté, à vérifier sur un compte réel : c'est le seul
+ * endroit à corriger si École Directe refuse les envois.
+ */
+export function sendMessagePayload(
+  message: { subject: string; body: string },
+  recipients: EdMessageRecipients[],
+  schoolYear: string,
+) {
+  return {
+    message: {
+      groupesDestinataires: recipients
+        .filter((g) => g.contacts.length > 0)
+        .map((g) => ({
+          destinataires: g.contacts.map((c) => ({
+            ...c,
+            type: g.type,
+            to_cc_cci: 'to',
+            isSelected: true,
+          })),
+          selection: { type: g.type },
+        })),
+      subject: message.subject,
+      content: encodeMessageBody(message.body),
+      files: [],
+      brouillon: false,
+    },
+    anneeMessages: schoolYear,
+  };
 }
 
 export function b64decode(s: string): string {

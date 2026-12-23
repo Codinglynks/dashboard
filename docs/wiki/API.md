@@ -96,6 +96,7 @@ Préfixe `/api/ecoledirecte`. Pronote reprend les mêmes chemins sous `/api/pron
 | `GET /schoollife`, `/documents`                                       | Vie scolaire, documents                                               |
 | `GET /messages`, `/messages/:id`                                      | Messagerie                                                            |
 | `POST /messages/unread`, `/archive`, `/unarchive`, `/delete`, `/move` | Organiser les messages (École Directe seulement)                      |
+| `GET /messages/recipients`, `POST /messages/send`                     | Destinataires possibles, envoyer un message (École Directe seulement) |
 | `POST /folders`, `PATCH`, `DELETE /folders/:id`                       | Dossiers (École Directe seulement)                                    |
 | `GET /files/:type/:id`                                                | Télécharger un fichier                                                |
 

@@ -16,6 +16,8 @@ import {
   edMessageMoveSchema,
   edMessageQuerySchema,
   edMessagesQuerySchema,
+  edRecipientTypeSchema,
+  edSendMessageSchema,
   pickEdCourses,
   pickEdDocuments,
   pickEdGrades,
@@ -33,6 +35,8 @@ import {
   edMfaSchema,
   edStudentSchema,
   edTimetableQuerySchema,
+  toEdRecipient,
+  type EdMessageRecipients,
   type EdTimetableResponse,
   type LoginResult,
 } from '@panel/shared';
@@ -50,6 +54,7 @@ import {
   edCreateFolder,
   edDeleteFolder,
   edDownload,
+  edGetContacts,
   edGetCourses,
   edGetDocuments,
   edGetGradesRaw,
@@ -63,6 +68,7 @@ import {
   edMessagesAction,
   edMessagesOwner,
   edRenameFolder,
+  edSendMessage,
   edSetHomeworkDone,
   edFetchTimetable,
   edLogin,
@@ -874,6 +880,69 @@ edRoutes.get('/messages', async (c) => {
       return { data: pickEdMessages(r.data), token: r.token };
     }),
   );
+});
+
+/** Contacts par catégorie, l'un après l'autre : le jeton change à chaque réponse. */
+async function readContacts(token: string) {
+  const groups: EdMessageRecipients[] = [];
+  for (const type of edRecipientTypeSchema.options) {
+    const r = await edGetContacts(token, type);
+    token = r.token;
+    groups.push({ type, contacts: r.contacts });
+  }
+  return { groups, token };
+}
+
+/** Destinataires possibles d'un message. */
+edRoutes.get('/messages/recipients', async (c) =>
+  c.json({
+    recipients: await withEdCached(c, 'recipients', async (s) => {
+      const { groups, token } = await readContacts(s.token);
+      return {
+        data: groups.flatMap((g) => g.contacts.map((contact) => toEdRecipient(contact, g.type))),
+        token,
+      };
+    }),
+  }),
+);
+
+/** Envoi d'un message. Les destinataires sont relus : le navigateur n'en transmet que l'identifiant. */
+edRoutes.post('/messages/send', async (c) => {
+  const a = auth(c);
+  await enforceRateLimit(c.env.DB, `ed:send:${a.userId}`, 20, 3600);
+  const { recipients, ...message } = await parseJson(c, edSendMessageSchema);
+  try {
+    await withEd(c, async (s) => {
+      // Recalculé à chaque passage : l'appel est rejoué après une reconnexion transparente.
+      const wanted = new Set(recipients.map((r) => `${r.type}:${r.id}`));
+      const { groups, token } = await readContacts(s.token);
+      const selected = groups.map((g) => ({
+        type: g.type,
+        contacts: g.contacts.filter((contact) => wanted.delete(`${g.type}:${contact.id}`)),
+      }));
+      if (wanted.size > 0)
+        throw badRequest(
+          'Un destinataire n’est plus disponible : rouvrez la fenêtre pour actualiser la liste.',
+          'unknown_recipient',
+        );
+      const r = await edSendMessage(token, s.owner, currentSchoolYear(), message, selected);
+      return { data: null, token: r.token };
+    });
+  } catch (err) {
+    if (err instanceof HttpError && err.code === 'ecoledirecte_error')
+      throw new HttpError(502, 'ed_send_refused', 'École Directe a refusé l’envoi du message.');
+    // Pas de réponse : le message est peut-être parti.
+    if (err instanceof HttpError && err.code === 'ecoledirecte_unavailable')
+      throw new HttpError(
+        502,
+        'ed_send_unknown',
+        'École Directe n’a pas répondu : vérifiez vos messages envoyés avant de réessayer.',
+      );
+    throw err;
+  }
+  // Aucun contenu ni destinataire dans les logs.
+  logEvent(c, { level: 'info', category: 'sync', event: 'ed_message_sent', userId: a.userId });
+  return c.json({ ok: true }, 201);
 });
 
 /** Contenu d'un message (HTML en base64, assaini par le frontend avec DOMPurify). */

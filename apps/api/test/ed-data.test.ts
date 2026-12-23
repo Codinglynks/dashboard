@@ -229,6 +229,112 @@ describe('actions', () => {
   });
 });
 
+describe('envoi de messages', () => {
+  const message = {
+    recipients: [{ type: 'P', id: 31 }],
+    subject: 'Absence',
+    body: 'Bonjour <b>à tous</b>\nMerci & bonne journée',
+  };
+  const sends = () => ed.dataCalls.filter((c) => c.search.includes('verbe=post'));
+
+  it('destinataires : enseignants et personnels, sans leurs coordonnées', async () => {
+    const admin = await linked();
+    const res = await admin.get('/api/ecoledirecte/messages/recipients');
+    expect(res.status).toBe(200);
+    expect(res.body.recipients).toEqual([
+      { type: 'P', id: 31, name: 'M. DURAND', detail: 'MATHEMATIQUES' },
+      { type: 'P', id: 32, name: 'Mme ROY', detail: null },
+      { type: 'A', id: 31, name: 'Mme LEGRAND', detail: 'CPE' },
+    ]);
+  });
+
+  it('une catégorie refusée par l’établissement n’expire pas la session', async () => {
+    const admin = await linked();
+    ed.contactsForbidden = ['personnels'];
+    const res = await admin.get('/api/ecoledirecte/messages/recipients');
+    expect(res.body.recipients).toHaveLength(2);
+    expect((await admin.get('/api/ecoledirecte/status')).body.needsReauth).toBe(false);
+  });
+
+  it('envoie au contact choisi, texte échappé, sans rien journaliser du message', async () => {
+    const admin = await linked();
+    const res = await admin.post('/api/ecoledirecte/messages/send', message);
+    expect(res.status).toBe(201);
+    expect(sends()).toHaveLength(1);
+    const { path, payload } = sends()[0]!;
+    expect(path).toBe('/v3/eleves/4242/messages.awp');
+    const sent = payload.message;
+    expect(sent.subject).toBe('Absence');
+    expect(sent.groupesDestinataires).toHaveLength(1);
+    expect(sent.groupesDestinataires[0].selection).toEqual({ type: 'P' });
+    expect(sent.groupesDestinataires[0].destinataires).toEqual([
+      expect.objectContaining({ id: 31, nom: 'DURAND', type: 'P', to_cc_cci: 'to' }),
+    ]);
+    const html = new TextDecoder().decode(
+      Uint8Array.from(atob(sent.content), (c) => c.charCodeAt(0)),
+    );
+    expect(html).toBe('<p>Bonjour &lt;b&gt;à tous&lt;/b&gt;</p><p>Merci &amp; bonne journée</p>');
+    const logs = await env.DB.prepare("SELECT * FROM logs WHERE event = 'ed_message_sent'").all();
+    expect(logs.results).toHaveLength(1);
+    expect(JSON.stringify(logs.results)).not.toMatch(/Absence|DURAND|Bonjour/);
+  });
+
+  it('refuse un destinataire hors de la liste, sans rien envoyer', async () => {
+    const admin = await linked();
+    const res = await admin.post('/api/ecoledirecte/messages/send', {
+      ...message,
+      recipients: [
+        { type: 'P', id: 31 },
+        { type: 'A', id: 999 },
+      ],
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('unknown_recipient');
+    expect(sends()).toHaveLength(0);
+  });
+
+  it('valide le message', async () => {
+    const admin = await linked();
+    for (const bad of [
+      { recipients: [] },
+      { subject: ' ' },
+      { body: '' },
+      { recipients: [{ type: 'E', id: 1 }] },
+    ]) {
+      const res = await admin.post('/api/ecoledirecte/messages/send', { ...message, ...bad });
+      expect(res.status).toBe(400);
+    }
+    expect(sends()).toHaveLength(0);
+  });
+
+  it('signale un refus d’École Directe sans expirer la session', async () => {
+    const admin = await linked();
+    for (const code of [403, 512]) {
+      ed.sendCodes = [code];
+      const res = await admin.post('/api/ecoledirecte/messages/send', message);
+      expect(res.status).toBe(502);
+      expect(res.body.error.code).toBe('ed_send_refused');
+    }
+    expect((await admin.get('/api/ecoledirecte/status')).body.needsReauth).toBe(false);
+  });
+
+  it('jeton expiré à l’envoi : reconnexion, puis envoi au même destinataire', async () => {
+    const admin = await bootstrapAdmin('admin');
+    await admin.post('/api/ecoledirecte/link', {
+      identifiant: ed.identifiant,
+      password: ed.password,
+      rememberPassword: true,
+    });
+    ed.sendCodes = [520];
+    const res = await admin.post('/api/ecoledirecte/messages/send', message);
+    expect(res.status).toBe(201);
+    expect(sends()).toHaveLength(2);
+    expect(sends()[1]!.payload.message.groupesDestinataires).toEqual(
+      sends()[0]!.payload.message.groupesDestinataires,
+    );
+  });
+});
+
 describe('téléchargement', () => {
   it('relaie le fichier en pièce jointe, sans interprétation par le navigateur', async () => {
     const admin = await linked();
