@@ -76,6 +76,7 @@ Préfixe `/api/ecoledirecte`. Pronote reprend les mêmes chemins sous `/api/pron
 | `DELETE /`                                                            | Détacher (Pronote seulement)                                          |
 | `PUT /student`                                                        | Choisir l'élève                                                       |
 | `GET /notes`, `/grades`, `/timeline`                                  | Notes, dernières notes, fil d'actualité                               |
+| `GET`, `PUT`, `DELETE /goals/:studentId`                              | Objectifs de moyenne d'un élève, par matière et par période           |
 | `GET /homework`, `/homework/:date`                                    | Devoirs à venir, détail d'un jour                                     |
 | `PUT /homework/done`                                                  | Cocher ou décocher des devoirs                                        |
 | `POST /homework/:id/task`                                             | Tâche servant à planifier un devoir                                   |

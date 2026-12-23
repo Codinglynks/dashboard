@@ -1,5 +1,6 @@
 import type { Bindings } from '../env';
 import { aiContext } from '../db/ai';
+import { goalContext } from '../db/grade-goals';
 import { pushContext } from '../db/push';
 import { identityContext, type IdentityRow } from '../db/users';
 import { currentKeyPrefix, decryptJson, encryptJson } from '../lib/crypto';
@@ -15,6 +16,7 @@ const TABLES = [
   { table: 'pronote_accounts', column: 'data_enc', context: pronoteContext },
   { table: 'ai_settings', column: 'key_enc', context: aiContext },
   { table: 'ed_grades', column: 'data_enc', context: gradeContext },
+  { table: 'grade_goals', column: 'data_enc', context: goalContext },
   { table: 'push_subscriptions', column: 'data_enc', context: pushContext },
 ] as const;
 
