@@ -109,6 +109,13 @@ Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache dis
     (`panelWindows`, vue « tasks », `edPlaceholder`) qui entouraient le cahier sont retirées ;
   - `utils/utils.js` : `fnv1a` (déjà ajoutée par Panel) est exportée.
 
+- **Phrases d'encouragement** : trois appels au contexte, dont les rendus sont dans `apps/web/src/edp/encouragements.tsx`
+  (EDP n'a pas d'emplacement pour un texte ajouté à ces endroits). À réappliquer lors d'une mise à jour d'EDP :
+  - `Grades/StreakScore.jsx` : `renderStreakEncouragement(streakScore, streakHighScore)`, sous le score ;
+  - `Grades/Information.jsx` : `renderGradeEncouragement(selectedElement)`, sous le coefficient d'une note ;
+  - `Homeworks/Notebook.jsx` : `renderDayEncouragement(tasks, day)`, après les devoirs du jour sélectionné quand tous
+    sont faits.
+
 - **Compétences en pastilles (écart volontaire, 2026-11-29)** : EDP affiche une évaluation de compétence par le
   libellé « Comp » dans la grille Résultats ; Panel l'affiche en pastilles colorées, une par compétence, couleur du
   niveau (les moyennes ne changent pas). Points d'extension, à réappliquer lors d'une mise à jour d'EDP :

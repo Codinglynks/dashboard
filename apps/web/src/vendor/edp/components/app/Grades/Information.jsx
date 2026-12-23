@@ -59,7 +59,7 @@ export default function Information({ sortedGrades, activeAccount, selectedPerio
     const location = useLocation();
     const navigate = useNavigate();
 
-    const { isTabletLayout, actualDisplayTheme, useUserSettings, useUserData } = useContext(AppContext);
+    const { isTabletLayout, actualDisplayTheme, useUserSettings, useUserData, renderGradeEncouragement } = useContext(AppContext);
 
     const settings = useUserSettings();
     const grades = useUserData();
@@ -176,6 +176,8 @@ export default function Information({ sortedGrades, activeAccount, selectedPerio
                         </div>}
                     </div>
                     {true && <p className="selected-coefficient">coefficient : {selectedElement.coef}{selectedElement.isSignificant ? "" : (selectedElement.isReal ? " (non significatif)" : " (note simulée)")}</p>}
+                    {/* Panel : phrase selon la note, src/edp/encouragements.tsx. */}
+                    {renderGradeEncouragement?.(selectedElement)}
                     <hr className="information-hr" />
                     <div className="info-zone">
                         <div className="text">

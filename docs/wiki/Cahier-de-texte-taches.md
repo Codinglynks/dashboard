@@ -22,6 +22,7 @@ Une tâche sans échéance apparaît à la date du jour tant qu'elle n'est pas f
 ## Les actions d'une tâche
 
 - **Effectué** : cocher la case. Sur téléphone, on peut aussi glisser la carte vers la droite.
+- **Journée terminée** : quand tous les devoirs d'un jour à venir sont cochés, une phrase d'encouragement s'affiche sous la liste.
 - **Modifier**, **Supprimer**. Un créneau déjà planifié reste dans Google Agenda : pour l'effacer aussi, choisir d'abord
   **Retirer de l'agenda**.
 - **Planifier** : réserver un créneau dans Google Agenda. Voir [Agenda et planification](Agenda-planification.md).

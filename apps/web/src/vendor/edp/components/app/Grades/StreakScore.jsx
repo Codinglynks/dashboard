@@ -21,7 +21,7 @@ export default function StreakScore({ streakScore, streakHighScore=0, className=
     const [displayedStreakScore, setDisplayedStreakScore] = useState(0);
     const [arrowsNumber, setArrowsNumber] = useState(0); // arrowsNumber on one side only
 
-    const { useUserSettings } = useContext(AppContext);
+    const { useUserSettings, renderStreakEncouragement } = useContext(AppContext);
     const displayMode = useUserSettings("displayMode");
 
     const containerRef = useRef(null);
@@ -113,6 +113,8 @@ export default function StreakScore({ streakScore, streakHighScore=0, className=
                         Array.from({ length: arrowsNumber }, (_, index) => <ArrowOutline className="arrow-outline right" key={index} style={{ "--order": (arrowsNumber - index) }} />)
                     }
                 </ShiningDiv>
+                {/* Panel : phrase sous le score, src/edp/encouragements.tsx. */}
+                {renderStreakEncouragement?.(streakScore, streakHighScore)}
                 <div className="score-high-score">
                     Record : <span>{streakHighScore || 0}</span>
                 </div>

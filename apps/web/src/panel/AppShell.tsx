@@ -15,6 +15,7 @@ import { useSession } from '../session';
 import { EdpProvider, useEdp } from '../edp/EdpProvider';
 import { edData, SCHOOL_NAMES, setSchoolSource, toEdpAccounts } from '../edp/data';
 import type { SchoolSource } from '../edp/data';
+import { encouragementRenderers } from '../edp/encouragements';
 import { taskRenderers } from '../edp/taskFooter';
 import VHeader from '../vendor/edp/components/app/Header/Header';
 import VLoginBottomSheet from '../vendor/edp/components/Login/LoginBottomSheet';
@@ -420,6 +421,7 @@ export function AppShell() {
         studentId={ed?.linked ? (ed.selectedStudentId ?? null) : null}
         canPlan={Boolean(google?.enabled && google.features.calendar && !google.needsReauth)}
         taskRenderers={taskRenderers}
+        encouragementRenderers={encouragementRenderers}
       >
         <TourProvider>
           <OnboardingGate>
