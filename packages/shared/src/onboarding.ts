@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { goalMaxGradeSchema } from './grade-goals';
 
 /**
  * Assistant de première connexion : types communs et logique pure (étapes, transitions, détection).
@@ -215,7 +216,11 @@ export type HomePage = (typeof HOME_PAGES)[number];
 export const DEFAULT_HOME_PAGE: HomePage = 'dashboard';
 
 export const homePageSchema = z.enum(HOME_PAGES);
-export const preferencesSchema = z.object({ homePage: homePageSchema }).strict();
+export const preferencesSchema = z
+  .object({ homePage: homePageSchema, goalMaxGrade: goalMaxGradeSchema })
+  .partial()
+  .strict()
+  .refine((p) => Object.keys(p).length > 0, 'Aucun réglage à enregistrer');
 export type PreferencesInput = z.infer<typeof preferencesSchema>;
 
 export interface HomePageContext {

@@ -193,6 +193,7 @@ const newUserState = (over = {}) => ({
   adminUnlockedUntil: 0,
   onboarding: { ...IDLE_ONBOARDING },
   homePage: 'dashboard',
+  goalMaxGrade: 18,
   privacyAccepted: true,
   ...over,
 });
@@ -1313,6 +1314,7 @@ route('GET', '/api/auth/session', ({ user }) =>
           role: user.role,
           onboarding: userStates[user.id]?.onboarding ?? IDLE_ONBOARDING,
           homePage: userStates[user.id]?.homePage ?? 'dashboard',
+          goalMaxGrade: userStates[user.id]?.goalMaxGrade ?? 18,
           avatarVersion: null,
           privacyAccepted: userStates[user.id]?.privacyAccepted ?? true,
           totpSetupRequired: needsTotp(user),
@@ -1511,10 +1513,10 @@ route(
   '/api/account/preferences',
   needUser(({ body, res }) => {
     const pages = ['dashboard', 'homeworks', 'agenda', 'grades', 'messaging', 'gmail'];
-    if (!pages.includes(body.homePage))
+    if (body.homePage !== undefined && !pages.includes(body.homePage))
       return err(res, 400, 'validation_error', 'Page d’accueil inconnue');
-    current.homePage = body.homePage;
-    return { ok: true, homePage: body.homePage };
+    Object.assign(current, body);
+    return { ok: true, ...body };
   }),
 );
 
@@ -1738,6 +1740,40 @@ route(
   'GET',
   '/api/ecoledirecte/notes',
   edGuard(() => grades()),
+);
+/** Objectifs de moyenne, par élève (gardés le temps du serveur : retrouvés après un rechargement). */
+const gradeGoals = new Map();
+const GOALS_PATH = /^\/api\/ecoledirecte\/goals\/(\d+)$/;
+const goalsOf = ({ match, pronote }) => {
+  const key = `${pronote ? 'pronote' : 'ed'}:${match[1]}`;
+  if (!gradeGoals.has(key)) gradeGoals.set(key, []);
+  return gradeGoals.get(key);
+};
+const removeGoal = (list, { period, subject }) => {
+  const i = list.findIndex((g) => g.period === period && g.subject === subject);
+  if (i >= 0) list.splice(i, 1);
+};
+route(
+  'GET',
+  GOALS_PATH,
+  edGuard((ctx) => ({ goals: goalsOf(ctx) })),
+);
+route(
+  'PUT',
+  GOALS_PATH,
+  edGuard((ctx) => {
+    removeGoal(goalsOf(ctx), ctx.body);
+    goalsOf(ctx).push(ctx.body);
+    return { ok: true };
+  }),
+);
+route(
+  'DELETE',
+  GOALS_PATH,
+  edGuard((ctx) => {
+    removeGoal(goalsOf(ctx), Object.fromEntries(ctx.query));
+    return { ok: true };
+  }),
 );
 route(
   'GET',

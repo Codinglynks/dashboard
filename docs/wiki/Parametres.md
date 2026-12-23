@@ -12,14 +12,15 @@ Thème, mode d'affichage, densité de l'interface (Compact, Normal ou Large), po
 
 ## Général
 
-| Réglage                     | Portée   | Détail                                                           |
-| --------------------------- | -------- | ---------------------------------------------------------------- |
-| Page d'accueil              | Compte   | Page ouverte au lancement                                        |
-| Tous les barèmes sur        | Appareil | Barème commun des notes                                          |
-| Glisser une carte           | Appareil | Écrans tactiles : glisser vers la droite pour marquer comme fait |
-| Fenêtres                    | Appareil | Permettre le réarrangement, réinitialiser l'agencement           |
-| Animations                  | Appareil | Mode festif, thèmes saisonniers                                  |
-| Présentation, visite guidée | —        | Boutons pour les revoir                                          |
+| Réglage                     | Portée   | Détail                                                            |
+| --------------------------- | -------- | ----------------------------------------------------------------- |
+| Page d'accueil              | Compte   | Page ouverte au lancement                                         |
+| Tous les barèmes sur        | Appareil | Barème commun des notes                                           |
+| Répartir un objectif        | Compte   | Note au-dessus de laquelle un objectif compte plusieurs contrôles |
+| Glisser une carte           | Appareil | Écrans tactiles : glisser vers la droite pour marquer comme fait  |
+| Fenêtres                    | Appareil | Permettre le réarrangement, réinitialiser l'agencement            |
+| Animations                  | Appareil | Mode festif, thèmes saisonniers                                   |
+| Présentation, visite guidée | —        | Boutons pour les revoir                                           |
 
 ## Notifications
 

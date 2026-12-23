@@ -43,7 +43,8 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Préchargement en fond, lancé par l’indicateur hors ligne (enveloppe des pages connectées). */
 export function useOfflineWarmup(): void {
-  const { user, edReady, google } = useIntegrations();
+  const { user, ed, edReady, google } = useIntegrations();
+  const studentId = ed?.selectedStudentId ?? null;
   const gmail = Boolean(google?.enabled && google.features.gmail && !google.needsReauth);
 
   useEffect(() => {
@@ -100,6 +101,7 @@ export function useOfflineWarmup(): void {
       if (edReady) {
         await step(() => edData.grades());
         await step(() => edData.storedGrades());
+        if (studentId !== null) await step(() => edData.gradeGoals(studentId));
         const upcoming = await step(() => edData.homeworkList());
         for (const day of warmupHomeworkDays(today, Object.keys(upcoming ?? {}))) {
           await step(() => edData.homeworkDay(day));
@@ -132,5 +134,5 @@ export function useOfflineWarmup(): void {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', onVisible);
     };
-  }, [user.id, edReady, gmail]);
+  }, [user.id, edReady, studentId, gmail]);
 }

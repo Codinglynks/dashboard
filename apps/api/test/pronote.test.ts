@@ -395,9 +395,15 @@ describe('rattachement', () => {
     expect(res.body.error.code).toBe('pronote_already_linked');
   });
 
-  it('détache le compte', async () => {
+  it('détache le compte, avec ses objectifs de moyenne', async () => {
     const admin = await linked();
+    const { students } = (await admin.get('/api/pronote/status')).body;
+    const goals = `/api/pronote/goals/${students[0].id}`;
+    const goal = { period: '2026:A001', subject: 'MATHEMATIQUES', target: 15, coef: 1 };
+    expect((await admin.put(goals, goal)).status).toBe(200);
+    expect((await admin.get(goals)).body.goals).toEqual([goal]);
     expect((await admin.del('/api/pronote')).status).toBe(200);
+    expect(await env.DB.prepare('SELECT * FROM grade_goals').first()).toBeNull();
     expect((await admin.get('/api/pronote/status')).body.linked).toBe(false);
     expect((await admin.get('/api/pronote/homework')).body.error.code).toBe('pronote_not_linked');
   });

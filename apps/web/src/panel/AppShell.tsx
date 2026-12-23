@@ -32,6 +32,7 @@ import { MobileNav } from './mobile/MobileNav';
 import { useKeyboardInset } from './mobile/keyboard';
 import { GestureLayer } from './mobile/GestureLayer';
 import { RefreshProvider } from './mobile/refresh';
+import { renderSubjectGoal } from './grades/GradeGoals';
 import { OnboardingGate } from './onboarding/OnboardingGate';
 import { OfflineIndicator } from './offline/OfflineIndicator';
 import { AnnouncementsHost } from './announcements/AnnouncementsHost';
@@ -422,6 +423,7 @@ export function AppShell() {
         canPlan={Boolean(google?.enabled && google.features.calendar && !google.needsReauth)}
         taskRenderers={taskRenderers}
         encouragementRenderers={encouragementRenderers}
+        subjectGoalRenderer={renderSubjectGoal}
       >
         <TourProvider>
           <OnboardingGate>

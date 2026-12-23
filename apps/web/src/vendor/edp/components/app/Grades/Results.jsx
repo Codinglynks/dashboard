@@ -24,7 +24,7 @@ import "./Results.css";
 import { getBrowser } from "../../../utils/utils";
 
 export default function Results({ activeAccount, sortedGrades, selectedPeriod, setSelectedPeriod, selectedDisplayType, setSelectedDisplayType, ...props }) {
-    const { isTabletLayout, actualDisplayTheme, useUserSettings } = useContext(AppContext);
+    const { isTabletLayout, actualDisplayTheme, useUserSettings, renderSubjectGoal } = useContext(AppContext);
     const settings = useUserSettings();
     const contentLoadersRandomValues = useRef({ subjectNameWidth: Array.from({ length: 13 }, (_) => Math.round(Math.random() * 100) + 100), gradeNumbers: Array.from({ length: 13 }, (_) => Math.floor(Math.random() * 8) + 2) })
     const [fixFirefoxLayout, setFixFirefoxLayout] = useState(true);
@@ -212,6 +212,7 @@ export default function Results({ activeAccount, sortedGrades, selectedPeriod, s
                                                                 })}
                                                                 <GradeSimulationTrigger subjectKey={idx} selectedPeriod={selectedPeriod} />
                                                                 <SubjectExclusionTrigger subjectKey={idx} selectedPeriod={selectedPeriod} excluded={el.excluded} /> {/* Panel */}
+                                                                {renderSubjectGoal?.(idx, selectedPeriod)} {/* Panel : objectif de moyenne (panel/grades/GradeGoals.tsx) */}
                                                                 {el.grades.filter(el => !el.isReal).map((grade) => {
                                                                     return (
                                                                         <Grade grade={grade} key={grade.id} className={`${(grade.id && location.hash === "#" + grade.id) ? " selected" : ""}`} />
