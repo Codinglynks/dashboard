@@ -32,6 +32,7 @@ import { HttpError, notFound } from '../lib/http';
 import { addDays, startOfLocalDay } from '../lib/time';
 import { readCalendar, sessionInterval, toSlot } from './agenda';
 import { readSchoolHours } from './courses';
+import { sendSessions, sessionEventId, usesCalendar } from './revision-calendar';
 import { computeFreeSlots, type Interval } from './slots';
 
 /** Tolérance sur l'heure de début : le temps de lire la proposition et de valider. */
@@ -48,6 +49,8 @@ interface Request {
 export interface PlanWithSessions {
   plan: RevisionPlan;
   sessions: TaskRow[];
+  /** Google Agenda n'a pas tout reçu. */
+  calendarError: string | null;
 }
 
 const planNotFound = () => notFound('Plan introuvable');
@@ -98,8 +101,7 @@ async function readBusy(
   };
 }
 
-const eventIdsOf = (sessions: TaskRow[]) =>
-  new Set(sessions.flatMap((s) => s.calendar_event_id ?? []));
+const eventIdsOf = (sessions: TaskRow[]) => new Set(sessions.map((s) => sessionEventId(s.id)));
 
 /** Créneaux libres et temps occupé entre maintenant et le contrôle, sur les `REVISION_WINDOW_DAYS` derniers jours. */
 export async function getAvailability(
@@ -168,9 +170,11 @@ const toTime = (s: { start: string; minutes: number }): SessionTime => {
 const withSessions = async (
   { env, userId }: Request,
   plan: PlanRow,
+  calendarError: string | null = null,
 ): Promise<PlanWithSessions> => ({
   plan: toPlan(plan),
   sessions: await listSessions(env.DB, userId, plan.id),
+  calendarError,
 });
 
 /** Crée le plan d'un contrôle ; s'il existe déjà, il est renvoyé tel quel, sans rien ajouter. */
@@ -191,10 +195,12 @@ export async function createRevisionPlan(
     times.map((time, index) => ({ index, time, others: times.filter((o) => o !== time) })),
     null,
   );
-  const created = await createPlan(env.DB, userId, exam, times, timezone);
+  const state = request.google && (await usesCalendar(env, userId)) ? 'pending' : null;
+  const created = await createPlan(env.DB, userId, exam, times, timezone, state);
   const plan = await getPlanFor(env.DB, userId, exam.homeworkRef);
   if (!plan) throw planNotFound();
-  return { ...(await withSessions(request, plan)), created };
+  const error = created && state ? (await sendSessions(env, userId)).error : null;
+  return { ...(await withSessions(request, plan, error)), created };
 }
 
 /**
@@ -240,6 +246,8 @@ export async function updateRevisionPlan(
     { id: planId, eventIds: eventIdsOf(current) },
   );
   const kept = new Set(wanted.flatMap((s) => s.id ?? []));
+  // Un plan est tout entier dans Google Agenda, ou tout entier gardé dans Panel.
+  const inCalendar = current.some((s) => s.calendar_state !== null);
   await updatePlan(
     env.DB,
     userId,
@@ -251,9 +259,11 @@ export async function updateRevisionPlan(
       remove: [...open.keys()].filter((id) => !kept.has(id)),
     },
     timezone,
+    inCalendar ? 'pending' : null,
   );
+  const error = inCalendar && request.google ? (await sendSessions(env, userId)).error : null;
   const updated = await getPlan(env.DB, userId, planId);
-  return updated && withSessions(request, updated);
+  return updated && withSessions(request, updated, error);
 }
 
 /** Déplace une séance (feuille de l'agenda), avec les mêmes vérifications que la fenêtre du plan. */
@@ -283,5 +293,6 @@ export async function moveRevisionSession(
     { id: plan.id, eventIds: eventIdsOf(own) },
   );
   await moveSessionStatement(env.DB, userId, sessionId, time, timezone).run();
+  if (session.calendar_state) await sendSessions(env, userId);
   return (await getTask(env.DB, userId, sessionId))!;
 }

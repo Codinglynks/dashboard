@@ -5,9 +5,12 @@
  */
 import type { ReactNode } from 'react';
 import { Button } from '../../edp/components';
-import { useEdp } from '../../edp/EdpProvider';
+import type { RevisionCalendar } from '@panel/shared';
+import { useEdp, type LinkedHomework } from '../../edp/EdpProvider';
 import { taskData } from '../../edp/tasks';
 import { revisionOf, scheduledLabel } from '../../edp/tasks-adapter';
+import { examOf } from '../../edp/taskFooter';
+import { CalendarPopUp } from '../revision/CalendarPopUp';
 import { RevisionPopUp } from '../revision/RevisionPopUp';
 import { PanelModal, useAction } from '../ui';
 import { PlanPopUp } from './PlanPopUp';
@@ -49,6 +52,11 @@ export function PanelTaskHost() {
   const edp = useEdp();
   const { taskAction: action, openTaskAction: open, timezone: tz } = edp;
   const close = () => open(null);
+  /** Fin d'une action sur des séances : ferme, ou dit ce que Google Agenda n'a pas reçu. */
+  const closeOrWarn = (exam: LinkedHomework, { removals, calendarError }: RevisionCalendar) => {
+    edp.setRevisionRemovals(removals);
+    open(calendarError ? { kind: 'revision-calendar', exam, error: calendarError } : null);
+  };
   const revision =
     action?.kind === 'revision'
       ? revisionOf(action.exam.ref, edp.revisionPlans, edp.panelTasks)
@@ -76,13 +84,18 @@ export function PanelTaskHost() {
           heading={action.task.planId ? 'Supprimer la séance' : undefined}
           onCancel={close}
           onConfirm={async () => {
-            await taskData.remove(action.task.id);
-            edp.forgetPanelTask(action.task.id);
-            close();
+            const { task } = action;
+            const result = await taskData.remove(task.id);
+            edp.forgetPanelTask(task.id);
+            if (!task.planId) return close();
+            closeOrWarn(
+              { ref: task.linkedRef!, date: task.linkedDate!, subject: task.linkedSubject! },
+              result,
+            );
           }}
         >
           {action.task.planId
-            ? `La séance du ${scheduledLabel(action.task, tz)} sera supprimée. Les autres séances du plan sont gardées.`
+            ? `La séance du ${scheduledLabel(action.task, tz)} sera supprimée${action.task.calendarState ? ', ainsi que son événement Google Agenda' : ''}. Les autres séances du plan sont gardées.`
             : `« ${action.task.title} » sera supprimée définitivement. Un créneau déjà planifié reste dans votre agenda Google.`}
         </DeleteTaskPopUp>
       )}
@@ -98,7 +111,7 @@ export function PanelTaskHost() {
           onClose={close}
           onSaved={(result) => {
             edp.applyRevision(result);
-            if (revision || result.created) close();
+            if (revision || result.created) closeOrWarn(action.exam, result);
             else open({ ...action, alreadyPlanned: true });
           }}
           onDelete={(plan) => open({ kind: 'delete-revision', plan })}
@@ -109,14 +122,19 @@ export function PanelTaskHost() {
           heading="Supprimer le plan"
           onCancel={close}
           onConfirm={async () => {
-            await taskData.removeRevision(action.plan.id);
+            const result = await taskData.removeRevision(action.plan.id);
             edp.forgetRevision(action.plan.id);
-            close();
+            closeOrWarn(examOf(action.plan), result);
           }}
         >
           Toutes les séances de révision du contrôle de {action.plan.subject} seront supprimées,
           même celles déjà faites.
+          {edp.panelTasks?.some((t) => t.planId === action.plan.id && t.calendarState) &&
+            ' Leurs événements Google Agenda aussi ; les autres ne changent pas.'}
         </DeleteTaskPopUp>
+      )}
+      {action?.kind === 'revision-calendar' && (
+        <CalendarPopUp exam={action.exam} error={action.error} tz={tz} onClose={close} />
       )}
       {action?.kind === 'plan' && (
         <PlanPopUp

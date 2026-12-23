@@ -3,10 +3,12 @@ import {
   revisionAvailabilityQuerySchema,
   revisionCreateSchema,
   revisionSessionSchema,
+  revisionSyncSchema,
   revisionUpdateSchema,
+  type RevisionCalendar,
   type RevisionResult,
 } from '@panel/shared';
-import { deletePlan } from '../db/revision';
+import { deletePlan, getPlan, listRemovals, listSessions, toPlan } from '../db/revision';
 import { toTask } from '../db/tasks';
 import { inBackground } from '../lib/background';
 import { notFound, parseJson, validate } from '../lib/http';
@@ -18,6 +20,7 @@ import {
   moveRevisionSession,
   updateRevisionPlan,
 } from '../services/revision';
+import { sendPlan, sendSessions, syncCalendar } from '../services/revision-calendar';
 import type { AppEnv } from '../types';
 
 /** Plans de révision avant un contrôle. Les séances sont aussi des tâches : `/api/tasks` les liste et les coche. */
@@ -51,6 +54,8 @@ revisionRoutes.post('/plans', async (c) => {
     plan: res.plan,
     tasks: res.sessions.map(toTask),
     created: res.created,
+    removals: await listRemovals(c.env.DB, auth(c).userId),
+    calendarError: res.calendarError,
   };
   return c.json(body, res.created ? 201 : 200);
 });
@@ -63,15 +68,44 @@ revisionRoutes.put('/plans/:id', async (c) => {
     plan: res?.plan ?? null,
     tasks: res?.sessions.map(toTask) ?? [],
     created: false,
+    removals: await listRemovals(c.env.DB, auth(c).userId),
+    calendarError: res?.calendarError ?? null,
   };
   return c.json(body);
 });
 
+/** Supprime le plan ; ses événements sont retirés de Google Agenda, sans toucher aux autres. */
 revisionRoutes.delete('/plans/:id', async (c) => {
-  if (!(await deletePlan(c.env.DB, auth(c).userId, c.req.param('id')))) {
-    throw notFound('Plan introuvable');
-  }
-  return c.json({ ok: true });
+  const { env, userId } = await request(c);
+  if (!(await deletePlan(env.DB, userId, c.req.param('id')))) throw notFound('Plan introuvable');
+  const { error } = await sendSessions(env, userId);
+  const removals = await listRemovals(env.DB, userId);
+  const body: RevisionCalendar = { removals, calendarError: removals.length > 0 ? error : null };
+  return c.json(body);
+});
+
+/** Ajoute le plan à Google Agenda, ou envoie ce qui manque. Refaire l'envoi ne crée pas de doublon. */
+revisionRoutes.post('/plans/:id/sync', async (c) => {
+  const { env, userId } = await request(c);
+  const plan = await getPlan(env.DB, userId, c.req.param('id'));
+  if (!plan) throw notFound('Plan introuvable');
+  const { error } = await sendPlan(env, userId, plan.id);
+  const body: RevisionResult = {
+    plan: toPlan(plan),
+    tasks: (await listSessions(env.DB, userId, plan.id)).map(toTask),
+    created: false,
+    removals: await listRemovals(env.DB, userId),
+    calendarError: error,
+  };
+  return c.json(body);
+});
+
+/** Envoie ce qui attend, puis reprend les séances déplacées ou supprimées dans Google Agenda. */
+revisionRoutes.post('/sync', async (c) => {
+  const { force } = await parseJson(c, revisionSyncSchema);
+  const { env, userId } = await request(c);
+  const { changed, error } = await syncCalendar(env, userId, force);
+  return c.json({ changed, calendarError: error });
 });
 
 revisionRoutes.patch('/sessions/:id', async (c) => {

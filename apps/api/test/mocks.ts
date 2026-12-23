@@ -587,7 +587,8 @@ export function calendarHandler(state: CalendarMockState): MockHandler {
     if (call.method === 'PATCH') {
       const body = JSON.parse(call.body);
       state.moved.push({ id, body });
-      if (event) Object.assign(event, body);
+      if (!event) return json({ error: { errors: [{ reason: 'notFound' }] } }, 404);
+      Object.assign(event, body);
       return json(link(id));
     }
     return undefined;

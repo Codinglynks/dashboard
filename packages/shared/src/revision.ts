@@ -44,6 +44,9 @@ export type RevisionUpdateInput = z.input<typeof revisionUpdateSchema>;
 
 export const revisionSessionSchema = z.object(sessionFields);
 
+/** `force` : rafraîchissement demandé par l'utilisateur, sans attendre le délai entre deux lectures de Google Agenda. */
+export const revisionSyncSchema = z.object({ force: z.boolean().default(false) });
+
 export const revisionAvailabilityQuerySchema = z.object({
   examDate: isoDate,
   /** Plan modifié : ses propres séances ne comptent pas comme occupées. */
@@ -74,13 +77,28 @@ export interface RevisionAvailability {
   timetableAt: string | null;
 }
 
+/** Séance supprimée dans Panel, mais encore dans Google Agenda. */
+export interface RevisionRemoval {
+  id: string;
+  homeworkRef: string;
+  start: string;
+}
+
 /** Réponse de `/api/tasks`. */
 export interface TasksResponse {
   tasks: Task[];
   revisionPlans: RevisionPlan[];
+  revisionRemovals: RevisionRemoval[];
 }
 
-export interface RevisionResult {
+/** Ce que Google Agenda n'a pas encore reçu. */
+export interface RevisionCalendar {
+  removals: RevisionRemoval[];
+  /** Dernière erreur de Google Agenda (`null` : tout est passé). */
+  calendarError: string | null;
+}
+
+export interface RevisionResult extends RevisionCalendar {
   /** `null` : le plan n'avait plus de séance, il a été supprimé. */
   plan: RevisionPlan | null;
   tasks: Task[];

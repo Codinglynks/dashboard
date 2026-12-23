@@ -278,7 +278,7 @@ describe('création d’un plan', () => {
       { path: 'sessions.0', message: 'Vous avez cours à cette heure : ANGLAIS.' },
       { path: 'sessions.1', message: 'Déjà pris dans votre agenda : Judo.' },
     ]);
-    expect(await list(c)).toEqual({ tasks: [], revisionPlans: [] });
+    expect(await list(c)).toMatchObject({ tasks: [], revisionPlans: [] });
   });
 
   it('un second plan évite les séances du premier, même sans Google', async () => {

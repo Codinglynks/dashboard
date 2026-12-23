@@ -471,6 +471,25 @@
   margin-bottom: var(--edp-pad-card);
 }
 
+.panel-revision-calendar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--edp-gap-s);
+  margin: var(--edp-gap-s) 0 var(--edp-pad-card);
+}
+
+.panel-revision-calendar :is(p, .button) {
+  margin: 0;
+}
+
+.panel-revision-calendar-pop-up .panel-revision-calendar {
+  margin-bottom: 0;
+}
+
+.panel-revision-calendar > .button {
+  align-self: flex-start;
+}
+
 .panel-revision-sessions {
   list-style: none;
   display: flex;

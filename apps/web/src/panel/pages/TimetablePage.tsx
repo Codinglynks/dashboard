@@ -224,8 +224,10 @@ export function TimetablePage() {
     return (await api.get<FreeSlotsResponse>(`/api/calendar/free-slots?${query}`)).slots;
   }, [slotsShown, weekStart, periodEnd, edp.timezone]);
 
+  const { syncRevisions } = edp;
   const reload = async () => {
-    if (weekStart && periodEnd) await Promise.all([loadWeek(weekStart, periodEnd), slots.reload()]);
+    if (weekStart && periodEnd)
+      await Promise.all([loadWeek(weekStart, periodEnd), slots.reload(), syncRevisions(true)]);
   };
   useRefreshHandler(reload);
 
@@ -235,8 +237,10 @@ export function TimetablePage() {
       setWeekStart(from);
       setPeriodEnd(to);
       void loadWeek(from, to);
+      // Séances déplacées dans Google Agenda (l'API limite elle-même la fréquence de lecture).
+      void syncRevisions();
     },
-    [loadWeek],
+    [loadWeek, syncRevisions],
   );
 
   const toggle = (layer: Layer) => {
@@ -251,11 +255,17 @@ export function TimetablePage() {
   const overlayItems = useMemo<OverlayItem[]>(() => {
     const items: OverlayItem[] = [];
     const eventTaskIds = new Set<string>();
+    const sessionEvents = new Map<string, CalendarEvent>();
     if (week?.events.ok) {
       for (const e of week.events.data) {
+        // Une séance se dessine une fois, à l'heure de Panel ; supprimée de Panel, son événement est ordinaire.
+        if (e.taskId && e.planId && sessions.some((t) => t.id === e.taskId)) {
+          sessionEvents.set(e.taskId, e);
+          continue;
+        }
         if (e.allDay) continue;
         if (e.taskId) eventTaskIds.add(e.taskId);
-        const kind = e.taskId ? 'task' : 'event';
+        const kind = e.taskId && !e.planId ? 'task' : 'event';
         if (!layers[kind]) continue;
         items.push({
           id: e.id,
@@ -277,6 +287,7 @@ export function TimetablePage() {
           start: new Date(t.scheduledStart),
           end: new Date(t.scheduledEnd),
           task: t,
+          event: sessionEvents.get(t.id),
         });
       }
     }
@@ -339,8 +350,11 @@ export function TimetablePage() {
   const moveSelected = async (item: OverlayItem, start: string, end: string) => {
     if (item.task?.planId) {
       const minutes = durationMinutes(start, end);
-      edp.applyPanelTask(await taskData.moveSession(item.task.id, { start, minutes }));
+      const task = await taskData.moveSession(item.task.id, { start, minutes });
+      edp.applyPanelTask(task);
       setSelected(null);
+      if (plan && task.calendarState === 'pending')
+        edp.openTaskAction({ kind: 'revision-calendar', exam: examOf(plan), error: null });
       return;
     }
     const eventId = item.event?.id ?? item.task?.calendarEventId;
@@ -414,6 +428,12 @@ export function TimetablePage() {
                   <dd>
                     {plan.subject}, {fmtDayLong(plan.examDate)}
                   </dd>
+                </div>
+              )}
+              {session?.calendarState === 'pending' && (
+                <div>
+                  <dt>Google Agenda</dt>
+                  <dd>Pas encore {session.calendarEventId ? 'à jour' : 'ajoutée'}</dd>
                 </div>
               )}
               {selected.event?.location && (

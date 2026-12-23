@@ -1,5 +1,5 @@
 import type { Priority, Task, TaskInput, TaskPatch, TaskSource, TaskStatus } from '@panel/shared';
-import { deleteEmptyPlans } from './revision';
+import { deleteEmptyPlans, removeSessionStatement, TO_SEND } from './revision';
 import { nowIso, randomId } from './util';
 
 export interface TaskRow {
@@ -27,7 +27,10 @@ export interface TaskRow {
   calendar_state: CalendarState | null;
 }
 
-/** Séance de révision dans Google Agenda (`null` : gardée dans Panel seulement). */
+/**
+ * Séance de révision dans Google Agenda (`null` : gardée dans Panel seulement). `removing` : supprimée dans Panel et
+ * détachée de son plan, la ligne ne sert plus qu'à retirer son événement.
+ */
 export type CalendarState = 'pending' | 'synced' | 'removing';
 
 export function toTask(r: TaskRow): Task {
@@ -52,6 +55,7 @@ export function toTask(r: TaskRow): Task {
     linkedDate: r.linked_date,
     linkedSubject: r.linked_subject,
     planId: r.plan_id,
+    calendarState: r.calendar_state === 'removing' ? null : r.calendar_state,
   };
 }
 
@@ -63,7 +67,7 @@ export async function listTasks(
   userId: string,
   opts: { status?: TaskStatus | 'open'; limit?: number } = {},
 ): Promise<TaskRow[]> {
-  let where = 'user_id = ?';
+  let where = "user_id = ? AND calendar_state IS NOT 'removing'";
   if (opts.status === 'open') where += " AND status != 'done'";
   else if (opts.status) where += ' AND status = ?';
   const stmt = db.prepare(
@@ -78,8 +82,21 @@ export async function listTasks(
 
 export function getTask(db: D1Database, userId: string, id: string): Promise<TaskRow | null> {
   return db
-    .prepare('SELECT * FROM tasks WHERE id = ? AND user_id = ?')
+    .prepare(
+      "SELECT * FROM tasks WHERE id = ? AND user_id = ? AND calendar_state IS NOT 'removing'",
+    )
     .bind(id, userId)
+    .first<TaskRow>();
+}
+
+export function getTaskByEvent(
+  db: D1Database,
+  userId: string,
+  eventId: string,
+): Promise<TaskRow | null> {
+  return db
+    .prepare('SELECT * FROM tasks WHERE user_id = ? AND calendar_event_id = ?')
+    .bind(userId, eventId)
     .first<TaskRow>();
 }
 
@@ -143,7 +160,7 @@ export async function updateTask(
     .prepare(
       `UPDATE tasks SET title = ?, description = ?, estimated_minutes = ?, priority = ?, due_at = ?,
               status = ?, completed_at = ?, linked_ref = ?, linked_date = ?, linked_subject = ?,
-              updated_at = ?
+              calendar_state = ${TO_SEND}, updated_at = ?
         WHERE id = ? AND user_id = ?`,
     )
     .bind(
@@ -169,13 +186,21 @@ export async function updateTask(
   return getTask(db, userId, id);
 }
 
-/** Supprime une tâche ; la dernière séance d'un plan de révision emporte le plan. */
+/**
+ * Supprime une tâche ; la dernière séance d'un plan de révision emporte le plan. Une séance envoyée à Google Agenda
+ * y reste à retirer (services/revision-calendar.ts).
+ */
 export async function deleteTask(db: D1Database, userId: string, id: string): Promise<boolean> {
-  const [res] = await db.batch([
-    db.prepare('DELETE FROM tasks WHERE id = ? AND user_id = ?').bind(id, userId),
+  const [kept, deleted] = await db.batch([
+    removeSessionStatement(db, userId, id),
+    db
+      .prepare(
+        "DELETE FROM tasks WHERE id = ? AND user_id = ? AND calendar_state IS NOT 'removing'",
+      )
+      .bind(id, userId),
     deleteEmptyPlans(db, userId),
   ]);
-  return (res?.meta.changes ?? 0) > 0;
+  return (kept?.meta.changes ?? 0) + (deleted?.meta.changes ?? 0) > 0;
 }
 
 export async function setTaskSchedule(

@@ -8,12 +8,12 @@
 import { homeworkRef } from '@panel/shared';
 import type { RevisionPlan, Task } from '@panel/shared';
 import { schoolSource } from './data';
-import type { MouseEvent, ReactNode } from 'react';
-import { ClockIcon, EditIcon, PlusIcon, TrashIcon } from './components';
+import { useState, type MouseEvent, type ReactNode } from 'react';
+import { ClockIcon, EditIcon, PlusIcon, RefreshIcon, TrashIcon } from './components';
 import { useEdp } from './EdpProvider';
 import type { LinkedHomework, TaskRenderers } from './EdpProvider';
 import { todayStr } from '../format';
-import { revisionOf, scheduledLabel } from './tasks-adapter';
+import { calendarGaps, revisionOf, scheduledLabel } from './tasks-adapter';
 import type { EdpHomeworkItem, PanelTaskItem } from './tasks-adapter';
 import { taskData } from './tasks';
 
@@ -122,6 +122,29 @@ function progressLabel(sessions: Task[]): string {
   return `${done} séance${done > 1 ? 's' : ''} sur ${sessions.length} faite${done > 1 ? 's' : ''}`;
 }
 
+/** Nouvel envoi à Google Agenda ; s'il échoue encore, la fenêtre dit quelles séances manquent. */
+function RetryCalendarButton({ exam, planId }: { exam: LinkedHomework; planId?: string }) {
+  const edp = useEdp();
+  const [busy, setBusy] = useState(false);
+  const retry = async () => {
+    setBusy(true);
+    const error = await (planId ? edp.sendRevision(planId) : edp.syncRevisions(true)).catch(
+      (err: unknown) => (err instanceof Error ? err.message : String(err)),
+    );
+    setBusy(false);
+    if (error) edp.openTaskAction({ kind: 'revision-calendar', exam, error });
+  };
+  return (
+    <FooterButton
+      icon={<RefreshIcon className="plan-icon" />}
+      disabled={busy}
+      onClick={() => void retry()}
+    >
+      Réessayer
+    </FooterButton>
+  );
+}
+
 function HomeworkFooterExtra({ homework, day }: { homework: EdpHomeworkItem; day: string }) {
   const edp = useEdp();
   if (edp.studentId === null || typeof homework.id !== 'number' || homework.id <= 0) return null;
@@ -133,6 +156,9 @@ function HomeworkFooterExtra({ homework, day }: { homework: EdpHomeworkItem; day
   );
   const revision = isInterrogation ? revisionOf(ref, edp.revisionPlans, edp.panelTasks) : null;
   const linkedTo = { ref, date: day, subject: homework.subject };
+  const gaps = isInterrogation
+    ? calendarGaps(ref, revision?.sessions ?? [], edp.revisionRemovals)
+    : null;
   return (
     <>
       {derived && (
@@ -147,6 +173,12 @@ function HomeworkFooterExtra({ homework, day }: { homework: EdpHomeworkItem; day
         <span className="add-date panel-homework-event">
           Révisions : {progressLabel(revision.sessions)}
         </span>
+      )}
+      {gaps && (
+        <>
+          <span className="add-date panel-homework-event">Google Agenda n’est pas à jour</span>
+          <RetryCalendarButton exam={linkedTo} planId={revision?.plan.id} />
+        </>
       )}
       <FooterButton
         className="panel-linked-task-button"

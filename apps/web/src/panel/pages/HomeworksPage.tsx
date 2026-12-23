@@ -17,7 +17,10 @@ const Homeworks = VHomeworks as ComponentType<any>;
 export function HomeworksPage() {
   const edp = useEdp();
   const location = useLocation();
-  useRefreshHandler(() => edp.refreshApp());
+  useRefreshHandler(() => {
+    edp.refreshApp();
+    return edp.syncRevisions(true);
+  });
   // Jour sélectionné dans le cahier (`#AAAA-MM-JJ;…`) : échéance proposée pour la nouvelle tâche.
   const selected = location.hash.slice(1).split(';')[0] ?? '';
   const date = /^\d{4}-\d{2}-\d{2}$/.test(selected) ? selected : undefined;

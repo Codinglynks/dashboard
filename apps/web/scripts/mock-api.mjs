@@ -802,6 +802,7 @@ const TASK_DEFAULTS = {
   linkedDate: null,
   linkedSubject: null,
   planId: null,
+  calendarState: null,
 };
 /** Plans de révision ; leurs séances sont des tâches (`planId`). */
 let revisionPlans = [];
@@ -861,13 +862,14 @@ function calendarEvents(from, to) {
     ) {
       out.push({
         id: t.calendarEventId,
-        title: t.title,
+        title: t.planId && t.status === 'done' ? `Fait : ${t.title}` : t.title,
         start: t.scheduledStart,
         end: t.scheduledEnd,
         allDay: false,
         location: null,
-        htmlLink: null,
+        htmlLink: t.planId ? 'https://calendar.google.com/calendar/' : null,
         taskId: t.id,
+        planId: t.planId,
       });
     }
   }
@@ -2037,6 +2039,7 @@ route(
         .filter((t) => !status || t.status === status)
         .map((t) => ({ ...TASK_DEFAULTS, ...t })),
       revisionPlans,
+      revisionRemovals: removals,
     };
   }),
 );
@@ -2085,6 +2088,7 @@ route(
       t.completedAt = body.status === 'done' ? nowIso() : null;
     Object.assign(t, body, { updatedAt: nowIso() });
     if (!t.linkedRef) Object.assign(t, { linkedDate: null, linkedSubject: null });
+    if (t.calendarState) sendSessions([t]);
     return { task: t };
   }),
 );
@@ -2092,9 +2096,84 @@ route(
   'DELETE',
   /^\/api\/tasks\/([^/]+)$/,
   needUser(({ match }) => {
-    tasks = tasks.filter((t) => t.id !== match[1]);
-    dropEmptyPlans();
+    const result = removeSessions((t) => t.id === match[1]);
+    return { ok: true, ...result };
+  }),
+);
+
+// Google Agenda simulé pour les séances de révision. MOCK_CALENDAR=partial : le deuxième envoi échoue ;
+// down : tous échouent. `POST /api/mock/calendar` règle les échecs et simule un changement fait dans Google Agenda.
+let removals = [];
+let failing = { partial: [2], down: 'all' }[process.env.MOCK_CALENDAR] ?? [];
+let calendarWrites = 0;
+let calendarEdits = [];
+const CALENDAR_ERROR = 'Google est momentanément indisponible';
+const written = () => failing !== 'all' && !failing.includes(++calendarWrites);
+function sendSessions(sessions) {
+  for (const t of [...sessions].reverse()) {
+    if (t.calendarState !== 'pending' && t.updatedAt === t.sentAt) continue;
+    if (written())
+      Object.assign(t, {
+        calendarState: 'synced',
+        calendarEventId: `panel${t.id}`,
+        sentAt: t.updatedAt,
+      });
+    else t.calendarState = 'pending';
+  }
+  removals = removals.filter(() => !written());
+  return tasks.some((t) => t.calendarState === 'pending') || removals.length > 0
+    ? CALENDAR_ERROR
+    : null;
+}
+function removeSessions(match) {
+  const gone = tasks.filter(match);
+  tasks = tasks.filter((t) => !match(t));
+  dropEmptyPlans();
+  removals.push(
+    ...gone
+      .filter((t) => t.calendarState)
+      .map((t) => ({ id: t.id, homeworkRef: t.linkedRef, start: t.scheduledStart })),
+  );
+  const calendarError = removals.length > 0 ? sendSessions([]) : null;
+  return { removals, calendarError };
+}
+route(
+  'POST',
+  '/api/mock/calendar',
+  needUser(({ body }) => {
+    if (body.fail) [failing, calendarWrites] = [body.fail, 0];
+    if (body.edit) calendarEdits.push(body.edit);
     return { ok: true };
+  }),
+);
+route(
+  'POST',
+  '/api/revision/sync',
+  needUser(() => {
+    const waiting = tasks.filter((t) => t.calendarState === 'pending');
+    const before = waiting.length + removals.length;
+    const calendarError = before > 0 ? sendSessions(waiting) : null;
+    const edits = calendarEdits;
+    calendarEdits = [];
+    for (const { id, start, minutes } of edits) {
+      if (start)
+        Object.assign(tasks.find((t) => t.id === id) ?? {}, sessionTimes({ start, minutes }));
+      else tasks = tasks.filter((t) => t.id !== id);
+    }
+    dropEmptyPlans();
+    return { changed: before > 0 || edits.length > 0, calendarError };
+  }),
+);
+route(
+  'POST',
+  /^\/api\/revision\/plans\/([^/]+)\/sync$/,
+  needUser(({ match }) => {
+    const plan = revisionPlans.find((p) => p.id === match[1]);
+    const sessions = planSessions(plan.id);
+    for (const t of sessions)
+      if (!t.calendarState && t.status !== 'done') t.calendarState = 'pending';
+    const calendarError = sendSessions(sessions.filter((t) => t.calendarState === 'pending'));
+    return { plan, tasks: planSessions(plan.id), created: false, removals, calendarError };
   }),
 );
 
@@ -2177,7 +2256,7 @@ const sessionTimes = (s) => {
     dueAt: at(end, 23, 59).toISOString(),
   };
 };
-const newSession = (plan, s) => ({
+const newSession = (plan, s, inCalendar) => ({
   ...TASK_DEFAULTS,
   id: randomUUID(),
   title: `Réviser : ${plan.subject}`,
@@ -2193,6 +2272,7 @@ const newSession = (plan, s) => ({
   linkedDate: plan.examDate,
   linkedSubject: plan.subject,
   planId: plan.id,
+  calendarState: inCalendar ? 'pending' : null,
   ...sessionTimes(s),
 });
 const planSessions = (id) =>
@@ -2204,13 +2284,23 @@ route(
   '/api/revision/plans',
   needUser(({ body, res }) => {
     const existing = revisionPlans.find((p) => p.homeworkRef === body.homeworkRef);
-    if (existing) return { plan: existing, tasks: planSessions(existing.id), created: false };
+    if (existing)
+      return {
+        plan: existing,
+        tasks: planSessions(existing.id),
+        created: false,
+        removals,
+        calendarError: null,
+      };
     if (busySession(res, body.sessions, body.examDate, null, body.google)) return undefined;
     const { homeworkRef, subject, examDate } = body;
     const plan = { id: randomUUID(), homeworkRef, subject, examDate };
     revisionPlans.push(plan);
-    tasks.unshift(...body.sessions.map((s) => newSession(plan, s)));
-    return { plan, tasks: planSessions(plan.id), created: true };
+    const inCalendar = GOOGLE && body.google;
+    const added = body.sessions.map((s) => newSession(plan, s, inCalendar));
+    tasks.unshift(...added);
+    const calendarError = inCalendar ? sendSessions([...added].reverse()) : null;
+    return { plan, tasks: planSessions(plan.id), created: true, removals, calendarError };
   }),
 );
 route(
@@ -2222,27 +2312,32 @@ route(
     if (busySession(res, body.sessions, body.examDate, plan.id, body.google)) return undefined;
     const { homeworkRef, subject, examDate } = body;
     Object.assign(plan, { homeworkRef, subject, examDate });
-    tasks = tasks.filter(
-      (t) =>
-        t.planId !== plan.id || t.status === 'done' || body.sessions.some((s) => s.id === t.id),
-    );
+    const inCalendar = planSessions(plan.id).some((t) => t.calendarState);
     for (const s of body.sessions) {
       const t = tasks.find((x) => x.id === s.id);
-      if (t) Object.assign(t, sessionTimes(s));
-      else tasks.unshift(newSession(plan, s));
+      if (!t) tasks.unshift(newSession(plan, s, inCalendar));
+      else if (t.scheduledStart !== s.start || t.estimatedMinutes !== s.minutes)
+        Object.assign(t, sessionTimes(s), { updatedAt: nowIso() });
     }
-    dropEmptyPlans();
-    return { plan, tasks: planSessions(plan.id), created: false };
+    const kept = (t) =>
+      t.status === 'done' ||
+      body.sessions.some((s) => s.id === t.id || s.start === t.scheduledStart);
+    let { calendarError } = removeSessions((t) => t.planId === plan.id && !kept(t));
+    const sessions = planSessions(plan.id);
+    for (const t of sessions)
+      Object.assign(t, {
+        linkedRef: homeworkRef,
+        linkedDate: examDate,
+        linkedSubject: subject,
+      });
+    if (inCalendar) calendarError = sendSessions(sessions.filter((t) => t.calendarState));
+    return { plan, tasks: planSessions(plan.id), created: false, removals, calendarError };
   }),
 );
 route(
   'DELETE',
   /^\/api\/revision\/plans\/([^/]+)$/,
-  needUser(({ match }) => {
-    tasks = tasks.filter((t) => t.planId !== match[1]);
-    dropEmptyPlans();
-    return { ok: true };
-  }),
+  needUser(({ match }) => removeSessions((t) => t.planId === match[1])),
 );
 route(
   'PATCH',
@@ -2251,7 +2346,8 @@ route(
     const t = tasks.find((x) => x.id === match[1] && x.planId);
     if (!t) return err(res, 404, 'not_found', 'Séance introuvable');
     if (busySession(res, [body], t.linkedDate, t.planId, true)) return undefined;
-    Object.assign(t, sessionTimes(body));
+    Object.assign(t, sessionTimes(body), { updatedAt: nowIso() });
+    if (t.calendarState) sendSessions([t]);
     return { task: t };
   }),
 );
