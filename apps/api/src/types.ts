@@ -7,6 +7,7 @@ export interface AuthContext {
   role: Role;
   onboarding: OnboardingState;
   homePage: HomePage;
+  goalMaxGrade: number;
   avatarVersion: string | null;
   privacyAccepted: boolean;
   /** Compte admin sans double authentification active. */

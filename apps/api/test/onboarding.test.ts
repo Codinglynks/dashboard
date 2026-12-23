@@ -136,6 +136,18 @@ describe('PATCH /api/account/preferences', () => {
     expect((await session(bob)).homePage).toBe('agenda');
   });
 
+  it('enregistre la note maximale des objectifs sans toucher à la page d’accueil', async () => {
+    const bob = await registerUser('bob', '198.51.100.185');
+    expect((await session(bob)).goalMaxGrade).toBe(18);
+    await bob.patch('/api/account/preferences', { homePage: 'agenda' });
+    const res = await bob.patch('/api/account/preferences', { goalMaxGrade: 16.5 });
+    expect(res.status).toBe(200);
+    expect(await session(bob)).toMatchObject({ goalMaxGrade: 16.5, homePage: 'agenda' });
+    for (const bad of [{ goalMaxGrade: 21 }, { goalMaxGrade: 0 }, {}]) {
+      expect((await bob.patch('/api/account/preferences', bad)).status).toBe(400);
+    }
+  });
+
   it('refuse une page inconnue ou des champs en trop', async () => {
     const bob = await registerUser('bob', '198.51.100.184');
     expect((await bob.patch('/api/account/preferences', { homePage: 'admin' })).status).toBe(400);

@@ -35,9 +35,9 @@ export async function listGradeGoals(env: Bindings, owner: GoalOwner): Promise<G
 export async function saveGradeGoal(
   env: Bindings,
   owner: GoalOwner,
-  { period, subject, target, coef }: GradeGoal,
+  { period, subject, target, coef, tests }: GradeGoal,
 ): Promise<void> {
-  const data: StoredGoal = { target, coef };
+  const data: StoredGoal = { target, coef, tests };
   await env.DB.prepare(
     `INSERT INTO grade_goals (user_id, school, student_id, period, subject, data_enc, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)

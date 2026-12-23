@@ -144,11 +144,15 @@ accountRoutes.delete('/avatar', async (c) => {
 /** Préférences propres au compte, lues avec la session (page d'accueil). */
 accountRoutes.patch('/preferences', async (c) => {
   const a = auth(c);
-  const { homePage } = await parseJson(c, preferencesSchema);
-  await c.env.DB.prepare('UPDATE users SET home_page = ?, updated_at = ? WHERE id = ?')
-    .bind(homePage, nowIso(), a.userId)
+  const preferences = await parseJson(c, preferencesSchema);
+  await c.env.DB.prepare(
+    `UPDATE users SET home_page = COALESCE(?, home_page), goal_max_grade = COALESCE(?, goal_max_grade),
+                      updated_at = ?
+      WHERE id = ?`,
+  )
+    .bind(preferences.homePage ?? null, preferences.goalMaxGrade ?? null, nowIso(), a.userId)
     .run();
-  return c.json({ ok: true, homePage });
+  return c.json({ ok: true, ...preferences });
 });
 
 /** Confirme le mot de passe avant une action sensible (réponse `password_confirmation_required`). */
