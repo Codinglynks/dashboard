@@ -164,3 +164,9 @@ champs de `vendor/edp` (recherche Messagerie), vérification sur appareil réel 
   toucher avec le vrai service worker dans Chromium. Pas encore essayé sur un vrai téléphone Android.
 - **Nouveaux devoirs** (2026-12-22) : même case que « Nouvelles notes ». Réglage et erreur vérifiés au doigt à 375, 390 et
   768 px, et à 1440 px, en clair et sombre.
+
+## Neige de Noël et fenêtres empilées (2026-12-23)
+
+- Sous 869 px, l'écart entre fenêtres passe à `--space-12` pendant l'événement de Noël d'EDP : la neige d'un titre ne
+  recouvre plus le bas de la fenêtre précédente.
+- Messagerie : le texte d'attente du lecteur ne passe plus sous le titre « Message ».

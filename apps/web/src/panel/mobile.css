@@ -656,3 +656,23 @@
     opacity: 0;
   }
 }
+
+/* - - - Neige de Noël d'EDP (fenêtres empilées) - - - */
+
+/* La neige posée sur chaque titre dépasse d'environ 42px au-dessus de sa fenêtre : avec les 30px d'écart d'EDP,
+   elle recouvrait le bas de la fenêtre précédente. Seuil de la disposition empilée d'EDP. */
+@media (max-width: 869px) {
+  :root .windows-layout:has(> .allow-overflow-event) {
+    row-gap: var(--space-12);
+  }
+}
+
+/* Texte d'attente du lecteur de messages : le `top: 50%` d'EDP ne s'applique pas dans la page qui défile, seul le
+   `translate` restait et la première ligne passait sous le titre. Les marges d'EDP suffisent à le centrer. */
+@media (max-width: 869px) {
+  :root #message-reader .no-selected-message-placeholder {
+    top: 0;
+    left: 0;
+    transform: none;
+  }
+}
