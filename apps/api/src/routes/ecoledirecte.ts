@@ -129,6 +129,7 @@ import {
 } from '../services/ed-cache';
 import type { AppEnv } from '../types';
 import { finishFirstFactor, finishLogin, logLoginFailure } from './auth';
+import { gradeGoalRoutes } from './grade-goals';
 
 type Purpose = ChallengePurpose;
 type Ctx = Context<AppEnv>;
@@ -524,6 +525,12 @@ edRoutes.post('/sync', async (c) => {
 edRoutes.get('/grades', async (c) =>
   c.json({ grades: await listGrades(c.env, auth(c).userId, 80) }),
 );
+
+gradeGoalRoutes(edRoutes, 'ecoledirecte', async (c) => {
+  const identity = await getIdentity(c.env.DB, auth(c).userId, 'ecoledirecte');
+  if (!identity) throw notFound('École Directe non rattaché', 'ed_not_linked');
+  return (await readEdData(c.env, identity)).students.map((s) => s.id);
+});
 
 const MAX_TIMETABLE_DAYS = 14;
 
