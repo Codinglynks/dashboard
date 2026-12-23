@@ -103,6 +103,8 @@ export const settingsSchema = z
     lunchEnd: hhmm.default('13:30'),
     excludedDays: z.array(z.number().int().min(0).max(6)).max(7),
     minSlotMinutes: z.number().int().min(10).max(240),
+    /** Trajet prévu quand un événement de Google Agenda a lieu ailleurs ; 0 : aucun. */
+    travelMinutes: z.number().int().min(0).max(240).default(30),
   })
   .refine((s) => s.dayStart < s.dayEnd, { message: 'La fin de journée doit suivre le début' })
   .refine((s) => !s.lunchEnabled || s.lunchStart < s.lunchEnd, {
@@ -137,6 +139,12 @@ export interface FreeSlots {
   slots: Slot[];
   /** `null` : cours pris en compte, ou aucun compte scolaire rattaché. */
   coursesIssue: CoursesIssue | null;
+}
+
+/** Trajet entre deux lieux ; `null` : domicile ou établissement scolaire. */
+export interface Travel extends Slot {
+  from: string | null;
+  to: string | null;
 }
 
 export interface CalendarEvent {

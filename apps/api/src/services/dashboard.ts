@@ -1,4 +1,4 @@
-import type { FreeSlots, Section, TodayView, WeekView } from '@panel/shared';
+import type { FreeSlots, Section, TodayView, Travel, WeekView } from '@panel/shared';
 import type { Bindings } from '../env';
 import { getSettings } from '../db/settings';
 import { getSyncState } from '../db/sync';
@@ -9,7 +9,7 @@ import { featuresOf, readGoogleData } from '../integrations/google/tokens';
 import { HttpError } from '../lib/http';
 import { mapGoogleError } from '../lib/google-errors';
 import { addDays, localDateStr, mondayOf, startOfLocalDay } from '../lib/time';
-import { getEvents, getFreeSlots, toSlot } from './agenda';
+import { getEvents, getFreeSlots, getTravel, toSlot } from './agenda';
 import type { Background } from './courses';
 import { getEdStatus, listGrades } from './ed';
 import { isStale, readMailToReply, readUnreadMail, syncGmail } from './gmail-sync';
@@ -103,6 +103,20 @@ export async function buildSlots(
     const { slots, coursesIssue } = await getFreeSlots(env, userId, from, to, background);
     return { slots: slots.map(toSlot), coursesIssue };
   });
+}
+
+/** Trajets de la semaine contenant `week`, à part eux aussi : ils dépendent de l'emploi du temps. */
+export async function buildTravel(
+  env: Bindings,
+  userId: string,
+  background: Background,
+  week: string,
+): Promise<Section<Travel[]>> {
+  const { timezone: tz } = await getSettings(env.DB, userId);
+  const monday = mondayOf(week);
+  const from = startOfLocalDay(monday, tz);
+  const to = startOfLocalDay(addDays(monday, 7), tz);
+  return section(() => getTravel(env, userId, from, to, background));
 }
 
 export async function buildWeek(

@@ -250,3 +250,13 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
 - **Vue 3 jours sur deux semaines** : les deux semaines sont chargées et réunies (événements, tâches, créneaux).
 - **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375 px, thèmes clair et sombre ; École Directe,
   Pronote, sans Google, panne, copie ancienne et session expirée ; aucun débordement.
+
+## Temps de trajet dans l'Agenda (2026-12-23)
+
+- **Modèles EDP** : carte `.timetable-overlay` de la grille (hachures et bordure de `.slot`, couleur et alignement de
+  `.event`), fiche `BottomSheet` des cours pour le détail, ligne `.setting` pour la durée. `vendor/edp` inchangé.
+- **Choix** : les trajets suivent la couche « Agenda Google », sans bouton de plus, et ne sont jamais écrits dans Google.
+- **Calcul** : `apps/api/src/services/travel.ts`, route à part (`/api/dashboard/week/travel`) car il dépend des cours.
+- **Au doigt** : la carte garde la hauteur de sa durée (44px la glisseraient sous l'événement voisin) ; sa zone cliquable
+  déborde par un pseudo-élément (`mobile.css`).
+- **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375 px, thèmes clair et sombre ; aucun débordement.

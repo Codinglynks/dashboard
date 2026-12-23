@@ -364,7 +364,7 @@
       .timetable-print-actions button,
       .dashboard-timetable-days button,
       .day-selector button,
-      button.timetable-overlay.compact,
+      button.timetable-overlay.compact:not(.travel),
       .session-content-footer-button,
       .mobile-head-name,
       .grade,
@@ -379,6 +379,18 @@
     ) {
     min-height: 44px;
     box-sizing: border-box;
+  }
+
+  /* Trajet : 44px de haut le glisseraient sous l'événement voisin. La zone cliquable déborde des deux côtés, dont
+     un au moins est libre. */
+  button.timetable-overlay.travel.compact {
+    overflow: visible;
+  }
+
+  button.timetable-overlay.travel.compact::after {
+    content: '';
+    position: absolute;
+    inset: -36px 0;
   }
 
   :root
