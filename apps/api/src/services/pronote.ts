@@ -1,4 +1,5 @@
 import type { PronoteStatus } from '@panel/shared';
+import { clearGradeGoalsStatement } from '../db/grade-goals';
 import type { Bindings } from '../env';
 import {
   getPronoteClient,
@@ -222,6 +223,7 @@ export async function storePronoteLogin(
 export async function deletePronote(env: Bindings, userId: string): Promise<boolean> {
   const [r] = await env.DB.batch([
     env.DB.prepare('DELETE FROM pronote_accounts WHERE user_id = ?').bind(userId),
+    clearGradeGoalsStatement(env.DB, userId, 'pronote'),
     env.DB.prepare('DELETE FROM evaluations_done WHERE user_id = ?').bind(userId),
   ]);
   return (r?.meta.changes ?? 0) > 0;

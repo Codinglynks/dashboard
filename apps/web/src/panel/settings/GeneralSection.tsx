@@ -2,8 +2,8 @@
  * Paramètres › Général : page d'accueil (par compte), barème, fenêtres et animations d'EDP (balisage de
  * Settings.jsx), gestes tactiles, et relance de la présentation de première connexion.
  */
-import { useEffect, useState } from 'react';
-import { availableHomePages } from '@panel/shared';
+import { useEffect, useRef, useState } from 'react';
+import { DEFAULT_GOAL_MAX_GRADE, availableHomePages } from '@panel/shared';
 import type { HomePage } from '@panel/shared';
 import { api } from '../../api';
 import { Button, CheckBox, DropDownMenu, NumberInput } from '../../edp/components';
@@ -65,6 +65,54 @@ function HomePageSetting() {
         }}
       />
       <Message error={home.error} ok={ok} />
+    </div>
+  );
+}
+
+function GoalMaxGradeSetting() {
+  const { user } = useIntegrations();
+  const { updateUser } = useSession();
+  const [value, setValue] = useState(user.goalMaxGrade ?? DEFAULT_GOAL_MAX_GRADE);
+  const save = useAction();
+  const pending = useRef<{ timer: number; send: () => void } | null>(null);
+
+  // Page quittée juste après la saisie : le réglage est enregistré tout de suite.
+  useEffect(() => () => pending.current?.send(), []);
+
+  const change = (goalMaxGrade: number) => {
+    setValue(goalMaxGrade);
+    if (pending.current) clearTimeout(pending.current.timer);
+    pending.current = null;
+    if (!(goalMaxGrade >= 1)) return;
+    const send = () => {
+      if (pending.current) clearTimeout(pending.current.timer);
+      pending.current = null;
+      void save.run(async () => {
+        await api.patch('/api/account/preferences', { goalMaxGrade });
+        updateUser({ goalMaxGrade });
+      });
+    };
+    pending.current = { timer: window.setTimeout(send, 500), send };
+  };
+
+  return (
+    <div className="setting" id="goal-max-grade">
+      <div className="panel-connection-text">
+        <span>Répartir un objectif sur plusieurs contrôles au-dessus de</span>
+        <span className="panel-muted">
+          Note sur 20. Si l’objectif est aussi haut, il est réparti seulement quand un contrôle ne
+          suffit pas.
+        </span>
+      </div>
+      <NumberInput
+        min={1}
+        max={20}
+        aria-label="Note maximale à viser, sur 20"
+        inputMode="decimal"
+        value={value}
+        onChange={change}
+      />
+      <Message error={save.error} ok={null} />
     </div>
   );
 }
@@ -144,6 +192,8 @@ export function GeneralSection() {
           active={settings.get('isGradeScaleEnabled')}
         />
       </div>
+
+      <GoalMaxGradeSetting />
 
       {window.matchMedia?.('(any-pointer: coarse)').matches && (
         <div className="setting" id="touch-gestures">

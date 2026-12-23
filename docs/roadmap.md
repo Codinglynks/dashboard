@@ -3,9 +3,9 @@
 Améliorations possibles, établies le 2026-12-22 à partir du code, du README et des fichiers de suivi. Fait depuis :
 
 - notifications push (nouvelles notes, nouveaux devoirs, nouveaux mails, rappel du soir) ;
-- créneaux libres qui tiennent compte des cours d'École Directe et de Pronote, avec ou sans Google Calendar (étape 1 du
-  [plan de révision](#plan-de-révision-avant-un-contrôle)) ;
-- agenda complet quand la vue trois jours est à cheval sur deux semaines (étape 2) ;
+- objectif de moyenne par matière ;
+- créneaux libres qui tiennent compte des cours d'École Directe ou de Pronote, avec ou sans Google Calendar, et suppression
+  des cours annulés de Google Agenda ;
 - [plan de révision avant un contrôle](#plan-de-révision-avant-un-contrôle), dans Panel et dans Google Agenda, avec École
   Directe et Pronote.
 
@@ -51,7 +51,9 @@ Modèle EDP : « Simuler une note » (`Grades/GradeSimulation.jsx`), une fenêtr
   seulement quand on appuie sur « Proposer des objectifs ». Elle reçoit la matière, le début de l'énoncé, les durées et les
   jours restants ; elle ne choisit aucun horaire. L'énoncé n'est ni enregistré ni journalisé, et l'objectif validé devient la
   description de la tâche.
-- `vendor/edp/` n'est pas modifié.
+- Cours : mêmes lectures que les créneaux libres (`coursesAround`). Un emploi du temps ancien mais complet suffit, avec un
+  avertissement ; manquant ou incomplet, aucune séance n'est proposée. Aucune ne l'est pendant un temps de trajet.
+- `vendor/edp/` n'est pas modifié par cette fonction.
 
 À savoir : rien n'a encore été vérifié sur de vrais comptes ; seul le calendrier Google principal est lu ; une semaine sans
 cours est lue comme libre ; Pronote n'annonce les devoirs que 28 jours à l'avance.
@@ -67,7 +69,6 @@ cours est lue comme libre ; Pronote n'annonce les devoirs que 28 jours à l'avan
 
 ## 3. Enrichissements
 
-- **Notes** : objectif par matière, avec la note nécessaire au prochain contrôle, en complément de la simulation (moyen).
 - **Agenda** : plusieurs calendriers Google, au lieu du seul calendrier principal (moyen).
 - **Agenda** : export iCal des cours et des devoirs (moyen).
 - **Gmail** : envoi de pièces jointes (moyen).
@@ -90,4 +91,4 @@ cours est lue comme libre ; Pronote n'annonce les devoirs que 28 jours à l'avan
 
 ## À décider avant de coder
 
-Aucun modèle EDP n'est encore identifié pour la recherche globale : le choisir d'abord.
+Aucun modèle EDP n'est encore identifié pour la recherche globale et le plan de révision : le choisir d'abord.

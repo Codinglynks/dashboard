@@ -211,6 +211,21 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
 - **Rendu** : `edp/encouragements.tsx`, par trois points d'extension (`NOTICE.md`).
 - **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375 px, thèmes clair et sombre.
 
+## Objectif de moyenne par matière (2026-12-23)
+
+- **Modèles EDP** : `GradeSimulation.jsx` (déclencheur « + » et fenêtre « Simuler une note », formulaire `#SUN-form`) et
+  `SubjectExclusionTrigger.jsx`. Composants `PopUp`, `NumberInput` et `Button` ; couleurs `good` / `bad` des moyennes.
+- **Calcul** : `edp/grade-goals.ts` cherche la plus petite note avec `calcAverage` d'EDP, donc avec les mêmes règles que
+  la moyenne affichée. Enregistré sur 20, affiché dans le barème choisi.
+- **Plusieurs contrôles** : `planGoal` prend le plus petit nombre de contrôles dont la note reste sous le seuil
+  (`users.goal_max_grade`, 18 par défaut, migration `0027`), 10 au plus. Nombre fixé à la main : case et `NumberInput`
+  inactif, comme « Tous les barèmes sur » des Paramètres d'EDP ; saisir un nombre coche la case.
+- **Clé** : nom de la matière et année scolaire + période (`2026:A001`), car les codes de période reviennent chaque année.
+- **Rendu** : `panel/grades/GradeGoals.tsx`, par un point d'extension (`NOTICE.md`). Si les objectifs ne se chargent pas,
+  une notification le dit et la page reste celle d'EDP.
+- **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375 px, thèmes clair et sombre ; cibles de 44 px
+  au doigt, aucun débordement.
+
 ## Paramètres en sous-menus
 
 - **Navigation** : route `settings/:section?`, catégories dans `panel/settings/sections.ts` ; les anciennes ancres
@@ -220,3 +235,28 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
 - **Écarts voulus** : EDP n'a pas de sous-menus dans ses Paramètres. « Canal développeur » et « chargement dynamique »,
   sans effet dans Panel, sont retirés. Icônes `KeyboardIcon` et `SlidersIcon` dessinées dans `panel/icons.tsx`.
 - `Settings.jsx` n'est plus rendu : à chaque mise à jour d'EDP, reporter ses nouveaux réglages dans `panel/settings/`.
+
+## Cours dans les créneaux libres (2026-12-23)
+
+- **Modèle EDP** : `WarningMessage` (texte rouge des formulaires d'EDP) pour « Vos cours ne sont pas pris en compte », dans
+  `tasks/CoursesNotice.tsx`. Affiché dans la fenêtre « Créneaux libres », les pop-ups « Planifier » et « Planification »,
+  et sous les boutons de couches de l'Agenda, avec un `Button` d'EDP (« Réessayer » ou « Paramètres »).
+- **Vitesse** : les créneaux ont leurs propres routes (`/api/dashboard/today/slots`, `/week/slots`) ; l'Accueil et l'Agenda
+  n'attendent pas l'emploi du temps. L'Agenda ne les demande que si la couche est affichée.
+- **Cours annulé** : sa carte devient opaque quand un créneau ou un événement est dessiné dessous (`panel.css`), sinon les
+  textes se mêlent.
+- **Cours annulé encore dans Google Agenda** : avis sous les boutons de couches, puis fenêtre `CancelledCoursesPopUp` sur le
+  modèle de « Planification » (`PopUp`, cartes de tâche, `Button` en couleur d'erreur d'EDP).
+- **Vue 3 jours sur deux semaines** : les deux semaines sont chargées et réunies (événements, tâches, créneaux).
+- **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375 px, thèmes clair et sombre ; École Directe,
+  Pronote, sans Google, panne, copie ancienne et session expirée ; aucun débordement.
+
+## Temps de trajet dans l'Agenda (2026-12-23)
+
+- **Modèles EDP** : carte `.timetable-overlay` de la grille (hachures et bordure de `.slot`, couleur et alignement de
+  `.event`), fiche `BottomSheet` des cours pour le détail, ligne `.setting` pour la durée. `vendor/edp` inchangé.
+- **Choix** : les trajets suivent la couche « Agenda Google », sans bouton de plus, et ne sont jamais écrits dans Google.
+- **Calcul** : `apps/api/src/services/travel.ts`, route à part (`/api/dashboard/week/travel`) car il dépend des cours.
+- **Au doigt** : la carte garde la hauteur de sa durée (44px la glisseraient sous l'événement voisin) ; sa zone cliquable
+  déborde par un pseudo-élément (`mobile.css`).
+- **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375 px, thèmes clair et sombre ; aucun débordement.

@@ -37,10 +37,16 @@ import {
   type PronoteLesson,
   type PronoteSession,
 } from '../integrations/pronote';
-import { inBackground } from '../lib/background';
 import { sha256Hex } from '../lib/crypto';
 import { contentDisposition } from '../lib/files';
-import { badRequest, clientNetwork, HttpError, notFound, parseJson } from '../lib/http';
+import {
+  badRequest,
+  clientNetwork,
+  HttpError,
+  inBackground,
+  notFound,
+  parseJson,
+} from '../lib/http';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
 import { enforceRateLimit, POLICIES, resetRateLimit } from '../lib/ratelimit';
@@ -49,7 +55,9 @@ import {
   clearEdCache,
   ED_CACHE_FRESH_MS,
   freshOrCopy,
+  PRONOTE_CACHE_PREFIX,
   readEdCache,
+  SCHOOL_API_LIMIT,
   writeEdCache,
 } from '../services/ed-cache';
 import {
@@ -82,6 +90,7 @@ import {
   type PronotePeriodGrades,
 } from '../services/pronote-adapter';
 import type { AppEnv } from '../types';
+import { gradeGoalRoutes } from './grade-goals';
 
 type Ctx = Context<AppEnv>;
 
@@ -89,8 +98,8 @@ type Ctx = Context<AppEnv>;
 const DOWNLOAD_HEADERS_TIMEOUT_MS = 30_000;
 
 /** Préfixe des réponses Pronote dans le cache des lectures (table ed_cache, services/ed-cache.ts). */
-const CACHE_PREFIX = 'pronote:';
-const API_LIMIT = { limit: 300, windowSec: 600 };
+const CACHE_PREFIX = PRONOTE_CACHE_PREFIX;
+const API_LIMIT = SCHOOL_API_LIMIT;
 const DOWNLOAD_LIMIT = { limit: 60, windowSec: 600 };
 const MAX_TIMETABLE_DAYS = 14;
 /** Devoirs cochés par requête : un appel Pronote chacun, dans le budget de sous-requêtes d'un Worker. */
@@ -251,7 +260,8 @@ async function cached<T>(c: Ctx, key: string, run: Run<T>): Promise<T> {
     return result;
   });
   if (!copy) return fresh;
-  return freshOrCopy(fresh, copy.data, (task) => inBackground(c, task));
+
+  return freshOrCopy(copy.data, fresh, (p) => inBackground(c, p));
 }
 
 function query<T>(c: Ctx, schema: { safeParse: (v: unknown) => { success: boolean; data?: T } }) {
@@ -287,6 +297,12 @@ pronoteRoutes.get('/timeline', (c) => c.json({ timeline: [] }));
 
 /** Notes enregistrées par la synchronisation : seulement avec École Directe. */
 pronoteRoutes.get('/grades', (c) => c.json({ grades: [] }));
+
+gradeGoalRoutes(pronoteRoutes, 'pronote', async (c) => {
+  const data = await readPronoteData(c.env, auth(c).userId);
+  if (!data) throw new HttpError(404, 'pronote_not_linked', 'Pronote non rattaché');
+  return data.students.map((s) => s.id);
+});
 
 /** Notes de chaque période de l'onglet Notes (format de notes.awp). */
 pronoteRoutes.get('/notes', async (c) =>

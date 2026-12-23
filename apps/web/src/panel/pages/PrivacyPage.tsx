@@ -92,13 +92,13 @@ export function PrivacyPage() {
             pendant 7 jours au plus. Le contenu des messages et les fichiers ne sont pas conservés
             sur le serveur. Vos dernières notes sont aussi enregistrées, chiffrées, à chaque
             synchronisation, ainsi que le numéro et l&apos;échéance de vos devoirs à venir, pour
-            reconnaître les nouveaux. Des jetons de session sont conservés, chiffrés. Tout est
-            supprimé quand vous détachez École Directe. Votre mot de passe École Directe n&apos;est
-            enregistré que si vous cochez « Enregistrer le mot de passe » en liant votre compte,
-            après un avertissement : il est alors chiffré et sert uniquement à vous reconnecter
-            automatiquement. L&apos;administrateur ne le consulte pas et n&apos;y accède pas : il
-            est seulement enregistré. Vous pouvez l&apos;oublier à tout moment dans les paramètres ;
-            il est aussi effacé si École Directe le refuse.
+            reconnaître les nouveaux. Vos objectifs de moyenne le sont aussi. Des jetons de session
+            sont conservés, chiffrés. Tout est supprimé quand vous détachez École Directe. Votre mot
+            de passe École Directe n&apos;est enregistré que si vous cochez « Enregistrer le mot de
+            passe » en liant votre compte, après un avertissement : il est alors chiffré et sert
+            uniquement à vous reconnecter automatiquement. L&apos;administrateur ne le consulte pas
+            et n&apos;y accède pas : il est seulement enregistré. Vous pouvez l&apos;oublier à tout
+            moment dans les paramètres ; il est aussi effacé si École Directe le refuse.
           </li>
           <li>
             <strong>Pronote</strong> : uniquement si vous rattachez votre espace Pronote, ce qui est
@@ -108,8 +108,9 @@ export function PrivacyPage() {
             et le jeton de reconnexion délivré par Pronote, renouvelé à chaque connexion. Vos
             devoirs, notes, emploi du temps, vie scolaire et messages sont lus auprès de Pronote
             quand vous les consultez ; les dernières réponses sont gardées en cache, chiffrées,
-            pendant 7 jours au plus. Une évaluation sans devoir cochée « Effectué » est retenue dans
-            Panel, sans être envoyée à Pronote. Tout est supprimé quand vous détachez Pronote.
+            pendant 7 jours au plus. Vos objectifs de moyenne sont enregistrés, chiffrés. Une
+            évaluation sans devoir cochée « Effectué » est retenue dans Panel, sans être envoyée à
+            Pronote. Tout est supprimé quand vous détachez Pronote.
           </li>
           <li>
             <strong>Google</strong> : si vous le connectez, votre adresse e-mail et votre
@@ -120,11 +121,11 @@ export function PrivacyPage() {
             par Panel pour repérer les mails qui attendent une réponse, sans être enregistrées. Ses
             images distantes sont lues par Panel à votre place : l&apos;expéditeur ne voit pas votre
             adresse IP, mais peut savoir que le mail a été ouvert. Votre agenda est lu pour calculer
-            vos créneaux libres et suivre les séances de révision que vous y déplacez ou supprimez ;
-            il est modifié seulement quand vous planifiez une tâche ou validez un plan de révision,
-            puis quand vous changez ces séances. Les jetons, les libellés et les en-têtes de mails
-            sont supprimés quand vous déconnectez Google ; les événements déjà créés restent dans
-            votre agenda.
+            vos créneaux libres, repérer vos cours annulés et suivre les séances de révision que
+            vous y déplacez ou supprimez. Il est modifié seulement à votre demande : planifier une
+            tâche, valider ou changer un plan de révision, déplacer un événement ou supprimer un
+            cours annulé. Les jetons, les libellés et les en-têtes de mails sont supprimés quand
+            vous déconnectez Google ; les événements déjà créés restent dans votre agenda.
           </li>
           <li>
             <strong>Assistant IA</strong> (facultatif) : si vous reliez une IA avec votre clé API,

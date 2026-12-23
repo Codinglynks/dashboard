@@ -19,7 +19,7 @@ const now = Date.parse(iso('2027-01-04', '07:00'));
 /** Chaque jour libre de 8 h à 19 h, avec un cours de 8 h à 17 h le 11 janvier. */
 const availability: RevisionAvailability = {
   timezone: TZ,
-  timetableAt: null,
+  coursesIssue: null,
   aiLinked: false,
   slots: Array.from({ length: 8 }, (_, i) => addDays('2027-01-04', i)).map((d) => ({
     start: iso(d, d === '2027-01-11' ? '17:00' : '08:00'),

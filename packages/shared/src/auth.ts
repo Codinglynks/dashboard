@@ -124,6 +124,8 @@ export interface SessionUser {
   onboarding: OnboardingState;
   /** Page d'accueil choisie (l'application l'applique si elle est disponible). */
   homePage: HomePage;
+  /** Note (sur 20) au-dessus de laquelle un objectif de moyenne est réparti sur plusieurs contrôles. */
+  goalMaxGrade: number;
   /** Version de la photo de profil (date de dépôt), ou null sans photo : sert aussi à invalider le cache. */
   avatarVersion: string | null;
   /** Politique de confidentialité en vigueur acceptée ; sinon l'application bloque l'accès jusqu'à l'acceptation. */

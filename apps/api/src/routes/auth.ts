@@ -84,6 +84,7 @@ authRoutes.get('/session', (c) => {
           role: a.role,
           onboarding: a.onboarding,
           homePage: a.homePage,
+          goalMaxGrade: a.goalMaxGrade,
           avatarVersion: a.avatarVersion,
           privacyAccepted: a.privacyAccepted,
           totpSetupRequired: a.totpSetupRequired,

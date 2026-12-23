@@ -146,6 +146,10 @@ export interface EdMockState {
   logins: { version: string | null; headers: Headers; payload: any }[];
   /** Appels de données reçus (chemin, paramètres, charge utile, jeton). */
   dataCalls: { path: string; search: string; payload: any; token: string | null }[];
+  /** Emploi du temps (tous jours confondus) ; absent : deux cours le premier jour demandé. */
+  courses?: Record<string, any>[];
+  /** Périodes demandées à l'emploi du temps. */
+  timetableCalls: { dateDebut: string; dateFin: string }[];
 }
 
 export function newEdState(over: Partial<EdMockState> = {}): EdMockState {
@@ -165,6 +169,7 @@ export function newEdState(over: Partial<EdMockState> = {}): EdMockState {
     protocol: 'web',
     logins: [],
     dataCalls: [],
+    timetableCalls: [],
     ...over,
   };
 }
@@ -258,6 +263,19 @@ export function edHandler(state: EdMockState): MockHandler {
     if (/\/v3\/E\/\d+\/emploidutemps\.awp$/i.test(path)) {
       if (!state.tokenValid) return json({ code: 520 });
       const p = payload();
+      state.timetableCalls.push(p);
+      if (state.courses)
+        return json(
+          {
+            code: 200,
+            data: state.courses.filter(
+              (c) =>
+                c.end_date.slice(0, 10) >= p.dateDebut && c.start_date.slice(0, 10) <= p.dateFin,
+            ),
+          },
+          200,
+          edHeaders,
+        );
       return json(
         {
           code: 200,

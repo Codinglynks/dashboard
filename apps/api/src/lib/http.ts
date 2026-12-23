@@ -110,3 +110,13 @@ export function nowIso(): string {
 export function nowSec(): number {
   return Math.floor(Date.now() / 1000);
 }
+
+/** Termine une tâche après la réponse (waitUntil), ou l'attend hors Worker (tests). */
+export async function inBackground(c: Context<AppEnv>, p: Promise<unknown>): Promise<void> {
+  const settled = p.catch(() => undefined);
+  try {
+    c.executionCtx.waitUntil(settled);
+  } catch {
+    await settled;
+  }
+}

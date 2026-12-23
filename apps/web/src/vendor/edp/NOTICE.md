@@ -72,6 +72,12 @@ Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache dis
   `calcClassGeneralAverage`, `calcCategoryAverage` ignorent `excluded`), `Grades/Grade.jsx` (`getSummedCoef`) et
   `EdpProvider.tsx` (`toggleSubjectExcluded` dans le contexte).
 
+- **Objectif de moyenne par matière** : `Grades/Results.jsx` et `Grades/MobileResults.jsx` appellent
+  `renderSubjectGoal?.(idx, selectedPeriod)`, lu dans `AppContext`, juste après `SubjectExclusionTrigger`. Le
+  déclencheur, la note à obtenir et la fenêtre sont dans `panel/grades/GradeGoals.tsx`, fourni par
+  `EdpProvider.tsx` (`subjectGoalRenderer`). À réappliquer lors d'une mise à jour d'EDP : cette ligne et la lecture du
+  contexte, dans les deux fichiers.
+
 - **Moyenne de classe des graphiques** : l'API du panel ne fournit pas la moyenne de classe par matière, seulement
   celle de chaque note. `gradesStore.js` (fin de `sortGrades`, boucle « add the average of all subjects ») recopie dans
   `subjectsComparativeInformation` la `classAverage` calculée depuis les notes (une ligne, commentaire `Panel`), pour que

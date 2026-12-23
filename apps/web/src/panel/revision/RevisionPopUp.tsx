@@ -19,7 +19,7 @@ import { Button, NumberInput } from '../../edp/components';
 import { useEdp, type LinkedHomework } from '../../edp/EdpProvider';
 import { taskData } from '../../edp/tasks';
 import { fmtDayLong, fmtTime, todayStr } from '../../format';
-import { TimetableCopyNote } from '../tasks/TimetableCopyNote';
+import { CoursesNotice } from '../tasks/CoursesNotice';
 import {
   isApiError,
   PanelDateInput,
@@ -341,7 +341,7 @@ function RevisionForm({
           </label>
         </div>
       )}
-      <TimetableCopyNote date={availability.timetableAt} tz={tz} />
+      <CoursesNotice issue={availability.coursesIssue} tz={tz} />
       {shortage && (shortage.placed > 0 || shortage.alternative) && (
         <div className="panel-revision-shortage">
           <p className="panel-form-error">

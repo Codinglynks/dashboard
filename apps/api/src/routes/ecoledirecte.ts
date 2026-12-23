@@ -71,7 +71,6 @@ import {
   type EdMfaAuth,
   type FaToken,
 } from '../integrations/ecoledirecte';
-import { inBackground } from '../lib/background';
 import { encryptJson, sha256Hex } from '../lib/crypto';
 import { contentDisposition } from '../lib/files';
 import {
@@ -79,6 +78,7 @@ import {
   conflict,
   clientNetwork,
   HttpError,
+  inBackground,
   notFound,
   parseJson,
   unauthorized,
@@ -126,10 +126,12 @@ import {
   ED_CACHE_FRESH_MS,
   freshOrCopy,
   readEdCache,
+  SCHOOL_API_LIMIT,
   writeEdCache,
 } from '../services/ed-cache';
 import type { AppEnv } from '../types';
 import { finishFirstFactor, finishLogin, logLoginFailure } from './auth';
+import { gradeGoalRoutes } from './grade-goals';
 
 type Purpose = ChallengePurpose;
 type Ctx = Context<AppEnv>;
@@ -526,6 +528,12 @@ edRoutes.get('/grades', async (c) =>
   c.json({ grades: await listGrades(c.env, auth(c).userId, 80) }),
 );
 
+gradeGoalRoutes(edRoutes, 'ecoledirecte', async (c) => {
+  const identity = await getIdentity(c.env.DB, auth(c).userId, 'ecoledirecte');
+  if (!identity) throw notFound('École Directe non rattaché', 'ed_not_linked');
+  return (await readEdData(c.env, identity)).students.map((s) => s.id);
+});
+
 const MAX_TIMETABLE_DAYS = 14;
 
 /** Emploi du temps École Directe sur une période (14 jours au plus). */
@@ -598,7 +606,7 @@ edRoutes.get('/timetable', async (c) => {
 // sont ceux de l'identité de la session (isolation par user_id).
 
 /** Limite par utilisateur (lecture de l'interface) et pour les téléchargements. */
-const ED_API_LIMIT = { limit: 300, windowSec: 600 };
+const ED_API_LIMIT = SCHOOL_API_LIMIT;
 const ED_DOWNLOAD_LIMIT = { limit: 60, windowSec: 600 };
 
 interface EdSession {
@@ -736,7 +744,8 @@ async function withEdCached<T>(c: Ctx, key: string, run: EdRun<T>): Promise<T> {
     return data;
   });
   if (!cached) return fresh;
-  return freshOrCopy(fresh, cached.data, (task) => inBackground(c, task));
+
+  return freshOrCopy(cached.data, fresh, (p) => inBackground(c, p));
 }
 
 function query<T>(c: Ctx, schema: { safeParse: (v: unknown) => { success: boolean; data?: T } }) {
