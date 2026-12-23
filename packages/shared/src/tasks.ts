@@ -87,6 +87,8 @@ export interface Task {
   linkedSubject: string | null;
   /** Plan de révision dont la tâche est une séance (absent d'une copie hors ligne antérieure aux plans). */
   planId?: string | null;
+  /** Séance dans Google Agenda : à jour ou à envoyer. `null` : gardée dans Panel seulement. */
+  calendarState?: 'pending' | 'synced' | null;
 }
 
 // --- Réglages de temps libre ------------------------------------------------------------------
@@ -132,6 +134,8 @@ export interface CalendarEvent {
   htmlLink?: string | null;
   /** Créé par Panel pour une tâche. */
   taskId?: string | null;
+  /** Plan de révision dont la tâche est une séance. */
+  planId?: string | null;
 }
 
 export interface Suggestion {

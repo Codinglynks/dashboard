@@ -18,7 +18,7 @@ import {
 } from 'react';
 import type { Context, ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import type { RevisionPlan, RevisionResult, Task } from '@panel/shared';
+import type { RevisionPlan, RevisionRemoval, RevisionResult, Task } from '@panel/shared';
 import { errorMessage, isOfflineError } from '../api';
 import { getOfflineState, subscribeOffline } from '../panel/offline/status';
 import { todayStr } from '../format';
@@ -335,6 +335,13 @@ export interface EdpContextValue {
   /** Plan enregistré ou modifié, avec toutes ses séances. */
   applyRevision: (result: RevisionResult) => void;
   forgetRevision: (planId: string) => void;
+  /** Séances supprimées dans Panel, mais encore dans Google Agenda. */
+  revisionRemovals: RevisionRemoval[];
+  setRevisionRemovals: (removals: RevisionRemoval[]) => void;
+  /** Met les séances d'accord avec Google Agenda ; renvoie le message d'erreur éventuel. */
+  syncRevisions: (force?: boolean) => Promise<string | null>;
+  /** Ajoute un plan à Google Agenda, ou envoie ce qui manque ; renvoie le message d'erreur éventuel. */
+  sendRevision: (planId: string) => Promise<string | null>;
   /** Fenêtre d'action en cours (éditeur, suppression, planification), affichée par `PanelTaskHost`. */
   taskAction: PanelTaskAction | null;
   openTaskAction: (action: PanelTaskAction | null) => void;
@@ -365,7 +372,9 @@ export type PanelTaskAction =
   | { kind: 'delete'; task: Task }
   | { kind: 'plan'; task: Task }
   | { kind: 'revision'; exam: LinkedHomework; alreadyPlanned?: boolean }
-  | { kind: 'delete-revision'; plan: RevisionPlan };
+  | { kind: 'delete-revision'; plan: RevisionPlan }
+  /** Google Agenda n'a pas tout reçu : ce qui manque, et « Réessayer ». */
+  | { kind: 'revision-calendar'; exam: LinkedHomework; error: string | null };
 
 /** Rendus fournis par le panel (src/edp/taskFooter.tsx) aux points d'extension de DetailedTask. */
 export interface TaskRenderers {
@@ -446,6 +455,11 @@ export function EdpProvider({
   // --- Panel : tâches fusionnées dans le Cahier de textes ---
   const [panelTasks, setPanelTasks] = useState<Task[] | undefined>(undefined);
   const [revisionPlans, setRevisionPlans] = useState<RevisionPlan[]>([]);
+  const [revisionRemovals, setRevisionRemovals] = useState<RevisionRemoval[]>([]);
+  /** Une séance au moins concerne Google Agenda : sinon, il n'est jamais lu. */
+  const inCalendarRef = useRef(false);
+  inCalendarRef.current =
+    revisionRemovals.length > 0 || Boolean(panelTasks?.some((t) => t.calendarState));
   const [timezone, setTimezone] = useState('Europe/Paris');
   const [taskAction, setTaskAction] = useState<PanelTaskAction | null>(null);
   const [taskError, setTaskError] = useState<string | null>(null);
@@ -471,10 +485,29 @@ export function EdpProvider({
       const list = await taskData.list();
       setPanelTasks(list.tasks);
       setRevisionPlans(list.revisionPlans);
+      setRevisionRemovals(list.revisionRemovals);
     } catch (err) {
       console.error(err);
     }
   }, []);
+  const syncRevisions = useCallback(
+    async (force = false) => {
+      if (!inCalendarRef.current) return null;
+      try {
+        const { changed, calendarError } = await taskData.syncRevisions(force);
+        if (changed) await reloadPanelTasks();
+        return calendarError;
+      } catch (err) {
+        return errorMessage(err);
+      }
+    },
+    [reloadPanelTasks],
+  );
+  // Séances déplacées ou supprimées dans Google Agenda : lues une fois les tâches affichées.
+  const tasksLoaded = panelTasks !== undefined;
+  useEffect(() => {
+    if (tasksLoaded) void syncRevisions();
+  }, [tasksLoaded, syncRevisions]);
   useEffect(() => {
     void reloadPanelTasks();
     taskData
@@ -515,11 +548,21 @@ export function EdpProvider({
     setRevisionPlans((list) => list.filter((p) => p.id !== planId));
     setPanelTasks((list) => list?.filter((t) => t.planId !== planId));
   }, []);
-  const applyRevision = useCallback(({ plan, tasks }: RevisionResult) => {
+  const applyRevision = useCallback(({ plan, tasks, removals }: RevisionResult) => {
+    setRevisionRemovals(removals);
     if (!plan) return;
     setRevisionPlans((list) => [...list.filter((p) => p.id !== plan.id), plan]);
     setPanelTasks((list) => [...tasks, ...(list ?? []).filter((t) => t.planId !== plan.id)]);
   }, []);
+
+  const sendRevision = useCallback(
+    async (planId: string) => {
+      const result = await taskData.sendRevision(planId);
+      applyRevision(result);
+      return result.calendarError;
+    },
+    [applyRevision],
+  );
 
   useEffect(() => setIsLoggedIn(edReady), [edReady]);
 
@@ -1221,6 +1264,10 @@ export function EdpProvider({
       revisionPlans,
       applyRevision,
       forgetRevision,
+      revisionRemovals,
+      setRevisionRemovals,
+      syncRevisions,
+      sendRevision,
       taskAction,
       openTaskAction: setTaskAction,
       taskError,
@@ -1283,6 +1330,9 @@ export function EdpProvider({
       revisionPlans,
       applyRevision,
       forgetRevision,
+      revisionRemovals,
+      syncRevisions,
+      sendRevision,
       taskAction,
       taskError,
       taskRenderers,

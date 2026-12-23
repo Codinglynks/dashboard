@@ -6,7 +6,7 @@ import {
   suggestQuerySchema,
 } from '@panel/shared';
 import { getSettings, saveSettings } from '../db/settings';
-import { getTask, moveTaskSchedule, setTaskSchedule, toTask } from '../db/tasks';
+import { getTask, getTaskByEvent, moveTaskSchedule, setTaskSchedule, toTask } from '../db/tasks';
 import { withGoogle } from '../integrations/google/api';
 import { createEvent, deleteEvent, freeBusy, moveEvent } from '../integrations/google/calendar';
 import { inBackground } from '../lib/background';
@@ -136,6 +136,7 @@ calendarRoutes.patch('/events/:eventId', async (c) => {
   if (end <= start) throw badRequest('La fin doit suivre le début');
   if (end - start > 12 * 3600_000) throw badRequest('Un événement ne peut pas dépasser 12 heures');
   const eventId = c.req.param('eventId');
+  if ((await getTaskByEvent(c.env.DB, a.userId, eventId))?.plan_id) throw revisionSession();
   const settings = await getSettings(c.env.DB, a.userId);
   const event = await guardGoogle(() =>
     withGoogle(c.env, a.userId, 'calendar', (token) =>

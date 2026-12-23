@@ -37,13 +37,16 @@ Modèle EDP : « Simuler une note » (`Grades/GradeSimulation.jsx`), une fenêtr
   chaque heure à la validation.
 - Les séances sont des tâches (`tasks.plan_id`) : case « Effectué », hors ligne, geste mobile et rappel du soir fonctionnent
   sans code de plus.
+- Google Agenda (`apps/api/src/services/revision-calendar.ts`) : Panel enregistre d'abord, puis envoie. L'identifiant de
+  l'événement est tiré de celui de la séance, donc renvoyer une séance ne crée jamais de doublon. Un événement absent est
+  vérifié un par un avant que la séance disparaisse de Panel. Google Agenda est lu au plus toutes les 5 minutes, sans cron.
 - `vendor/edp/` n'est pas modifié.
 
 | Étape                                                          | État                      |
 | -------------------------------------------------------------- | ------------------------- |
 | 1. Créneaux libres justes : cours retirés, avec ou sans Google | fait                      |
 | 2. Créer et suivre un plan dans Panel                          | fait                      |
-| 3. Séances dans Google Calendar, dans les deux sens            | à faire                   |
+| 3. Séances dans Google Calendar, dans les deux sens            | fait                      |
 | 4. Contrôle déplacé ou annulé : proposer d'adapter le plan     | à faire                   |
 | 5. Contrôles signalés par Pronote                              | à faire                   |
 | 6. Objectif de chaque séance par l'IA reliée                   | à décider après l'étape 4 |

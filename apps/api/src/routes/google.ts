@@ -46,7 +46,7 @@ import { effectiveFeatures, gmailDisabled, gmailEnabled, googleCreds } from '../
 import { appOrigin } from '../lib/origin';
 import { consumeOAuthState, createOAuthState, OAUTH_STATE_TTL_SEC } from '../services/oauth-state';
 import type { AppEnv } from '../types';
-import { clearGmailStatements } from '../services/unlink';
+import { clearGoogleStatements } from '../services/unlink';
 import { finishFirstFactor, logLoginFailure } from './auth';
 
 const redirectUri = (c: Context<AppEnv>) => `${appOrigin(c)}/api/auth/google/callback`;
@@ -384,7 +384,7 @@ googleRoutes.post('/revoke', async (c) => {
     const token = data.refreshToken ?? data.accessToken;
     if (token) await revokeToken(token);
     await saveGoogleData(c.env, identity, { scopes: [], email: data.email });
-    await c.env.DB.batch(clearGmailStatements(c.env.DB, a.userId));
+    await c.env.DB.batch(clearGoogleStatements(c.env.DB, a.userId));
     logEvent(c, {
       level: 'info',
       category: 'auth',

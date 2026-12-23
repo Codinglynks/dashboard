@@ -11,7 +11,7 @@
  *   affichées : c'est le devoir qui fait office de carte.
  */
 import { homeworkRef } from '@panel/shared';
-import type { Priority, RevisionPlan, Task, TaskStatus } from '@panel/shared';
+import type { Priority, RevisionPlan, RevisionRemoval, Task, TaskStatus } from '@panel/shared';
 import { dayOf, fmtDateTime, fmtDayLong, fmtDuration, fmtTime } from '../format';
 import { fnv1a } from '../vendor/edp/utils/utils';
 
@@ -95,6 +95,31 @@ export function revisionOf(
   return plan && sessions.length > 0 ? { plan, sessions } : null;
 }
 
+/** Ce que Google Agenda n'a pas encore reçu d'un plan de révision. */
+export interface CalendarGaps {
+  /** Séances jamais ajoutées. */
+  missing: Task[];
+  /** Séances modifiées depuis leur ajout. */
+  outdated: Task[];
+  /** Séances supprimées dans Panel, mais pas dans Google Agenda. */
+  removals: RevisionRemoval[];
+}
+
+/** `null` : Google Agenda est à jour. */
+export function calendarGaps(
+  ref: string,
+  sessions: Task[],
+  removals: RevisionRemoval[],
+): CalendarGaps | null {
+  const pending = sessions.filter((t) => t.calendarState === 'pending');
+  const gaps = {
+    missing: pending.filter((t) => !t.calendarEventId),
+    outdated: pending.filter((t) => t.calendarEventId),
+    removals: removals.filter((r) => r.homeworkRef === ref),
+  };
+  return pending.length + gaps.removals.length > 0 ? gaps : null;
+}
+
 // --- Conversion -------------------------------------------------------------------------------------
 
 const escapeOnce = (text: string) =>
@@ -134,6 +159,10 @@ export function taskContentHtml(task: Task, tz?: string): string {
     const exam = `${task.linkedSubject} du ${fmtDayLong(task.linkedDate)}`;
     parts.push(`<p>Pour le contrôle de ${escapeText(exam)}.</p>`);
     parts.push(`<p>Séance : ${escapeText(scheduledLabel(task, tz) ?? '')}</p>`);
+    if (task.calendarState === 'pending') {
+      const state = task.calendarEventId ? 'à jour dans' : 'ajoutée à';
+      parts.push(`<p>Pas encore ${state} Google Agenda.</p>`);
+    }
     return parts.join('');
   }
   if (task.linkedRef && task.linkedSubject) {

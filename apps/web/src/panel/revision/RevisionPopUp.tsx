@@ -29,6 +29,7 @@ import {
   useAction,
   useLoad,
 } from '../ui';
+import { CalendarNotice } from './CalendarPopUp';
 import {
   arrange,
   isDone,
@@ -81,6 +82,7 @@ export function RevisionPopUp(props: Props) {
         {exam.subject} • {fmtDayLong(exam.date)} ({daysLabel(daysBetween(todayStr(tz), exam.date))})
       </p>
       {alreadyPlanned && <p>Ce contrôle a déjà un plan de révision : le voici.</p>}
+      <CalendarNotice exam={exam} tz={tz} />
       {data ? (
         <RevisionForm {...props} google={google} availability={data} reload={availability.reload} />
       ) : (

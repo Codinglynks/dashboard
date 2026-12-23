@@ -650,6 +650,64 @@ const loginWith = async (page, user) => {
     },
   );
 
+  /** Google Agenda simulé : échecs des prochains envois, changement fait dans Google Agenda. */
+  const mockCalendar = (body) =>
+    page.evaluate(
+      (json) =>
+        fetch('/api/mock/calendar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: json,
+        }),
+      JSON.stringify(body),
+    );
+  await step(
+    'plan de révision : ajout partiel à Google Agenda, puis « Réessayer » sans doublon',
+    async () => {
+      await mockCalendar({ fail: [2, 4] });
+      await openRevision(page);
+      await page.click('.panel-revision-pop-up button[type=submit]');
+      const notice = page.locator('.panel-revision-calendar-pop-up');
+      await notice.locator(':text("2 séances sur 3 ajoutées à Google Agenda")').waitFor();
+      await notice.locator('button:has-text("Réessayer")').click();
+      await notice.locator('.panel-form-error').waitFor();
+      await notice.locator('button:has-text("Fermer")').click();
+      await page
+        .locator('#task-9107 .task-footer-button:has-text("Réessayer")')
+        .click({ timeout: 5000 });
+      await page.waitForSelector('#task-9107 :text("Google Agenda n’est pas à jour")', {
+        state: 'detached',
+        timeout: 5000,
+      });
+      const added = await sessions();
+      if (added.length !== 3 || added.some((t) => t.calendarState !== 'synced'))
+        throw new Error('trois séances attendues dans Google Agenda');
+    },
+  );
+
+  await step('plan de révision : suit les changements faits dans Google Agenda', async () => {
+    const [first, second] = await sessions();
+    const start = new Date(Date.parse(first.scheduledStart) + 60 * 60_000).toISOString();
+    await mockCalendar({ edit: { id: first.id, start, minutes: 50 } });
+    await mockCalendar({ edit: { id: second.id } });
+    // Relu à l'ouverture de Panel.
+    await page.reload();
+    await openExam(page);
+    await page.waitForSelector('#task-9107 :text("0 séance sur 2 faite")', { timeout: 5000 });
+    const moved = (await sessions()).find((t) => t.id === first.id);
+    if (moved.scheduledStart !== start) throw new Error('séance non déplacée');
+    // Suppression refusée par Google : le plan disparaît, ce qui reste à retirer est affiché.
+    await mockCalendar({ fail: [1] });
+    await openRevision(page);
+    await page.click('button:has-text("Supprimer le plan")');
+    await page.click('.panel-task-delete-pop-up button:has-text("Supprimer")');
+    const notice = page.locator('.panel-revision-calendar-pop-up');
+    await notice.locator(':text("encore dans Google Agenda")').waitFor();
+    await notice.locator('button:has-text("Réessayer")').click();
+    await notice.waitFor({ state: 'detached', timeout: 5000 });
+    if ((await sessions()).length) throw new Error('le plan existe encore');
+  });
+
   await step('devoir → planification → événement Calendar', async () => {
     await page.goto(BASE + '/app/0/homeworks');
     await page.waitForSelector('.detailed-task', { timeout: 10000 });
