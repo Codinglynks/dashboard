@@ -1,6 +1,6 @@
 /** Non-régression de l'audit de sécurité de décembre 2026. */
 import { env } from 'cloudflare:test';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encryptJson } from '../src/lib/crypto';
 import { currentStep, totpAt } from '../src/lib/totp';
 import { getIdentity } from '../src/db/users';
@@ -540,6 +540,10 @@ describe('École Directe : type de compte', () => {
 });
 
 describe('limites de tentatives', () => {
+  // Horloge figée : un changement de fenêtre (toutes les 10 min) pendant le test remettrait les compteurs à zéro.
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }));
+  afterEach(() => void vi.useRealTimers());
+
   const attempt = (ip: string, username: string) =>
     new Client(ip).post('/api/auth/login', { username, password: 'faux-faux-faux' });
 

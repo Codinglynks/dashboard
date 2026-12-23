@@ -33,7 +33,7 @@ Vérifier la pastille « Hors ligne ». Sinon, l'établissement répond mal et P
 
 Dans **Paramètres → Notifications**, toucher **Tester**. Si rien ne s'affiche, vérifier que les notifications de Panel ou du
 navigateur sont autorisées dans les réglages du téléphone, et que l'économie de batterie ne les bloque pas. Si l'essai arrive
-mais pas les nouvelles notes, se reconnecter à École Directe : les alertes demandent une session valide ou le mot de passe
+mais pas les nouvelles notes ni les nouveaux devoirs, se reconnecter à École Directe : les alertes demandent une session valide ou le mot de passe
 enregistré.
 
 ### Aucun créneau libre

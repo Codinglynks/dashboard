@@ -1,7 +1,7 @@
 # Roadmap de Panel
 
 Améliorations possibles, établies le 2026-12-22 à partir du code, du README et des fichiers de suivi. Fait depuis :
-notifications push (nouvelles notes, nouveaux mails, rappel du soir). L'effort est une estimation relative : petit, moyen, gros.
+notifications push (nouvelles notes, nouveaux devoirs, nouveaux mails, rappel du soir). L'effort est une estimation relative : petit, moyen, gros.
 
 Toute amélioration visible suit la règle n°1 d'[`AGENTS.md`](../AGENTS.md) : partir d'un écran d'EDP existant.
 
