@@ -40,6 +40,10 @@ Modèle EDP : « Simuler une note » (`Grades/GradeSimulation.jsx`), une fenêtr
 - Google Agenda (`apps/api/src/services/revision-calendar.ts`) : Panel enregistre d'abord, puis envoie. L'identifiant de
   l'événement est tiré de celui de la séance, donc renvoyer une séance ne crée jamais de doublon. Un événement absent est
   vérifié un par un avant que la séance disparaisse de Panel. Google Agenda est lu au plus toutes les 5 minutes, sans cron.
+- Contrôle déplacé ou annulé (`apps/web/src/panel/revision/exam-changes.ts`) : comparé aux devoirs déjà chargés, sans
+  requête de plus. Rien n'est conclu d'une liste vide, enregistrée hors ligne ou d'un autre élève. Pronote change
+  l'identifiant d'un devoir avec son énoncé ou sa date : même jour, le plan suit sans rien demander ; autre jour, il
+  « semble déplacé ».
 - `vendor/edp/` n'est pas modifié.
 
 | Étape                                                          | État                      |
@@ -47,7 +51,7 @@ Modèle EDP : « Simuler une note » (`Grades/GradeSimulation.jsx`), une fenêtr
 | 1. Créneaux libres justes : cours retirés, avec ou sans Google | fait                      |
 | 2. Créer et suivre un plan dans Panel                          | fait                      |
 | 3. Séances dans Google Calendar, dans les deux sens            | fait                      |
-| 4. Contrôle déplacé ou annulé : proposer d'adapter le plan     | à faire                   |
+| 4. Contrôle déplacé ou annulé : proposer d'adapter le plan     | fait                      |
 | 5. Contrôles signalés par Pronote                              | à faire                   |
 | 6. Objectif de chaque séance par l'IA reliée                   | à décider après l'étape 4 |
 

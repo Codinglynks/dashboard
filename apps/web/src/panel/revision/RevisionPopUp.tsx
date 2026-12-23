@@ -15,7 +15,7 @@ import {
   type Task,
 } from '@panel/shared';
 import { Button, NumberInput } from '../../edp/components';
-import type { LinkedHomework } from '../../edp/EdpProvider';
+import { useEdp, type LinkedHomework } from '../../edp/EdpProvider';
 import { taskData } from '../../edp/tasks';
 import { fmtDayLong, fmtTime, todayStr } from '../../format';
 import { TimetableCopyNote } from '../tasks/TimetableCopyNote';
@@ -30,7 +30,9 @@ import {
   useLoad,
 } from '../ui';
 import { CalendarNotice } from './CalendarPopUp';
+import { changeText, type ExamChange } from './exam-changes';
 import {
+  adapt,
   arrange,
   isDone,
   rowProblem,
@@ -56,6 +58,8 @@ interface Props {
   /** Plan déjà enregistré pour ce contrôle, et ses séances. */
   plan: RevisionPlan | null;
   sessions: Task[];
+  /** Le contrôle a été déplacé à la date d'`exam` : les séances à faire sont replacées. */
+  change?: ExamChange;
   /** Le plan vient d'être créé ailleurs : c'est celui-là qui s'affiche. */
   alreadyPlanned?: boolean;
   tz: string;
@@ -65,7 +69,7 @@ interface Props {
 }
 
 export function RevisionPopUp(props: Props) {
-  const { exam, plan, alreadyPlanned, tz, onClose, onDelete } = props;
+  const { exam, plan, change, alreadyPlanned, tz, onClose, onDelete } = props;
   /** `false` : « Continuer sans Google Agenda ». */
   const [google, setGoogle] = useState(true);
   const availability = useLoad(
@@ -82,7 +86,11 @@ export function RevisionPopUp(props: Props) {
         {exam.subject} • {fmtDayLong(exam.date)} ({daysLabel(daysBetween(todayStr(tz), exam.date))})
       </p>
       {alreadyPlanned && <p>Ce contrôle a déjà un plan de révision : le voici.</p>}
-      <CalendarNotice exam={exam} tz={tz} />
+      {plan && change ? (
+        <ExamMovedNotice plan={plan} change={change} onKept={onClose} />
+      ) : (
+        <CalendarNotice exam={exam} tz={tz} />
+      )}
       {data ? (
         <RevisionForm {...props} google={google} availability={data} reload={availability.reload} />
       ) : (
@@ -106,6 +114,75 @@ export function RevisionPopUp(props: Props) {
   );
 }
 
+/** Le changement du contrôle n'est plus signalé, et le plan reste tel quel. */
+function useKeepPlan(plan: RevisionPlan, change: ExamChange, onKept: () => void) {
+  const edp = useEdp();
+  const action = useAction();
+  const keep = () =>
+    void action.run(async () => {
+      await edp.keepRevision(plan.id, change);
+      onKept();
+    });
+  return { ...action, keep };
+}
+
+function ExamMovedNotice({
+  plan,
+  change,
+  onKept,
+}: {
+  plan: RevisionPlan;
+  change: ExamChange;
+  onKept: () => void;
+}) {
+  const { keep, busy, error } = useKeepPlan(plan, change, onKept);
+  return (
+    <div className="panel-revision-calendar">
+      <p>
+        {changeText(change, plan.examDate)} Vos séances à faire sont replacées avant cette date ;
+        rien ne change avant validation.
+      </p>
+      {error && <p className="panel-form-error">{error}</p>}
+      <Button state={busy ? 'submitting' : ''} disabled={busy} onClick={keep}>
+        Garder le plan tel quel
+      </Button>
+    </div>
+  );
+}
+
+/** Contrôle qui semble annulé : garder le plan ou le supprimer. */
+export function ExamCancelledPopUp({
+  plan,
+  change,
+  onClose,
+  onDelete,
+}: {
+  plan: RevisionPlan;
+  change: ExamChange;
+  onClose: () => void;
+  onDelete: (plan: RevisionPlan) => void;
+}) {
+  const { keep, busy, error } = useKeepPlan(plan, change, onClose);
+  return (
+    <PanelModal className="panel-exam-cancelled-pop-up" onClose={onClose}>
+      <h2>Adapter le plan</h2>
+      <p className="panel-plan-task">
+        {plan.subject} • {fmtDayLong(plan.examDate)}
+      </p>
+      <p>
+        {changeText(change)} Vous pouvez garder les séances de révision ou supprimer tout le plan.
+      </p>
+      {error && <p className="panel-form-error">{error}</p>}
+      <div className="panel-pop-up-buttons">
+        <Button state={busy ? 'submitting' : ''} disabled={busy} onClick={keep}>
+          Garder
+        </Button>
+        <DeletePlanButton disabled={busy} onClick={() => onDelete(plan)} />
+      </div>
+    </PanelModal>
+  );
+}
+
 function DeletePlanButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
   return (
     <Button className="panel-danger-button" disabled={disabled} onClick={onClick}>
@@ -118,6 +195,7 @@ function RevisionForm({
   exam,
   plan,
   sessions,
+  change: examChange,
   tz: userTz,
   onClose,
   onSaved,
@@ -132,6 +210,7 @@ function RevisionForm({
   const [planned, setPlanned] = useState<Arrangement>(() => {
     if (!plan) return arrange({ rows: [], exam, availability, now: Date.now() });
     const saved = rowsOfPlan(sessions, tz);
+    if (examChange && !over) return adapt({ rows: saved, exam, availability, now: Date.now() });
     return { rows: saved, wanted: saved.length, shortage: null };
   });
   const { rows, shortage } = planned;

@@ -36,6 +36,7 @@ export function toPlan(r: PlanRow): RevisionPlan {
     homeworkRef: r.homework_ref,
     subject: r.subject,
     examDate: r.exam_date,
+    dismissedChange: r.dismissed_change,
   };
 }
 
@@ -222,8 +223,9 @@ export async function updatePlan(
   await db.batch([
     db
       .prepare(
-        `UPDATE revision_plans SET homework_ref = ?, subject = ?, exam_date = ?, dismissed_change = NULL, updated_at = ?
-          WHERE id = ? AND user_id = ?`,
+        `UPDATE revision_plans SET homework_ref = ?1, subject = ?2, exam_date = ?3, updated_at = ?4,
+                dismissed_change = CASE WHEN homework_ref = ?1 AND exam_date = ?3 THEN dismissed_change END
+          WHERE id = ?5 AND user_id = ?6`,
       )
       .bind(exam.homeworkRef, exam.subject, exam.examDate, now, plan.id, userId),
     db
@@ -244,6 +246,21 @@ export async function updatePlan(
     ...changes.add.map((s) => insertSession(db, userId, plan.id, exam, s, tz, state)),
     deleteEmptyPlans(db, userId),
   ]);
+}
+
+/** Garde le plan tel quel malgré ce changement du contrôle. */
+export async function dismissChange(
+  db: D1Database,
+  userId: string,
+  id: string,
+  change: string,
+): Promise<PlanRow | null> {
+  return db
+    .prepare(
+      'UPDATE revision_plans SET dismissed_change = ? WHERE id = ? AND user_id = ? RETURNING *',
+    )
+    .bind(change, id, userId)
+    .first<PlanRow>();
 }
 
 /** Un plan sans séance n'existe plus : « Réviser » en propose un nouveau. */

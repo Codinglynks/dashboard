@@ -118,6 +118,30 @@ export function arrange(p: {
   };
 }
 
+/** Contrôle déplacé : les séances faites restent, les autres sont replacées avant sa nouvelle date. */
+export function adapt(p: {
+  rows: SessionRow[];
+  exam: Exam;
+  availability: RevisionAvailability;
+  now: number;
+}): Arrangement {
+  const open = p.rows.filter((r) => !isDone(r));
+  const arranged = arrange({
+    ...p,
+    rows: p.rows.filter(isDone),
+    count: p.rows.length,
+    minutes: open[0]?.minutes,
+  });
+  return {
+    ...arranged,
+    // Même séance, autre heure : son événement Google Agenda est déplacé, pas recréé.
+    rows: arranged.rows.map((row) => {
+      const before = isDone(row) ? undefined : open.shift();
+      return before ? { ...row, key: before.key, task: before.task } : row;
+    }),
+  };
+}
+
 /** Motif de refus de la séance, ou `null`. Une séance laissée telle quelle n'est pas revérifiée. */
 export function rowProblem(
   row: SessionRow,

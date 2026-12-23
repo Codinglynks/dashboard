@@ -18,9 +18,12 @@ import {
 } from 'react';
 import type { Context, ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
+import { addDays, PRONOTE_HOMEWORK_DAYS } from '@panel/shared';
 import type { RevisionPlan, RevisionRemoval, RevisionResult, Task } from '@panel/shared';
 import { errorMessage, isOfflineError } from '../api';
 import { getOfflineState, subscribeOffline } from '../panel/offline/status';
+import { followExams } from '../panel/revision/exam-changes';
+import type { ExamChange, UpcomingHomework } from '../panel/revision/exam-changes';
 import { todayStr } from '../format';
 import { AppContext as EdpAppContext } from '../vendor/edp/App';
 import { createGradesStore } from '../vendor/edp/gradesStore';
@@ -332,6 +335,10 @@ export interface EdpContextValue {
   forgetPanelTask: (id: string) => void;
   /** Plans de révision enregistrés ; leurs séances sont des tâches (`planId`). */
   revisionPlans: RevisionPlan[];
+  /** Contrôles déplacés ou annulés depuis l'enregistrement de leur plan, par plan. */
+  examChanges: ReadonlyMap<string, ExamChange>;
+  /** Garde le plan tel quel : ce changement n'est plus signalé. */
+  keepRevision: (planId: string, change: ExamChange) => Promise<void>;
   /** Plan enregistré ou modifié, avec toutes ses séances. */
   applyRevision: (result: RevisionResult) => void;
   forgetRevision: (planId: string) => void;
@@ -454,7 +461,8 @@ export function EdpProvider({
 
   // --- Panel : tâches fusionnées dans le Cahier de textes ---
   const [panelTasks, setPanelTasks] = useState<Task[] | undefined>(undefined);
-  const [revisionPlans, setRevisionPlans] = useState<RevisionPlan[]>([]);
+  const [savedPlans, setRevisionPlans] = useState<RevisionPlan[]>([]);
+  const [upcoming, setUpcoming] = useState<UpcomingHomework | null>(null);
   const [revisionRemovals, setRevisionRemovals] = useState<RevisionRemoval[]>([]);
   /** Une séance au moins concerne Google Agenda : sinon, il n'est jamais lu. */
   const inCalendarRef = useRef(false);
@@ -465,20 +473,28 @@ export function EdpProvider({
   const [taskError, setTaskError] = useState<string | null>(null);
   const panelTasksRef = useRef(panelTasks);
   panelTasksRef.current = panelTasks;
-  const mergeOptsRef = useRef({
+  const today = todayStr(timezone);
+  const school = schoolSource();
+  // Les devoirs d'un autre élève ou d'une autre école ne disent rien des contrôles de celui-ci.
+  const { plans: revisionPlans, changes: examChanges } = useMemo(
+    () =>
+      followExams(
+        savedPlans,
+        upcoming?.studentId === studentId && upcoming?.school === school ? upcoming : null,
+        today,
+      ),
+    [savedPlans, upcoming, studentId, school, today],
+  );
+  const mergeOpts = {
     tz: timezone,
-    today: todayStr(timezone),
+    today,
     studentId,
     edExpected: isLoggedIn,
-    school: schoolSource(),
-  });
-  mergeOptsRef.current = {
-    tz: timezone,
-    today: todayStr(timezone),
-    studentId,
-    edExpected: isLoggedIn,
-    school: schoolSource(),
+    school,
+    examChanges,
   };
+  const mergeOptsRef = useRef(mergeOpts);
+  mergeOptsRef.current = mergeOpts;
 
   const reloadPanelTasks = useCallback(async () => {
     try {
@@ -564,6 +580,11 @@ export function EdpProvider({
     [applyRevision],
   );
 
+  const keepRevision = useCallback(async (planId: string, change: ExamChange) => {
+    const plan = await taskData.keepRevision(planId, change.key);
+    setRevisionPlans((list) => list.map((p) => (p.id === plan.id ? plan : p)));
+  }, []);
+
   useEffect(() => setIsLoggedIn(edReady), [edReady]);
 
   const isMobileLayout = useMediaQuery(`(max-width: ${BREAKPOINT_MOBILE}px)`);
@@ -600,6 +621,7 @@ export function EdpProvider({
   const mergeCache = useRef<{
     ed: unknown;
     tasks: unknown;
+    changes: unknown;
     key: string;
     value: EdpHomeworks | undefined;
   } | null>(null);
@@ -609,11 +631,17 @@ export function EdpProvider({
     const opts = mergeOptsRef.current;
     const key = `${accountRef.current}|${opts.tz}|${opts.today}|${opts.studentId}|${opts.edExpected}`;
     const cached = mergeCache.current;
-    if (cached && cached.ed === ed && cached.tasks === tasks && cached.key === key) {
+    if (
+      cached &&
+      cached.ed === ed &&
+      cached.tasks === tasks &&
+      cached.changes === opts.examChanges &&
+      cached.key === key
+    ) {
       return cached.value;
     }
     const value = mergeTasksIntoHomeworks(ed, tasks, opts);
-    mergeCache.current = { ed, tasks, key, value };
+    mergeCache.current = { ed, tasks, changes: opts.examChanges, key, value };
     return value;
   }, [getRawUserData]);
 
@@ -740,10 +768,21 @@ export function EdpProvider({
     });
   }, [guard, onReauthRequired]);
 
+  /** Devoirs à venir ; la liste reçue dit aussi si un contrôle a changé (`followExams`). */
+  const loadUpcoming = useCallback(async () => {
+    const { studentId: student, school: source, today: from } = mergeOptsRef.current;
+    const { days, sure } = await edData.homeworkList();
+    if (sure && student !== null) {
+      const until = source === 'pronote' ? addDays(from, PRONOTE_HOMEWORK_DAYS) : null;
+      setUpcoming({ studentId: student, school: source, until, days });
+    }
+    return days;
+  }, []);
+
   const fetchHomeworks = useCallback(
     async (_controller?: AbortController, date: Date | 'incoming' = 'incoming') => {
       if (date === 'incoming') {
-        const days = await guard(() => edData.homeworkList());
+        const days = await guard(loadUpcoming);
         if (days) {
           changeUserData('sortedHomeworks', {
             ...sorters.sortNextHomeworks(days),
@@ -768,7 +807,7 @@ export function EdpProvider({
         });
       }
     },
-    [guard, sorters, changeUserData, getRawUserData],
+    [guard, loadUpcoming, sorters, changeUserData, getRawUserData],
   );
 
   const fetchHomeworksDone = useCallback(
@@ -872,11 +911,9 @@ export function EdpProvider({
         let canStore = stored() !== undefined;
         if (!canStore) {
           try {
-            const upcoming = sorters.sortNextHomeworks(
-              await edData.homeworkList(),
-            ) as HomeworkStore;
-            homeworkByDate = { ...upcoming, ...homeworkByDate };
-            merge(upcoming, true);
+            const next = sorters.sortNextHomeworks(await loadUpcoming()) as HomeworkStore;
+            homeworkByDate = { ...next, ...homeworkByDate };
+            merge(next, true);
             canStore = true;
           } catch (err) {
             if (isReauthError(err)) throw err;
@@ -917,7 +954,7 @@ export function EdpProvider({
         throw err;
       }
     },
-    [onReauthRequired, sorters, writeUserData],
+    [onReauthRequired, loadUpcoming, sorters, writeUserData],
   );
 
   const fetchTimetableCoursework = useCallback(
@@ -1262,6 +1299,8 @@ export function EdpProvider({
       applyPanelTask,
       forgetPanelTask,
       revisionPlans,
+      examChanges,
+      keepRevision,
       applyRevision,
       forgetRevision,
       revisionRemovals,
@@ -1328,6 +1367,8 @@ export function EdpProvider({
       applyPanelTask,
       forgetPanelTask,
       revisionPlans,
+      examChanges,
+      keepRevision,
       applyRevision,
       forgetRevision,
       revisionRemovals,

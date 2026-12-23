@@ -2177,6 +2177,22 @@ route(
   }),
 );
 
+// Contrôle déplacé (`day`, en jours d'école), ressaisi (`newId`) ou annulé (`remove`) par le professeur ;
+// `restore` : tous les devoirs reviennent à leur état de départ.
+const originalHomework = homework.map((h) => ({ ...h }));
+route(
+  'POST',
+  '/api/mock/homework',
+  needUser(({ body: { id, day, newId, remove, restore } }) => {
+    if (restore) homework.splice(0, homework.length, ...originalHomework.map((h) => ({ ...h })));
+    const index = homework.findIndex((h) => h.id === id);
+    if (remove) homework.splice(index, 1);
+    else if (index >= 0)
+      Object.assign(homework[index], { day: day ?? homework[index].day, id: newId ?? id });
+    return { ok: true };
+  }),
+);
+
 // Plans de révision : mêmes règles que apps/api/src/services/revision.ts (la répartition est dans la fenêtre).
 const MINUTE = 60_000;
 /** Cours, événements et séances des autres plans avant le contrôle. */
@@ -2294,7 +2310,7 @@ route(
       };
     if (busySession(res, body.sessions, body.examDate, null, body.google)) return undefined;
     const { homeworkRef, subject, examDate } = body;
-    const plan = { id: randomUUID(), homeworkRef, subject, examDate };
+    const plan = { id: randomUUID(), homeworkRef, subject, examDate, dismissedChange: null };
     revisionPlans.push(plan);
     const inCalendar = GOOGLE && body.google;
     const added = body.sessions.map((s) => newSession(plan, s, inCalendar));
@@ -2304,6 +2320,16 @@ route(
   }),
 );
 route(
+  'PATCH',
+  /^\/api\/revision\/plans\/([^/]+)$/,
+  needUser(({ match, body }) => ({
+    plan: Object.assign(
+      revisionPlans.find((p) => p.id === match[1]),
+      { dismissedChange: body.dismissedChange },
+    ),
+  })),
+);
+route(
   'PUT',
   /^\/api\/revision\/plans\/([^/]+)$/,
   needUser(({ match, body, res }) => {
@@ -2311,6 +2337,7 @@ route(
     if (!plan) return err(res, 404, 'not_found', 'Plan introuvable');
     if (busySession(res, body.sessions, body.examDate, plan.id, body.google)) return undefined;
     const { homeworkRef, subject, examDate } = body;
+    if (plan.homeworkRef !== homeworkRef || plan.examDate !== examDate) plan.dismissedChange = null;
     Object.assign(plan, { homeworkRef, subject, examDate });
     const inCalendar = planSessions(plan.id).some((t) => t.calendarState);
     for (const s of body.sessions) {

@@ -118,7 +118,9 @@ async function request<T>(
     reportResponse(fromCache === 'network', res.headers.get('X-Panel-Cached-At'));
   }
   try {
-    return await parse<T>(res);
+    const data = await parse<T>(res);
+    if (fromCache && data && typeof data === 'object') savedResponses.add(data);
+    return data;
   } catch (err) {
     // Jeton CSRF périmé (session renouvelée dans un autre onglet) : un seul nouvel essai.
     if (retry && err instanceof ApiError && err.status === 403 && err.code === 'csrf') {
@@ -151,6 +153,10 @@ async function request<T>(
     throw err;
   }
 }
+
+/** Réponses servies par le service worker : enregistrées plus tôt, peut-être dépassées. */
+const savedResponses = new WeakSet<object>();
+export const isSavedResponse = (data: object): boolean => savedResponses.has(data);
 
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
