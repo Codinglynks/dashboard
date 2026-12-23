@@ -126,11 +126,13 @@ export const edData = {
 
   // Les devoirs cochés hors ligne (outbox.ts) restent cochés tant qu'ils n'ont pas été envoyés.
   homeworkList: async () => {
-    const list = await api.get<{ days: Record<string, Raw[]> }>(`${ED}/homework`);
+    const list = await api.get<{ days: Record<string, Raw[]>; complete?: boolean }>(
+      `${ED}/homework`,
+    );
     return {
       days: applyToHomeworkList(list.days),
-      /** Liste à jour : un contrôle absent a bien disparu. */
-      sure: !isSavedResponse(list),
+      /** Liste à jour et complète (Pronote : évaluations lues) : un contrôle absent a bien disparu. */
+      sure: !isSavedResponse(list) && list.complete !== false,
     };
   },
   homeworkDay: async (date: Date | string) => {

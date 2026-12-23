@@ -24,6 +24,7 @@ en `_ts` sont en secondes ; les autres dates sont en ISO 8601 UTC, sauf quelques
 | `ed_grades`          | Dernières notes École Directe, chiffrées                                                   |
 | `ed_cache`           | Réponses École Directe et Pronote, chiffrées                                               |
 | `pronote_accounts`   | Compte Pronote : jeton et session chiffrés, verrou                                         |
+| `evaluations_done`   | Évaluations Pronote sans devoir cochées « Effectué », supprimées au détachement            |
 | `gmail_messages`     | En-têtes de mails                                                                          |
 | `gmail_replies`      | Mails à répondre : avis de l'IA, mails retirés par l'utilisateur                           |
 | `ai_settings`        | IA reliée : fournisseur, modèle, clé API chiffrée, état                                    |

@@ -37,6 +37,13 @@ données dans les écrans natifs d'EDP sans les modifier.
   libellé passe dans `commentaire`.
 - **Devoirs cochés** : 20 au plus par requête (un appel Pronote chacun ; `sendHomeworkDone` découpe l'envoi). Un
   devoir introuvable dans la fenêtre de recherche donne 404 et sa tâche dérivée n'est pas modifiée.
+- **Contrôles** : Pronote ne les signale que dans l'emploi du temps (`lesson.test`), pas dans le cahier de textes. Le devoir
+  de la même matière pour le même jour devient le contrôle (à plusieurs, celui dont l'énoncé parle d'un contrôle). Sans
+  devoir, l'évaluation s'affiche comme un contrôle, avec un identifiant à part (au-delà de 2^32) : sa case « Effectué » est
+  gardée dans Panel (`evaluations_done`, migration 0027) et n'est jamais envoyée à Pronote. Un cours annulé ne compte pas.
+  Si l'emploi du temps ne répond pas, les devoirs s'affichent quand même et la liste porte `complete: false` : l'interface
+  n'en conclut pas qu'un contrôle est annulé. Un seul appel Pronote de plus par lecture (`timetableFromIntervals`
+  accepte une période), mis en cache avec les devoirs.
 - **Nom du titulaire** : jamais en clair (colonne `label` vidée, migration 0017), seulement dans `data_enc`.
 
 ## Sécurité
@@ -80,6 +87,7 @@ données dans les écrans natifs d'EDP sans les modifier.
 Comptes Pronote directs uniquement (pas d'ENT/CAS, pas de QR code, pas de double authentification), messagerie en
 lecture seule, pas de fil d'actualité, de documents ni de synchronisation cron. Non testé sur un espace réel : la
 portée des identifiants Pronote (session ou durable) reste à confirmer ; les identifiants exposés n'en dépendent plus.
+Le signalement des évaluations (`lesson.test`) reste aussi à confirmer sur un espace réel.
 
 ## Onboarding
 

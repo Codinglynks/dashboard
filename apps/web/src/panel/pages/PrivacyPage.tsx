@@ -108,7 +108,8 @@ export function PrivacyPage() {
             et le jeton de reconnexion délivré par Pronote, renouvelé à chaque connexion. Vos
             devoirs, notes, emploi du temps, vie scolaire et messages sont lus auprès de Pronote
             quand vous les consultez ; les dernières réponses sont gardées en cache, chiffrées,
-            pendant 7 jours au plus. Tout est supprimé quand vous détachez Pronote.
+            pendant 7 jours au plus. Une évaluation sans devoir cochée « Effectué » est retenue dans
+            Panel, sans être envoyée à Pronote. Tout est supprimé quand vous détachez Pronote.
           </li>
           <li>
             <strong>Google</strong> : si vous le connectez, votre adresse e-mail et votre

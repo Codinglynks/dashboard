@@ -11,6 +11,7 @@ const TABLES = [
   'announcements',
   'ed_cache',
   'pronote_accounts',
+  'evaluations_done',
   'app_state',
   'audit_log',
   'logs',
