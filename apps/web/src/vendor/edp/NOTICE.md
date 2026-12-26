@@ -84,7 +84,12 @@ Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache dis
   la courbe « Moyenne classe » des graphiques `Charts.jsx` s'affiche.
 
 - **Photo de profil** : `Account/Account.jsx` affiche `accountsListState[activeAccount].picture` (photo déposée sur
-  l'API du panel) à la place de l'avatar à initiales quand elle existe ; le reste du composant est inchangé.
+  l'API du panel) à la place de l'avatar à initiales quand elle existe.
+
+- **Résumé de l'année du profil** : `Account/Account.jsx` rend la prop `profileSummary` (`panel/account/ProfileSummary.tsx`)
+  à la place du cadre « En cours de développement ». « Dernière connexion » et « Email » sont masqués sans valeur (EDP
+  affichait l'heure actuelle et un email vide), et une ligne « Classe » est ajoutée. À réappliquer lors d'une mise à jour
+  d'EDP.
 
 - **Pastille de compétences à côté d'une note** : `Grades/Grade.jsx` rend aussi `SkillDots` après une note chiffrée qui
   porte des compétences ; `Grades/Grade.css` ajoute `.grade-container > .skill-dots:not(:first-child)` (espace entre la note et ses pastilles, pas quand les

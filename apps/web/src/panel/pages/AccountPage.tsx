@@ -1,5 +1,5 @@
 /**
- * Compte : page Compte d'EDP (profil, documents administratifs, vie scolaire) et cadres du panel :
+ * Compte : page Compte d'EDP (profil et résumé de l'année, documents administratifs, vie scolaire) et cadres du panel :
  * lien vers Paramètres › Compte et sécurité (méthodes de connexion), et « À propos » (licence de l'interface).
  */
 import edpLicense from '../../vendor/edp/LICENSE.md?raw';
@@ -7,6 +7,7 @@ import type { ComponentType } from 'react';
 import { Link } from 'react-router-dom';
 import { useEdp } from '../../edp/EdpProvider';
 import VAccount from '../../vendor/edp/components/app/Account/Account';
+import { ProfileSummary } from '../account/ProfileSummary';
 import { useIntegrations } from '../AppShell';
 import { PrivacyLink } from '../PrivacyLink';
 
@@ -88,6 +89,7 @@ export function AccountPage() {
       isLoggedIn={edp.isLoggedIn}
       activeAccount={edp.activeAccount}
       edEnabled={Boolean(ed?.linked)}
+      profileSummary={ed?.linked ? <ProfileSummary key={edp.activeAccount} /> : null}
       panelFrames={
         <>
           <LoginMethods />

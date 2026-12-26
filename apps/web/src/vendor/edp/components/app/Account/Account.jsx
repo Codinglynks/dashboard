@@ -11,8 +11,9 @@ import EmptyStateIllustration from "../../graphics/EmptyStateIllustration";
 import "./Account.css";
 
 // Panel : cadres du panel (`panelFrames` : méthodes de connexion, à propos et licence) ajoutés après ceux d'EDP ;
+// `profileSummary` remplace « En cours de développement » ; dernière connexion, email et classe masqués s'ils sont inconnus ;
 // sans École Directe rattaché (`edEnabled`), documents et vie scolaire ne sont ni chargés ni affichés.
-export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrativeDocuments, sortSchoolLife, isLoggedIn, activeAccount , edEnabled = true, panelFrames = null }) {
+export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrativeDocuments, sortSchoolLife, isLoggedIn, activeAccount , edEnabled = true, panelFrames = null, profileSummary = null }) {
     const { actualDisplayTheme, accountsListState, useUserData, useUserSettings } = useContext(AppContext)
 
     const settings = useUserSettings();
@@ -127,24 +128,23 @@ export default function Account({ schoolLife, fetchSchoolLife, fetchAdministrati
                         )}
                     </div>
                     <address id="informations-container">
-                        <span>Dernière connexion : <time dateTime={(new Date(accountsListState[activeAccount].lastConnection ?? Date.now())).toISOString()}>
-                            {new Date(accountsListState[activeAccount].lastConnection ?? Date.now()).toLocaleDateString("fr-FR", {
+                        {accountsListState[activeAccount].lastConnection && <span>Dernière connexion : <time dateTime={(new Date(accountsListState[activeAccount].lastConnection)).toISOString()}>
+                            {new Date(accountsListState[activeAccount].lastConnection).toLocaleDateString("fr-FR", {
                                 year: 'numeric',
                                 month: 'long',
                                 day: 'numeric',
                                 hour: "numeric",
                                 minute: "numeric"
                             }).replace(",", " à")}
-                        </time></span>
-                        <span>Email : {settings.get("isStreamerModeEnabled") ? "contact@ecole-directe.plus" : accountsListState[activeAccount].email}</span>
+                        </time></span>}
+                        {accountsListState[activeAccount].class?.[1] && <span>Classe : {settings.get("isStreamerModeEnabled") ? "Classe" : accountsListState[activeAccount].class[1]}</span>}
+                        {accountsListState[activeAccount].email && <span>Email : {settings.get("isStreamerModeEnabled") ? "contact@ecole-directe.plus" : accountsListState[activeAccount].email}</span>}
                         {accountsListState[activeAccount].phoneNumber &&
                             <span>Num. téléphone : {settings.get("isStreamerModeEnabled") ? "00 00 00 00 00" : accountsListState[activeAccount].phoneNumber}</span>}
                     </address>
                     <Button disabled={true} id="statistics">Statistiques</Button>
                 </div>
-                <div className="coming-soon">
-                    En cours de développement (bientôt disponible)
-                </div>
+                {profileSummary}
             </HolographicDiv>
             {edEnabled && <section className="frame" id="documents">
                 {module?.enable ? (
