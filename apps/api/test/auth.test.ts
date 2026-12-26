@@ -56,6 +56,11 @@ describe('amorçage du premier admin', () => {
     expect(session.body.authenticated).toBe(true);
     expect(session.body.user.role).toBe('admin');
 
+    // « Dernière connexion » : date de création de la session la plus récente, pas l'heure de la requête.
+    await env.DB.prepare('UPDATE sessions SET created_at_ts = 1700000000').run();
+    const later = await c.get('/api/auth/session');
+    expect(later.body.user.lastLoginAt).toBe('2023-11-14T22:13:20.000Z');
+
     const status = await new Client().get('/api/auth/bootstrap');
     expect(status.body.needsBootstrap).toBe(false);
 

@@ -128,6 +128,8 @@ export interface SessionUser {
   goalMaxGrade: number;
   /** Version de la photo de profil (date de dépôt), ou null sans photo : sert aussi à invalider le cache. */
   avatarVersion: string | null;
+  /** Dernière connexion au compte, tous appareils confondus. */
+  lastLoginAt: string;
   /** Politique de confidentialité en vigueur acceptée ; sinon l'application bloque l'accès jusqu'à l'acceptation. */
   privacyAccepted: boolean;
   /** Compte admin sans double authentification : l'application bloque l'accès jusqu'à son ajout. */
