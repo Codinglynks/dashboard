@@ -1424,6 +1424,7 @@ route('GET', '/api/auth/session', ({ user }) =>
           homePage: userStates[user.id]?.homePage ?? 'dashboard',
           goalMaxGrade: userStates[user.id]?.goalMaxGrade ?? 18,
           avatarVersion: null,
+          lastLoginAt: new Date(Date.now() - 2 * DAY).toISOString(),
           privacyAccepted: userStates[user.id]?.privacyAccepted ?? true,
           totpSetupRequired: needsTotp(user),
           adminUnlockSeconds: unlockSeconds(),

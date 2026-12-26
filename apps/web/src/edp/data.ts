@@ -253,6 +253,7 @@ export interface EdpAccount {
   picture: string;
   schoolName: string;
   class: [string, string];
+  lastConnection?: string;
   modules: { code: string; enable: boolean; params?: Record<string, string> }[];
 }
 

@@ -272,3 +272,14 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
 - **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375, thèmes clair et sombre ; envoi, refus, réponse ;
   liste vide, en erreur et en chargement à 1000 (clair) et 375 (sombre). Non vérifié : envoi sur un vrai compte École
   Directe, appareil réel.
+
+## Résumé de l'année dans le Profil (2026-12-26)
+
+- **Modèles EDP** : cadre « Comportement » de `Account.jsx` (`.behavior-types`, points de chargement) pour les quatre
+  chiffres, `Grade` pour la moyenne, survol de `.last-grade-wrapper` (Dernières notes) pour les liens.
+- **Choix** : devoirs comptés sur 7 jours à partir d'aujourd'hui (l'API ne liste pas les jours passés), sans les tâches du
+  panel ; « N/A » si le chargement échoue ; résumé masqué sans École Directe ni Pronote.
+- **Corrections** : vraie date de dernière connexion (`lastLoginAt` de la session), email du compte Google relié (ligne
+  masquée sinon), classe ajoutée.
+- **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375 px, thèmes clair et sombre ; survol,
+  chargement, vide, erreur et compte non rattaché ; aucun débordement.

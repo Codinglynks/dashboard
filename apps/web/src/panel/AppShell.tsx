@@ -343,10 +343,16 @@ export function AppShell() {
   }, [user, privacyPending, totpPending, reloadEd, reloadGoogle]);
 
   // Photo de profil déposée sur le panel : elle remplace l'image d'EDP (absente) dans le header et la page Compte.
+  // L'API ne donne pas l'email École Directe : celui du compte Google relié est affiché, s'il y en a un.
   const accounts = useMemo(() => {
     const picture = user?.avatarVersion ? avatarUrl(user.avatarVersion) : '';
-    return toEdpAccounts(ed ?? null, user?.displayName ?? '').map((a) => ({ ...a, picture }));
-  }, [ed, user?.displayName, user?.avatarVersion]);
+    return toEdpAccounts(ed ?? null, user?.displayName ?? '').map((a) => ({
+      ...a,
+      picture,
+      email: google?.email ?? '',
+      lastConnection: user?.lastLoginAt,
+    }));
+  }, [ed, user?.displayName, user?.avatarVersion, user?.lastLoginAt, google?.email]);
   const selectedIndex = Math.max(
     0,
     ed?.linked ? ed.students.findIndex((s) => s.id === ed.selectedStudentId) : 0,

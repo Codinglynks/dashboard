@@ -86,6 +86,7 @@ authRoutes.get('/session', (c) => {
           homePage: a.homePage,
           goalMaxGrade: a.goalMaxGrade,
           avatarVersion: a.avatarVersion,
+          lastLoginAt: new Date(a.lastLoginTs * 1000).toISOString(),
           privacyAccepted: a.privacyAccepted,
           totpSetupRequired: a.totpSetupRequired,
           adminUnlockSeconds: Math.max(0, (a.adminUnlockedUntil ?? 0) - nowSec()),

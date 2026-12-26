@@ -9,6 +9,8 @@ export interface AuthContext {
   homePage: HomePage;
   goalMaxGrade: number;
   avatarVersion: string | null;
+  /** Dernière connexion au compte, tous appareils confondus (secondes epoch). */
+  lastLoginTs: number;
   privacyAccepted: boolean;
   /** Compte admin sans double authentification active. */
   totpSetupRequired: boolean;
