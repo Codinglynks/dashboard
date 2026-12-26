@@ -30,6 +30,7 @@ interface SessionJoinRow extends OnboardingColumns {
   goal_max_grade: number;
   admin_unlocked_until_ts: number | null;
   authenticated_at_ts: number;
+  last_login_ts: number;
   admin_password_enc: string | null;
 }
 
@@ -99,6 +100,7 @@ export async function resolveSession(c: Context<AppEnv>): Promise<AuthContext | 
     `SELECT s.id, s.user_id, s.csrf_token, s.expires_at_ts, s.last_seen_ts,
             u.display_name, u.role, u.active, u.privacy_version, u.goal_max_grade, ${ONBOARDING_SELECT},
             (SELECT updated_at FROM user_avatars WHERE user_id = u.id) AS avatar_updated_at,
+            (SELECT MAX(created_at_ts) FROM sessions WHERE user_id = u.id) AS last_login_ts,
             s.admin_unlocked_until_ts,
             COALESCE(s.reauth_at_ts, s.created_at_ts) AS authenticated_at_ts,
             CASE WHEN u.role = 'admin' THEN
@@ -130,6 +132,7 @@ export async function resolveSession(c: Context<AppEnv>): Promise<AuthContext | 
     homePage: rowToHomePage(row),
     goalMaxGrade: row.goal_max_grade,
     avatarVersion: row.avatar_updated_at,
+    lastLoginTs: row.last_login_ts,
     privacyAccepted: row.privacy_version === PRIVACY_POLICY_VERSION,
     totpSetupRequired:
       row.role === 'admin' && !(await hasTotp(c.env, row.user_id, row.admin_password_enc)),
