@@ -109,6 +109,9 @@ git push origin v1.0.0
 - **`versionCode`** : numéro d'exécution du workflow, commun aux deux canaux et toujours croissant. Ne pas renommer
   `android.yml` : le compteur repartirait de 1, et le workflow refuserait de publier.
 - **Pull request** : tests et APK d'essai (artefact `apk-essai`) seulement. Aucun secret, aucune publication.
+  Rien ne se lance à l'ouverture ni à chaque commit : il faut l'accord d'un mainteneur, à redonner après de nouveaux
+  commits. Soit une review « Approve », soit l'étiquette `build-android` (à retirer puis remettre pour relancer) :
+  GitHub interdit d'approuver sa propre pull request.
 - **Ordre** : APK dans KV, GitHub Release, puis manifeste. Un téléphone ne voit une version qu'une fois tout publié.
 - **Échec en cours de publication** : relancer le travail, il reprend sur la GitHub Release existante.
 - **Nightly `1.0.1-nightly.*`** : ces toutes premières versions refusent les noms en `+<sha>`. Installer une fois à la
