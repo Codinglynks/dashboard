@@ -4,5 +4,7 @@ www/
 # Clé de signature : jamais dans le dépôt (docs/android.md)
 *.jks
 *.keystore
+# Clé d'essai, sans valeur : la même partout pour réinstaller par-dessus
+!android/app/debug.keystore
 *.p12
 keystore.properties

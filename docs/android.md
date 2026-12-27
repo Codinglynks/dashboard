@@ -44,8 +44,12 @@ cd apps/android/android
 ./gradlew assembleDebug                    # app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Un APK de débogage a la version 1 et la clé de débogage de l'ordinateur : il ne cherche pas de mise à jour tout seul et
-refuserait une version publiée (autre signature). Il faut le désinstaller avant d'installer une version publiée.
+Un APK de débogage a son propre identifiant (`app.panel.dashboard.debug`) et s'appelle « Panel (essai) » : il s'installe
+à côté de l'application publiée. Il a la version 1, ne cherche pas de mise à jour tout seul et refuserait une version
+publiée (autre identifiant, autre signature).
+
+Sa clé, `app/debug.keystore` (mot de passe `android`), est volontairement dans le dépôt : elle est la même sur chaque
+ordinateur et dans GitHub Actions, donc un APK d'essai s'installe par-dessus le précédent. Elle ne signe rien d'autre.
 
 ## Clé de signature
 
@@ -108,7 +112,10 @@ git push origin v1.0.0
 
 - **`versionCode`** : numéro d'exécution du workflow, commun aux deux canaux et toujours croissant. Ne pas renommer
   `android.yml` : le compteur repartirait de 1, et le workflow refuserait de publier.
-- **Pull request** : tests et APK d'essai (artefact `apk-essai`) seulement. Aucun secret, aucune publication.
+- **Pull request** : tests et APK d'essai seulement. Aucun secret, aucune publication. Un commentaire donne le lien de
+  l'APK (7 jours, connexion à GitHub nécessaire) ; il est mis à jour à chaque construction. GitHub ne permet pas de
+  joindre un fichier à un commentaire depuis un workflow. Depuis un fork, pas de commentaire : l'APK est dans les
+  artefacts de l'exécution.
   Rien ne se lance à l'ouverture ni à chaque commit : il faut l'accord d'un mainteneur, à redonner après de nouveaux
   commits. Soit une review « Approve », soit l'étiquette `build-android` (à retirer puis remettre pour relancer) :
   GitHub interdit d'approuver sa propre pull request.
