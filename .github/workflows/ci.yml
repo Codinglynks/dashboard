@@ -1,6 +1,6 @@
 name: CI
 
-# Une branche est vérifiée par sa pull request : « push » seul la vérifierait une deuxième fois.
+# Les autres branches sont vérifiées par leur pull request.
 on:
   push:
     branches: [main]
@@ -12,7 +12,7 @@ permissions:
 
 # Actions figées sur un commit : une étiquette peut être déplacée. Mises à jour par dependabot.
 jobs:
-  qualite:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -22,7 +22,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # En même temps, sur la même machine. Un échec n'arrête pas les autres : tout est signalé d'un coup.
+      # En même temps, sur la même machine. Un échec n'arrête pas les autres.
       - parallel:
           - name: Format
             run: pnpm run format:check
@@ -30,8 +30,8 @@ jobs:
             run: pnpm run lint
           - name: Typecheck
             run: pnpm run typecheck
-          - name: Tests (hors api)
-            run: pnpm -r --workspace-concurrency=1 --filter '!@panel/api' run test
+          - name: Tests
+            run: pnpm run test
           # Ensemble : le dry-run a besoin du build.
           - name: Build web (standalone, depuis son dossier) et dry-run deploy
             run: |
@@ -39,39 +39,6 @@ jobs:
               cd apps/web && pnpm exec wrangler deploy --dry-run --outdir=dist-worker
           - name: Dry-run deploy api (bundle < 3 Mo)
             run: cd apps/api && pnpm exec wrangler deploy --dry-run --outdir=dist
-
-  # De loin les plus longs : répartis sur plusieurs machines.
-  tests-api:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Tests de l'api (${{ matrix.shard }}/${{ strategy.job-total }})
-        run: pnpm --filter @panel/api exec vitest run --shard=${{ matrix.shard }}/${{ strategy.job-total }}
-
-  # Nom exigé par la protection de main : ne pas le renommer. « always() » est indispensable, car un
-  # job ignoré compterait comme réussi.
-  check:
-    if: always()
-    needs: [qualite, tests-api]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Tous les jobs ont réussi
-        env:
-          QUALITE: ${{ needs.qualite.result }}
-          TESTS_API: ${{ needs.tests-api.result }}
-        run: |
-          echo "qualite : $QUALITE, tests-api : $TESTS_API"
-          [ "$QUALITE" = success ] && [ "$TESTS_API" = success ]
 
   # À part : une faille publiée dans une dépendance ne doit pas masquer le résultat des tests.
   audit:
