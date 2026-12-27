@@ -1,5 +1,4 @@
 /** Paramètres › Mise à jour (application Android seulement), avec les réglages, boutons et badges d'EDP. */
-import { useEffect, useState } from 'react';
 import { Button, CheckBox, InfoButton } from '../../edp/components';
 import { ReleaseNotes } from '../releases/PatchNotes';
 import { Message } from '../settings/SecurityForms';
@@ -8,17 +7,8 @@ import { PanelLoading, useAction } from '../ui';
 import { PanelUpdate } from './plugins';
 import { failureText, isBusy, lastCheckText, progressText, sizeText } from './update';
 import type { UpdateState } from './update';
+import { useUpdateState } from './useUpdateState';
 import './native.css';
-
-function useUpdateState(): UpdateState | null {
-  const [state, setState] = useState<UpdateState | null>(null);
-  useEffect(() => {
-    const listener = PanelUpdate.addListener('state', setState);
-    void PanelUpdate.getState().then(setState);
-    return () => void listener.then((handle) => handle.remove());
-  }, []);
-  return state;
-}
 
 function Candidate({ state, act }: { state: UpdateState; act: (action: () => void) => void }) {
   const { status, candidate, downloaded, canInstall } = state;
