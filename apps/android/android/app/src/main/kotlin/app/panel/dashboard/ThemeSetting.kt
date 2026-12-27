@@ -7,9 +7,9 @@ import androidx.appcompat.app.AppCompatDelegate
 
 /**
  * Thème choisi dans Panel (clair, sombre ou automatique), appliqué au mode nuit de l'application : écran de
- * démarrage, fond de la fenêtre et couleur des icônes des barres système (plugin SystemBars) en découlent.
+ * démarrage, fond de la fenêtre et couleur des icônes des barres système en découlent.
  */
-object PanelTheme {
+object ThemeSetting {
     private const val PREFERENCES = "theme"
     private const val KEY = "mode"
 

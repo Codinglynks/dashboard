@@ -337,7 +337,7 @@ class UpdateEngine private constructor(private val context: Context) {
 
     private fun notifyListeners() = listeners.forEach { it() }
 
-    private val client by lazy { UpdateClient(context) }
+    private val client by lazy { UpdateClient() }
 
     companion object {
         private const val NO_SESSION = -1
