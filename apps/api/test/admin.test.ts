@@ -567,3 +567,62 @@ describe('ordre de rechargement', () => {
     expect(after.headers.get(APP_REFRESH_TOKEN_HEADER)).not.toBe(token);
   });
 });
+
+describe('version Android nécessaire', () => {
+  const publish = (versionName: string) =>
+    env.ANDROID_RELEASES!.put(
+      'release.json',
+      JSON.stringify({
+        channel: 'release',
+        versionName,
+        versionCode: 42,
+        size: 1,
+        sha256: 'a'.repeat(64),
+        notes: '',
+        publishedAt: '2026-12-01T10:00:00Z',
+      }),
+    );
+  const minimum = async () =>
+    (await new Client('198.51.100.120').get('/api/app/android/minimum')).body;
+
+  beforeEach(async () => {
+    await env.ANDROID_RELEASES!.delete('release.json');
+    await env.DB.prepare("DELETE FROM app_state WHERE key = 'android_minimum'").run();
+  });
+
+  it('se règle dans Admin et se lit sans session', async () => {
+    const admin = await bootstrapAdmin('admin');
+    await publish('1.2.0');
+    expect(await minimum()).toEqual({ version: null });
+    const set = (version: unknown) => admin.put('/api/admin/android-minimum', { version });
+    expect((await set('1.2.0')).status).toBe(200);
+    expect(await minimum()).toEqual({ version: '1.2.0' });
+    expect((await admin.get('/api/admin/android-minimum')).body).toEqual({
+      version: '1.2.0',
+      published: '1.2.0',
+    });
+    expect((await set(null)).status).toBe(200);
+    expect(await minimum()).toEqual({ version: null });
+    const audit = (await admin.get('/api/admin/audit')).body.entries;
+    expect(audit.filter((a: any) => a.action === 'android_minimum')).toHaveLength(2);
+  });
+
+  it('refuse une version illisible ou pas encore publiée', async () => {
+    const admin = await bootstrapAdmin('admin');
+    const set = (version: unknown) => admin.put('/api/admin/android-minimum', { version });
+    expect((await set('1.0.0')).body.error.code).toBe('android_unpublished');
+    await publish('1.9.0');
+    expect((await set('1.10.0')).status).toBe(409);
+    for (const version of ['1.2', 'v1.2.0', '1.2.0+abcdef0', '', undefined]) {
+      expect((await set(version)).status, String(version)).toBe(400);
+    }
+    expect(await minimum()).toEqual({ version: null });
+  });
+
+  it('est réservée aux administrateurs', async () => {
+    await bootstrapAdmin('admin');
+    const user = await registerUser('bob', '198.51.100.121');
+    expect((await user.get('/api/admin/android-minimum')).status).toBe(403);
+    expect((await user.put('/api/admin/android-minimum', { version: null })).status).toBe(403);
+  });
+});

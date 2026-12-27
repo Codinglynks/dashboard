@@ -1,53 +1,47 @@
 # Application Android
 
-Panel pour Android est une coquille [Capacitor](https://capacitorjs.com) (`apps/android`) qui affiche le site de
-production, ou celui de la branche `dev` pour une nightly, dans une WebView, avec ce que la WebView ne sait pas faire :
-enregistrer un fichier, imprimer, se mettre à jour. Elle s'installe à la main (APK), sans Play Store.
+Panel pour Android est une coquille [Capacitor](https://capacitorjs.com) (`apps/android`) qui contient le site et
+l'affiche dans une WebView, avec ce que la WebView ne sait pas faire : enregistrer un fichier, imprimer, se mettre à jour.
+Seule l'API est lue sur le réseau. Elle s'installe à la main (APK), sans Play Store.
 
-| Élément                   | Valeur                                                                             |
-| ------------------------- | ---------------------------------------------------------------------------------- |
-| Identifiant               | `app.panel.dashboard`                                                              |
-| Adresse chargée           | `server.url` d'`apps/android/capacitor.config.json` ; nightly : `scripts/site.mjs` |
-| Android                   | 8.0 (API 26) au minimum, cible API 37                                              |
-| Capacitor                 | 9.2                                                                                |
-| Code propre à l'app (web) | `apps/web/src/panel/native/`, actif si `Capacitor.isNativePlatform()`              |
-| Code natif                | `apps/android/android/app/src/main/kotlin/app/panel/dashboard/`                    |
+| Élément                   | Valeur                                                                |
+| ------------------------- | --------------------------------------------------------------------- |
+| Identifiant               | `app.panel.dashboard`                                                 |
+| Site                      | `apps/web/dist`, copié dans l'APK par `scripts/site.mjs`              |
+| Adresse de l'API          | `server.url` d'`apps/android/capacitor.config.json`                   |
+| Android                   | 8.0 (API 26) au minimum, cible API 37                                 |
+| Capacitor                 | 9.2                                                                   |
+| Code propre à l'app (web) | `apps/web/src/panel/native/`, actif si `Capacitor.isNativePlatform()` |
+| Code natif                | `apps/android/android/app/src/main/kotlin/app/panel/dashboard/`       |
 
-## Le compromis de `server.url`
+## Le site embarqué
 
-La documentation de Capacitor réserve `server.url` au rechargement à chaud et le déconseille en production. Panel
-l'utilise quand même, pour garder **la même origine** que le site : cookies `__Host-` en `SameSite=Lax`, contrôle CSRF,
-relais `/api` et service worker fonctionnent sans aucun changement. Embarquer le site changerait l'origine
-(`https://localhost`) et obligerait à passer les cookies en `SameSite=None` et à ouvrir CORS.
+Le site est dans l'APK, mais la page garde **l'adresse du site en ligne** (`server.url`). `SiteAssets.kt` répond à la place
+du réseau à toute requête vers cette adresse, sauf `/api/*` :
 
-Ce que cela coûte, et ce qui le limite :
+| Requête                            | Réponse                                      |
+| ---------------------------------- | -------------------------------------------- |
+| `/api/*`, ou autre chose qu'un GET | Le réseau, sans changement                   |
+| Fichier du site                    | L'APK, avec les en-têtes de `_headers` (CSP) |
+| `/assets/*` ou fichier absent      | 404, comme le Worker du site                 |
+| Toute autre page                   | `index.html`                                 |
 
-- **Le pont natif est exposé à une page distante.** Un site compromis pourrait appeler les plugins. Une seule origine
-  est autorisée (aucun `allowNavigation` : tout autre lien s'ouvre dans le navigateur). Les plugins sont réduits au
-  nécessaire : ils n'exposent aucun fichier existant et ne laissent choisir ni l'adresse, ni le fichier, ni la version
-  d'une mise à jour. `CapacitorHttp` et `CapacitorCookies` sont désactivés, les chemins `/_capacitor_…` fermés.
-- **Il faut du réseau au premier lancement.** Une page de secours embarquée (`scripts/offline-page.mjs`) s'affiche
-  alors. Ensuite, le service worker du site prend le relais comme dans la PWA.
-- **Le site et l'APK évoluent séparément.** Un site récent peut tourner dans un vieil APK : le code de `panel/native/`
-  doit tolérer un plugin ou un état inconnu.
-- **Un magasin d'applications pourrait refuser l'app.** Sans objet ici.
+L'origine reste donc celle de l'API : cookies `__Host-` en `SameSite=Lax`, contrôle CSRF et service worker fonctionnent sans
+rien changer. La façon habituelle de Capacitor (`https://localhost`) aurait demandé des cookies `SameSite=None` et CORS.
 
-## Le site des nightly et des APK d'essai
+- **Service worker** : ses requêtes, dont `/sw.js`, passent par un `ServiceWorkerClient` posé avant la WebView. Il garde les
+  données consultables hors ligne.
+- **Premier lancement hors ligne** : l'application s'ouvre ; la connexion demande le réseau. La page de secours
+  (`scripts/offline-page.mjs`) ne sert plus que pour une WebView trop ancienne ou une page de l'API injoignable.
+- **Le pont natif** n'est exposé qu'à cette origine (aucun `allowNavigation` : tout autre lien s'ouvre dans le navigateur).
+  Les plugins sont réduits au nécessaire : ils n'exposent aucun fichier existant, et la page ne peut qu'ouvrir l'écran de
+  mise à jour. `CapacitorHttp` et `CapacitorCookies` sont désactivés, les chemins `/_capacitor_…` fermés.
+- **L'API et l'APK évoluent séparément** : l'API doit rester compatible avec les APK encore utilisés, ou exiger une version
+  plus récente ([ci-dessous](#version-nécessaire)).
 
-Une nightly affiche `https://dev-panel-web.marco-haswani-7f2.workers.dev`, l'aperçu de `panel-web` que Cloudflare
-déploie à chaque push sur `dev`. Les releases
-affichent la production.
-
-Un APK d'essai affiche l'aperçu Cloudflare de la branche de sa pull request (`https://<branche>-panel-web.…`), qui suit
-chaque push sur cette branche. Si cet aperçu ne répond pas au bout de 5 minutes, ou depuis un fork, il affiche la
-production ; le commentaire de la pull request donne l'adresse utilisée. L'aperçu supprimé, l'APK ne s'ouvre plus.
-
-- **API et base de production** : les données sont les vraies, et un changement d'API sur une branche n'y est pas visible.
-- **Autre origine, donc autre session** : il faut se reconnecter en passant d'une release à une nightly, et inversement.
-- **Google** : ajouter `https://dev-panel-web.marco-haswani-7f2.workers.dev` aux URI de redirection, avec les mêmes
-  chemins que la production (README § 1), pour pouvoir y connecter un compte.
-- **Mises à jour** : toujours lues en production (`plugins.PanelUpdate.origin`). Un site de `dev` en panne n'empêche pas
-  de recevoir la nightly qui le corrige.
+Une nightly et un APK d'essai contiennent le site de **leur propre commit**, avec l'API et la base de **production** : les
+données sont les vraies, et un changement d'API sur une branche n'y est pas visible. Release et nightly partagent la même
+session.
 
 ## Construire en local
 
@@ -55,7 +49,7 @@ Il faut Node 24, un JDK 21 et le SDK Android (`platforms;android-37.0`, `build-t
 
 ```bash
 pnpm install
-pnpm --filter @panel/android run sync      # page de secours, puis cap sync
+pnpm --filter @panel/android run sync      # site, page de secours, puis cap sync
 cd apps/android/android
 ./gradlew :app:testDebugUnitTest :app:lintDebug      # tests et analyse
 ./gradlew assembleDebug                    # app/build/outputs/apk/debug/app-debug.apk
@@ -166,9 +160,8 @@ surveiller : sans inscription, l'installation à la main pourrait demander des �
 
 ## Déploiement du site
 
-- **Pas de rechargement** : un déploiement ne recharge pas l'app ouverte, contrairement au site et à la PWA. Elle affiche
-  le nouveau site à son prochain démarrage, puisqu'elle le charge à distance. « Forcer le rechargement » (Admin) vaut
-  toujours pour elle.
+- **Un déploiement du site ne change pas l'app** : un correctif l'atteint avec le prochain APK (tag de release, ou push sur
+  `dev` pour les nightly). « Forcer le rechargement » (Admin) la recharge, avec le site de l'APK.
 - **Numéro sous le logo et patch notes** : ils suivent la version de l'APK. Les notes d'une release s'ouvrent une fois
   l'APK mis à jour, sauf si l'utilisateur les a déjà lues sur le site.
 
@@ -192,6 +185,26 @@ surveiller : sans inscription, l'installation à la main pourrait demander des �
 
 Ces notifications sont créées sur le téléphone, sans Firebase. Si elles sont refusées, l'écran de mise à jour donne les
 mêmes informations.
+
+### L'écran de mise à jour
+
+`UpdateActivity` et `UpdateScreen.kt`, en Jetpack Compose et **Material 3**. C'est une **exception demandée** à la règle n°1
+d'`AGENTS.md` (interface 100 % native EDP), limitée à cet écran : le menu des Paramètres et la pop-up restent ceux d'EDP.
+Clair ou sombre selon le thème de Panel, couleurs du téléphone sur Android 12 et plus.
+
+Il s'ouvre depuis Paramètres › Mise à jour, la pop-up ou une notification, même sans être connecté.
+
+### Version nécessaire
+
+Admin › Synchronisations › « Application Android » : numéro `X.Y.Z` en dessous duquel l'app **n'affiche plus que l'écran de
+mise à jour**, sans retour possible à Panel. Le téléchargement y commence tout seul.
+
+- L'API refuse une version qui n'est pas encore publiée en release : personne n'est bloqué sans rien à installer.
+- L'app lit `GET /api/app/android/minimum` au lancement, à son retour à l'écran, puis toutes les 5 minutes, sans passer par la
+  page. Sans réponse, la dernière valeur connue s'applique, même hors ligne.
+- Une nightly `1.2.0+<sha>` compte comme la `1.2.0`. Un APK d'essai n'est jamais bloqué.
+- Vider le champ débloque les applications à leur prochaine vérification.
+- Les APK publiés avant cet écran ne connaissent pas la version nécessaire : ils ne sont pas bloqués.
 
 ## Google
 
@@ -241,7 +254,7 @@ Sans ces étapes, tout le reste fonctionne : l'app n'active simplement pas ces n
 
 | Permission                            | Raison                                                       |
 | ------------------------------------- | ------------------------------------------------------------ |
-| `INTERNET`                            | Charger Panel                                                |
+| `INTERNET`                            | Joindre l'API de Panel                                       |
 | `REQUEST_INSTALL_PACKAGES`            | Installer une mise à jour                                    |
 | `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | Se mettre à jour sans confirmation (Android 12+)             |
 | `POST_NOTIFICATIONS`                  | Mises à jour et alertes de Panel (Android 13+, à la demande) |
@@ -265,7 +278,11 @@ Rien de ce qui suit n'a été essayé sur un appareil :
 - [ ] Couleur des icônes des barres système en changeant de thème dans Panel ; zones de sécurité ; clavier dans une
       fenêtre et dans une bottom sheet.
 - [ ] Connexion, déconnexion, session gardée après fermeture de l'app.
-- [ ] Premier lancement en mode avion : page de secours, puis « Réessayer ». Lancement hors ligne ensuite.
+- [ ] Mise à jour depuis un APK qui affichait le site en ligne : session gardée, nouveau site affiché.
+- [ ] `/sw.js` vient de l'APK (inspection par `chrome://inspect`) ; aucune requête hors `/api` ne part sur le réseau.
+- [ ] Premier lancement en mode avion : page de connexion. Lancement hors ligne ensuite, données consultables.
+- [ ] Écran de mise à jour : depuis les Paramètres, la pop-up et une notification (app ouverte ou fermée), puis retour.
+- [ ] Version nécessaire : blocage au lancement et app ouverte, retour, installation, puis déblocage depuis Admin.
 - [ ] Retour : fenêtre, bottom sheet, menu, page précédente, puis sortie de l'app. Geste et boutons.
 - [ ] Liens externes, politique de confidentialité, pièces jointes École Directe et Gmail (« Ouvrir » compris).
 - [ ] Impression d'un message École Directe, d'un mail et de l'emploi du temps.

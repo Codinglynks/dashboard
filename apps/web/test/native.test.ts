@@ -3,18 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closeTopLayer, handleBack, historyIndex } from '../src/panel/native/back';
 import { CHUNK_BYTES, interceptBlobLinks, saveBlob } from '../src/panel/native/files';
 import { createPrintWindow, interceptPrinting } from '../src/panel/native/print';
-import {
-  candidateToPrompt,
-  failureText,
-  includesRelease,
-  lastCheckText,
-  progressText,
-  rememberPrompt,
-  sizeText,
-} from '../src/panel/native/update';
+import { candidateToPrompt, includesRelease, rememberPrompt } from '../src/panel/native/update';
 import type { UpdateState } from '../src/panel/native/update';
 import { isAppPage } from '../src/panel/native/useNativeShell';
-import { visibleSections } from '../src/panel/settings/sections';
 
 beforeEach(() => {
   document.body.innerHTML = '';
@@ -205,33 +196,6 @@ describe('impression', () => {
   });
 });
 
-describe('écran de mise à jour', () => {
-  it('n’existe que dans l’application', () => {
-    const ids = (native: boolean) => visibleSections(native).map((section) => section.id);
-    expect(ids(false)).not.toContain('mise-a-jour');
-    expect(ids(true)).toContain('mise-a-jour');
-  });
-
-  it('écrit les tailles, la progression et la date', () => {
-    expect(sizeText(4_250_000)).toBe('4,3 Mo');
-    expect(progressText(5_000_000, 4_000_000)).toBe('4,0 sur 4,0 Mo');
-    const now = new Date(2026, 11, 27, 18, 0);
-    expect(lastCheckText(0, now)).toBe('Aucune vérification pour le moment');
-    expect(lastCheckText(new Date(2026, 11, 27, 8, 5).getTime(), now)).toBe(
-      'Dernière vérification aujourd’hui à 08:05',
-    );
-    expect(lastCheckText(new Date(2026, 11, 3, 8, 5).getTime(), now)).toBe(
-      'Dernière vérification le 3 décembre à 08:05',
-    );
-  });
-
-  it('explique chaque échec, même inconnu d’un site plus ancien', () => {
-    expect(failureText(undefined)).toBeNull();
-    expect(failureText('cancelled')).toContain('annulée');
-    expect(failureText('nouveau' as 'network')).toBe('La mise à jour a échoué.');
-  });
-});
-
 describe('notes de version', () => {
   it('attendent que l’APK contienne la release', () => {
     expect(includesRelease('1.1.0', '1.2.0')).toBe(false);
@@ -248,8 +212,6 @@ describe('proposition de mise à jour', () => {
   const state = (status: UpdateState['status'], versionCode = 12): UpdateState => ({
     status,
     installed: '1.1.0',
-    nightly: false,
-    waitsForRelease: false,
     candidate: {
       channel: 'release',
       versionName: '1.2.0',
@@ -258,10 +220,6 @@ describe('proposition de mise à jour', () => {
       notes: '',
       publishedAt: '2026-12-27T08:00:00Z',
     },
-    downloaded: 0,
-    lastCheck: 0,
-    canInstall: true,
-    notifications: 'granted',
   });
 
   beforeEach(() => localStorage.clear());

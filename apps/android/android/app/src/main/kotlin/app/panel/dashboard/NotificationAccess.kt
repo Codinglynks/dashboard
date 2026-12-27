@@ -10,12 +10,12 @@ import com.getcapacitor.PermissionState
 
 /** Autorisation des notifications, commune aux mises à jour et aux alertes de Panel. */
 object NotificationAccess {
-    fun allowed(context: Context): Boolean {
-        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
-        return granted && NotificationManagerCompat.from(context).areNotificationsEnabled()
-    }
+    fun allowed(context: Context): Boolean =
+        granted(context) && NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+    fun granted(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
 
     /** Pour la page : `prompt` si Android peut encore poser la question. */
     fun state(context: Context, permission: PermissionState): String = when {

@@ -8,7 +8,6 @@ import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import app.panel.dashboard.MainActivity
 import app.panel.dashboard.NotificationAccess
 import app.panel.dashboard.R
 
@@ -74,9 +73,7 @@ class UpdateNotifications(private val context: Context) {
     private fun openUpdateScreen(): PendingIntent = PendingIntent.getActivity(
         context,
         0,
-        Intent(context, MainActivity::class.java)
-            .putExtra(EXTRA_OPEN_UPDATE, true)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        Intent(context, UpdateActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -92,10 +89,9 @@ class UpdateNotifications(private val context: Context) {
         ),
     )
 
-    companion object {
-        const val EXTRA_OPEN_UPDATE = "app.panel.dashboard.OPEN_UPDATE"
-        private const val CHANNEL_UPDATES = "updates"
-        private const val CHANNEL_DOWNLOADS = "update-downloads"
-        private const val ID = 1
+    private companion object {
+        const val CHANNEL_UPDATES = "updates"
+        const val CHANNEL_DOWNLOADS = "update-downloads"
+        const val ID = 1
     }
 }

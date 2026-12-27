@@ -42,6 +42,11 @@ class UpdateStore(context: Context) {
         get() = preferences.getLong("lastVersion", 0)
         set(value) = preferences.edit { putLong("lastVersion", value) }
 
+    /** Dernière version exigée connue : l'application reste bloquée hors ligne. */
+    var minimum: String?
+        get() = preferences.getString("minimum", null)
+        set(value) = preferences.edit { putString("minimum", value) }
+
     var sessionId: Int
         get() = preferences.getInt("sessionId", -1)
         set(value) = preferences.edit { putInt("sessionId", value) }
