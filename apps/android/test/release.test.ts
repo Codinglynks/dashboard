@@ -3,7 +3,9 @@ import { ANDROID_APK_MAX_BYTES, ANDROID_NOTES_MAX, androidManifestSchema } from 
 import {
   assertNewer,
   buildManifest,
+  describeCommit,
   latestReleaseTag,
+  nightlyCommit,
   releaseNotes,
   resolveVersion,
   staleNightlies,
@@ -21,13 +23,11 @@ describe('version', () => {
     });
   });
 
-  it('nightly : version corrective suivante et sha court', () => {
+  it('nightly : dernière release et sha court', () => {
     expect(
       resolveVersion({ ...main, runNumber: '58', tags: ['v1.9.0', 'v1.10.0', 'nightly'] }),
-    ).toEqual({ channel: 'nightly', versionName: '1.10.1-nightly.abcdef0', versionCode: 58 });
-    expect(resolveVersion({ ...main, runNumber: '1', tags: [] }).versionName).toBe(
-      '0.0.1-nightly.abcdef0',
-    );
+    ).toEqual({ channel: 'nightly', versionName: '1.10.0+abcdef0', versionCode: 58 });
+    expect(resolveVersion({ ...main, runNumber: '1', tags: [] }).versionName).toBe('0.0.0+abcdef0');
   });
 
   it('le numéro augmente à chaque exécution, tous canaux confondus', () => {
@@ -55,13 +55,13 @@ describe('manifeste', () => {
   it('est accepté par l’API et l’application', () => {
     for (const version of [
       { channel: 'release', versionName: '1.2.0', versionCode: 57 },
-      { channel: 'nightly', versionName: '1.2.1-nightly.abcdef0', versionCode: 58 },
+      { channel: 'nightly', versionName: '1.2.0+abcdef0', versionCode: 58 },
     ]) {
       const manifest = buildManifest({
         ...version,
         size: 4_000_000,
         sha256: 'a'.repeat(64),
-        notes: releaseNotes({ commits: ['Corriger'] }),
+        notes: releaseNotes({ sections: [{ since: 'v1.2.0', commits: ['Corriger'] }] }),
         date: new Date('2026-12-01T10:00:00Z'),
       });
       expect(androidManifestSchema.parse(manifest)).toEqual(manifest);
@@ -75,11 +75,65 @@ describe('manifeste', () => {
     expect(() => assertNewer(undefined, 1)).not.toThrow();
   });
 
-  it('notes : message du tag, sinon les commits, sans dépasser la limite', () => {
-    expect(releaseNotes({ tagMessage: 'Nouveautés\n', commits: ['x'] })).toBe('Nouveautés');
-    expect(releaseNotes({ commits: ['Un', 'Deux'] })).toBe('- Un\n- Deux');
-    expect(releaseNotes({})).toBe('Aucune note pour cette version.');
-    expect(releaseNotes({ tagMessage: 'a'.repeat(9000) })).toHaveLength(ANDROID_NOTES_MAX);
+  it('raccourcit les notes trop longues', () => {
+    const apk = { channel: 'release', versionName: '1.2.0', versionCode: 1, size: 1, sha256: 'a' };
+    const { notes } = buildManifest({ ...apk, notes: 'a'.repeat(9000), date: new Date() });
+    expect(notes).toHaveLength(ANDROID_NOTES_MAX);
+  });
+});
+
+describe('notes', () => {
+  const commit = (message: string, login: string | null = 'claude') => ({
+    commit: { message, author: { name: 'Camille' } },
+    author: login ? { login } : null,
+  });
+
+  it('une section par version de départ, sans les sections vides', () => {
+    const sections = [
+      { since: 'v1.2.0', commits: ['Trois', 'Deux', 'Un'] },
+      { since: 'la dernière nightly', commits: ['Trois'] },
+    ];
+    expect(releaseNotes({ sections })).toBe(
+      '## Changements depuis v1.2.0\n\n- Trois\n- Deux\n- Un\n\n' +
+        '## Changements depuis la dernière nightly\n\n- Trois',
+    );
+    expect(releaseNotes({ sections }, 2)).toContain('- Deux\n- et 1 autre commit\n');
+    expect(releaseNotes({ sections }, 1)).toContain('- Trois\n- et 2 autres commits\n');
+    expect(releaseNotes({ sections: [{ since: 'v1.2.0', commits: [] }] })).toBe(
+      'Aucune note pour cette version.',
+    );
+  });
+
+  it('nomme les contributeurs de chaque commit', () => {
+    expect(describeCommit(commit('Corriger\n\nDétail'))).toBe('Corriger (@claude)');
+    expect(describeCommit(commit('Bump x', 'dependabot[bot]'))).toBe('Bump x (@dependabot)');
+    expect(describeCommit(commit('Corriger', null))).toBe('Corriger (Camille)');
+    expect(
+      describeCommit(
+        commit(
+          'Corriger\n\nCo-authored-by: A <12+alice@users.noreply.github.com>\n' +
+            'Co-Authored-By: C <claude@users.noreply.github.com>\nCo-Authored-By: B <b@exemple.fr>',
+        ),
+      ),
+    ).toBe('Corriger (@claude, @alice)');
+  });
+
+  it('retrouve le commit de la dernière nightly', () => {
+    expect(nightlyCommit('1.2.0+abcdef0')).toBe('abcdef0');
+    expect(nightlyCommit('1.0.1-nightly.52889cd')).toBe('52889cd');
+  });
+
+  it('les notes écrites passent avant le message du tag, puis les commits', () => {
+    const sections = [{ since: 'v1.1.0', commits: ['Commit'] }];
+    expect(
+      releaseNotes({
+        releaseBody: '## Nouveautés\r\n- Android\r\n',
+        tagMessage: 'v1.2.0',
+        sections,
+      }),
+    ).toBe('## Nouveautés\n- Android');
+    expect(releaseNotes({ tagMessage: 'Nouveautés\n', sections })).toBe('Nouveautés');
+    expect(releaseNotes({ releaseBody: ' ', sections })).toContain('- Commit');
   });
 });
 
@@ -95,16 +149,6 @@ describe('rétention', () => {
     ];
     expect(staleNightlies(keys, 2)).toEqual(['nightly/9.apk']);
     expect(staleNightlies(keys)).toEqual([]);
-  });
-
-  it('reprend les notes écrites dans la release GitHub', () => {
-    const notes = releaseNotes({
-      releaseBody: '## Nouveautés\r\n- Android\r\n',
-      tagMessage: 'v1.2.0',
-      commits: ['Commit'],
-    });
-    expect(notes).toBe('## Nouveautés\n- Android');
-    expect(releaseNotes({ releaseBody: ' ', commits: ['Commit'] })).toBe('- Commit');
   });
 
   it('refuse un APK trop lourd pour Workers KV', () => {

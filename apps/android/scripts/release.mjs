@@ -2,47 +2,72 @@
 /**
  * Étapes du workflow android.yml :
  *   release.mjs version                     # channel, version-name et version-code dans $GITHUB_OUTPUT
- *   release.mjs notes                       # notes de version, sur la sortie standard
- *   release.mjs manifest <apk> <notes.md>   # manifeste du canal, sur la sortie standard
+ *   release.mjs notes <manifeste publié>    # notes.md (GitHub Release) et app-notes.md (application, plus court)
+ *   release.mjs manifest <apk> <notes>      # manifeste du canal, sur la sortie standard
  *   release.mjs check <manifeste publié>    # échoue si la version publiée est aussi récente
  *   release.mjs stale <fichier de clés>     # nightly à supprimer, une clé par ligne
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import {
+  APP_COMMITS,
   assertNewer,
   buildManifest,
+  describeCommit,
   latestReleaseTag,
+  nightlyCommit,
   releaseNotes,
   resolveVersion,
   staleNightlies,
 } from './release-lib.mjs';
 
 const [command, ...args] = process.argv.slice(2);
-const { GITHUB_REF, GITHUB_SHA, GITHUB_RUN_NUMBER, GITHUB_OUTPUT } = process.env;
+const { GITHUB_REF, GITHUB_SHA, GITHUB_RUN_NUMBER, GITHUB_OUTPUT, GITHUB_REPOSITORY, GH_TOKEN } =
+  process.env;
 const git = (...params) => execFileSync('git', params, { encoding: 'utf8' }).trim();
 const lines = (text) => text.split('\n').filter(Boolean);
 const tags = () => lines(git('tag', '--list', 'v*'));
 const version = () =>
   resolveVersion({ ref: GITHUB_REF, runNumber: GITHUB_RUN_NUMBER, sha: GITHUB_SHA, tags: tags() });
 
-function notes() {
+/** Commits de `base` à la version construite, du plus récent au plus ancien, sans les fusions. */
+async function commitsSince(base) {
+  const commits = [];
+  for (let page = 1; ; page++) {
+    const res = await fetch(
+      `https://api.github.com/repos/${GITHUB_REPOSITORY}/compare/${base}...${GITHUB_SHA}?per_page=100&page=${page}`,
+      { headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${GH_TOKEN}` } },
+    );
+    if (!res.ok) throw new Error(`GitHub ${res.status} : ${await res.text()}`);
+    const batch = (await res.json()).commits;
+    commits.push(...batch);
+    if (batch.length < 100) break;
+  }
+  return commits
+    .filter(({ parents }) => parents.length < 2)
+    .reverse()
+    .map(describeCommit);
+}
+
+async function notes(publishedFile) {
   const { channel, versionName } = version();
   const tag = `v${versionName}`;
   const annotated = channel === 'release' && git('cat-file', '-t', tag) === 'tag';
-  const previous =
-    channel === 'release'
-      ? latestReleaseTag(tags().filter((other) => other !== tag))
-      : git('tag', '--list', 'nightly') || latestReleaseTag(tags());
-  const range = previous ? [`${previous}..${GITHUB_SHA}`] : [GITHUB_SHA];
-  return releaseNotes({
+  const release = latestReleaseTag(tags().filter((other) => other !== tag));
+  const sections = [];
+  if (release) sections.push({ since: release, commits: await commitsSince(release) });
+  if (channel === 'nightly' && existsSync(publishedFile)) {
+    const last = nightlyCommit(JSON.parse(readFileSync(publishedFile, 'utf8')).versionName);
+    sections.push({ since: 'la dernière nightly', commits: await commitsSince(last) });
+  }
+  return {
     releaseBody: channel === 'release' ? process.env.RELEASE_BODY : '',
     tagMessage: annotated
       ? git('tag', '--list', '--format=%(contents:subject)%0a%0a%(contents:body)', tag)
       : '',
-    commits: lines(git('log', '--no-merges', '--max-count=20', '--format=%s', ...range)),
-  });
+    sections,
+  };
 }
 
 switch (command) {
@@ -53,9 +78,12 @@ switch (command) {
     process.stdout.write(output);
     break;
   }
-  case 'notes':
-    console.log(notes());
+  case 'notes': {
+    const content = await notes(args[0]);
+    writeFileSync('notes.md', `${releaseNotes(content)}\n`);
+    writeFileSync('app-notes.md', `${releaseNotes(content, APP_COMMITS)}\n`);
     break;
+  }
   case 'manifest': {
     const [apk, notesFile] = args;
     const content = readFileSync(apk);

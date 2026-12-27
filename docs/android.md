@@ -94,11 +94,12 @@ même valeur.
 
 `.github/workflows/android.yml` :
 
-- **Nightly** : chaque push sur `main`. Version `X.Y.Z-nightly.<sha court>`, où X.Y.Z est la version corrective qui suit
-  la dernière release. Pre-release GitHub « nightly », remplacée à chaque fois ; KV garde les 5 dernières.
+- **Nightly** : chaque push sur `main`. Version `vX.Y.Z+<sha court>`, où X.Y.Z est la dernière release. Ses notes
+  listent les commits, avec leurs contributeurs, depuis cette release puis depuis la nightly précédente : tous sur GitHub,
+  15 par section dans l'app. Le tag de la pre-release reste `nightly`, remplacé à chaque fois ; KV garde les 5 dernières.
 - **Release** : un tag `vX.Y.Z` posé sur `main`, le plus simple étant de publier une release depuis GitHub. Ses notes
   deviennent celles de l'app et l'APK y est ajouté. Pour un tag poussé seul, le workflow crée la release avec le message
-  du tag annoté ou, sinon, les titres des commits.
+  du tag annoté ou, sinon, les commits depuis la release précédente.
 
 ```bash
 git tag -a v1.0.0 -m "Première version Android"
@@ -110,6 +111,8 @@ git push origin v1.0.0
 - **Pull request** : tests et APK d'essai (artefact `apk-essai`) seulement. Aucun secret, aucune publication.
 - **Ordre** : APK dans KV, GitHub Release, puis manifeste. Un téléphone ne voit une version qu'une fois tout publié.
 - **Échec en cours de publication** : relancer le travail, il reprend sur la GitHub Release existante.
+- **Nightly `1.0.1-nightly.*`** : ces toutes premières versions refusent les noms en `+<sha>`. Installer une fois à la
+  main une nightly plus récente, par-dessus et sans désinstaller ; les mises à jour intégrées reprennent ensuite.
 - **Délai** : KV met jusqu'à une minute, parfois plus, à montrer une nouvelle version partout.
 
 L'APK est téléchargeable sans connexion, à la même adresse que le site : il ne contient aucun secret.
