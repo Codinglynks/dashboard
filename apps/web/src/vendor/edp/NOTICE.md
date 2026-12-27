@@ -83,6 +83,12 @@ Rust, et tout appel aux serveurs d'EDP (webhooks, statistiques, mails, cache dis
   `subjectsComparativeInformation` la `classAverage` calculée depuis les notes (une ligne, commentaire `Panel`), pour que
   la courbe « Moyenne classe » des graphiques `Charts.jsx` s'affiche.
 
+- **Points forts et points faibles** : `Grades/Strengths.jsx`. EDP classe les matières par écart à la moyenne de la
+  classe, mais prenait la moyenne entière comme écart pour une matière sans moyenne de classe, qui passait alors devant
+  toutes les autres ; Panel la compare à la moyenne générale de la classe. Le rang des points faibles
+  (`ratedSubjectsNumber`) ne compte plus les catégories ni les matières sans moyenne. À réappliquer lors d'une mise à
+  jour d'EDP.
+
 - **Photo de profil** : `Account/Account.jsx` affiche `accountsListState[activeAccount].picture` (photo déposée sur
   l'API du panel) à la place de l'avatar à initiales quand elle existe.
 
