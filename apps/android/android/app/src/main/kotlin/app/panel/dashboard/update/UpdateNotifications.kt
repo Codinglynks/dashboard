@@ -1,17 +1,15 @@
 package app.panel.dashboard.update
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.panel.dashboard.MainActivity
+import app.panel.dashboard.NotificationAccess
 import app.panel.dashboard.R
 
 /**
@@ -60,7 +58,7 @@ class UpdateNotifications(private val context: Context) {
         text: String?,
         more: NotificationCompat.Builder.() -> Unit = {},
     ) {
-        if (!allowed(context)) return
+        if (!NotificationAccess.allowed(context)) return
         createChannels()
         val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
@@ -99,12 +97,5 @@ class UpdateNotifications(private val context: Context) {
         private const val CHANNEL_UPDATES = "updates"
         private const val CHANNEL_DOWNLOADS = "update-downloads"
         private const val ID = 1
-
-        fun allowed(context: Context): Boolean {
-            val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-                PackageManager.PERMISSION_GRANTED
-            return granted && NotificationManagerCompat.from(context).areNotificationsEnabled()
-        }
     }
 }

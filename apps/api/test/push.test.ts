@@ -11,6 +11,7 @@ import {
   homeworkMessage,
   mailsMessage,
   reminderMessage,
+  getPushStatus,
   vapidKeys,
 } from '../src/services/push';
 import { reencrypt } from '../src/services/reencrypt';
@@ -29,6 +30,7 @@ import {
   gmailHandler,
   googleOAuthHandler,
   installFetchMock,
+  json,
   newEdState,
   newGmailState,
   newGoogleState,
@@ -269,7 +271,7 @@ describe('abonnement', () => {
     const after = { ...env, ENCRYPTION_KEY: next };
     expect((await vapidKeys(after)).publicKey).toBe(publicKey);
     const [device] = await listSubscriptions(after, await userIdOf('alice'));
-    expect(device?.subscription.endpoint).toBe(endpoint('a'));
+    expect(device?.subscription).toMatchObject({ endpoint: endpoint('a') });
   });
 
   it('s’arrête à la désactivation, à la déconnexion et à la fermeture des autres sessions', async () => {
@@ -322,6 +324,124 @@ describe('abonnement', () => {
       reminder: true,
     });
     expect((await c.patch('/api/push/settings', {})).status).toBe(400);
+  });
+});
+
+describe('application Android (Firebase)', () => {
+  const FID = 'cXyZ0123456789abcdefgh';
+  const app = { fid: FID, keys: { p256dh: RFC.p256dh, auth: RFC.auth } };
+  const failure = (errorCode: string, status: number) =>
+    json({ error: { code: status, details: [{ '@type': 'x' }, { errorCode }] } }, status);
+
+  /** Faux serveurs de Google : échange du compte de service, puis envois. */
+  function install(answer: () => Response = () => json({ name: 'x' })) {
+    const sent: { body: any; headers: Headers; raw: string }[] = [];
+    const grants: URLSearchParams[] = [];
+    const mock = installFetchMock(async (call) => {
+      if (call.url.pathname === '/v1/projects/panel-test/messages:send') {
+        sent.push({ body: JSON.parse(call.body), headers: call.headers, raw: call.body });
+        return answer();
+      }
+      if (call.url.hostname !== 'oauth2.googleapis.com') return undefined;
+      grants.push(new URLSearchParams(call.body));
+      return json({ access_token: 'fcm-access', expires_in: 3600 });
+    });
+    return { sent, grants, restore: mock.restore };
+  }
+
+  it('envoie un contenu que seul l’appareil peut lire', async () => {
+    const google = install();
+    try {
+      const c = await bootstrapAdmin();
+      expect((await c.get('/api/push')).body.fcm).toBe(true);
+      expect((await c.put('/api/push/subscription', app)).status).toBe(200);
+      expect((await c.post('/api/push/test')).status).toBe(200);
+      const [{ body, headers, raw }] = google.sent as [(typeof google.sent)[0]];
+      expect(headers.get('Authorization')).toBe('Bearer fcm-access');
+      expect(body.message).toMatchObject({
+        fid: FID,
+        android: { priority: 'HIGH', ttl: '300s' },
+      });
+      expect(Object.keys(body.message).sort()).toEqual(['android', 'data', 'fid']);
+      expect(raw).not.toContain('Notifications');
+      const message = JSON.parse(await decrypt(b64UrlToBytes(body.message.data.payload)));
+      expect(message.title).toBe('Notifications activées');
+
+      const [, claims] = google.grants[0]!.get('assertion')!.split('.');
+      expect(JSON.parse(new TextDecoder().decode(b64UrlToBytes(claims!)))).toMatchObject({
+        iss: 'panel@panel-test.iam.gserviceaccount.com',
+        scope: 'https://www.googleapis.com/auth/firebase.messaging',
+        aud: 'https://oauth2.googleapis.com/token',
+      });
+    } finally {
+      google.restore();
+    }
+  });
+
+  it('garde le jeton d’envoi chiffré et le réutilise', async () => {
+    const google = install();
+    try {
+      const c = await bootstrapAdmin();
+      await c.put('/api/push/subscription', app);
+      await c.post('/api/push/test');
+      await c.post('/api/push/test');
+      expect(google.sent).toHaveLength(2);
+      expect(google.grants).toHaveLength(1);
+      const row = await env.DB.prepare(
+        "SELECT value FROM app_state WHERE key = 'fcm_token'",
+      ).first<{
+        value: string;
+      }>();
+      expect(row!.value).not.toContain('fcm-access');
+    } finally {
+      google.restore();
+    }
+  });
+
+  it('oublie un appareil désabonné, mais pas après une erreur de configuration', async () => {
+    let answer = () => failure('PERMISSION_DENIED', 403);
+    const google = install(() => answer());
+    try {
+      const c = await bootstrapAdmin();
+      await c.put('/api/push/subscription', app);
+      expect((await c.post('/api/push/test')).body.error.code).toBe('push_unavailable');
+      expect(await countDevices()).toBe(1);
+      answer = () => failure('UNREGISTERED', 404);
+      expect((await c.post('/api/push/test')).body.error.code).toBe('push_not_subscribed');
+      expect(await countDevices()).toBe(0);
+    } finally {
+      google.restore();
+    }
+  });
+
+  it('s’arrête à la déconnexion et à la désactivation du compte', async () => {
+    const admin = await bootstrapAdmin('alice');
+    const bob = await registerUser('bob', '198.51.100.80');
+    await bob.put('/api/push/subscription', app);
+    expect(await countDevices()).toBe(1);
+    await bob.post('/api/auth/logout');
+    expect(await countDevices()).toBe(0);
+
+    const again = new Client('198.51.100.80');
+    await again.post('/api/auth/login', { username: 'bob', password: PASSWORD });
+    await again.put('/api/push/subscription', app);
+    expect(await countDevices()).toBe(1);
+    const id = await userIdOf('bob');
+    expect((await admin.post(`/api/admin/users/${id}/deactivate`)).status).toBe(200);
+    expect(await countDevices()).toBe(0);
+  });
+
+  it('refuse un identifiant invalide, et tout abonnement sans compte de service', async () => {
+    const c = await bootstrapAdmin();
+    const res = await c.put('/api/push/subscription', { ...app, fid: '../x' });
+    expect(res.status).toBe(400);
+    for (const FCM_SERVICE_ACCOUNT of [undefined, '', '{', '{}', 'null']) {
+      const status = await getPushStatus(
+        { ...env, FCM_SERVICE_ACCOUNT } as typeof env,
+        await userIdOf('admin'),
+      );
+      expect(status.fcm).toBe(false);
+    }
   });
 });
 

@@ -4,6 +4,8 @@
     <string name="channel_updates">Mises à jour</string>
     <string name="channel_updates_description">Nouvelle version disponible, prête ou installée</string>
     <string name="channel_downloads">Téléchargement des mises à jour</string>
+    <string name="channel_alerts">Alertes</string>
+    <string name="channel_alerts_description">Notes, devoirs, mails et rappel du soir</string>
     <string name="update_available">Mise à jour disponible</string>
     <string name="update_available_text">Panel %1$s peut être téléchargé.</string>
     <string name="update_downloading">Téléchargement de Panel %1$s</string>
