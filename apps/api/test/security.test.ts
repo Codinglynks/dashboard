@@ -40,6 +40,8 @@ const PUBLIC_POST = new Set([
   // Connexion Google par FedCM : anonymes par nature (nonce à usage unique, signature vérifiée).
   '/api/auth/google/fedcm/start',
   '/api/auth/google/fedcm',
+  // Site ouvert par l'application Android : jeton à usage unique, valable une minute.
+  '/api/auth/web-handoff/open',
 ]);
 
 beforeEach(async () => {

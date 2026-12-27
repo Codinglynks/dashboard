@@ -16,6 +16,7 @@ const TABLES = [
   'audit_log',
   'logs',
   'oauth_states',
+  'web_handoffs',
   'login_challenges',
   'bootstrap_codes',
   'invitations',
