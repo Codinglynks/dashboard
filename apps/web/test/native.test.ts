@@ -4,10 +4,26 @@ import { closeTopLayer, handleBack, historyIndex } from '../src/panel/native/bac
 import { CHUNK_BYTES, interceptBlobLinks, saveBlob } from '../src/panel/native/files';
 import { createPrintWindow, interceptPrinting } from '../src/panel/native/print';
 import { failureText, lastCheckText, progressText, sizeText } from '../src/panel/native/update';
+import { isAppPage } from '../src/panel/native/useNativeShell';
 import { visibleSections } from '../src/panel/settings/sections';
 
 beforeEach(() => {
   document.body.innerHTML = '';
+});
+
+describe('alerte touchée', () => {
+  it('n’ouvre qu’une page de Panel', () => {
+    expect(isAppPage('/app/-/grades')).toBe(true);
+    for (const url of [
+      '//evil.test/app/',
+      'https://evil.test',
+      '/api/auth/logout',
+      '',
+      undefined,
+    ]) {
+      expect(isAppPage(url)).toBe(false);
+    }
+  });
 });
 
 describe('retour d’Android', () => {

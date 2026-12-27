@@ -6,6 +6,7 @@ def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayout
 def androidxCoreVersion = rootProject.ext.androidxCoreVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
 def workVersion = rootProject.ext.workVersion
+def firebaseMessagingVersion = rootProject.ext.firebaseMessagingVersion
 def junitVersion = rootProject.ext.junitVersion
 
 // Fournis par le workflow android.yml ; une construction locale reste en version 1.
@@ -67,8 +68,16 @@ dependencies {
     implementation "androidx.core:core:$androidxCoreVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation "androidx.work:work-runtime:$workVersion"
+    implementation "com.google.firebase:firebase-messaging:$firebaseMessagingVersion"
     testImplementation "junit:junit:$junitVersion"
     testImplementation 'org.json:json:20261213'
 }
 
 apply from: 'capacitor.build.gradle'
+
+// Projet Firebase des notifications de Panel : src/release/google-services.json (docs/android.md). Sans ce fichier, et
+// dans l'APK d'essai, l'application n'en propose pas.
+apply plugin: 'com.google.gms.google-services'
+googleServices {
+    missingGoogleServicesStrategy = com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy.IGNORE
+}

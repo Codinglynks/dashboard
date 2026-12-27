@@ -9,6 +9,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import app.panel.dashboard.push.PushPlugin
 import app.panel.dashboard.update.UpdatePlugin
 import com.getcapacitor.Bridge
 import com.getcapacitor.BridgeActivity
@@ -23,6 +24,7 @@ class MainActivity : BridgeActivity() {
         Handler(Looper.getMainLooper()).postDelayed({ pageVisible = true }, SPLASH_TIMEOUT_MS)
         registerPlugin(PanelPlugin::class.java)
         registerPlugin(UpdatePlugin::class.java)
+        registerPlugin(PushPlugin::class.java)
         bridgeBuilder.addWebViewListener(
             object : WebViewListener() {
                 override fun onPageCommitVisible(view: WebView, url: String) {

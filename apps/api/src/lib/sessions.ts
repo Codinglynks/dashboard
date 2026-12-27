@@ -34,19 +34,23 @@ interface SessionJoinRow extends OnboardingColumns {
   admin_password_enc: string | null;
 }
 
-/** Crée une session, pose les cookies `session` (HttpOnly) et `csrf` (HttpOnly, double-submit). */
+/**
+ * Crée une session, pose les cookies `session` (HttpOnly) et `csrf` (HttpOnly, double-submit). `authenticatedAt` :
+ * dernière vraie connexion, si la session en prolonge une autre (lib/recent-auth.ts).
+ */
 export async function createSession(
   c: Context<AppEnv>,
   userId: string,
   method: string,
+  authenticatedAt?: number,
 ): Promise<{ csrfToken: string }> {
   const token = randomToken(32);
   const id = await sha256Hex(token);
   const csrfToken = randomToken(24);
   const now = nowSec();
   await c.env.DB.prepare(
-    `INSERT INTO sessions (id, user_id, csrf_token, method, created_at_ts, expires_at_ts, last_seen_ts, ip, user_agent)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO sessions (id, user_id, csrf_token, method, created_at_ts, expires_at_ts, last_seen_ts, ip, user_agent, reauth_at_ts)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       id,
@@ -58,6 +62,7 @@ export async function createSession(
       now,
       getIp(c),
       (c.req.header('User-Agent') ?? '').slice(0, 200),
+      authenticatedAt ?? null,
     )
     .run();
   await c.env.DB.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?')
@@ -151,6 +156,21 @@ export async function markReauthenticated(db: D1Database, sessionId: string): Pr
   await db
     .prepare('UPDATE sessions SET reauth_at_ts = ? WHERE id = ?')
     .bind(nowSec(), sessionId)
+    .run();
+}
+
+/** Reprend une connexion plus récente du même compte, faite dans l'application Android. */
+export async function extendRecentAuth(
+  db: D1Database,
+  sessionId: string,
+  authenticatedAt: number,
+): Promise<void> {
+  await db
+    .prepare(
+      `UPDATE sessions SET reauth_at_ts = MAX(COALESCE(reauth_at_ts, created_at_ts), ?)
+        WHERE id = ?`,
+    )
+    .bind(authenticatedAt, sessionId)
     .run();
 }
 

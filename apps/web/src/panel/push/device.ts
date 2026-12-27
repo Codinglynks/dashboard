@@ -1,11 +1,13 @@
 /**
- * Notifications push de cet appareil (Web Push) : abonnement du navigateur, enregistré par l'API pour la session.
- * Le service worker (sw/service-worker.ts) affiche les notifications reçues.
+ * Notifications push de cet appareil : abonnement du navigateur (Web Push), affiché par le service worker
+ * (sw/service-worker.ts), ou de l'application Android (Firebase, PushPlugin.kt). L'API l'enregistre pour la session.
  */
 import type { PushStatus } from '@panel/shared';
 import { api, ApiError } from '../../api';
+import { hasNativePush, isNativeApp, PanelPush } from '../native/plugins';
+import type { NativePushState } from '../native/plugins';
 
-/** `unsupported` : navigateur sans Web Push ; `blocked` : notifications refusées dans ses réglages. */
+/** `unsupported` : navigateur sans Web Push, ou application sans Firebase ; `blocked` : notifications refusées dans ses réglages. */
 export type PushDevice = 'unsupported' | 'blocked' | 'off' | 'on';
 
 /** Compte pour lequel cet appareil est abonné : le réabonne après une reconnexion, jamais pour un autre compte. */
@@ -43,6 +45,36 @@ const toBase64Url = (key: ArrayBuffer) =>
     .replace(/\//g, '_')
     .replace(/=+$/, '');
 
+async function subscribeApp(userId: string): Promise<void> {
+  const { fid, keys } = await PanelPush.subscribe();
+  await api.put('/api/push/subscription', { fid, keys });
+  writeOwner(userId);
+}
+
+/** L'application ne propose les notifications que si l'instance peut aussi les envoyer. */
+async function appState(): Promise<NativePushState | null> {
+  if (!hasNativePush()) return null;
+  const [state, status] = await Promise.all([
+    PanelPush.getState(),
+    api.get<PushStatus>('/api/push'),
+  ]);
+  return state.available && status.fcm ? state : null;
+}
+
+function appDevice(state: NativePushState | null): PushDevice {
+  if (!state) return 'unsupported';
+  if (state.notifications === 'denied') return 'blocked';
+  return state.subscribed && state.notifications === 'granted' ? 'on' : 'off';
+}
+
+async function unsubscribe(): Promise<void> {
+  if (isNativeApp()) {
+    if (hasNativePush()) await PanelPush.unsubscribe();
+    return;
+  }
+  await (await (await pushRegistration())?.pushManager.getSubscription())?.unsubscribe();
+}
+
 async function subscribe(registration: ServiceWorkerRegistration, userId: string): Promise<void> {
   const { publicKey } = await api.get<PushStatus>('/api/push');
   let subscription = await registration.pushManager.getSubscription();
@@ -62,14 +94,35 @@ async function subscribe(registration: ServiceWorkerRegistration, userId: string
 }
 
 export async function readPushDevice(): Promise<PushDevice> {
+  if (isNativeApp()) return appDevice(await appState());
   const registration = await pushRegistration();
   if (!registration) return 'unsupported';
   if (Notification.permission === 'denied') return 'blocked';
   return (await registration.pushManager.getSubscription()) ? 'on' : 'off';
 }
 
+async function enableApp(userId: string): Promise<PushDevice> {
+  if (!(await appState())) return 'unsupported';
+  const state = await PanelPush.requestNotifications();
+  if (state.notifications !== 'granted') return appDevice(state);
+  try {
+    await subscribeApp(userId);
+  } catch (err) {
+    // Rien ne reste abonné à moitié : ni clé sur l'appareil, ni case cochée.
+    await PanelPush.unsubscribe();
+    if (err instanceof ApiError) throw err;
+    throw new ApiError(
+      0,
+      'push_subscribe',
+      'L’application n’a pas pu s’abonner aux notifications. Vérifiez votre connexion et les services Google Play, puis réessayez.',
+    );
+  }
+  return 'on';
+}
+
 /** Demande l'autorisation puis abonne l'appareil. À appeler depuis un clic (exigé par les navigateurs). */
 export async function enablePush(userId: string): Promise<PushDevice> {
+  if (isNativeApp()) return enableApp(userId);
   const registration = await pushRegistration();
   if (!registration) return 'unsupported';
   const permission = await Notification.requestPermission();
@@ -90,13 +143,21 @@ export async function enablePush(userId: string): Promise<PushDevice> {
 export async function disablePush(): Promise<PushDevice> {
   await api.del('/api/push/subscription');
   writeOwner(null);
-  await (await (await pushRegistration())?.pushManager.getSubscription())?.unsubscribe();
+  await unsubscribe();
   return readPushDevice();
 }
 
 /** À l'ouverture : rattache l'abonnement à la session en cours, ou le coupe s'il vient d'un autre compte. */
 export async function syncPushDevice(userId: string): Promise<void> {
   try {
+    if (isNativeApp()) {
+      const state = await appState();
+      if (state?.notifications !== 'granted') return;
+      const appOwner = readOwner();
+      if (appOwner && appOwner !== userId) await unsubscribe();
+      else if (appOwner || state.subscribed) await subscribeApp(userId);
+      return;
+    }
     const registration = await pushRegistration();
     if (!registration || Notification.permission !== 'granted') return;
     const subscription = await registration.pushManager.getSubscription();
@@ -110,11 +171,8 @@ export async function syncPushDevice(userId: string): Promise<void> {
 
 /** Déconnexion : l'appareil ne reçoit plus rien, même si l'API n'a pas pu être prévenue (hors ligne). */
 export async function releasePushDevice(): Promise<void> {
-  const release = async () => {
-    await (await (await pushRegistration())?.pushManager.getSubscription())?.unsubscribe();
-  };
   await Promise.race([
-    release().catch(() => undefined),
+    unsubscribe().catch(() => undefined),
     new Promise((resolve) => setTimeout(resolve, RELEASE_TIMEOUT_MS)),
   ]);
 }
