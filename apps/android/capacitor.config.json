@@ -1,0 +1,21 @@
+{
+  "appId": "app.panel.dashboard",
+  "appName": "Panel",
+  "webDir": "www",
+  "loggingBehavior": "debug",
+  "server": {
+    "url": "https://panel-web.marco-haswani-7f2.workers.dev",
+    "cleartext": false,
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "minWebViewVersion": 111,
+    "resolveServiceWorkerRequests": false
+  },
+  "plugins": {
+    "CapacitorHttp": { "disabled": true },
+    "CapacitorCookies": { "disabled": true },
+    "SystemBars": { "initialViewportFitValueHint": "cover" }
+  }
+}

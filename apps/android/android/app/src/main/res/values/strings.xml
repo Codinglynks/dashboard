@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Panel</string>
+    <string name="channel_updates">Mises à jour</string>
+    <string name="channel_updates_description">Nouvelle version disponible, prête ou installée</string>
+    <string name="channel_downloads">Téléchargement des mises à jour</string>
+    <string name="update_available">Mise à jour disponible</string>
+    <string name="update_available_text">Panel %1$s peut être téléchargé.</string>
+    <string name="update_downloading">Téléchargement de Panel %1$s</string>
+    <string name="update_ready">Mise à jour prête à installer</string>
+    <string name="update_ready_text">Touchez pour installer Panel %1$s.</string>
+    <string name="update_installed">Panel est à jour</string>
+    <string name="update_installed_text">La version %1$s est installée.</string>
+    <string name="update_failed">Échec de la mise à jour</string>
+    <string name="update_failed_text">Panel %1$s n’a pas pu être installé. Touchez pour réessayer.</string>
+</resources>

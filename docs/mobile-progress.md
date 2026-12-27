@@ -170,3 +170,16 @@ champs de `vendor/edp` (recherche Messagerie), vérification sur appareil réel 
 - Sous 869 px, l'écart entre fenêtres passe à `--space-12` pendant l'événement de Noël d'EDP : la neige d'un titre ne
   recouvre plus le bas de la fenêtre précédente.
 - Messagerie : le texte d'attente du lecteur ne passe plus sous le titre « Message ».
+
+## Application Android (2026-12-27)
+
+- Coquille Capacitor (`apps/android`) autour du site ; code web dans `panel/native/`, sans effet hors de l'app. Détail,
+  publication et points à tester : [`android.md`](android.md).
+- **Retour** : plein écran, mini-tour, menu ouvert, dernière fenêtre (par sa croix, sinon Échap), page précédente, sortie.
+  Une fenêtre qui refuse Échap (`PanelModal dismissible={false}`) garde le retour.
+- **Écran « Mise à jour »** (Paramètres, dans l'app seulement) : modèles `Settings.jsx` (`.setting`, `.split-heading`),
+  `.calendar progress` pour la progression et `#account .frame` pour les notes de version. Icône `DownloadIcon` d'EDP.
+- **Fichier enregistré** : notification d'EDP avec un bouton « Ouvrir », affichée 6 s.
+- **Page de secours** : `Error404` d'EDP, avec ses vraies feuilles de style.
+- **Vérifié** dans Chromium avec un faux pont natif : tous les états à 375 px, principaux états à 390, 768 et 1440 px, en
+  clair et sombre ; retour, fichiers et impression. Pas encore essayé sur un vrai téléphone.
