@@ -107,6 +107,8 @@ dependencies {
     implementation libs.coroutines.android
     implementation libs.firebase.messaging
 
+    // Couleurs de Material You calculées comme Android, pour les captures.
+    testImplementation libs.material
     testImplementation platform(libs.compose.bom)
     testImplementation libs.junit
     testImplementation libs.org.json

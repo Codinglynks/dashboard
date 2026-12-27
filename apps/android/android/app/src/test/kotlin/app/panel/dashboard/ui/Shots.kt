@@ -11,6 +11,10 @@ class Shot(
     val screen: String = PHONE,
     val changes: Map<String, String> = emptyMap(),
     val offline: Boolean = false,
+    /** Hors ligne dès l'ouverture, sans rien d'enregistré. */
+    val unreachable: Boolean = false,
+    /** Couleur dominante du fond d'écran ; `null` : palette d'office d'Android. */
+    val wallpaper: Long? = null,
     val fontScale: Float = 1f,
     /** Annonces et nouveautés de l'API factice, qui passent sinon devant tous les écrans. */
     val startup: Boolean = false,
@@ -77,6 +81,19 @@ val SHOTS = listOf(
     Shot("devoir", "/app/-/homeworks", listOf("Mathématiques")),
     Shot("note", "/app/-/grades", listOf("Mathématiques")),
     Shot("hors-ligne", offline = true),
+    Shot("injoignable", unreachable = true),
+    Shot(
+        "cahier-vide", "/app/-/homeworks",
+        changes = mapOf(
+            "GET /api/tasks" to """{"tasks":[]}""",
+            "GET /api/ecoledirecte/homework" to """{"days":{},"complete":true}""",
+        ),
+    ),
+    Shot("accueil-vert", wallpaper = 0xFF3E7D4F),
+    Shot("accueil-orange", wallpaper = 0xFFC2571A),
+    Shot("accueil-rose", wallpaper = 0xFFB0407A),
+    Shot("agenda-vert", "/app/-/agenda", wallpaper = 0xFF3E7D4F),
+    Shot("notes-orange", "/app/-/grades", wallpaper = 0xFFC2571A),
     Shot("grande-police", fontScale = 1.6f),
     Shot("reglages-grande-police", "/app/-/settings/connexions", fontScale = 1.6f),
     Shot("nouvelle-tache", taps = listOf("Nouvelle tâche")),
@@ -97,4 +114,6 @@ val SHOTS = listOf(
     Shot("documents", "/app/-/more", listOf("Documents")),
     Shot("messagerie-tablette", "/app/-/messaging", listOf("Sortie au musée des sciences"), screen = TABLET),
     Shot("accueil-tablette", screen = TABLET),
+    Shot("cahier-tablette", "/app/-/homeworks", screen = TABLET),
+    Shot("notes-tablette", "/app/-/grades", screen = TABLET),
 )

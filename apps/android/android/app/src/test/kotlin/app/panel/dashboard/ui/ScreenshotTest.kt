@@ -1,6 +1,7 @@
 package app.panel.dashboard.ui
 
 import android.app.Application
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import app.panel.dashboard.domain.PanelClock
 import app.panel.dashboard.ui.navigation.PageRequest
 import app.panel.dashboard.ui.navigation.PanelApp
+import app.panel.dashboard.ui.theme.LocalColorOverride
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -45,7 +47,10 @@ abstract class ScreenshotTest(private val shot: Shot, private val dark: Boolean)
         compose.mainClock.autoAdvance = false
         val container = panel.container()
         val request = PageRequest()
-        compose.setContent { PanelApp(container, request) }
+        panel.offline = shot.unreachable
+        compose.setContent {
+            CompositionLocalProvider(LocalColorOverride provides shot.wallpaper?.let(::wallpaper)) { PanelApp(container, request) }
+        }
         settle()
         shot.page?.let { request.url = it }
         settle()
