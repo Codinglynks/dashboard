@@ -400,6 +400,11 @@
     box-sizing: border-box;
   }
 
+  /* Points forts/faibles : la moyenne garde sa pastille d'EDP, centrée dans les 44px au lieu d'être étirée. */
+  .strengths-container .strength-wrapper {
+    align-items: center;
+  }
+
   /* Trajet : 44px de haut le glisseraient sous l'événement voisin. La zone cliquable déborde des deux côtés, dont
      un au moins est libre. */
   button.timetable-overlay.travel.compact {
