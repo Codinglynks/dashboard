@@ -36,7 +36,8 @@ export default function Strengths({ activeAccount, sortedGrades, selectedPeriod,
                     if (subject.average !== "N/A" && subject.classAverage !== "N/A") {
                         algebricDiff = subject.average - subject.classAverage;
                     } else if (subject.average !== "N/A") {
-                        algebricDiff = subject.average;
+                        // Panel : sans moyenne de classe pour la matière, comparaison à la moyenne générale de la classe
+                        algebricDiff = subject.average - (parseFloat(period.classGeneralAverage) || 0);
                     } else {
                         algebricDiff = 0;
                     }
@@ -67,6 +68,9 @@ export default function Strengths({ activeAccount, sortedGrades, selectedPeriod,
         strengthsCalculation()
     }, [sortedGrades, activeAccount, selectedPeriod]);
 
+    // Panel : le rang des points faibles ne compte ni les catégories ni les matières sans moyenne
+    const ratedSubjectsNumber = Math.max(3, Object.values(sortedGrades?.[selectedPeriod]?.subjects ?? {}).filter((subject) => !subject.isCategory && subject.average !== "N/A").length);
+
     return (<Window className={`strengths ${className}`} {...props}>
         <WindowHeader>
             <button disabled={!sortedGrades || !sortedGrades[selectedPeriod]} className="display-type-reverse-button" onClick={() => {setDisplayType((displayType+1) % 2)}} title={displayType === 0 ? "Basculer sur les points faibles" : "Basculer sur les points forts"} > <ReverseIcon /> </button>
@@ -80,7 +84,7 @@ export default function Strengths({ activeAccount, sortedGrades, selectedPeriod,
                         (displayType === 0 ? strengths : weaknesses).map((strength, idx) => <li key={strength?.subject?.name || crypto.randomUUID()} style={{ "--order": idx }} className="strength-container">
                             <Link to={"#" + strength?.subject?.id} className="strength-wrapper">
                                 <span className="subject-container">
-                                    <span className="subject-rank">{displayType === 0 ? idx + 1 : (sortedGrades && Object.keys(sortedGrades[selectedPeriod].subjects).length || 3) - idx}</span>
+                                    <span className="subject-rank">{displayType === 0 ? idx + 1 : ratedSubjectsNumber - idx}</span>
                                     <span className="subject-name">{strength?.subject?.name}</span>
                                 </span>
                                 <span className="subject-average"><Grade grade={{ value: strength?.subject?.average ?? "N/A" }} /></span>
