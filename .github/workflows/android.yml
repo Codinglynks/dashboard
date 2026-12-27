@@ -3,7 +3,7 @@ name: Android
 # Construction, signature et publication de l'application Android : voir docs/android.md.
 on:
   push:
-    branches: [main]
+    branches: [dev]
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
   # Pull request : rien ne se construit sans l'accord d'un mainteneur (review approuvée ou étiquette
   # « build-android », car GitHub interdit d'approuver sa propre pull request).
