@@ -75,7 +75,9 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-// Projet Firebase des notifications de Panel (docs/android.md). Sans ce fichier, l'application n'en propose pas.
-if (file('google-services.json').exists()) {
-    apply plugin: 'com.google.gms.google-services'
+// Projet Firebase des notifications de Panel : src/release/google-services.json (docs/android.md). Sans ce fichier, et
+// dans l'APK d'essai, l'application n'en propose pas.
+apply plugin: 'com.google.gms.google-services'
+googleServices {
+    missingGoogleServicesStrategy = com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy.IGNORE
 }
