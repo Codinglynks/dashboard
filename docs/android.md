@@ -1,0 +1,190 @@
+# Application Android
+
+Panel pour Android est une coquille [Capacitor](https://capacitorjs.com) (`apps/android`) qui affiche le site de
+production dans une WebView, avec ce que la WebView ne sait pas faire : enregistrer un fichier, imprimer, se mettre à
+jour. Elle s'installe à la main (APK), sans Play Store.
+
+| Élément                   | Valeur                                                                |
+| ------------------------- | --------------------------------------------------------------------- |
+| Identifiant               | `app.panel.dashboard`                                                 |
+| Adresse chargée           | `server.url` d'`apps/android/capacitor.config.json` (seul endroit)    |
+| Android                   | 8.0 (API 26) au minimum, cible API 37                                 |
+| Capacitor                 | 9.2                                                                   |
+| Code propre à l'app (web) | `apps/web/src/panel/native/`, actif si `Capacitor.isNativePlatform()` |
+| Code natif                | `apps/android/android/app/src/main/kotlin/app/panel/dashboard/`       |
+
+## Le compromis de `server.url`
+
+La documentation de Capacitor réserve `server.url` au rechargement à chaud et le déconseille en production. Panel
+l'utilise quand même, pour garder **la même origine** que le site : cookies `__Host-` en `SameSite=Lax`, contrôle CSRF,
+relais `/api` et service worker fonctionnent sans aucun changement. Embarquer le site changerait l'origine
+(`https://localhost`) et obligerait à passer les cookies en `SameSite=None` et à ouvrir CORS.
+
+Ce que cela coûte, et ce qui le limite :
+
+- **Le pont natif est exposé à une page distante.** Un site compromis pourrait appeler les plugins. Une seule origine
+  est autorisée (aucun `allowNavigation` : tout autre lien s'ouvre dans le navigateur). Les plugins sont réduits au
+  nécessaire : ils n'exposent aucun fichier existant et ne laissent choisir ni l'adresse, ni le fichier, ni la version
+  d'une mise à jour. `CapacitorHttp` et `CapacitorCookies` sont désactivés, les chemins `/_capacitor_…` fermés.
+- **Il faut du réseau au premier lancement.** Une page de secours embarquée (`scripts/offline-page.mjs`) s'affiche
+  alors. Ensuite, le service worker du site prend le relais comme dans la PWA.
+- **Le site et l'APK évoluent séparément.** Un site récent peut tourner dans un vieil APK : le code de `panel/native/`
+  doit tolérer un plugin ou un état inconnu.
+- **Un magasin d'applications pourrait refuser l'app.** Sans objet ici.
+
+## Construire en local
+
+Il faut Node 24, un JDK 21 et le SDK Android (`platforms;android-37.0`, `build-tools;37.0.0`), avec `ANDROID_HOME`.
+
+```bash
+pnpm install
+pnpm --filter @panel/android run sync      # page de secours, puis cap sync
+cd apps/android/android
+./gradlew :app:testDebugUnitTest :app:lintDebug      # tests et analyse
+./gradlew assembleDebug                    # app/build/outputs/apk/debug/app-debug.apk
+```
+
+Un APK de débogage a la version 1 et la clé de débogage de l'ordinateur : il ne cherche pas de mise à jour tout seul et
+refuserait une version publiée (autre signature). Il faut le désinstaller avant d'installer une version publiée.
+
+## Clé de signature
+
+La même clé signe les nightly et les releases. Elle est à créer **une seule fois** :
+
+```bash
+keytool -genkeypair -v -keystore panel.keystore -alias panel \
+  -keyalg RSA -keysize 4096 -validity 10000 -storetype PKCS12
+keytool -list -v -keystore panel.keystore -alias panel   # empreintes SHA-1 et SHA-256
+base64 -w0 panel.keystore                                # valeur d'ANDROID_KEYSTORE_BASE64 (macOS : base64 -i)
+```
+
+> [!CAUTION]
+> **Clé perdue = plus aucune mise à jour possible** : il faudrait désinstaller puis réinstaller l'app sur chaque
+> téléphone. Clé volée = n'importe qui peut signer une fausse mise à jour. Garder `panel.keystore` et son mot de passe
+> en deux endroits hors du dépôt (gestionnaire de mots de passe et support chiffré). Les secrets de GitHub ne se
+> relisent pas : ils ne sont pas une sauvegarde.
+
+En PKCS12, le mot de passe de la clé est celui du fichier : `ANDROID_KEYSTORE_PASSWORD` et `ANDROID_KEY_PASSWORD` ont la
+même valeur.
+
+## Préparer la publication
+
+À faire dans cet ordre, **avant** de fusionner sur `main` :
+
+1. **Bucket R2** : activer R2 dans Cloudflare, puis créer le bucket `panel-android`, sans accès public
+   (`wrangler r2 bucket create panel-android`). Sans lui, le déploiement de `panel-api` échoue : son binding
+   `ANDROID_RELEASES` (`apps/api/wrangler.toml`) le désigne.
+2. **Jeton R2** : R2 › Manage API tokens › autorisation « Object Read & Write », limitée à `panel-android`.
+3. **Secrets GitHub** (Settings › Secrets and variables › Actions) :
+
+| Secret                      | Valeur                                     |
+| --------------------------- | ------------------------------------------ |
+| `ANDROID_KEYSTORE_BASE64`   | Le fichier `panel.keystore` en base64      |
+| `ANDROID_KEYSTORE_PASSWORD` | Mot de passe du fichier                    |
+| `ANDROID_KEY_ALIAS`         | `panel`                                    |
+| `ANDROID_KEY_PASSWORD`      | Mot de passe de la clé (le même en PKCS12) |
+| `R2_ACCOUNT_ID`             | Identifiant du compte Cloudflare           |
+| `R2_ACCESS_KEY_ID`          | Identifiant du jeton R2                    |
+| `R2_SECRET_ACCESS_KEY`      | Secret du jeton R2                         |
+| `R2_BUCKET`                 | `panel-android`                            |
+
+4. Conseillé : la **variable** `ANDROID_CERT_SHA256` (empreinte SHA-256 affichée par `keytool -list`). Le workflow
+   s'arrête alors si la clé n'est pas la bonne.
+
+## Publier
+
+`.github/workflows/android.yml` :
+
+- **Nightly** : chaque push sur `main`. Version `X.Y.Z-nightly.<sha court>`, où X.Y.Z est la version corrective qui suit
+  la dernière release. Pre-release GitHub « nightly », remplacée à chaque fois ; R2 garde les 5 dernières.
+- **Release** : un tag `vX.Y.Z` posé sur `main`. Le message d'un tag annoté devient les notes de version ; sinon, ce
+  sont les titres des commits.
+
+```bash
+git tag -a v1.0.0 -m "Première version Android"
+git push origin v1.0.0
+```
+
+- **`versionCode`** : numéro d'exécution du workflow, commun aux deux canaux et toujours croissant. Ne pas renommer
+  `android.yml` : le compteur repartirait de 1, et le workflow refuserait de publier.
+- **Pull request** : tests et APK d'essai (artefact `apk-essai`) seulement. Aucun secret, aucune publication.
+- **Ordre** : APK dans R2, GitHub Release, puis manifeste. Un téléphone ne voit une version qu'une fois tout publié.
+- **Échec en cours de publication d'une release** : si la GitHub Release existe déjà mais pas le manifeste, la supprimer
+  (en gardant le tag), puis relancer le travail.
+
+L'APK est téléchargeable sans connexion, à la même adresse que le site : il ne contient aucun secret.
+
+| Route (`apps/api/src/routes/app.ts`)            | Contenu                         |
+| ----------------------------------------------- | ------------------------------- |
+| `GET /api/app/android/:canal`                   | Manifeste (`release`/`nightly`) |
+| `GET /api/app/android/:canal/<versionCode>.apk` | APK, limité en débit par réseau |
+
+## Installer
+
+1. Sur le téléphone, télécharger l'APK depuis la GitHub Release (dépôt privé : il faut y avoir accès), ou le recevoir
+   autrement.
+2. L'ouvrir et autoriser l'installation depuis cette source quand Android le demande.
+3. Dans Panel, **Plus › Paramètres › Mise à jour** : autoriser « Installer des applis inconnues » pour Panel lui-même, et
+   les notifications. Sans la première, Android refuse toute mise à jour venant de l'app, même sans confirmation.
+
+Google étend une [vérification des développeurs](https://developer.android.com/developer-verification) aux applications
+installées hors du Play Store : quatre pays depuis le 30 septembre 2026 pour les magasins participants, puis
+progressivement partout en 2027. Un compte « limited distribution » est prévu pour un partage jusqu'à 50 appareils. À
+surveiller : sans inscription, l'installation à la main pourrait demander des étapes de plus.
+
+## Mise à jour intégrée
+
+1. Recherche au lancement (au plus une fois par heure), toutes les 12 heures en arrière-plan (WorkManager) et à la
+   demande. Android peut retarder la recherche en arrière-plan, et l'arrête si l'app est « forcée à s'arrêter ».
+2. Choix (`UpdatePolicy`) : releases seulement, ou la plus récente des deux canaux si « Installer les nightly » est
+   coché. Jamais une version égale ou plus ancienne ; décocher l'option ne rétrograde pas.
+3. Téléchargement dans le cache privé, sans cookie ni redirection. Avec l'Économiseur de données, l'app prévient
+   seulement.
+4. Vérification (`ApkVerifier`) : taille, SHA-256, nom du paquet, signature identique à celle de l'app installée,
+   `versionCode` annoncé et supérieur. Le SHA-256 est recalculé pendant la remise à Android.
+5. Installation (`PackageInstaller`). Sur Android 12 et plus, elle peut se faire sans confirmation si l'app n'est pas à
+   l'écran ; sinon par le bouton « Installer ». Android garde le dernier mot et peut demander une confirmation.
+6. L'APK est supprimé après l'installation (au redémarrage de l'app), un échec, une annulation, un fichier corrompu ou
+   un téléchargement interrompu. Une version annulée ou en échec n'est plus téléchargée d'office : seulement à la
+   demande.
+
+Les notifications sont créées sur le téléphone, sans Firebase. Si elles sont refusées, l'écran de mise à jour donne les
+mêmes informations.
+
+## Permissions
+
+| Permission                            | Raison                                                   |
+| ------------------------------------- | -------------------------------------------------------- |
+| `INTERNET`                            | Charger Panel                                            |
+| `REQUEST_INSTALL_PACKAGES`            | Installer une mise à jour                                |
+| `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | Se mettre à jour sans confirmation (Android 12+)         |
+| `POST_NOTIFICATIONS`                  | Notifications de mise à jour (Android 13+, à la demande) |
+
+WorkManager ajoute `ACCESS_NETWORK_STATE`, `WAKE_LOCK` et `RECEIVE_BOOT_COMPLETED` (accordées d'office), pour chercher
+une mise à jour app fermée. Trafic en clair interdit ; aucune sauvegarde ni transfert Android des données.
+
+## Pas encore disponible dans l'app
+
+- **Google** : se connecter, rattacher ou reconnecter Google se fait sur le site, dans un navigateur (Google refuse sa
+  page de connexion dans une WebView). Agenda et Gmail déjà rattachés fonctionnent.
+- **Notifications de Panel** (notes, devoirs, mails) : le Web Push n'existe pas dans une WebView. Le site et la PWA les
+  gardent.
+- **Choisir un fichier** à joindre passe par le sélecteur d'Android ; prendre une photo directement n'est pas proposé.
+
+## À tester sur un vrai téléphone
+
+Rien de ce qui suit n'a été essayé sur un appareil :
+
+- [ ] Installation, icône (dont icône thématique), écran de démarrage en clair et en sombre.
+- [ ] Couleur des icônes des barres système en changeant de thème dans Panel ; zones de sécurité ; clavier dans une
+      fenêtre et dans une bottom sheet.
+- [ ] Connexion, déconnexion, session gardée après fermeture de l'app.
+- [ ] Premier lancement en mode avion : page de secours, puis « Réessayer ». Lancement hors ligne ensuite.
+- [ ] Retour : fenêtre, bottom sheet, menu, page précédente, puis sortie de l'app. Geste et boutons.
+- [ ] Liens externes, politique de confidentialité, pièces jointes École Directe et Gmail (« Ouvrir » compris).
+- [ ] Impression d'un message École Directe, d'un mail et de l'emploi du temps.
+- [ ] Mise à jour au bouton, puis app fermée ; avec et sans « Installer des applis inconnues » ; annulation ; réseau coupé
+      pendant le téléchargement ; passage nightly › release.
+- [ ] Notifications : disponible, téléchargement, prête, installée, échec, refusées. Les toucher, app fermée ou ouverte,
+      connecté ou non.
+- [ ] Android 8 à 11 (confirmation toujours demandée) et surcouches Samsung ou Xiaomi (arrière-plan plus strict).

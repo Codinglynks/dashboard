@@ -134,6 +134,7 @@ Pour Pronote, `/timeline`, `/grades` et `/documents` renvoient des listes vides.
 | --------------------------------------------------------------- | ----------------------------------- |
 | `GET /api/announcements`, `POST /api/announcements/:id/read`    | Annonces à lire, marquer comme lue  |
 | `GET /api/app/refresh`                                          | Version de l'ordre de rechargement  |
+| `GET /api/app/android/:canal`, `…/<versionCode>.apk`            | Mises à jour Android (sans session) |
 | `POST /api/admin/unlock`                                        | Déverrouiller pour 15 minutes       |
 | `GET`, `POST /api/admin/invitations`, `DELETE …/:id`            | Invitations                         |
 | `GET /api/admin/users`, `DELETE …/:id`                          | Comptes                             |

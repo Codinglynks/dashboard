@@ -104,3 +104,9 @@ Les méthodes de connexion se détachent dans **Compte et sécurité**, et Prono
 venaient sont alors supprimées du serveur. La dernière méthode de connexion ne peut pas être détachée.
 
 La suppression complète du compte se demande à l'administrateur.
+
+## Mise à jour
+
+Seulement dans l'[application Android](../android.md) : version installée, recherche, notes de version, progression et
+option **Installer les nightly** (versions d'essai, désactivée par défaut). La décocher ne revient pas en arrière : Panel
+attend la prochaine version stable plus récente.
