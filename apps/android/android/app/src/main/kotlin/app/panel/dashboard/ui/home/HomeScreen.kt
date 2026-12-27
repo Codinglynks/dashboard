@@ -27,10 +27,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.panel.dashboard.R
 import app.panel.dashboard.data.model.FreeSlots
@@ -235,7 +237,10 @@ private fun LastGrades() {
                 if (last.isEmpty()) {
                     EmptyLine("Aucune note pour le moment.", R.drawable.ic_leaderboard)
                 } else {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        Modifier.edgeToEdge().horizontalScroll(rememberScrollState()).padding(horizontal = PagePadding),
+                        Arrangement.spacedBy(8.dp),
+                    ) {
                         last.forEach { GradeCard(it) { opened = it } }
                     }
                 }
@@ -245,6 +250,13 @@ private fun LastGrades() {
         }
     }
     opened?.let { GradeSheet(it) { opened = null } }
+}
+
+/** Déborde des marges de la page : les cartes défilent jusqu'au bord de l'écran. */
+private fun Modifier.edgeToEdge() = layout { measurable, constraints ->
+    val margin = PagePadding.roundToPx()
+    val placeable = measurable.measure(constraints.offset(horizontal = 2 * margin))
+    layout(placeable.width - 2 * margin, placeable.height) { placeable.place(-margin, 0) }
 }
 
 @Composable
