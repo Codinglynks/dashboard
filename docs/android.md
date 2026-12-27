@@ -1,7 +1,7 @@
 # Application Android
 
 Panel pour Android est une coquille [Capacitor](https://capacitorjs.com) (`apps/android`) qui affiche le site de
-production, ou le site nightly pour une nightly, dans une WebView, avec ce que la WebView ne sait pas faire :
+production, ou celui de la branche `dev` pour une nightly, dans une WebView, avec ce que la WebView ne sait pas faire :
 enregistrer un fichier, imprimer, se mettre à jour. Elle s'installe à la main (APK), sans Play Store.
 
 | Élément                   | Valeur                                                                             |
@@ -34,8 +34,8 @@ Ce que cela coûte, et ce qui le limite :
 
 ## Le site des nightly et des APK d'essai
 
-Une nightly affiche `https://nightly-panel-web.marco-haswani-7f2.workers.dev`, l'aperçu de `panel-web` que Cloudflare
-déploie à chaque push sur `dev` (`wrangler preview --name nightly`, dans le build de la branche `dev`). Les releases
+Une nightly affiche `https://dev-panel-web.marco-haswani-7f2.workers.dev`, l'aperçu de `panel-web` que Cloudflare
+déploie à chaque push sur `dev`. Les releases
 affichent la production.
 
 Un APK d'essai affiche l'aperçu Cloudflare de la branche de sa pull request (`https://<branche>-panel-web.…`), qui suit
@@ -44,9 +44,9 @@ production ; le commentaire de la pull request donne l'adresse utilisée. L'aper
 
 - **API et base de production** : les données sont les vraies, et un changement d'API sur une branche n'y est pas visible.
 - **Autre origine, donc autre session** : il faut se reconnecter en passant d'une release à une nightly, et inversement.
-- **Google** : ajouter `https://nightly-panel-web.marco-haswani-7f2.workers.dev` aux URI de redirection, avec les mêmes
+- **Google** : ajouter `https://dev-panel-web.marco-haswani-7f2.workers.dev` aux URI de redirection, avec les mêmes
   chemins que la production (README § 1), pour pouvoir y connecter un compte.
-- **Mises à jour** : toujours lues en production (`plugins.PanelUpdate.origin`). Un site nightly en panne n'empêche pas
+- **Mises à jour** : toujours lues en production (`plugins.PanelUpdate.origin`). Un site de `dev` en panne n'empêche pas
   de recevoir la nightly qui le corrige.
 
 ## Construire en local

@@ -76,7 +76,7 @@ jobs:
       - name: Version
         id: version
         run: node apps/android/scripts/release.mjs version
-      - name: Site nightly
+      - name: Site de dev (nightly)
         if: github.event_name == 'push' && steps.version.outputs.channel == 'nightly'
         run: node apps/android/scripts/site.mjs nightly
       # Pas d'aperçu pour un fork : l'APK affiche alors la production.
