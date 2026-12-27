@@ -282,8 +282,11 @@ jobs:
             fi
           else
             if gh release view nightly > /dev/null 2>&1; then
+              # GitHub refuse (403) de déplacer un tag vers un commit dont les workflows diffèrent de ceux de main.
+              # L'APK et ses notes n'en dépendent pas : le tag suivra à une prochaine nightly.
               gh api --method PATCH "repos/$GH_REPO/git/refs/tags/nightly" \
-                -f sha="$GITHUB_SHA" -F force=true
+                -f sha="$GITHUB_SHA" -F force=true ||
+                echo "::warning::Le tag nightly n'a pas pu être déplacé sur $GITHUB_SHA."
               gh release upload nightly "$asset" --clobber
               gh release edit nightly --title "v$VERSION_NAME" --notes-file notes.md
               gh release view nightly --json assets --jq '.assets[].name' |
