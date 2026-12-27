@@ -1,3 +1,4 @@
+[![CI](https://github.com/Codinglynks/dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/Codinglynks/dashboard/actions/workflows/ci.yml)[![Android](https://github.com/Codinglynks/dashboard/actions/workflows/android.yml/badge.svg)](https://github.com/Codinglynks/dashboard/actions/workflows/android.yml)
 # Panel — tableau de bord perso (tâches, Google Calendar, Gmail, École Directe)
 
 ![Deploy](https://img.shields.io/endpoint?url=https%3A%2F%2Fpanel-status-badge.marco-haswani-7f2.workers.dev%2Fpanel-web)
