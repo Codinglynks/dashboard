@@ -1,6 +1,7 @@
 /** Paramètres › Mise à jour (application Android seulement), avec les réglages, boutons et badges d'EDP. */
 import { useEffect, useState } from 'react';
 import { Button, CheckBox, InfoButton } from '../../edp/components';
+import { ReleaseNotes } from '../releases/PatchNotes';
 import { Message } from '../settings/SecurityForms';
 import { Status, SubHeading } from '../settings/SettingsParts';
 import { PanelLoading, useAction } from '../ui';
@@ -69,8 +70,8 @@ function Candidate({ state, act }: { state: UpdateState; act: (action: () => voi
         </p>
       )}
       <div className="panel-update-notes">
-        <h4>Notes de version</h4>
-        <p>{candidate.notes}</p>
+        <h3>Notes de version</h3>
+        <ReleaseNotes notes={candidate.notes} />
       </div>
     </>
   );

@@ -1,8 +1,10 @@
 /** Version, notes, manifeste et rétention des APK publiés : règles du workflow android.yml, sans entrée-sortie. */
 
-/** Nightly gardées dans R2, la plus récente comprise. */
+/** Nightly gardées dans KV, la plus récente comprise. */
 export const KEPT_NIGHTLIES = 5;
 const NOTES_MAX = 4000;
+/** Limite d'une valeur dans Workers KV, aussi vérifiée par l'application. */
+const APK_MAX_BYTES = 25 * 1024 * 1024;
 const RELEASE_TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
 
 /** Dernier tag vX.Y.Z, comparé nombre par nombre (v1.10.0 suit v1.9.0). */
@@ -41,14 +43,16 @@ export function resolveVersion({ ref, runNumber, sha, tags }) {
   };
 }
 
-/** Message du tag annoté s'il y en a un, sinon la liste des commits. */
-export function releaseNotes({ tagMessage = '', commits = [] }) {
-  const notes = tagMessage.trim() || commits.map((subject) => `- ${subject}`).join('\n');
+/** Notes écrites dans la release GitHub, sinon message du tag annoté, sinon liste des commits. */
+export function releaseNotes({ releaseBody = '', tagMessage = '', commits = [] }) {
+  const written = releaseBody.replaceAll('\r\n', '\n').trim() || tagMessage.trim();
+  const notes = written || commits.map((subject) => `- ${subject}`).join('\n');
   if (!notes) return 'Aucune note pour cette version.';
   return notes.length > NOTES_MAX ? `${notes.slice(0, NOTES_MAX - 1)}…` : notes;
 }
 
 export function buildManifest({ channel, versionName, versionCode, size, sha256, notes, date }) {
+  if (size > APK_MAX_BYTES) throw new Error(`APK trop lourd pour Workers KV : ${size} octets.`);
   return {
     channel,
     versionName,

@@ -30,6 +30,8 @@ const NEVER_CACHED: RegExp[] = [
   /^\/api\/auth\/csrf$/,
   // Ordre de rechargement : doit refléter le serveur, jamais une copie.
   /^\/api\/app\/refresh$/,
+  // Version publiée : « déjà vue » change dès la fermeture des patch notes.
+  /^\/api\/app\/release$/,
   // Le contenu des mails Gmail (texte, pièces jointes, images) est lu à la demande et jamais stocké
   // (voir apps/api/src/routes/gmail.ts) : seule la liste des conversations l'est.
   /^\/api\/gmail\/(threads|messages)\/./,

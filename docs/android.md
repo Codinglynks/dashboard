@@ -71,10 +71,12 @@ même valeur.
 
 À faire dans cet ordre, **avant** de fusionner sur `main` :
 
-1. **Bucket R2** : activer R2 dans Cloudflare, puis créer le bucket `panel-android`, sans accès public
-   (`wrangler r2 bucket create panel-android`). Sans lui, le déploiement de `panel-api` échoue : son binding
-   `ANDROID_RELEASES` (`apps/api/wrangler.toml`) le désigne.
-2. **Jeton R2** : R2 › Manage API tokens › autorisation « Object Read & Write », limitée à `panel-android`.
+1. **Espace Workers KV** `panel-android` : déjà créé, son ID est dans `apps/api/wrangler.toml` (binding
+   `ANDROID_RELEASES`). Sur un autre compte : `wrangler kv namespace create panel-android`, puis remplacer cet ID et
+   `CLOUDFLARE_ACCOUNT_ID` dans `android.yml`. KV est compris dans l'offre gratuite, sans carte bancaire (25 Mio par
+   fichier, 1 Go au total).
+2. **Jeton Cloudflare** : My Profile › API Tokens › Create Custom Token, avec la seule permission « Account › Workers KV
+   Storage › Edit », limitée à ce compte.
 3. **Secrets GitHub** (Settings › Secrets and variables › Actions) :
 
 | Secret                      | Valeur                                     |
@@ -83,10 +85,7 @@ même valeur.
 | `ANDROID_KEYSTORE_PASSWORD` | Mot de passe du fichier                    |
 | `ANDROID_KEY_ALIAS`         | `panel`                                    |
 | `ANDROID_KEY_PASSWORD`      | Mot de passe de la clé (le même en PKCS12) |
-| `R2_ACCOUNT_ID`             | Identifiant du compte Cloudflare           |
-| `R2_ACCESS_KEY_ID`          | Identifiant du jeton R2                    |
-| `R2_SECRET_ACCESS_KEY`      | Secret du jeton R2                         |
-| `R2_BUCKET`                 | `panel-android`                            |
+| `CLOUDFLARE_API_TOKEN`      | Le jeton de l'étape 2                      |
 
 4. Conseillé : la **variable** `ANDROID_CERT_SHA256` (empreinte SHA-256 affichée par `keytool -list`). Le workflow
    s'arrête alors si la clé n'est pas la bonne.
@@ -96,9 +95,10 @@ même valeur.
 `.github/workflows/android.yml` :
 
 - **Nightly** : chaque push sur `main`. Version `X.Y.Z-nightly.<sha court>`, où X.Y.Z est la version corrective qui suit
-  la dernière release. Pre-release GitHub « nightly », remplacée à chaque fois ; R2 garde les 5 dernières.
-- **Release** : un tag `vX.Y.Z` posé sur `main`. Le message d'un tag annoté devient les notes de version ; sinon, ce
-  sont les titres des commits.
+  la dernière release. Pre-release GitHub « nightly », remplacée à chaque fois ; KV garde les 5 dernières.
+- **Release** : un tag `vX.Y.Z` posé sur `main`, le plus simple étant de publier une release depuis GitHub. Ses notes
+  deviennent celles de l'app et l'APK y est ajouté. Pour un tag poussé seul, le workflow crée la release avec le message
+  du tag annoté ou, sinon, les titres des commits.
 
 ```bash
 git tag -a v1.0.0 -m "Première version Android"
@@ -108,9 +108,9 @@ git push origin v1.0.0
 - **`versionCode`** : numéro d'exécution du workflow, commun aux deux canaux et toujours croissant. Ne pas renommer
   `android.yml` : le compteur repartirait de 1, et le workflow refuserait de publier.
 - **Pull request** : tests et APK d'essai (artefact `apk-essai`) seulement. Aucun secret, aucune publication.
-- **Ordre** : APK dans R2, GitHub Release, puis manifeste. Un téléphone ne voit une version qu'une fois tout publié.
-- **Échec en cours de publication d'une release** : si la GitHub Release existe déjà mais pas le manifeste, la supprimer
-  (en gardant le tag), puis relancer le travail.
+- **Ordre** : APK dans KV, GitHub Release, puis manifeste. Un téléphone ne voit une version qu'une fois tout publié.
+- **Échec en cours de publication** : relancer le travail, il reprend sur la GitHub Release existante.
+- **Délai** : KV met jusqu'à une minute, parfois plus, à montrer une nouvelle version partout.
 
 L'APK est téléchargeable sans connexion, à la même adresse que le site : il ne contient aucun secret.
 

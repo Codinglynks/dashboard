@@ -91,6 +91,7 @@ describe('adresse d’une conversation', () => {
   it('sans libellé ou vide', () => {
     expect(parseMailHash('#th1')).toEqual({ label: null, thread: 'th1' });
     expect(parseMailHash('')).toEqual({ label: null, thread: null });
+    expect(parseMailHash('#patch-notes')).toEqual({ label: null, thread: null });
     expect(mailHash('INBOX', null)).toBe('#');
   });
 });

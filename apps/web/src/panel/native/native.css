@@ -30,12 +30,20 @@
   border-radius: var(--edp-radius-card);
 }
 
-.panel-update-notes h4 {
+.panel-update-notes h3 {
   margin-bottom: var(--edp-gap-xs);
 }
 
-.panel-update-notes p {
+.panel-update-notes .sub-header {
+  margin-top: var(--edp-gap-s);
+  font-size: var(--font-size-16);
+}
+
+.panel-update-notes :is(p, li) {
   color: rgb(var(--text-color-alt));
   overflow-wrap: anywhere;
-  white-space: pre-line;
+}
+
+.panel-update-notes ul {
+  padding-left: var(--edp-pad-section);
 }

@@ -77,11 +77,7 @@ jobs:
       CHANNEL: ${{ needs.build.outputs.channel }}
       VERSION_NAME: ${{ needs.build.outputs.version-name }}
       VERSION_CODE: ${{ needs.build.outputs.version-code }}
-      BUCKET: ${{ secrets.R2_BUCKET }}
-      # R2 ne gère pas les sommes de contrôle ajoutées d'office par la CLI d'AWS.
-      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
-      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
-      AWS_DEFAULT_REGION: auto
+      CLOUDFLARE_ACCOUNT_ID: 7f2e07ef6ba87b31f87fbfd8d4d1a6fd # Identifiant, pas un secret.
     defaults:
       run:
         shell: bash
@@ -92,15 +88,12 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           missing=0
           for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS \
-            ANDROID_KEY_PASSWORD R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY BUCKET; do
+            ANDROID_KEY_PASSWORD CLOUDFLARE_API_TOKEN; do
             if [ -z "${!name}" ]; then
-              [ "$name" = BUCKET ] && name=R2_BUCKET
               echo "::error::Secret absent : $name (voir docs/android.md)"
               missing=1
             fi
@@ -146,24 +139,25 @@ jobs:
               { echo "::error::La clé de signature n'est pas celle attendue (ANDROID_CERT_SHA256)."; exit 1; }
           fi
       - name: Notes et manifeste
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
+          # Release publiée depuis GitHub : ses notes sont aussi celles de l'application.
+          if [ "$CHANNEL" = release ]; then
+            RELEASE_BODY="$(gh release view "$GITHUB_REF_NAME" --json body --jq .body 2> /dev/null || true)"
+            export RELEASE_BODY
+          fi
           node apps/android/scripts/release.mjs notes > notes.md
           node apps/android/scripts/release.mjs manifest panel.apk notes.md > manifest.json
           cat manifest.json
-      - name: APK dans R2
+      - name: APK dans Workers KV
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AWS_ENDPOINT_URL: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          found="$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix "$CHANNEL.json" \
-            --query 'length(Contents || `[]`)' --output text)"
-          if [ "$found" != 0 ]; then
-            aws s3 cp --only-show-errors "s3://$BUCKET/$CHANNEL.json" published.json
-          fi
+          node apps/android/scripts/kv.mjs get "$CHANNEL.json" published.json
           node apps/android/scripts/release.mjs check published.json
-          aws s3 cp --only-show-errors --content-type application/vnd.android.package-archive \
-            panel.apk "s3://$BUCKET/$CHANNEL/$VERSION_CODE.apk"
+          node apps/android/scripts/kv.mjs put "$CHANNEL/$VERSION_CODE.apk" panel.apk
       - name: GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -172,8 +166,12 @@ jobs:
           asset="panel-$VERSION_NAME.apk"
           cp panel.apk "$asset"
           if [ "$CHANNEL" = release ]; then
-            gh release create "$GITHUB_REF_NAME" "$asset" --verify-tag \
-              --title "Panel $VERSION_NAME" --notes-file notes.md
+            if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+              gh release upload "$GITHUB_REF_NAME" "$asset" --clobber
+            else
+              gh release create "$GITHUB_REF_NAME" "$asset" --verify-tag \
+                --title "$GITHUB_REF_NAME" --notes-file notes.md
+            fi
           else
             if gh release view nightly > /dev/null 2>&1; then
               gh release delete nightly --cleanup-tag --yes
@@ -184,14 +182,11 @@ jobs:
       # En dernier : les téléphones ne voient la version qu'une fois tout le reste publié.
       - name: Manifeste, puis suppression des anciennes nightly
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AWS_ENDPOINT_URL: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          aws s3 cp --only-show-errors --content-type application/json \
-            manifest.json "s3://$BUCKET/$CHANNEL.json"
-          aws s3api list-objects-v2 --bucket "$BUCKET" --prefix nightly/ \
-            --query 'Contents[].Key' --output text | tr '\t' '\n' > keys.txt
-          node apps/android/scripts/release.mjs stale keys.txt | while read -r key; do
-            aws s3 rm --only-show-errors "s3://$BUCKET/$key"
-          done
+          node apps/android/scripts/kv.mjs put "$CHANNEL.json" manifest.json
+          node apps/android/scripts/kv.mjs keys nightly/ > keys.txt
+          node apps/android/scripts/release.mjs stale keys.txt > stale.txt
+          while read -r key; do
+            node apps/android/scripts/kv.mjs delete "$key"
+          done < stale.txt
