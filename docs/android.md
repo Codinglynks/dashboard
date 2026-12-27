@@ -1,17 +1,17 @@
 # Application Android
 
 Panel pour Android est une coquille [Capacitor](https://capacitorjs.com) (`apps/android`) qui affiche le site de
-production dans une WebView, avec ce que la WebView ne sait pas faire : enregistrer un fichier, imprimer, se mettre à
-jour. Elle s'installe à la main (APK), sans Play Store.
+production, ou le site nightly pour une nightly, dans une WebView, avec ce que la WebView ne sait pas faire :
+enregistrer un fichier, imprimer, se mettre à jour. Elle s'installe à la main (APK), sans Play Store.
 
-| Élément                   | Valeur                                                                |
-| ------------------------- | --------------------------------------------------------------------- |
-| Identifiant               | `app.panel.dashboard`                                                 |
-| Adresse chargée           | `server.url` d'`apps/android/capacitor.config.json` (seul endroit)    |
-| Android                   | 8.0 (API 26) au minimum, cible API 37                                 |
-| Capacitor                 | 9.2                                                                   |
-| Code propre à l'app (web) | `apps/web/src/panel/native/`, actif si `Capacitor.isNativePlatform()` |
-| Code natif                | `apps/android/android/app/src/main/kotlin/app/panel/dashboard/`       |
+| Élément                   | Valeur                                                                             |
+| ------------------------- | ---------------------------------------------------------------------------------- |
+| Identifiant               | `app.panel.dashboard`                                                              |
+| Adresse chargée           | `server.url` d'`apps/android/capacitor.config.json` ; nightly : `scripts/site.mjs` |
+| Android                   | 8.0 (API 26) au minimum, cible API 37                                              |
+| Capacitor                 | 9.2                                                                                |
+| Code propre à l'app (web) | `apps/web/src/panel/native/`, actif si `Capacitor.isNativePlatform()`              |
+| Code natif                | `apps/android/android/app/src/main/kotlin/app/panel/dashboard/`                    |
 
 ## Le compromis de `server.url`
 
@@ -31,6 +31,23 @@ Ce que cela coûte, et ce qui le limite :
 - **Le site et l'APK évoluent séparément.** Un site récent peut tourner dans un vieil APK : le code de `panel/native/`
   doit tolérer un plugin ou un état inconnu.
 - **Un magasin d'applications pourrait refuser l'app.** Sans objet ici.
+
+## Le site des nightly et des APK d'essai
+
+Une nightly affiche `https://nightly-panel-web.marco-haswani-7f2.workers.dev`, l'aperçu de `panel-web` que Cloudflare
+déploie à chaque push sur `dev` (`wrangler preview --name nightly`, dans le build de la branche `dev`). Les releases
+affichent la production.
+
+Un APK d'essai affiche l'aperçu Cloudflare de la branche de sa pull request (`https://<branche>-panel-web.…`), qui suit
+chaque push sur cette branche. Si cet aperçu ne répond pas au bout de 5 minutes, ou depuis un fork, il affiche la
+production ; le commentaire de la pull request donne l'adresse utilisée. L'aperçu supprimé, l'APK ne s'ouvre plus.
+
+- **API et base de production** : les données sont les vraies, et un changement d'API sur une branche n'y est pas visible.
+- **Autre origine, donc autre session** : il faut se reconnecter en passant d'une release à une nightly, et inversement.
+- **Google** : ajouter `https://nightly-panel-web.marco-haswani-7f2.workers.dev` aux URI de redirection, avec les mêmes
+  chemins que la production (README § 1), pour pouvoir y connecter un compte.
+- **Mises à jour** : toujours lues en production (`plugins.PanelUpdate.origin`). Un site nightly en panne n'empêche pas
+  de recevoir la nightly qui le corrige.
 
 ## Construire en local
 

@@ -58,6 +58,7 @@ jobs:
       version-name: ${{ steps.version.outputs.version-name }}
       version-code: ${{ steps.version.outputs.version-code }}
       apk-essai: ${{ steps.essai.outputs.artifact-url }}
+      site: ${{ steps.apercu.outputs.url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -75,6 +76,18 @@ jobs:
       - name: Version
         id: version
         run: node apps/android/scripts/release.mjs version
+      - name: Site nightly
+        if: github.event_name == 'push' && steps.version.outputs.channel == 'nightly'
+        run: node apps/android/scripts/site.mjs nightly
+      # Pas d'aperçu pour un fork : l'APK affiche alors la production.
+      - name: Aperçu de la branche (pull request)
+        id: apercu
+        if: >-
+          github.event_name != 'push' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: node apps/android/scripts/site.mjs branche "$BRANCH"
       - name: Page de secours et configuration de Capacitor
         run: pnpm --filter @panel/android run sync
       - name: Tests et analyse
@@ -136,6 +149,7 @@ jobs:
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           APK_URL: ${{ needs.build.outputs.apk-essai }}
+          SITE: ${{ needs.build.outputs.site }}
         run: |
           marker='<!-- apk-essai -->'
           cat > comment.md <<EOF
@@ -143,6 +157,8 @@ jobs:
           ### APK d'essai
 
           **[Télécharger panel-essai-pr$PULL_REQUEST-${HEAD_SHA:0:7}.apk]($APK_URL)** (commit $HEAD_SHA)
+
+          Site affiché : $SITE
 
           Il s'installe à côté de l'application publiée, sous le nom « Panel (essai) ». Le lien demande d'être connecté à GitHub et expire au bout de 7 jours.
           EOF
