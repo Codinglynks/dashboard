@@ -50,6 +50,8 @@ export function moveChange(from: MailLabel | undefined, to: string) {
 
 /** `#<libellé>-<conversation>`, comme `#<dossier>-<message>` d'EDP ; sans libellé : boîte de réception. */
 export function parseMailHash(hash: string): { label: string | null; thread: string | null } {
+  // Patch notes ouvertes par-dessus la page : ce n'est pas une conversation.
+  if (hash === '#patch-notes') return { label: null, thread: null };
   const value = decodeURIComponent(hash.slice(1));
   const cut = value.lastIndexOf('-');
   return { label: value.slice(0, Math.max(cut, 0)) || null, thread: value.slice(cut + 1) || null };

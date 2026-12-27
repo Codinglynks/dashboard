@@ -23,6 +23,10 @@ export type Bindings = {
   PRONOTE_ALLOWED_HOSTS?: string;
   /** Adresse de contact de l'administrateur, affichée dans la politique de confidentialité (secret ou variable). */
   ADMIN_CONTACT_EMAIL?: string;
+  /** Dépôt dont les releases sont annoncées (`propriétaire/dépôt`). */
+  GITHUB_REPO?: string;
+  /** Secret optionnel : jeton GitHub en lecture seule. Sans lui, aucune version n'est annoncée. */
+  GITHUB_TOKEN?: string;
   SYNC_BATCH_SIZE?: string;
   LOG_RETENTION_DAYS?: string;
 };

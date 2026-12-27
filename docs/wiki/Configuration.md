@@ -13,6 +13,7 @@ Tout se règle sur le Worker **`panel-api`**. `panel-web` n'a aucun secret.
 | `GOOGLE_CLIENT_ID`        | Non         | Client OAuth Google                                 |
 | `GOOGLE_CLIENT_SECRET`    | Non         | Code secret OAuth Google                            |
 | `ED_RELAY_KEY`            | Non         | Clé partagée avec le relais École Directe           |
+| `GITHUB_TOKEN`            | Non         | Lecture des releases GitHub, pour les patch notes   |
 
 ## Variables
 
@@ -26,6 +27,7 @@ Tout se règle sur le Worker **`panel-api`**. `panel-web` n'a aucun secret.
 | `DISABLE_PRONOTE`       | vide   | `true` coupe Pronote                                                                |
 | `PRONOTE_ALLOWED_HOSTS` | vide   | Domaines Pronote acceptés en plus d'`index-education.net`, séparés par des virgules |
 | `ADMIN_CONTACT_EMAIL`   | vide   | Contact affiché dans la politique de confidentialité                                |
+| `GITHUB_REPO`           | —      | Dépôt dont les releases sont annoncées (`propriétaire/dépôt`)                       |
 | `SYNC_BATCH_SIZE`       | `3`    | Utilisateurs synchronisés par passage (20 au plus)                                  |
 | `LOG_RETENTION_DAYS`    | `90`   | Conservation des journaux, en jours                                                 |
 
@@ -34,6 +36,26 @@ déploiement. Une variable absente du fichier est conservée, grâce à `keep_va
 dans le dépôt.
 
 En local, les valeurs vont dans `apps/api/.dev.vars`, à copier depuis `.dev.vars.example`.
+
+## Versions et patch notes
+
+Une **release GitHub** publiée est une nouvelle version : chaque utilisateur voit une fois, à l'ouverture de Panel, une
+fenêtre avec les notes de la release et ses commits depuis la release précédente. Elle se rouvre par **Patch Notes** dans le
+menu du compte (« Plus » sur mobile), et le numéro de version s'affiche sous le logo.
+
+Un déploiement **sans release** est un hotfix : la page se recharge avec le nouveau code, sans rien annoncer. Les brouillons
+et les préversions sont ignorés. Un compte créé après la release ne la voit pas s'ouvrir.
+
+Le navigateur ne contacte jamais GitHub : `panel-api` lit les releases, les garde 10 minutes en base et les expose sur
+`GET /api/app/release`. Le dépôt étant privé, il lui faut un jeton :
+
+1. GitHub → Settings → Developer settings → Fine-grained tokens : accès au seul dépôt de Panel, permission
+   **Contents : Read-only**.
+2. `cd apps/api && pnpm exec wrangler secret put GITHUB_TOKEN`, ou dans le tableau de bord Cloudflare (`panel-api` →
+   Settings → Variables and Secrets).
+
+Sans jeton, rien ne s'affiche. Un jeton expiré ou refusé laisse la dernière version connue et écrit
+`release_check_failed` dans Admin → Journaux. Titres des commits et notes sont visibles de tous les utilisateurs connectés.
 
 ## Changer la clé de chiffrement
 
