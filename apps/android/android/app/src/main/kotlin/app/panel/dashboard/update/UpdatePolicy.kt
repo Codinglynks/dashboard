@@ -12,7 +12,8 @@ object UpdatePolicy {
             .filter { it.channel in channels(nightly) && it.versionCode > installed }
             .maxByOrNull { it.versionCode }
 
-    fun isNightly(versionName: String): Boolean = "-nightly." in versionName
+    /** Une nightly porte la dernière release et son commit : 1.2.0+abcdef0. */
+    fun isNightly(versionName: String): Boolean = '+' in versionName
 
     /** Nightly installée puis option désactivée : l'application attend une release plus récente. */
     fun waitsForRelease(installedName: String, nightly: Boolean): Boolean = !nightly && isNightly(installedName)

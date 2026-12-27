@@ -9,7 +9,7 @@ import org.junit.Test
 class UpdatePolicyTest {
     private fun manifest(channel: Channel, code: Long) = UpdateManifest(
         channel = channel,
-        versionName = if (channel == Channel.NIGHTLY) "1.2.1-nightly.abcdef0" else "1.2.0",
+        versionName = if (channel == Channel.NIGHTLY) "1.2.0+abcdef0" else "1.2.0",
         versionCode = code,
         size = 10,
         sha256 = "a".repeat(64),

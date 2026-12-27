@@ -7,7 +7,7 @@ import org.junit.Test
 
 class UpdateManifestTest {
     private val json = """
-        {"channel":"nightly","versionName":"1.2.1-nightly.abcdef0","versionCode":58,"size":4000000,
+        {"channel":"nightly","versionName":"1.2.0+abcdef0","versionCode":58,"size":4000000,
         "sha256":"${"b".repeat(64)}","notes":"- Corriger","publishedAt":"2026-12-01T10:00:00.000Z"}
     """.trimIndent()
 
