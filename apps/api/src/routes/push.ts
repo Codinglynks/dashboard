@@ -1,7 +1,14 @@
 import { Hono } from 'hono';
-import { pushSettingsSchema, pushSubscriptionSchema, type PushStatus } from '@panel/shared';
+import { z } from 'zod';
+import {
+  fcmSubscriptionSchema,
+  pushSettingsSchema,
+  pushSubscriptionSchema,
+  type PushStatus,
+} from '@panel/shared';
 import { deleteSessionSubscription, savePushSettings, saveSubscription } from '../db/push';
-import { HttpError, notFound, parseJson } from '../lib/http';
+import { fcmAccount } from '../lib/fcm';
+import { conflict, HttpError, notFound, parseJson } from '../lib/http';
 import { logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
 import { appOrigin } from '../lib/origin';
@@ -26,7 +33,10 @@ pushRoutes.patch('/settings', async (c) => {
 pushRoutes.put('/subscription', async (c) => {
   const a = auth(c);
   await enforceRateLimit(c.env.DB, `push:subscribe:${a.userId}`, 60, 600);
-  const subscription = await parseJson(c, pushSubscriptionSchema);
+  const subscription = await parseJson(c, z.union([pushSubscriptionSchema, fcmSubscriptionSchema]));
+  if ('fid' in subscription && !fcmAccount(c.env)) {
+    throw conflict('Les notifications de l’application ne sont pas configurées.', 'fcm_disabled');
+  }
   await saveSubscription(c.env, a.userId, a.sessionId, { ...subscription, origin: appOrigin(c) });
   return c.json({ ok: true });
 });
@@ -63,6 +73,6 @@ pushRoutes.post('/test', async (c) => {
   throw new HttpError(
     502,
     'push_unavailable',
-    'Le service de notifications du navigateur ne répond pas. Réessayez plus tard.',
+    'Le service de notifications ne répond pas. Réessayez plus tard.',
   );
 });

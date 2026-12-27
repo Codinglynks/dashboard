@@ -225,11 +225,12 @@ export function PrivacyPage() {
           </li>
           <li>
             <strong>Le service de notifications de votre navigateur</strong> (Google pour Chrome et
-            Android, Mozilla, Apple ou Microsoft), uniquement si vous activez les notifications. Il
-            les achemine jusqu&apos;à votre appareil : leur contenu (matière d&apos;une nouvelle
-            note ou d&apos;un nouveau devoir, expéditeur et objet d&apos;un mail, devoirs et tâches
-            du lendemain) est chiffré de bout en bout et il ne peut pas le lire. Il sait seulement
-            quand un envoi a lieu.
+            Android, Mozilla, Apple ou Microsoft) ou, dans l&apos;application Android, Firebase
+            Cloud Messaging (Google), uniquement si vous activez les notifications. Il les achemine
+            jusqu&apos;à votre appareil : leur contenu (matière d&apos;une nouvelle note ou
+            d&apos;un nouveau devoir, expéditeur et objet d&apos;un mail, devoirs et tâches du
+            lendemain) est chiffré de bout en bout et il ne peut pas le lire. Il sait seulement
+            quand un envoi a lieu, et vers quel appareil.
           </li>
         </ul>
         <p>

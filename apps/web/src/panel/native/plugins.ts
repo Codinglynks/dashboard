@@ -4,6 +4,7 @@
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
+import type { FcmSubscriptionInput } from '@panel/shared';
 import type { UpdateState } from './update';
 
 export const isNativeApp = (): boolean => Capacitor.isNativePlatform();
@@ -38,5 +39,29 @@ export interface PanelUpdatePlugin {
   addListener(event: 'open', listener: () => void): Promise<PluginListenerHandle>;
 }
 
+export interface NativePushState {
+  /** L'application a été construite avec un projet Firebase. */
+  available: boolean;
+  subscribed: boolean;
+  notifications: 'granted' | 'prompt' | 'denied';
+}
+
+/** Alertes de Panel, reçues par Firebase (PushPlugin.kt). */
+export interface PanelPushPlugin {
+  getState(): Promise<NativePushState>;
+  requestNotifications(): Promise<NativePushState>;
+  subscribe(): Promise<FcmSubscriptionInput>;
+  unsubscribe(): Promise<void>;
+  /** Alerte touchée. */
+  addListener(
+    event: 'open',
+    listener: (page: { url: string }) => void,
+  ): Promise<PluginListenerHandle>;
+}
+
 export const PanelApp = registerPlugin<PanelAppPlugin>('PanelApp');
 export const PanelUpdate = registerPlugin<PanelUpdatePlugin>('PanelUpdate');
+export const PanelPush = registerPlugin<PanelPushPlugin>('PanelPush');
+
+/** Le site est à jour avant l'application : une version plus ancienne n'a pas ce plugin. */
+export const hasNativePush = (): boolean => Capacitor.isPluginAvailable('PanelPush');

@@ -16,11 +16,13 @@ const ANDROID = /android/i.test(navigator.userAgent);
 
 const DEVICE_HELP: Partial<Record<PushDevice, string>> = {
   unsupported: isNativeApp()
-    ? 'L’application Android ne permet pas encore ces notifications. Elles restent disponibles depuis le site de Panel, dans votre navigateur.'
+    ? 'Ces notifications ne sont pas disponibles dans cette version de l’application. Mettez-la à jour, ou activez-les depuis le site de Panel, dans votre navigateur.'
     : 'Ce navigateur ne permet pas les notifications. Sur iPhone et iPad, ajoutez d’abord Panel à l’écran d’accueil.',
-  blocked: ANDROID
-    ? 'Les notifications de Panel sont bloquées. Autorisez-les dans les paramètres d’Android (Applications › Panel › Notifications), ou dans Chrome (Paramètres des sites › Notifications) si Panel n’est pas installé, puis rouvrez Panel.'
-    : 'Les notifications de Panel sont bloquées. Autorisez-les dans les réglages du navigateur pour ce site, puis rechargez la page.',
+  blocked: isNativeApp()
+    ? 'Les notifications de Panel sont bloquées. Autorisez-les dans les paramètres d’Android (Applications › Panel › Notifications), puis rouvrez Panel.'
+    : ANDROID
+      ? 'Les notifications de Panel sont bloquées. Autorisez-les dans les paramètres d’Android (Applications › Panel › Notifications), ou dans Chrome (Paramètres des sites › Notifications) si Panel n’est pas installé, puis rouvrez Panel.'
+      : 'Les notifications de Panel sont bloquées. Autorisez-les dans les réglages du navigateur pour ce site, puis rechargez la page.',
 };
 
 export function NotificationsSection() {

@@ -29,6 +29,8 @@ export type Bindings = {
   GITHUB_REPO?: string;
   /** Secret optionnel : jeton GitHub en lecture seule. Sans lui, aucune version n'est annoncée. */
   GITHUB_TOKEN?: string;
+  /** Secret optionnel : compte de service Firebase (JSON), pour les notifications de l'application Android. */
+  FCM_SERVICE_ACCOUNT?: string;
   SYNC_BATCH_SIZE?: string;
   LOG_RETENTION_DAYS?: string;
 };

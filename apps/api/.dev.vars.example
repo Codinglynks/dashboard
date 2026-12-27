@@ -13,6 +13,9 @@ GOOGLE_CLIENT_SECRET=
 # Optionnel : jeton GitHub en lecture seule (Contents), pour annoncer les releases (docs/wiki/Configuration.md)
 # GITHUB_TOKEN=
 
+# Optionnel : compte de service Firebase (JSON sur une ligne), pour l'application Android (docs/android.md)
+# FCM_SERVICE_ACCOUNT=
+
 # Optionnel : origine publique. En local : http://localhost:8788 (le Worker web).
 # Si vide, l'origine de la requête est utilisée.
 APP_URL=http://localhost:8788

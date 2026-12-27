@@ -197,6 +197,7 @@ Taille du bundle API : ≈ 335 Kio (73 Kio gzip), très en dessous des 3 Mo du p
 | `ED_PROTOCOL`             | Variable   | Protocole École Directe : `web` (défaut) ou `mobile` (§ « Identifiants invalides »)                                                                                               |
 | `ED_RELAY_KEY`            | **Secret** | Clé partagée avec le relais (valeur de `RELAY_KEY` sur le VPS)                                                                                                                    |
 | `GITHUB_REPO`             | Variable   | Dépôt dont les releases sont annoncées dans l'application                                                                                                                         |
+| `FCM_SERVICE_ACCOUNT`     | **Secret** | Optionnel. Compte de service Firebase (JSON), pour les notifications de l'application Android ([docs/android.md](docs/android.md#notifications-de-panel-firebase))                |
 | `GITHUB_TOKEN`            | **Secret** | Optionnel. Jeton GitHub en lecture seule, pour annoncer les releases ([Versions et patch notes](docs/wiki/Configuration.md#versions-et-patch-notes))                              |
 | `DISABLE_PRONOTE`         | Variable   | Optionnel. `true` désactive l'intégration **Pronote** (section des Paramètres, routes `/api/pronote`) ; École Directe n'est pas concerné                                          |
 | `PRONOTE_ALLOWED_HOSTS`   | Variable   | Optionnel. Domaines Pronote acceptés en plus de `index-education.net`, séparés par des virgules (ex. `pronote.lycee.fr`), pour les établissements qui hébergent Pronote eux-mêmes |
@@ -388,7 +389,8 @@ activées appareil par appareil dans **Paramètres → Notifications** :
   échéance), nouveaux mails Gmail non lus, rappel du soir à partir de 18 h (contrôles, devoirs et tâches du lendemain). Elles sont envoyées par les Cron Triggers : elles peuvent
   donc arriver avec du retard. Celles d'École Directe demandent une session valide ou le mot de passe enregistré.
   Pronote n'a pas de synchronisation planifiée : ni ses notes ni ses devoirs ne sont annoncés.
-- **Fonctionnement** : Web Push standard (`apps/api/src/lib/webpush.ts`), sans compte Firebase ni variable à définir. Les
+- **Fonctionnement** : Web Push standard (`apps/api/src/lib/webpush.ts`), sans variable à définir ; l'application Android
+  passe par Firebase ([mise en place](docs/android.md#notifications-de-panel-firebase)), avec le même chiffrement. Les
   clés VAPID sont créées au premier usage et gardées chiffrées en base. Le contenu est chiffré pour l'appareil : le
   service du navigateur (Google, Mozilla, Apple, Microsoft) ne peut pas le lire.
 - **Déconnexion** : l'appareil n'est plus abonné dès qu'il se déconnecte, est déconnecté à distance ou que le compte est

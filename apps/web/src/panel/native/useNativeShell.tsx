@@ -8,9 +8,13 @@ import { useSession } from '../../session';
 import { useNotify } from '../mail/useNotify';
 import { closeTopLayer, handleBack, historyIndex } from './back';
 import { interceptBlobLinks, saveBlob } from './files';
-import { isNativeApp, PanelApp, PanelUpdate } from './plugins';
+import { hasNativePush, isNativeApp, PanelApp, PanelPush, PanelUpdate } from './plugins';
 import { interceptPrinting } from './print';
 import { UPDATE_SECTION } from './update';
+
+/** Page de l'application, comme celles qu'envoie l'API (`/app/-/grades`). */
+export const isAppPage = (url: unknown): url is string =>
+  typeof url === 'string' && url.startsWith('/app/');
 
 /** Le temps de lire le nom du fichier et de toucher « Ouvrir ». */
 const SAVED_NOTICE_MS = 6000;
@@ -89,6 +93,15 @@ export function useNativeShell(): void {
       stopPrinting();
     };
   }, []);
+
+  // Alerte touchée. L'intention qui ouvre l'application peut venir d'ailleurs : seule une page de Panel est suivie.
+  useEffect(() => {
+    if (!isNativeApp() || !hasNativePush()) return;
+    const open = PanelPush.addListener('open', ({ url }) => {
+      if (isAppPage(url)) navigate(url);
+    });
+    return () => void open.then((handle) => handle.remove());
+  }, [navigate]);
 
   // Notification touchée sans être connecté : l'écran s'ouvre après la connexion.
   useEffect(() => {

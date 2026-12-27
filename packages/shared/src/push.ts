@@ -53,10 +53,19 @@ export const pushSubscriptionSchema = z.object({
 });
 export type PushSubscriptionInput = z.infer<typeof pushSubscriptionSchema>;
 
+/** Abonnement de l'application Android : identifiant d'installation Firebase, et clés comme celles d'un navigateur. */
+export const fcmSubscriptionSchema = z.object({
+  fid: z.string().regex(/^[A-Za-z0-9_-]{10,200}$/, 'Identifiant invalide'),
+  keys: pushSubscriptionSchema.shape.keys,
+});
+export type FcmSubscriptionInput = z.infer<typeof fcmSubscriptionSchema>;
+
 export interface PushStatus {
   /** Clé publique VAPID, à passer à `pushManager.subscribe`. */
   publicKey: string;
   settings: PushSettings;
+  /** L'instance peut envoyer des notifications à l'application Android. */
+  fcm: boolean;
 }
 
 /** Contenu d'une notification, chiffré de bout en bout jusqu'au service worker. */
