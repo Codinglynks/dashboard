@@ -25,6 +25,8 @@ import { useAction } from '../ui';
 import { PrivacyLink } from '../PrivacyLink';
 import type { SettingsSectionId } from '../settings/sections';
 import type { RecapItem } from './recap';
+import { GOOGLE_LINK_ON_SITE } from '../native/google';
+import { isNativeApp } from '../native/plugins';
 
 function Callout({ kind, children }: { kind: 'ok' | 'warn' | 'info'; children: ReactNode }) {
   return (
@@ -215,7 +217,7 @@ export function GoogleStep() {
               <small>{row.help}</small>
             </div>
             <Button
-              disabled={action.busy}
+              disabled={action.busy || isNativeApp()}
               aria-label={`${on ? 'Reconnecter' : 'Connecter'} ${row.label}`}
               onClick={() => void connect(row.feature)}
             >
@@ -226,7 +228,7 @@ export function GoogleStep() {
       })}
       {action.error && <p className="panel-form-error">{action.error}</p>}
       <p className="panel-muted">
-        Vous serez redirigé vers Google, puis ramené ici.
+        {isNativeApp() ? GOOGLE_LINK_ON_SITE : 'Vous serez redirigé vers Google, puis ramené ici.'}
         {google.gmailEnabled && ' L’envoi de mails (optionnel) se règle dans les Paramètres.'}
       </p>
     </div>
