@@ -1,0 +1,6390 @@
+{
+ "recordedAt": "2026-12-27T20:16:02.492Z",
+ "today": "2026-12-27",
+ "monday": "2026-12-21",
+ "responses": {
+  "GET /api/auth/session": {
+   "status": 200,
+   "body": {
+    "authenticated": true,
+    "csrfToken": "mock-csrf",
+    "user": {
+     "id": "u-admin",
+     "displayName": "Alex Martin",
+     "role": "admin",
+     "onboarding": {
+      "status": "idle",
+      "step": null,
+      "skipped": [],
+      "startedAt": null,
+      "completedAt": null
+     },
+     "homePage": "dashboard",
+     "goalMaxGrade": 18,
+     "avatarVersion": null,
+     "lastLoginAt": "2026-12-25T20:16:02.661Z",
+     "privacyAccepted": true,
+     "totpSetupRequired": false,
+     "adminUnlockSeconds": 0
+    }
+   }
+  },
+  "GET /api/auth/config": {
+   "status": 200,
+   "body": {
+    "googleEnabled": true,
+    "edServerEnabled": true,
+    "pronoteEnabled": true,
+    "contactEmail": null
+   }
+  },
+  "GET /api/account": {
+   "status": 200,
+   "body": {
+    "user": {
+     "id": "u-admin",
+     "displayName": "Alex Martin",
+     "role": "admin"
+    },
+    "identities": [
+     {
+      "id": "i-pw",
+      "provider": "password",
+      "label": "demo",
+      "createdAt": "2026-09-01T08:00:00Z"
+     },
+     {
+      "id": "i-g",
+      "provider": "google",
+      "label": "alex.martin@example.com",
+      "createdAt": "2026-09-02T08:00:00Z"
+     },
+     {
+      "id": "i-ed",
+      "provider": "ecoledirecte",
+      "label": "Alex Martin",
+      "createdAt": "2026-09-03T08:00:00Z"
+     }
+    ],
+    "totpEnabled": true,
+    "totpLoginRequired": false,
+    "hasPassword": true
+   }
+  },
+  "GET /api/settings": {
+   "status": 200,
+   "body": {
+    "timezone": "Europe/Paris",
+    "dayStart": "08:00",
+    "dayEnd": "22:00",
+    "breaks": [],
+    "lunchEnabled": true,
+    "lunchStart": "12:00",
+    "lunchEnd": "13:30",
+    "excludedDays": [
+     0
+    ],
+    "minSlotMinutes": 30,
+    "travelMinutes": 30
+   }
+  },
+  "GET /api/google/status": {
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "gmailEnabled": true,
+    "linked": true,
+    "email": "alex.martin@example.com",
+    "features": {
+     "calendar": true,
+     "gmail": true,
+     "gmail_send": true,
+     "gmail_modify": true
+    },
+    "needsReauth": false
+   }
+  },
+  "GET /api/ecoledirecte/status": {
+   "status": 200,
+   "body": {
+    "linked": true,
+    "displayName": "Alex Martin",
+    "students": [
+     {
+      "id": 1201,
+      "name": "Camille Martin",
+      "className": "1ère G3"
+     },
+     {
+      "id": 1202,
+      "name": "Léo Martin",
+      "className": "4ème B"
+     }
+    ],
+    "selectedStudentId": 1201,
+    "needsReauth": false,
+    "passwordSaved": false,
+    "lastSyncAt": "2026-12-27T20:01:02.670Z",
+    "lastStatus": "ok",
+    "lastError": null
+   }
+  },
+  "GET /api/pronote/status": {
+   "status": 200,
+   "body": {
+    "linked": false,
+    "url": null,
+    "kind": null,
+    "username": null,
+    "displayName": null,
+    "students": [],
+    "selectedStudentId": null,
+    "needsReauth": false,
+    "passwordSaved": false,
+    "lastSyncAt": null,
+    "lastStatus": null,
+    "lastError": null
+   }
+  },
+  "GET /api/ai": {
+   "status": 200,
+   "body": {
+    "settings": {
+     "provider": "anthropic",
+     "model": "claude-haiku-5-5",
+     "status": "ok"
+    }
+   }
+  },
+  "GET /api/ai/models": {
+   "status": 200,
+   "body": {
+    "models": [
+     {
+      "id": "claude-haiku-5-5",
+      "name": "claude-haiku-5-5"
+     },
+     {
+      "id": "claude-sonnet-5-6",
+      "name": "claude-sonnet-5-6"
+     },
+     {
+      "id": "claude-opus-5-6",
+      "name": "claude-opus-5-6"
+     }
+    ]
+   }
+  },
+  "GET /api/push": {
+   "status": 200,
+   "body": {
+    "publicKey": "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8",
+    "settings": {
+     "grades": true,
+     "homework": true,
+     "mails": true,
+     "reminder": true
+    },
+    "fcm": true
+   }
+  },
+  "GET /api/onboarding": {
+   "status": 200,
+   "body": {
+    "status": "idle",
+    "step": null,
+    "skipped": [],
+    "startedAt": null,
+    "completedAt": null
+   }
+  },
+  "GET /api/announcements": {
+   "status": 200,
+   "body": {
+    "unread": [
+     {
+      "id": "ann-urgent",
+      "title": "Maintenance ce soir à 22 h",
+      "message": "Le panel sera indisponible ce soir de 22 h à 23 h pour une mise à jour. Enregistrez vos tâches en cours avant 22 h.",
+      "level": "urgent",
+      "createdAt": "2026-12-27T19:16:02.561Z",
+      "updatedAt": "2026-12-27T19:16:02.561Z",
+      "expiresAt": "2026-12-28T20:16:02.561Z"
+     },
+     {
+      "id": "ann-important",
+      "title": "Synchronisation École Directe ralentie",
+      "message": "École Directe répond lentement cette semaine : vos notes et devoirs peuvent mettre quelques minutes de plus à se mettre à jour.",
+      "level": "important",
+      "createdAt": "2026-12-27T15:16:02.561Z",
+      "updatedAt": "2026-12-27T15:16:02.561Z",
+      "expiresAt": "2027-01-02T20:16:02.561Z"
+     },
+     {
+      "id": "ann-info",
+      "title": "Nouvelle page Agenda",
+      "message": "L’agenda affiche maintenant vos cours, vos tâches planifiées et vos événements Google sur la même grille.\nVous pouvez choisir les couches affichées depuis la barre d’outils.",
+      "level": "info",
+      "createdAt": "2026-12-26T14:16:02.561Z",
+      "updatedAt": "2026-12-26T14:16:02.561Z",
+      "expiresAt": null
+     }
+    ],
+    "urgent": [
+     {
+      "id": "ann-urgent",
+      "title": "Maintenance ce soir à 22 h",
+      "message": "Le panel sera indisponible ce soir de 22 h à 23 h pour une mise à jour. Enregistrez vos tâches en cours avant 22 h.",
+      "level": "urgent",
+      "createdAt": "2026-12-27T19:16:02.561Z",
+      "updatedAt": "2026-12-27T19:16:02.561Z",
+      "expiresAt": "2026-12-28T20:16:02.561Z"
+     }
+    ]
+   }
+  },
+  "GET /api/app/release": {
+   "status": 200,
+   "body": {
+    "release": {
+     "tag": "v1.2.0",
+     "version": "1.2.0",
+     "title": "Les révisions trouvent leur place dans l’agenda",
+     "notes": "## Nouveautés\n\n- **Plans de révision** : répartissez vos séances avant un contrôle.\n- Envoyez des messages École Directe et répondez-y.\n\n## Améliorations\n\n- Le temps de trajet est pris en compte quand le lieu change.\n\n**Full Changelog**: https://example.test/compare/v1.1.0...v1.2.0",
+     "publishedAt": "2026-12-27T18:16:02.561Z",
+     "commits": [
+      {
+       "sha": "sha-0",
+       "title": "Afficher le résumé de l’année dans le Profil et corriger ses informations"
+      },
+      {
+       "sha": "sha-1",
+       "title": "Envoyer des messages École Directe et y répondre"
+      },
+      {
+       "sha": "sha-2",
+       "title": "Proposer un objectif par séance de révision avec l’IA reliée"
+      },
+      {
+       "sha": "sha-3",
+       "title": "Signaler les contrôles Pronote annoncés dans l’emploi du temps"
+      },
+      {
+       "sha": "sha-4",
+       "title": "Offer to adapt a revision plan when its test moves"
+      },
+      {
+       "sha": "sha-5",
+       "title": "Keep revision sessions and Google Calendar in step"
+      },
+      {
+       "sha": "sha-6",
+       "title": "Add revision plans before a test"
+      },
+      {
+       "sha": "sha-7",
+       "title": "Prévoir un temps de trajet dans l’Agenda quand le lieu change"
+      }
+     ]
+    },
+    "unread": true
+   }
+  },
+  "GET /api/tasks": {
+   "status": 200,
+   "body": {
+    "tasks": [
+     {
+      "sourceRef": null,
+      "completedAt": null,
+      "linkedRef": null,
+      "linkedDate": null,
+      "linkedSubject": null,
+      "planId": null,
+      "calendarState": null,
+      "id": "t1",
+      "title": "Préparer l’exposé d’histoire",
+      "description": "Diaporama de 10 diapositives",
+      "estimatedMinutes": 90,
+      "priority": "high",
+      "dueAt": "2026-12-31T08:00:00.000Z",
+      "status": "todo",
+      "source": "manual",
+      "sourceUrl": null,
+      "scheduledStart": null,
+      "scheduledEnd": null,
+      "calendarEventId": null,
+      "createdAt": "2026-12-27T20:16:02.560Z",
+      "updatedAt": "2026-12-27T20:16:02.560Z"
+     },
+     {
+      "sourceRef": null,
+      "completedAt": null,
+      "linkedRef": null,
+      "linkedDate": null,
+      "linkedSubject": null,
+      "planId": null,
+      "calendarState": null,
+      "id": "t2",
+      "title": "Réserver la salle de sport",
+      "description": null,
+      "estimatedMinutes": 15,
+      "priority": "normal",
+      "dueAt": null,
+      "status": "todo",
+      "source": "manual",
+      "sourceUrl": null,
+      "scheduledStart": null,
+      "scheduledEnd": null,
+      "calendarEventId": null,
+      "createdAt": "2026-12-27T20:16:02.560Z",
+      "updatedAt": "2026-12-27T20:16:02.560Z"
+     },
+     {
+      "sourceRef": null,
+      "completedAt": null,
+      "linkedRef": null,
+      "linkedDate": null,
+      "linkedSubject": null,
+      "planId": null,
+      "calendarState": null,
+      "id": "t3",
+      "title": "Répondre à Lucie pour le projet",
+      "description": "Mail du 25/11",
+      "estimatedMinutes": 20,
+      "priority": "urgent",
+      "dueAt": "2026-12-28T18:00:00.000Z",
+      "status": "in_progress",
+      "source": "gmail",
+      "sourceUrl": null,
+      "scheduledStart": "2026-12-27T17:00:00.000Z",
+      "scheduledEnd": "2026-12-27T17:30:00.000Z",
+      "calendarEventId": "ev-task-t3",
+      "createdAt": "2026-12-27T20:16:02.560Z",
+      "updatedAt": "2026-12-27T20:16:02.560Z"
+     },
+     {
+      "sourceRef": null,
+      "completedAt": "2026-12-27T20:16:02.560Z",
+      "linkedRef": null,
+      "linkedDate": null,
+      "linkedSubject": null,
+      "planId": null,
+      "calendarState": null,
+      "id": "t4",
+      "title": "Rendre le livre au CDI",
+      "description": null,
+      "estimatedMinutes": 10,
+      "priority": "low",
+      "dueAt": null,
+      "status": "done",
+      "source": "manual",
+      "sourceUrl": null,
+      "scheduledStart": null,
+      "scheduledEnd": null,
+      "calendarEventId": null,
+      "createdAt": "2026-12-27T20:16:02.560Z",
+      "updatedAt": "2026-12-27T20:16:02.560Z"
+     },
+     {
+      "sourceRef": null,
+      "completedAt": null,
+      "linkedRef": "1201:9103",
+      "linkedDate": "2026-12-29",
+      "linkedSubject": "PHYSIQUE-CHIMIE",
+      "planId": null,
+      "calendarState": null,
+      "id": "t5",
+      "title": "Réviser le contrôle de physique",
+      "description": "Refaire les exercices 12 à 15 et relire la fiche de cours.",
+      "estimatedMinutes": 60,
+      "priority": "high",
+      "dueAt": "2026-12-28T20:00:00.000Z",
+      "status": "todo",
+      "source": "manual",
+      "sourceUrl": null,
+      "scheduledStart": null,
+      "scheduledEnd": null,
+      "calendarEventId": null,
+      "createdAt": "2026-12-27T20:16:02.560Z",
+      "updatedAt": "2026-12-27T20:16:02.560Z"
+     }
+    ],
+    "revisionPlans": [],
+    "revisionRemovals": []
+   }
+  },
+  "GET /api/dashboard/today": {
+   "status": 200,
+   "body": {
+    "date": "2026-12-27",
+    "timezone": "Europe/Paris",
+    "integrations": {
+     "calendar": true,
+     "gmail": true,
+     "googleNeedsReauth": false,
+     "ecoledirecte": true,
+     "ecoledirecteNeedsReauth": false
+    },
+    "events": {
+     "ok": true,
+     "data": [
+      {
+       "id": "ev-task-t3",
+       "title": "Répondre à Lucie pour le projet",
+       "start": "2026-12-27T17:00:00.000Z",
+       "end": "2026-12-27T17:30:00.000Z",
+       "allDay": false,
+       "location": null,
+       "htmlLink": null,
+       "taskId": "t3",
+       "planId": null
+      }
+     ]
+    },
+    "tasks": [
+     {
+      "sourceRef": null,
+      "completedAt": null,
+      "linkedRef": null,
+      "linkedDate": null,
+      "linkedSubject": null,
+      "planId": null,
+      "calendarState": null,
+      "id": "t3",
+      "title": "Répondre à Lucie pour le projet",
+      "description": "Mail du 25/11",
+      "estimatedMinutes": 20,
+      "priority": "urgent",
+      "dueAt": "2026-12-28T18:00:00.000Z",
+      "status": "in_progress",
+      "source": "gmail",
+      "sourceUrl": null,
+      "scheduledStart": "2026-12-27T17:00:00.000Z",
+      "scheduledEnd": "2026-12-27T17:30:00.000Z",
+      "calendarEventId": "ev-task-t3",
+      "createdAt": "2026-12-27T20:16:02.560Z",
+      "updatedAt": "2026-12-27T20:16:02.560Z"
+     },
+     {
+      "sourceRef": null,
+      "completedAt": null,
+      "linkedRef": null,
+      "linkedDate": null,
+      "linkedSubject": null,
+      "planId": null,
+      "calendarState": null,
+      "id": "t1",
+      "title": "Préparer l’exposé d’histoire",
+      "description": "Diaporama de 10 diapositives",
+      "estimatedMinutes": 90,
+      "priority": "high",
+      "dueAt": "2026-12-31T08:00:00.000Z",
+      "status": "todo",
+      "source": "manual",
+      "sourceUrl": null,
+      "scheduledStart": null,
+      "scheduledEnd": null,
+      "calendarEventId": null,
+      "createdAt": "2026-12-27T20:16:02.560Z",
+      "updatedAt": "2026-12-27T20:16:02.560Z"
+     },
+     {
+      "sourceRef": null,
+      "completedAt": null,
+      "linkedRef": "1201:9103",
+      "linkedDate": "2026-12-29",
+      "linkedSubject": "PHYSIQUE-CHIMIE",
+      "planId": null,
+      "calendarState": null,
+      "id": "t5",
+      "title": "Réviser le contrôle de physique",
+      "description": "Refaire les exercices 12 à 15 et relire la fiche de cours.",
+      "estimatedMinutes": 60,
+      "priority": "high",
+      "dueAt": "2026-12-28T20:00:00.000Z",
+      "status": "todo",
+      "source": "manual",
+      "sourceUrl": null,
+      "scheduledStart": null,
+      "scheduledEnd": null,
+      "calendarEventId": null,
+      "createdAt": "2026-12-27T20:16:02.560Z",
+      "updatedAt": "2026-12-27T20:16:02.560Z"
+     },
+     {
+      "sourceRef": null,
+      "completedAt": null,
+      "linkedRef": null,
+      "linkedDate": null,
+      "linkedSubject": null,
+      "planId": null,
+      "calendarState": null,
+      "id": "t2",
+      "title": "Réserver la salle de sport",
+      "description": null,
+      "estimatedMinutes": 15,
+      "priority": "normal",
+      "dueAt": null,
+      "status": "todo",
+      "source": "manual",
+      "sourceUrl": null,
+      "scheduledStart": null,
+      "scheduledEnd": null,
+      "calendarEventId": null,
+      "createdAt": "2026-12-27T20:16:02.560Z",
+      "updatedAt": "2026-12-27T20:16:02.560Z"
+     }
+    ],
+    "mails": {
+     "ok": true,
+     "data": {
+      "messages": [
+       {
+        "id": "m1c",
+        "threadId": "th1",
+        "fromName": "Lucie Dupré",
+        "fromAddr": "lucie@example.com",
+        "subject": "Re: Projet de SVT : on se répartit les parties ?",
+        "date": "2026-12-27T08:00:00.000Z",
+        "unread": true
+       },
+       {
+        "id": "m2a",
+        "threadId": "th2",
+        "fromName": "Club de basket",
+        "fromAddr": "contact@basket.example",
+        "subject": "Match de samedi : convocation",
+        "date": "2026-12-26T09:00:00.000Z",
+        "unread": true
+       }
+      ],
+      "unreadTotal": 2,
+      "toReply": [
+       {
+        "id": "m4a",
+        "threadId": "th4",
+        "fromName": "Conservatoire",
+        "fromAddr": "accueil@conservatoire.example",
+        "subject": "Audition de fin de trimestre",
+        "date": "2026-12-23T12:00:00.000Z",
+        "unread": false,
+        "reply": {
+         "source": "ai",
+         "minutes": 5,
+         "dueDate": "2026-12-28"
+        }
+       },
+       {
+        "id": "m1c",
+        "threadId": "th1",
+        "fromName": "Lucie Dupré",
+        "fromAddr": "lucie@example.com",
+        "subject": "Re: Projet de SVT : on se répartit les parties ?",
+        "date": "2026-12-27T08:00:00.000Z",
+        "unread": true,
+        "reply": {
+         "source": "ai",
+         "minutes": 10,
+         "dueDate": null
+        }
+       }
+      ],
+      "toReplyTotal": 2
+     }
+    },
+    "grades": []
+   }
+  },
+  "GET /api/dashboard/today/slots": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "data": {
+     "slots": [],
+     "coursesIssue": null
+    }
+   }
+  },
+  "GET /api/calendar/suggestions?days=7": {
+   "status": 200,
+   "body": {
+    "unplanned": [],
+    "suggestions": [
+     {
+      "taskId": "t1",
+      "title": "Préparer l’exposé d’histoire",
+      "start": "2026-12-28T11:15:00.000Z",
+      "end": "2026-12-28T12:45:00.000Z"
+     },
+     {
+      "taskId": "t2",
+      "title": "Réserver la salle de sport",
+      "start": "2026-12-28T16:45:00.000Z",
+      "end": "2026-12-28T17:00:00.000Z"
+     },
+     {
+      "taskId": "t5",
+      "title": "Réviser le contrôle de physique",
+      "start": "2026-12-29T10:00:00.000Z",
+      "end": "2026-12-29T11:00:00.000Z"
+     }
+    ],
+    "coursesIssue": null
+   }
+  },
+  "GET /api/calendar/free-slots?days=7": {
+   "status": 200,
+   "body": {
+    "slots": [
+     {
+      "start": "2026-12-28T11:15:00.000Z",
+      "end": "2026-12-28T12:00:00.000Z"
+     },
+     {
+      "start": "2026-12-28T16:45:00.000Z",
+      "end": "2026-12-28T22:00:00.000Z"
+     },
+     {
+      "start": "2026-12-29T10:00:00.000Z",
+      "end": "2026-12-29T11:15:00.000Z"
+     },
+     {
+      "start": "2026-12-29T16:45:00.000Z",
+      "end": "2026-12-29T17:30:00.000Z"
+     },
+     {
+      "start": "2026-12-29T19:30:00.000Z",
+      "end": "2026-12-29T22:00:00.000Z"
+     },
+     {
+      "start": "2026-12-30T16:00:00.000Z",
+      "end": "2026-12-30T16:30:00.000Z"
+     },
+     {
+      "start": "2026-12-30T18:15:00.000Z",
+      "end": "2026-12-30T22:00:00.000Z"
+     },
+     {
+      "start": "2026-12-31T16:45:00.000Z",
+      "end": "2026-12-31T17:30:00.000Z"
+     },
+     {
+      "start": "2026-12-31T19:30:00.000Z",
+      "end": "2026-12-31T22:00:00.000Z"
+     },
+     {
+      "start": "2027-01-01T15:30:00.000Z",
+      "end": "2027-01-01T22:00:00.000Z"
+     },
+     {
+      "start": "2027-01-02T08:00:00.000Z",
+      "end": "2027-01-02T12:00:00.000Z"
+     },
+     {
+      "start": "2027-01-02T14:30:00.000Z",
+      "end": "2027-01-02T22:00:00.000Z"
+     }
+    ],
+    "coursesIssue": null
+   }
+  },
+  "GET /api/calendar/cancelled-courses": {
+   "status": 200,
+   "body": {
+    "events": []
+   }
+  },
+  "GET /api/ecoledirecte/notes": {
+   "status": 200,
+   "body": {
+    "periodes": [
+     {
+      "idPeriode": "A001",
+      "codePeriode": "A001",
+      "periode": "1er Trimestre",
+      "annuel": false,
+      "dateDebut": "2026-09-01",
+      "dateFin": "2026-11-30",
+      "examenBlanc": false,
+      "cloture": true,
+      "ensembleMatieres": {
+       "dateCalcul": "",
+       "moyenneGenerale": "",
+       "moyenneClasse": "",
+       "moyenneMin": "",
+       "moyenneMax": "",
+       "nomPP": "M. Robert",
+       "appreciationPP": "",
+       "disciplines": [
+        {
+         "id": 1,
+         "codeMatiere": "MATHS",
+         "codeSousMatiere": "",
+         "discipline": "MATHEMATIQUES",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 3,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 100,
+           "nom": "M. Robert"
+          }
+         ],
+         "appreciations": []
+        },
+        {
+         "id": 2,
+         "codeMatiere": "FRANC",
+         "codeSousMatiere": "",
+         "discipline": "FRANCAIS",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 2,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 101,
+           "nom": "Mme Petit"
+          }
+         ],
+         "appreciations": []
+        },
+        {
+         "id": 3,
+         "codeMatiere": "AGL1",
+         "codeSousMatiere": "",
+         "discipline": "ANGLAIS LV1",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 2,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 102,
+           "nom": "Mme Garnier"
+          }
+         ],
+         "appreciations": []
+        },
+        {
+         "id": 4,
+         "codeMatiere": "HI-GE",
+         "codeSousMatiere": "",
+         "discipline": "HISTOIRE-GEOGRAPHIE",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 2,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 103,
+           "nom": "M. Lefèvre"
+          }
+         ],
+         "appreciations": []
+        },
+        {
+         "id": 5,
+         "codeMatiere": "PH-CH",
+         "codeSousMatiere": "",
+         "discipline": "PHYSIQUE-CHIMIE",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 2,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 104,
+           "nom": "Mme Moreau"
+          }
+         ],
+         "appreciations": []
+        },
+        {
+         "id": 6,
+         "codeMatiere": "SVT",
+         "codeSousMatiere": "",
+         "discipline": "SCIENCES VIE & TERRE",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 2,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 105,
+           "nom": "M. Fontaine"
+          }
+         ],
+         "appreciations": []
+        },
+        {
+         "id": 7,
+         "codeMatiere": "EPS",
+         "codeSousMatiere": "",
+         "discipline": "ED.PHYSIQUE & SPORT.",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 1,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 106,
+           "nom": "M. Chevalier"
+          }
+         ],
+         "appreciations": []
+        }
+       ]
+      }
+     },
+     {
+      "idPeriode": "A002",
+      "codePeriode": "A002",
+      "periode": "2ème Trimestre",
+      "annuel": false,
+      "dateDebut": "2026-12-01",
+      "dateFin": "2027-03-06",
+      "examenBlanc": false,
+      "cloture": false,
+      "ensembleMatieres": {
+       "dateCalcul": "",
+       "moyenneGenerale": "",
+       "moyenneClasse": "",
+       "moyenneMin": "",
+       "moyenneMax": "",
+       "nomPP": "M. Robert",
+       "appreciationPP": "",
+       "disciplines": [
+        {
+         "id": 1,
+         "codeMatiere": "MATHS",
+         "codeSousMatiere": "",
+         "discipline": "MATHEMATIQUES",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 3,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 100,
+           "nom": "M. Robert"
+          }
+         ],
+         "appreciations": []
+        },
+        {
+         "id": 2,
+         "codeMatiere": "FRANC",
+         "codeSousMatiere": "",
+         "discipline": "FRANCAIS",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 2,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 101,
+           "nom": "Mme Petit"
+          }
+         ],
+         "appreciations": []
+        },
+        {
+         "id": 3,
+         "codeMatiere": "AGL1",
+         "codeSousMatiere": "",
+         "discipline": "ANGLAIS LV1",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 2,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 102,
+           "nom": "Mme Garnier"
+          }
+         ],
+         "appreciations": []
+        },
+        {
+         "id": 4,
+         "codeMatiere": "HI-GE",
+         "codeSousMatiere": "",
+         "discipline": "HISTOIRE-GEOGRAPHIE",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 2,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 103,
+           "nom": "M. Lefèvre"
+          }
+         ],
+         "appreciations": []
+        },
+        {
+         "id": 5,
+         "codeMatiere": "PH-CH",
+         "codeSousMatiere": "",
+         "discipline": "PHYSIQUE-CHIMIE",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 2,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 104,
+           "nom": "Mme Moreau"
+          }
+         ],
+         "appreciations": []
+        },
+        {
+         "id": 6,
+         "codeMatiere": "SVT",
+         "codeSousMatiere": "",
+         "discipline": "SCIENCES VIE & TERRE",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 2,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 105,
+           "nom": "M. Fontaine"
+          }
+         ],
+         "appreciations": []
+        },
+        {
+         "id": 7,
+         "codeMatiere": "EPS",
+         "codeSousMatiere": "",
+         "discipline": "ED.PHYSIQUE & SPORT.",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 1,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 106,
+           "nom": "M. Chevalier"
+          }
+         ],
+         "appreciations": []
+        }
+       ]
+      }
+     },
+     {
+      "idPeriode": "A003",
+      "codePeriode": "A003",
+      "periode": "3ème Trimestre",
+      "annuel": false,
+      "dateDebut": "2027-03-07",
+      "dateFin": "2027-07-04",
+      "examenBlanc": false,
+      "cloture": false,
+      "ensembleMatieres": {
+       "dateCalcul": "",
+       "moyenneGenerale": "",
+       "moyenneClasse": "",
+       "moyenneMin": "",
+       "moyenneMax": "",
+       "nomPP": "M. Robert",
+       "appreciationPP": "",
+       "disciplines": [
+        {
+         "id": 1,
+         "codeMatiere": "MATHS",
+         "codeSousMatiere": "",
+         "discipline": "MATHEMATIQUES",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 3,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 100,
+           "nom": "M. Robert"
+          }
+         ],
+         "appreciations": []
+        },
+        {
+         "id": 2,
+         "codeMatiere": "FRANC",
+         "codeSousMatiere": "",
+         "discipline": "FRANCAIS",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 2,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 101,
+           "nom": "Mme Petit"
+          }
+         ],
+         "appreciations": []
+        },
+        {
+         "id": 3,
+         "codeMatiere": "AGL1",
+         "codeSousMatiere": "",
+         "discipline": "ANGLAIS LV1",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 2,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 102,
+           "nom": "Mme Garnier"
+          }
+         ],
+         "appreciations": []
+        },
+        {
+         "id": 4,
+         "codeMatiere": "HI-GE",
+         "codeSousMatiere": "",
+         "discipline": "HISTOIRE-GEOGRAPHIE",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 2,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 103,
+           "nom": "M. Lefèvre"
+          }
+         ],
+         "appreciations": []
+        },
+        {
+         "id": 5,
+         "codeMatiere": "PH-CH",
+         "codeSousMatiere": "",
+         "discipline": "PHYSIQUE-CHIMIE",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 2,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 104,
+           "nom": "Mme Moreau"
+          }
+         ],
+         "appreciations": []
+        },
+        {
+         "id": 6,
+         "codeMatiere": "SVT",
+         "codeSousMatiere": "",
+         "discipline": "SCIENCES VIE & TERRE",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 2,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 105,
+           "nom": "M. Fontaine"
+          }
+         ],
+         "appreciations": []
+        },
+        {
+         "id": 7,
+         "codeMatiere": "EPS",
+         "codeSousMatiere": "",
+         "discipline": "ED.PHYSIQUE & SPORT.",
+         "groupeMatiere": false,
+         "sousMatiere": false,
+         "coef": 1,
+         "effectif": "31",
+         "rang": "",
+         "moyenneClasse": "",
+         "moyenneMin": "",
+         "moyenneMax": "",
+         "professeurs": [
+          {
+           "id": 106,
+           "nom": "M. Chevalier"
+          }
+         ],
+         "appreciations": []
+        }
+       ]
+      }
+     }
+    ],
+    "notes": [
+     {
+      "id": 5000,
+      "devoir": "Contrôle — fonctions affines",
+      "codePeriode": "A001",
+      "codeMatiere": "MATHS",
+      "codeSousMatiere": "",
+      "libelleMatiere": "MATHEMATIQUES",
+      "typeDevoir": "CONTRÔLE",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "2",
+      "noteSur": "20",
+      "valeur": "15,5",
+      "nonSignificatif": false,
+      "date": "2026-09-18",
+      "dateSaisie": "2026-09-18",
+      "valeurisee": false,
+      "moyenneClasse": "11,8",
+      "minClasse": "4",
+      "maxClasse": "19",
+      "elementsProgramme": []
+     },
+     {
+      "id": 5001,
+      "devoir": "Interrogation — suites",
+      "codePeriode": "A001",
+      "codeMatiere": "MATHS",
+      "codeSousMatiere": "",
+      "libelleMatiere": "MATHEMATIQUES",
+      "typeDevoir": "INTERROGATION",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "1",
+      "noteSur": "20",
+      "valeur": "17",
+      "nonSignificatif": false,
+      "date": "2026-10-09",
+      "dateSaisie": "2026-10-09",
+      "valeurisee": false,
+      "moyenneClasse": "12,4",
+      "minClasse": "6",
+      "maxClasse": "20",
+      "elementsProgramme": []
+     },
+     {
+      "id": 5002,
+      "devoir": "DS — second degré",
+      "codePeriode": "A001",
+      "codeMatiere": "MATHS",
+      "codeSousMatiere": "",
+      "libelleMatiere": "MATHEMATIQUES",
+      "typeDevoir": "DS",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "3",
+      "noteSur": "20",
+      "valeur": "13",
+      "nonSignificatif": false,
+      "date": "2026-11-13",
+      "dateSaisie": "2026-11-13",
+      "valeurisee": false,
+      "moyenneClasse": "10,9",
+      "minClasse": "3",
+      "maxClasse": "18",
+      "elementsProgramme": []
+     },
+     {
+      "id": 5003,
+      "devoir": "Commentaire de texte",
+      "codePeriode": "A001",
+      "codeMatiere": "FRANC",
+      "codeSousMatiere": "",
+      "libelleMatiere": "FRANCAIS",
+      "typeDevoir": "COMMENTAIRE",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "2",
+      "noteSur": "20",
+      "valeur": "12",
+      "nonSignificatif": false,
+      "date": "2026-09-25",
+      "dateSaisie": "2026-09-25",
+      "valeurisee": false,
+      "moyenneClasse": "11,2",
+      "minClasse": "5",
+      "maxClasse": "17",
+      "elementsProgramme": []
+     },
+     {
+      "id": 5004,
+      "devoir": "Lecture cursive",
+      "codePeriode": "A001",
+      "codeMatiere": "FRANC",
+      "codeSousMatiere": "",
+      "libelleMatiere": "FRANCAIS",
+      "typeDevoir": "LECTURE",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "1",
+      "noteSur": "20",
+      "valeur": "14",
+      "nonSignificatif": false,
+      "date": "2026-10-16",
+      "dateSaisie": "2026-10-16",
+      "valeurisee": false,
+      "moyenneClasse": "12,9",
+      "minClasse": "8",
+      "maxClasse": "18",
+      "elementsProgramme": []
+     },
+     {
+      "id": 5005,
+      "devoir": "Dissertation",
+      "codePeriode": "A001",
+      "codeMatiere": "FRANC",
+      "codeSousMatiere": "",
+      "libelleMatiere": "FRANCAIS",
+      "typeDevoir": "DISSERTATION",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "3",
+      "noteSur": "20",
+      "valeur": "11,5",
+      "nonSignificatif": false,
+      "date": "2026-11-20",
+      "dateSaisie": "2026-11-20",
+      "valeurisee": false,
+      "moyenneClasse": "10,6",
+      "minClasse": "4",
+      "maxClasse": "16,5",
+      "elementsProgramme": []
+     },
+     {
+      "id": 5006,
+      "devoir": "Compréhension orale",
+      "codePeriode": "A001",
+      "codeMatiere": "AGL1",
+      "codeSousMatiere": "",
+      "libelleMatiere": "ANGLAIS LV1",
+      "typeDevoir": "COMPRÉHENSION",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "1",
+      "noteSur": "20",
+      "valeur": "16",
+      "nonSignificatif": false,
+      "date": "2026-09-30",
+      "dateSaisie": "2026-09-30",
+      "valeurisee": false,
+      "moyenneClasse": "13,1",
+      "minClasse": "7",
+      "maxClasse": "19",
+      "elementsProgramme": []
+     },
+     {
+      "id": 5007,
+      "devoir": "Expression écrite",
+      "codePeriode": "A001",
+      "codeMatiere": "AGL1",
+      "codeSousMatiere": "",
+      "libelleMatiere": "ANGLAIS LV1",
+      "typeDevoir": "EXPRESSION",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "2",
+      "noteSur": "20",
+      "valeur": "18",
+      "nonSignificatif": false,
+      "date": "2026-11-06",
+      "dateSaisie": "2026-11-06",
+      "valeurisee": false,
+      "moyenneClasse": "12,7",
+      "minClasse": "6",
+      "maxClasse": "19,5",
+      "elementsProgramme": []
+     },
+     {
+      "id": 5008,
+      "devoir": "Croquis — la France",
+      "codePeriode": "A001",
+      "codeMatiere": "HI-GE",
+      "codeSousMatiere": "",
+      "libelleMatiere": "HISTOIRE-GEOGRAPHIE",
+      "typeDevoir": "CROQUIS",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "1",
+      "noteSur": "20",
+      "valeur": "14,5",
+      "nonSignificatif": false,
+      "date": "2026-10-02",
+      "dateSaisie": "2026-10-02",
+      "valeurisee": false,
+      "moyenneClasse": "12",
+      "minClasse": "6",
+      "maxClasse": "18",
+      "elementsProgramme": []
+     },
+     {
+      "id": 5009,
+      "devoir": "Composition",
+      "codePeriode": "A001",
+      "codeMatiere": "HI-GE",
+      "codeSousMatiere": "",
+      "libelleMatiere": "HISTOIRE-GEOGRAPHIE",
+      "typeDevoir": "COMPOSITION",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "2",
+      "noteSur": "20",
+      "valeur": "13",
+      "nonSignificatif": false,
+      "date": "2026-11-17",
+      "dateSaisie": "2026-11-17",
+      "valeurisee": false,
+      "moyenneClasse": "11,4",
+      "minClasse": "5",
+      "maxClasse": "17",
+      "elementsProgramme": []
+     },
+     {
+      "id": 5010,
+      "devoir": "TP — dosage",
+      "codePeriode": "A001",
+      "codeMatiere": "PH-CH",
+      "codeSousMatiere": "",
+      "libelleMatiere": "PHYSIQUE-CHIMIE",
+      "typeDevoir": "TP",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "1",
+      "noteSur": "20",
+      "valeur": "16,5",
+      "nonSignificatif": false,
+      "date": "2026-10-07",
+      "dateSaisie": "2026-10-07",
+      "valeurisee": false,
+      "moyenneClasse": "13,6",
+      "minClasse": "8",
+      "maxClasse": "19",
+      "elementsProgramme": []
+     },
+     {
+      "id": 5011,
+      "devoir": "DS — mouvement",
+      "codePeriode": "A001",
+      "codeMatiere": "PH-CH",
+      "codeSousMatiere": "",
+      "libelleMatiere": "PHYSIQUE-CHIMIE",
+      "typeDevoir": "DS",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "2",
+      "noteSur": "20",
+      "valeur": "9,5",
+      "nonSignificatif": false,
+      "date": "2026-11-24",
+      "dateSaisie": "2026-11-24",
+      "valeurisee": false,
+      "moyenneClasse": "10,2",
+      "minClasse": "3",
+      "maxClasse": "17,5",
+      "elementsProgramme": []
+     },
+     {
+      "id": 5012,
+      "devoir": "Exposé — génétique",
+      "codePeriode": "A001",
+      "codeMatiere": "SVT",
+      "codeSousMatiere": "",
+      "libelleMatiere": "SCIENCES VIE & TERRE",
+      "typeDevoir": "EXPOSÉ",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "1",
+      "noteSur": "20",
+      "valeur": "17,5",
+      "nonSignificatif": false,
+      "date": "2026-10-14",
+      "dateSaisie": "2026-10-14",
+      "valeurisee": false,
+      "moyenneClasse": "14,2",
+      "minClasse": "10",
+      "maxClasse": "19",
+      "elementsProgramme": []
+     },
+     {
+      "id": 5013,
+      "devoir": "Contrôle — cellule",
+      "codePeriode": "A001",
+      "codeMatiere": "SVT",
+      "codeSousMatiere": "",
+      "libelleMatiere": "SCIENCES VIE & TERRE",
+      "typeDevoir": "CONTRÔLE",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "2",
+      "noteSur": "20",
+      "valeur": "Abs",
+      "nonSignificatif": false,
+      "date": "2026-11-26",
+      "dateSaisie": "2026-11-26",
+      "valeurisee": false,
+      "moyenneClasse": "11,5",
+      "minClasse": "4",
+      "maxClasse": "18",
+      "elementsProgramme": []
+     },
+     {
+      "id": 5014,
+      "devoir": "Course d’orientation",
+      "codePeriode": "A001",
+      "codeMatiere": "EPS",
+      "codeSousMatiere": "",
+      "libelleMatiere": "ED.PHYSIQUE & SPORT.",
+      "typeDevoir": "COURSE",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "1",
+      "noteSur": "20",
+      "valeur": "15",
+      "nonSignificatif": false,
+      "date": "2026-10-21",
+      "dateSaisie": "2026-10-21",
+      "valeurisee": false,
+      "moyenneClasse": "14",
+      "minClasse": "9",
+      "maxClasse": "18",
+      "elementsProgramme": []
+     },
+     {
+      "id": 5015,
+      "devoir": "Interrogation — dérivation",
+      "codePeriode": "A002",
+      "codeMatiere": "MATHS",
+      "codeSousMatiere": "",
+      "libelleMatiere": "MATHEMATIQUES",
+      "typeDevoir": "INTERROGATION",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "1",
+      "noteSur": "20",
+      "valeur": "18",
+      "nonSignificatif": false,
+      "date": "2026-12-04",
+      "dateSaisie": "2026-12-04",
+      "valeurisee": false,
+      "moyenneClasse": "12,1",
+      "minClasse": "5",
+      "maxClasse": "20",
+      "elementsProgramme": []
+     },
+     {
+      "id": 5016,
+      "devoir": "Oral — poésie",
+      "codePeriode": "A002",
+      "codeMatiere": "FRANC",
+      "codeSousMatiere": "",
+      "libelleMatiere": "FRANCAIS",
+      "typeDevoir": "ORAL",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "1",
+      "noteSur": "20",
+      "valeur": "15",
+      "nonSignificatif": false,
+      "date": "2026-12-08",
+      "dateSaisie": "2026-12-08",
+      "valeurisee": false,
+      "moyenneClasse": "13",
+      "minClasse": "8",
+      "maxClasse": "18",
+      "elementsProgramme": []
+     },
+     {
+      "id": 5100,
+      "devoir": "Compétences — expression orale",
+      "codePeriode": "A001",
+      "codeMatiere": "FRANC",
+      "codeSousMatiere": "",
+      "libelleMatiere": "FRANCAIS",
+      "typeDevoir": "COMPETENCES",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "1",
+      "noteSur": "20",
+      "valeur": "",
+      "nonSignificatif": false,
+      "date": "2026-11-27",
+      "dateSaisie": "2026-11-27",
+      "valeurisee": false,
+      "moyenneClasse": "",
+      "minClasse": "",
+      "maxClasse": "",
+      "elementsProgramme": [
+       {
+        "idElemProg": 1,
+        "idCompetence": 1,
+        "libelleCompetence": "Communiquer à l’oral",
+        "descriptif": "",
+        "valeur": "4",
+        "cdt": ""
+       },
+       {
+        "idElemProg": 2,
+        "idCompetence": 2,
+        "libelleCompetence": "Argumenter",
+        "descriptif": "",
+        "valeur": "3",
+        "cdt": ""
+       },
+       {
+        "idElemProg": 3,
+        "idCompetence": 3,
+        "libelleCompetence": "Lire un texte",
+        "descriptif": "",
+        "valeur": "2",
+        "cdt": ""
+       },
+       {
+        "idElemProg": 4,
+        "idCompetence": 4,
+        "libelleCompetence": "Rédiger une synthèse",
+        "descriptif": "",
+        "valeur": "1",
+        "cdt": ""
+       },
+       {
+        "idElemProg": 5,
+        "idCompetence": 5,
+        "libelleCompetence": "Participer au débat",
+        "descriptif": "",
+        "valeur": "",
+        "cdt": ""
+       }
+      ]
+     },
+     {
+      "id": 5101,
+      "devoir": "Compétences — raisonnement",
+      "codePeriode": "A001",
+      "codeMatiere": "MATHS",
+      "codeSousMatiere": "",
+      "libelleMatiere": "MATHEMATIQUES",
+      "typeDevoir": "COMPETENCES",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "1",
+      "noteSur": "20",
+      "valeur": "",
+      "nonSignificatif": false,
+      "date": "2026-11-10",
+      "dateSaisie": "2026-11-10",
+      "valeurisee": false,
+      "moyenneClasse": "",
+      "minClasse": "",
+      "maxClasse": "",
+      "elementsProgramme": [
+       {
+        "idElemProg": 6,
+        "idCompetence": 6,
+        "libelleCompetence": "Chercher",
+        "descriptif": "",
+        "valeur": "3",
+        "cdt": ""
+       },
+       {
+        "idElemProg": 7,
+        "idCompetence": 7,
+        "libelleCompetence": "Modéliser",
+        "descriptif": "",
+        "valeur": "0",
+        "cdt": ""
+       }
+      ]
+     },
+     {
+      "id": 5103,
+      "devoir": "Compétences — calcul mental",
+      "codePeriode": "A001",
+      "codeMatiere": "MATHS",
+      "codeSousMatiere": "",
+      "libelleMatiere": "MATHEMATIQUES",
+      "typeDevoir": "COMPETENCES",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "1",
+      "noteSur": "20",
+      "valeur": "",
+      "nonSignificatif": false,
+      "date": "2026-11-12",
+      "dateSaisie": "2026-11-12",
+      "valeurisee": false,
+      "moyenneClasse": "",
+      "minClasse": "",
+      "maxClasse": "",
+      "elementsProgramme": [
+       {
+        "idElemProg": 10,
+        "idCompetence": 10,
+        "libelleCompetence": "Calculer",
+        "descriptif": "",
+        "valeur": "4",
+        "cdt": ""
+       }
+      ]
+     },
+     {
+      "id": 5102,
+      "devoir": "Contrôle — cellule, avec compétences",
+      "codePeriode": "A001",
+      "codeMatiere": "SVT",
+      "codeSousMatiere": "",
+      "libelleMatiere": "SCIENCES VIE & TERRE",
+      "typeDevoir": "COMPETENCES",
+      "enLettre": false,
+      "commentaire": "",
+      "uncSujet": "",
+      "uncCorrige": "",
+      "coef": "1",
+      "noteSur": "20",
+      "valeur": "14",
+      "nonSignificatif": false,
+      "date": "2026-11-18",
+      "dateSaisie": "2026-11-18",
+      "valeurisee": false,
+      "moyenneClasse": "",
+      "minClasse": "",
+      "maxClasse": "",
+      "elementsProgramme": [
+       {
+        "idElemProg": 8,
+        "idCompetence": 8,
+        "libelleCompetence": "Schématiser",
+        "descriptif": "",
+        "valeur": "4",
+        "cdt": ""
+       },
+       {
+        "idElemProg": 9,
+        "idCompetence": 9,
+        "libelleCompetence": "Raisonner",
+        "descriptif": "",
+        "valeur": "2",
+        "cdt": ""
+       }
+      ]
+     }
+    ],
+    "parametrage": {
+     "moyenneClasse": true,
+     "moyenneMin": true,
+     "moyenneMax": true,
+     "coefficientNote": true,
+     "moyenneCoefMatiere": true,
+     "moyenneGenerale": true,
+     "moyenneRang": false
+    }
+   }
+  },
+  "GET /api/ecoledirecte/grades": {
+   "status": 200,
+   "body": {
+    "grades": [
+     {
+      "ref": "1201:5000",
+      "subject": "MATHEMATIQUES",
+      "title": "Contrôle — fonctions affines",
+      "date": "2026-09-18",
+      "value": "15,5",
+      "outOf": "20",
+      "coef": "2",
+      "classAvg": "11,8",
+      "skills": []
+     },
+     {
+      "ref": "1201:5001",
+      "subject": "MATHEMATIQUES",
+      "title": "Interrogation — suites",
+      "date": "2026-10-09",
+      "value": "17",
+      "outOf": "20",
+      "coef": "1",
+      "classAvg": "12,4",
+      "skills": []
+     },
+     {
+      "ref": "1201:5002",
+      "subject": "MATHEMATIQUES",
+      "title": "DS — second degré",
+      "date": "2026-11-13",
+      "value": "13",
+      "outOf": "20",
+      "coef": "3",
+      "classAvg": "10,9",
+      "skills": []
+     },
+     {
+      "ref": "1201:5003",
+      "subject": "FRANCAIS",
+      "title": "Commentaire de texte",
+      "date": "2026-09-25",
+      "value": "12",
+      "outOf": "20",
+      "coef": "2",
+      "classAvg": "11,2",
+      "skills": []
+     },
+     {
+      "ref": "1201:5004",
+      "subject": "FRANCAIS",
+      "title": "Lecture cursive",
+      "date": "2026-10-16",
+      "value": "14",
+      "outOf": "20",
+      "coef": "1",
+      "classAvg": "12,9",
+      "skills": []
+     },
+     {
+      "ref": "1201:5005",
+      "subject": "FRANCAIS",
+      "title": "Dissertation",
+      "date": "2026-11-20",
+      "value": "11,5",
+      "outOf": "20",
+      "coef": "3",
+      "classAvg": "10,6",
+      "skills": []
+     },
+     {
+      "ref": "1201:5006",
+      "subject": "ANGLAIS LV1",
+      "title": "Compréhension orale",
+      "date": "2026-09-30",
+      "value": "16",
+      "outOf": "20",
+      "coef": "1",
+      "classAvg": "13,1",
+      "skills": []
+     },
+     {
+      "ref": "1201:5007",
+      "subject": "ANGLAIS LV1",
+      "title": "Expression écrite",
+      "date": "2026-11-06",
+      "value": "18",
+      "outOf": "20",
+      "coef": "2",
+      "classAvg": "12,7",
+      "skills": []
+     },
+     {
+      "ref": "1201:5008",
+      "subject": "HISTOIRE-GEOGRAPHIE",
+      "title": "Croquis — la France",
+      "date": "2026-10-02",
+      "value": "14,5",
+      "outOf": "20",
+      "coef": "1",
+      "classAvg": "12",
+      "skills": []
+     },
+     {
+      "ref": "1201:5009",
+      "subject": "HISTOIRE-GEOGRAPHIE",
+      "title": "Composition",
+      "date": "2026-11-17",
+      "value": "13",
+      "outOf": "20",
+      "coef": "2",
+      "classAvg": "11,4",
+      "skills": []
+     },
+     {
+      "ref": "1201:5010",
+      "subject": "PHYSIQUE-CHIMIE",
+      "title": "TP — dosage",
+      "date": "2026-10-07",
+      "value": "16,5",
+      "outOf": "20",
+      "coef": "1",
+      "classAvg": "13,6",
+      "skills": []
+     },
+     {
+      "ref": "1201:5011",
+      "subject": "PHYSIQUE-CHIMIE",
+      "title": "DS — mouvement",
+      "date": "2026-11-24",
+      "value": "9,5",
+      "outOf": "20",
+      "coef": "2",
+      "classAvg": "10,2",
+      "skills": []
+     },
+     {
+      "ref": "1201:5012",
+      "subject": "SCIENCES VIE & TERRE",
+      "title": "Exposé — génétique",
+      "date": "2026-10-14",
+      "value": "17,5",
+      "outOf": "20",
+      "coef": "1",
+      "classAvg": "14,2",
+      "skills": []
+     },
+     {
+      "ref": "1201:5013",
+      "subject": "SCIENCES VIE & TERRE",
+      "title": "Contrôle — cellule",
+      "date": "2026-11-26",
+      "value": "Abs",
+      "outOf": "20",
+      "coef": "2",
+      "classAvg": "11,5",
+      "skills": []
+     },
+     {
+      "ref": "1201:5014",
+      "subject": "ED.PHYSIQUE & SPORT.",
+      "title": "Course d’orientation",
+      "date": "2026-10-21",
+      "value": "15",
+      "outOf": "20",
+      "coef": "1",
+      "classAvg": "14",
+      "skills": []
+     },
+     {
+      "ref": "1201:5015",
+      "subject": "MATHEMATIQUES",
+      "title": "Interrogation — dérivation",
+      "date": "2026-12-04",
+      "value": "18",
+      "outOf": "20",
+      "coef": "1",
+      "classAvg": "12,1",
+      "skills": []
+     },
+     {
+      "ref": "1201:5016",
+      "subject": "FRANCAIS",
+      "title": "Oral — poésie",
+      "date": "2026-12-08",
+      "value": "15",
+      "outOf": "20",
+      "coef": "1",
+      "classAvg": "13",
+      "skills": []
+     },
+     {
+      "ref": "1201:5100",
+      "subject": "FRANCAIS",
+      "title": "Compétences — expression orale",
+      "date": "2026-11-27",
+      "value": "",
+      "outOf": "20",
+      "coef": "1",
+      "classAvg": "",
+      "skills": [
+       {
+        "id": "1",
+        "name": "Communiquer à l’oral",
+        "level": 4
+       },
+       {
+        "id": "2",
+        "name": "Argumenter",
+        "level": 3
+       },
+       {
+        "id": "3",
+        "name": "Lire un texte",
+        "level": 2
+       },
+       {
+        "id": "4",
+        "name": "Rédiger une synthèse",
+        "level": 1
+       },
+       {
+        "id": "5",
+        "name": "Participer au débat",
+        "level": null
+       }
+      ]
+     },
+     {
+      "ref": "1201:5101",
+      "subject": "MATHEMATIQUES",
+      "title": "Compétences — raisonnement",
+      "date": "2026-11-10",
+      "value": "",
+      "outOf": "20",
+      "coef": "1",
+      "classAvg": "",
+      "skills": [
+       {
+        "id": "6",
+        "name": "Chercher",
+        "level": 3
+       },
+       {
+        "id": "7",
+        "name": "Modéliser",
+        "level": null
+       }
+      ]
+     },
+     {
+      "ref": "1201:5103",
+      "subject": "MATHEMATIQUES",
+      "title": "Compétences — calcul mental",
+      "date": "2026-11-12",
+      "value": "",
+      "outOf": "20",
+      "coef": "1",
+      "classAvg": "",
+      "skills": [
+       {
+        "id": "10",
+        "name": "Calculer",
+        "level": 4
+       }
+      ]
+     },
+     {
+      "ref": "1201:5102",
+      "subject": "SCIENCES VIE & TERRE",
+      "title": "Contrôle — cellule, avec compétences",
+      "date": "2026-11-18",
+      "value": "14",
+      "outOf": "20",
+      "coef": "1",
+      "classAvg": "",
+      "skills": [
+       {
+        "id": "8",
+        "name": "Schématiser",
+        "level": 4
+       },
+       {
+        "id": "9",
+        "name": "Raisonner",
+        "level": 2
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "GET /api/ecoledirecte/timeline": {
+   "status": 200,
+   "body": {
+    "timeline": [
+     {
+      "date": "2026-12-26",
+      "typeElement": "Note",
+      "titre": "Nouvelle évaluation",
+      "soustitre": "MATHEMATIQUES",
+      "contenu": "Interrogation — dérivation"
+     },
+     {
+      "date": "2026-12-27",
+      "typeElement": "Messagerie",
+      "titre": "Nouveau message",
+      "soustitre": "M. Fontaine",
+      "contenu": "Sortie au musée des sciences"
+     }
+    ]
+   }
+  },
+  "GET /api/ecoledirecte/schoollife": {
+   "status": 200,
+   "body": {
+    "absencesRetards": [
+     {
+      "id": 1,
+      "typeElement": "Retard",
+      "date": "2026-10-06",
+      "displayDate": "lundi 6 octobre 2026",
+      "libelle": "10 minutes",
+      "motif": "Transport",
+      "justifie": true,
+      "commentaire": "",
+      "par": "Vie scolaire"
+     },
+     {
+      "id": 2,
+      "typeElement": "Absence",
+      "date": "2026-11-14",
+      "displayDate": "vendredi 14 novembre 2026",
+      "libelle": "1 demi-journée",
+      "motif": "Rendez-vous médical",
+      "justifie": true,
+      "commentaire": "",
+      "par": "Vie scolaire"
+     }
+    ],
+    "sanctionsEncouragements": [
+     {
+      "id": 3,
+      "typeElement": "Punition",
+      "date": "2026-10-20",
+      "displayDate": "lundi 20 octobre 2026",
+      "libelle": "Travail supplémentaire",
+      "motif": "Travail non fait",
+      "justifie": false,
+      "commentaire": "",
+      "aFaire": "Exercices 1 à 5",
+      "par": "M. Robert"
+     }
+    ]
+   }
+  },
+  "GET /api/ecoledirecte/documents": {
+   "status": 200,
+   "body": {
+    "administratifs": [
+     {
+      "id": 31,
+      "libelle": "Certificat de scolarité 2026-2027",
+      "date": "2026-09-10",
+      "type": "ADMINISTRATIF"
+     }
+    ],
+    "notes": [
+     {
+      "id": 32,
+      "libelle": "Relevé de notes — 1er trimestre",
+      "date": "2026-12-01",
+      "type": "NOTES"
+     }
+    ],
+    "viescolaire": [],
+    "entreprises": [],
+    "factures": [
+     {
+      "id": 33,
+      "libelle": "Facture restauration — novembre",
+      "date": "2026-11-30",
+      "type": "FACTURES"
+     }
+    ]
+   }
+  },
+  "GET /api/ecoledirecte/messages/recipients": {
+   "status": 200,
+   "body": {
+    "recipients": [
+     {
+      "type": "P",
+      "id": 1,
+      "name": "M. Fontaine",
+      "detail": "Physique-chimie"
+     },
+     {
+      "type": "P",
+      "id": 2,
+      "name": "Mme Bernard",
+      "detail": "Mathématiques"
+     },
+     {
+      "type": "P",
+      "id": 3,
+      "name": "M. Lefèvre",
+      "detail": "Histoire-géographie, Enseignement moral et civique"
+     },
+     {
+      "type": "P",
+      "id": 4,
+      "name": "Mme Garcia",
+      "detail": "Espagnol"
+     },
+     {
+      "type": "P",
+      "id": 5,
+      "name": "M. Petit",
+      "detail": "Éducation physique et sportive"
+     },
+     {
+      "type": "P",
+      "id": 6,
+      "name": "Mme Dubois",
+      "detail": "Français"
+     },
+     {
+      "type": "A",
+      "id": 1,
+      "name": "Vie scolaire",
+      "detail": null
+     },
+     {
+      "type": "A",
+      "id": 2,
+      "name": "Mme Roux",
+      "detail": "Secrétariat"
+     }
+    ]
+   }
+  },
+  "GET /api/ecoledirecte/messages?folder=received&classeur=0": {
+   "status": 200,
+   "body": {
+    "classeurs": [
+     {
+      "id": 7,
+      "libelle": "Mathématiques"
+     }
+    ],
+    "messages": {
+     "received": [
+      {
+       "id": 801,
+       "mtype": "received",
+       "read": false,
+       "idDossier": 0,
+       "idClasseur": 0,
+       "transferred": false,
+       "answered": false,
+       "brouillon": false,
+       "canAnswer": true,
+       "subject": "Sortie au musée des sciences",
+       "date": "2026-12-26 09:11:00",
+       "from": {
+        "id": 1,
+        "name": "M. Fontaine",
+        "nom": "M. Fontaine",
+        "prenom": "",
+        "civilite": "",
+        "particule": "",
+        "role": "P"
+       },
+       "to": [],
+       "files": [
+        {
+         "id": 66001,
+         "libelle": "autorisation-sortie.pdf",
+         "type": "PIECE_JOINTE"
+        }
+       ]
+      },
+      {
+       "id": 802,
+       "mtype": "received",
+       "read": true,
+       "idDossier": 0,
+       "idClasseur": 0,
+       "transferred": false,
+       "answered": false,
+       "brouillon": false,
+       "canAnswer": true,
+       "subject": "Conseil de classe du 1er trimestre",
+       "date": "2026-12-24 09:13:00",
+       "from": {
+        "id": 1,
+        "name": "Vie scolaire",
+        "nom": "Vie scolaire",
+        "prenom": "",
+        "civilite": "",
+        "particule": "",
+        "role": "A"
+       },
+       "to": [],
+       "files": []
+      },
+      {
+       "id": 803,
+       "mtype": "received",
+       "read": true,
+       "idDossier": 0,
+       "idClasseur": 7,
+       "transferred": false,
+       "answered": false,
+       "brouillon": false,
+       "canAnswer": true,
+       "subject": "Correction du DS de mathématiques",
+       "date": "2026-12-22 09:15:00",
+       "from": {
+        "id": 1,
+        "name": "M. Robert",
+        "nom": "M. Robert",
+        "prenom": "",
+        "civilite": "",
+        "particule": "",
+        "role": "P"
+       },
+       "to": [],
+       "files": []
+      }
+     ],
+     "sent": [],
+     "archived": [],
+     "draft": []
+    }
+   }
+  },
+  "GET /api/ecoledirecte/messages?folder=sent&classeur=0": {
+   "status": 200,
+   "body": {
+    "classeurs": [
+     {
+      "id": 7,
+      "libelle": "Mathématiques"
+     }
+    ],
+    "messages": {
+     "received": [],
+     "sent": [
+      {
+       "id": 850,
+       "mtype": "received",
+       "read": true,
+       "idDossier": 0,
+       "idClasseur": 0,
+       "transferred": false,
+       "answered": false,
+       "brouillon": false,
+       "canAnswer": true,
+       "subject": "Absence de vendredi",
+       "date": "2026-12-25 09:12:00",
+       "from": {
+        "id": 1,
+        "name": "Alex Martin",
+        "nom": "Alex Martin",
+        "prenom": "",
+        "civilite": "",
+        "particule": "",
+        "role": "F"
+       },
+       "to": [
+        {
+         "name": "Vie scolaire",
+         "role": "A"
+        }
+       ],
+       "files": []
+      }
+     ],
+     "archived": [],
+     "draft": []
+    }
+   }
+  },
+  "GET /api/ecoledirecte/messages?folder=archived&classeur=0": {
+   "status": 200,
+   "body": {
+    "classeurs": [
+     {
+      "id": 7,
+      "libelle": "Mathématiques"
+     }
+    ],
+    "messages": {
+     "received": [],
+     "sent": [],
+     "archived": [
+      {
+       "id": 804,
+       "mtype": "received",
+       "read": true,
+       "idDossier": 0,
+       "idClasseur": 0,
+       "transferred": false,
+       "answered": false,
+       "brouillon": false,
+       "canAnswer": true,
+       "subject": "Réunion parents-professeurs",
+       "date": "2026-12-18 09:19:00",
+       "from": {
+        "id": 1,
+        "name": "Direction",
+        "nom": "Direction",
+        "prenom": "",
+        "civilite": "",
+        "particule": "",
+        "role": "A"
+       },
+       "to": [],
+       "files": []
+      }
+     ],
+     "draft": []
+    }
+   }
+  },
+  "GET /api/ecoledirecte/messages?folder=draft&classeur=0": {
+   "status": 200,
+   "body": {
+    "classeurs": [
+     {
+      "id": 7,
+      "libelle": "Mathématiques"
+     }
+    ],
+    "messages": {
+     "received": [],
+     "sent": [],
+     "archived": [],
+     "draft": []
+    }
+   }
+  },
+  "GET /api/gmail/threads?label=INBOX": {
+   "status": 200,
+   "body": {
+    "labels": [
+     {
+      "id": "INBOX",
+      "name": "Boîte de réception",
+      "kind": "inbox"
+     },
+     {
+      "id": "SENT",
+      "name": "Envoyés",
+      "kind": "sent"
+     },
+     {
+      "id": "ARCHIVE",
+      "name": "Archivés",
+      "kind": "archive"
+     },
+     {
+      "id": "TRASH",
+      "name": "Corbeille",
+      "kind": "trash"
+     },
+     {
+      "id": "Label_1",
+      "name": "Associations",
+      "kind": "user"
+     },
+     {
+      "id": "Label_2",
+      "name": "Lycée/Orientation",
+      "kind": "user"
+     },
+     {
+      "id": "Label_3",
+      "name": "Lycée/Travaux de groupe",
+      "kind": "user"
+     }
+    ],
+    "list": {
+     "label": "INBOX",
+     "threads": [
+      {
+       "id": "th4",
+       "lastMessageId": "m4a",
+       "author": "Conservatoire",
+       "subject": "Audition de fin de trimestre",
+       "date": "2026-12-23T12:00:00.000Z",
+       "unread": false,
+       "messageCount": 1,
+       "hasAttachments": true,
+       "reply": {
+        "source": "ai",
+        "minutes": 5,
+        "dueDate": "2026-12-28"
+       },
+       "replyDismissed": false
+      },
+      {
+       "id": "th1",
+       "lastMessageId": "m1c",
+       "author": "Lucie Dupré",
+       "subject": "Projet de SVT : on se répartit les parties ?",
+       "date": "2026-12-27T08:00:00.000Z",
+       "unread": true,
+       "messageCount": 3,
+       "hasAttachments": true,
+       "reply": {
+        "source": "ai",
+        "minutes": 10,
+        "dueDate": null
+       },
+       "replyDismissed": false
+      },
+      {
+       "id": "th2",
+       "lastMessageId": "m2a",
+       "author": "Club de basket",
+       "subject": "Match de samedi : convocation",
+       "date": "2026-12-26T09:00:00.000Z",
+       "unread": true,
+       "messageCount": 1,
+       "hasAttachments": false,
+       "reply": null,
+       "replyDismissed": false
+      },
+      {
+       "id": "th3",
+       "lastMessageId": "m3a",
+       "author": "Bibliothèque municipale",
+       "subject": "Rappel : retour de vos documents",
+       "date": "2026-12-25T10:00:00.000Z",
+       "unread": false,
+       "messageCount": 1,
+       "hasAttachments": false,
+       "reply": null,
+       "replyDismissed": false
+      }
+     ],
+     "lastSyncAt": "2026-12-27T20:16:02.701Z",
+     "lastStatus": "ok",
+     "lastError": null,
+     "analysisPending": false
+    }
+   }
+  },
+  "GET /api/auth/invitation/invitation-demo": {
+   "status": 200,
+   "body": {
+    "kind": "invite",
+    "needsUsername": false,
+    "identities": [],
+    "expiresAt": "2026-12-28T20:16:02.705Z"
+   }
+  },
+  "GET /api/dashboard/week?start=2026-12-14": {
+   "status": 200,
+   "body": {
+    "from": "2026-12-14T00:00:00.000Z",
+    "to": "2026-12-21T00:00:00.000Z",
+    "timezone": "Europe/Paris",
+    "days": [
+     "2026-12-14",
+     "2026-12-15",
+     "2026-12-16",
+     "2026-12-17",
+     "2026-12-18",
+     "2026-12-19",
+     "2026-12-20"
+    ],
+    "events": {
+     "ok": true,
+     "data": [
+      {
+       "id": "ev-annule-2026-12-14",
+       "title": "Histoire-Géo",
+       "start": "2026-12-14T11:15:00.000Z",
+       "end": "2026-12-14T12:15:00.000Z",
+       "allDay": false,
+       "location": null,
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-piano-2026-12-15",
+       "title": "Cours de piano",
+       "start": "2026-12-15T18:00:00.000Z",
+       "end": "2026-12-15T19:00:00.000Z",
+       "allDay": false,
+       "location": "Conservatoire",
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-sport-2026-12-16",
+       "title": "Entraînement de basket",
+       "start": "2026-12-16T14:00:00.000Z",
+       "end": "2026-12-16T16:00:00.000Z",
+       "allDay": false,
+       "location": "Gymnase",
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-dentiste-2026-12-16",
+       "title": "Dentiste",
+       "start": "2026-12-16T17:00:00.000Z",
+       "end": "2026-12-16T17:45:00.000Z",
+       "allDay": false,
+       "location": "12 rue des Lilas, Paris",
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-piano-2026-12-17",
+       "title": "Cours de piano",
+       "start": "2026-12-17T18:00:00.000Z",
+       "end": "2026-12-17T19:00:00.000Z",
+       "allDay": false,
+       "location": "Conservatoire",
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-family-2026-12-19",
+       "title": "Déjeuner en famille",
+       "start": "2026-12-19T12:00:00.000Z",
+       "end": "2026-12-19T14:30:00.000Z",
+       "allDay": false,
+       "location": null,
+       "htmlLink": null,
+       "taskId": null
+      }
+     ]
+    },
+    "scheduledTasks": [
+     {
+      "sourceRef": null,
+      "completedAt": null,
+      "linkedRef": null,
+      "linkedDate": null,
+      "linkedSubject": null,
+      "planId": null,
+      "calendarState": null,
+      "id": "t3",
+      "title": "Répondre à Lucie pour le projet",
+      "description": "Mail du 25/11",
+      "estimatedMinutes": 20,
+      "priority": "urgent",
+      "dueAt": "2026-12-28T18:00:00.000Z",
+      "status": "in_progress",
+      "source": "gmail",
+      "sourceUrl": null,
+      "scheduledStart": "2026-12-27T17:00:00.000Z",
+      "scheduledEnd": "2026-12-27T17:30:00.000Z",
+      "calendarEventId": "ev-task-t3",
+      "createdAt": "2026-12-27T20:16:02.560Z",
+      "updatedAt": "2026-12-27T20:16:02.560Z"
+     }
+    ]
+   }
+  },
+  "GET /api/dashboard/week/slots?start=2026-12-14": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "data": {
+     "slots": [],
+     "coursesIssue": null
+    }
+   }
+  },
+  "GET /api/dashboard/week/travel?start=2026-12-14": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "data": [
+     {
+      "start": "2026-12-15T17:30:00.000Z",
+      "end": "2026-12-15T18:00:00.000Z",
+      "from": null,
+      "to": "Conservatoire"
+     },
+     {
+      "start": "2026-12-15T19:00:00.000Z",
+      "end": "2026-12-15T19:30:00.000Z",
+      "from": "Conservatoire",
+      "to": null
+     },
+     {
+      "start": "2026-12-16T13:30:00.000Z",
+      "end": "2026-12-16T14:00:00.000Z",
+      "from": null,
+      "to": "Gymnase"
+     },
+     {
+      "start": "2026-12-16T16:30:00.000Z",
+      "end": "2026-12-16T17:00:00.000Z",
+      "from": "Gymnase",
+      "to": "12 rue des Lilas, Paris"
+     },
+     {
+      "start": "2026-12-16T17:45:00.000Z",
+      "end": "2026-12-16T18:15:00.000Z",
+      "from": "12 rue des Lilas, Paris",
+      "to": null
+     },
+     {
+      "start": "2026-12-17T17:30:00.000Z",
+      "end": "2026-12-17T18:00:00.000Z",
+      "from": null,
+      "to": "Conservatoire"
+     },
+     {
+      "start": "2026-12-17T19:00:00.000Z",
+      "end": "2026-12-17T19:30:00.000Z",
+      "from": "Conservatoire",
+      "to": null
+     }
+    ]
+   }
+  },
+  "GET /api/ecoledirecte/timetable/courses?start=2026-12-14&end=2026-12-20": {
+   "status": 200,
+   "body": {
+    "courses": [
+     {
+      "id": 140,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2026-12-14 08:00",
+      "end_date": "2026-12-14 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 141,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2026-12-14 09:00",
+      "end_date": "2026-12-14 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 142,
+      "text": "ANGLAIS LV1",
+      "matiere": "ANGLAIS LV1",
+      "codeMatiere": "AGL1",
+      "typeCours": "COURS",
+      "start_date": "2026-12-14 10:15",
+      "end_date": "2026-12-14 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 143,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2026-12-14 11:15",
+      "end_date": "2026-12-14 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": true,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 144,
+      "text": "PHYSIQUE-CHIMIE",
+      "matiere": "PHYSIQUE-CHIMIE",
+      "codeMatiere": "PH-CH",
+      "typeCours": "COURS",
+      "start_date": "2026-12-14 13:30",
+      "end_date": "2026-12-14 15:30",
+      "color": "#a68ce8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Moreau",
+      "salle": "LABO 2",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 145,
+      "text": "SCIENCES VIE & TERRE",
+      "matiere": "SCIENCES VIE & TERRE",
+      "codeMatiere": "SVT",
+      "typeCours": "COURS",
+      "start_date": "2026-12-14 15:45",
+      "end_date": "2026-12-14 16:45",
+      "color": "#8ed36d",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Fontaine",
+      "salle": "LABO 1",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 150,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2026-12-15 08:00",
+      "end_date": "2026-12-15 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 151,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2026-12-15 09:00",
+      "end_date": "2026-12-15 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 152,
+      "text": "PERMANENCE",
+      "matiere": "PERMANENCE",
+      "codeMatiere": "PERM",
+      "typeCours": "PERMANENCE",
+      "start_date": "2026-12-15 10:15",
+      "end_date": "2026-12-15 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 153,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2026-12-15 11:15",
+      "end_date": "2026-12-15 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 154,
+      "text": "PHYSIQUE-CHIMIE",
+      "matiere": "PHYSIQUE-CHIMIE",
+      "codeMatiere": "PH-CH",
+      "typeCours": "COURS",
+      "start_date": "2026-12-15 13:30",
+      "end_date": "2026-12-15 15:30",
+      "color": "#a68ce8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Moreau",
+      "salle": "LABO 2",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 155,
+      "text": "ED.PHYSIQUE & SPORT.",
+      "matiere": "ED.PHYSIQUE & SPORT.",
+      "codeMatiere": "EPS",
+      "typeCours": "COURS",
+      "start_date": "2026-12-15 15:45",
+      "end_date": "2026-12-15 16:45",
+      "color": "#6cc4e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Chevalier",
+      "salle": "LABO 1",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 160,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2026-12-16 08:00",
+      "end_date": "2026-12-16 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 161,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2026-12-16 09:00",
+      "end_date": "2026-12-16 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 162,
+      "text": "ANGLAIS LV1",
+      "matiere": "ANGLAIS LV1",
+      "codeMatiere": "AGL1",
+      "typeCours": "COURS",
+      "start_date": "2026-12-16 10:15",
+      "end_date": "2026-12-16 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 163,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2026-12-16 11:15",
+      "end_date": "2026-12-16 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 170,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2026-12-17 08:00",
+      "end_date": "2026-12-17 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 171,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2026-12-17 09:00",
+      "end_date": "2026-12-17 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": true,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 172,
+      "text": "ANGLAIS LV1",
+      "matiere": "ANGLAIS LV1",
+      "codeMatiere": "AGL1",
+      "typeCours": "COURS",
+      "start_date": "2026-12-17 10:15",
+      "end_date": "2026-12-17 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 173,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2026-12-17 11:15",
+      "end_date": "2026-12-17 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 174,
+      "text": "PHYSIQUE-CHIMIE",
+      "matiere": "PHYSIQUE-CHIMIE",
+      "codeMatiere": "PH-CH",
+      "typeCours": "COURS",
+      "start_date": "2026-12-17 13:30",
+      "end_date": "2026-12-17 15:30",
+      "color": "#a68ce8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Moreau",
+      "salle": "LABO 2",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 175,
+      "text": "SCIENCES VIE & TERRE",
+      "matiere": "SCIENCES VIE & TERRE",
+      "codeMatiere": "SVT",
+      "typeCours": "COURS",
+      "start_date": "2026-12-17 15:45",
+      "end_date": "2026-12-17 16:45",
+      "color": "#8ed36d",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Fontaine",
+      "salle": "LABO 1",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 180,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2026-12-18 08:00",
+      "end_date": "2026-12-18 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 181,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2026-12-18 09:00",
+      "end_date": "2026-12-18 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 182,
+      "text": "ANGLAIS LV1",
+      "matiere": "ANGLAIS LV1",
+      "codeMatiere": "AGL1",
+      "typeCours": "COURS",
+      "start_date": "2026-12-18 10:15",
+      "end_date": "2026-12-18 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 183,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2026-12-18 11:15",
+      "end_date": "2026-12-18 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 184,
+      "text": "PHYSIQUE-CHIMIE",
+      "matiere": "PHYSIQUE-CHIMIE",
+      "codeMatiere": "PH-CH",
+      "typeCours": "COURS",
+      "start_date": "2026-12-18 13:30",
+      "end_date": "2026-12-18 15:30",
+      "color": "#a68ce8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Moreau",
+      "salle": "LABO 2",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     }
+    ]
+   }
+  },
+  "GET /api/dashboard/week?start=2026-12-21": {
+   "status": 200,
+   "body": {
+    "from": "2026-12-21T00:00:00.000Z",
+    "to": "2026-12-28T00:00:00.000Z",
+    "timezone": "Europe/Paris",
+    "days": [
+     "2026-12-21",
+     "2026-12-22",
+     "2026-12-23",
+     "2026-12-24",
+     "2026-12-25",
+     "2026-12-26",
+     "2026-12-27"
+    ],
+    "events": {
+     "ok": true,
+     "data": [
+      {
+       "id": "ev-annule-2026-12-21",
+       "title": "Histoire-Géo",
+       "start": "2026-12-21T11:15:00.000Z",
+       "end": "2026-12-21T12:15:00.000Z",
+       "allDay": false,
+       "location": null,
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-piano-2026-12-22",
+       "title": "Cours de piano",
+       "start": "2026-12-22T18:00:00.000Z",
+       "end": "2026-12-22T19:00:00.000Z",
+       "allDay": false,
+       "location": "Conservatoire",
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-sport-2026-12-23",
+       "title": "Entraînement de basket",
+       "start": "2026-12-23T14:00:00.000Z",
+       "end": "2026-12-23T16:00:00.000Z",
+       "allDay": false,
+       "location": "Gymnase",
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-dentiste-2026-12-23",
+       "title": "Dentiste",
+       "start": "2026-12-23T17:00:00.000Z",
+       "end": "2026-12-23T17:45:00.000Z",
+       "allDay": false,
+       "location": "12 rue des Lilas, Paris",
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-piano-2026-12-24",
+       "title": "Cours de piano",
+       "start": "2026-12-24T18:00:00.000Z",
+       "end": "2026-12-24T19:00:00.000Z",
+       "allDay": false,
+       "location": "Conservatoire",
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-family-2026-12-26",
+       "title": "Déjeuner en famille",
+       "start": "2026-12-26T12:00:00.000Z",
+       "end": "2026-12-26T14:30:00.000Z",
+       "allDay": false,
+       "location": null,
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-task-t3",
+       "title": "Répondre à Lucie pour le projet",
+       "start": "2026-12-27T17:00:00.000Z",
+       "end": "2026-12-27T17:30:00.000Z",
+       "allDay": false,
+       "location": null,
+       "htmlLink": null,
+       "taskId": "t3",
+       "planId": null
+      }
+     ]
+    },
+    "scheduledTasks": [
+     {
+      "sourceRef": null,
+      "completedAt": null,
+      "linkedRef": null,
+      "linkedDate": null,
+      "linkedSubject": null,
+      "planId": null,
+      "calendarState": null,
+      "id": "t3",
+      "title": "Répondre à Lucie pour le projet",
+      "description": "Mail du 25/11",
+      "estimatedMinutes": 20,
+      "priority": "urgent",
+      "dueAt": "2026-12-28T18:00:00.000Z",
+      "status": "in_progress",
+      "source": "gmail",
+      "sourceUrl": null,
+      "scheduledStart": "2026-12-27T17:00:00.000Z",
+      "scheduledEnd": "2026-12-27T17:30:00.000Z",
+      "calendarEventId": "ev-task-t3",
+      "createdAt": "2026-12-27T20:16:02.560Z",
+      "updatedAt": "2026-12-27T20:16:02.560Z"
+     }
+    ]
+   }
+  },
+  "GET /api/dashboard/week/slots?start=2026-12-21": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "data": {
+     "slots": [],
+     "coursesIssue": null
+    }
+   }
+  },
+  "GET /api/dashboard/week/travel?start=2026-12-21": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "data": [
+     {
+      "start": "2026-12-22T17:30:00.000Z",
+      "end": "2026-12-22T18:00:00.000Z",
+      "from": null,
+      "to": "Conservatoire"
+     },
+     {
+      "start": "2026-12-22T19:00:00.000Z",
+      "end": "2026-12-22T19:30:00.000Z",
+      "from": "Conservatoire",
+      "to": null
+     },
+     {
+      "start": "2026-12-23T13:30:00.000Z",
+      "end": "2026-12-23T14:00:00.000Z",
+      "from": null,
+      "to": "Gymnase"
+     },
+     {
+      "start": "2026-12-23T16:30:00.000Z",
+      "end": "2026-12-23T17:00:00.000Z",
+      "from": "Gymnase",
+      "to": "12 rue des Lilas, Paris"
+     },
+     {
+      "start": "2026-12-23T17:45:00.000Z",
+      "end": "2026-12-23T18:15:00.000Z",
+      "from": "12 rue des Lilas, Paris",
+      "to": null
+     },
+     {
+      "start": "2026-12-24T17:30:00.000Z",
+      "end": "2026-12-24T18:00:00.000Z",
+      "from": null,
+      "to": "Conservatoire"
+     },
+     {
+      "start": "2026-12-24T19:00:00.000Z",
+      "end": "2026-12-24T19:30:00.000Z",
+      "from": "Conservatoire",
+      "to": null
+     }
+    ]
+   }
+  },
+  "GET /api/ecoledirecte/timetable/courses?start=2026-12-21&end=2026-12-27": {
+   "status": 200,
+   "body": {
+    "courses": [
+     {
+      "id": 210,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2026-12-21 08:00",
+      "end_date": "2026-12-21 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 211,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2026-12-21 09:00",
+      "end_date": "2026-12-21 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 212,
+      "text": "ANGLAIS LV1",
+      "matiere": "ANGLAIS LV1",
+      "codeMatiere": "AGL1",
+      "typeCours": "COURS",
+      "start_date": "2026-12-21 10:15",
+      "end_date": "2026-12-21 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 213,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2026-12-21 11:15",
+      "end_date": "2026-12-21 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": true,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 214,
+      "text": "PHYSIQUE-CHIMIE",
+      "matiere": "PHYSIQUE-CHIMIE",
+      "codeMatiere": "PH-CH",
+      "typeCours": "COURS",
+      "start_date": "2026-12-21 13:30",
+      "end_date": "2026-12-21 15:30",
+      "color": "#a68ce8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Moreau",
+      "salle": "LABO 2",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 215,
+      "text": "SCIENCES VIE & TERRE",
+      "matiere": "SCIENCES VIE & TERRE",
+      "codeMatiere": "SVT",
+      "typeCours": "COURS",
+      "start_date": "2026-12-21 15:45",
+      "end_date": "2026-12-21 16:45",
+      "color": "#8ed36d",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Fontaine",
+      "salle": "LABO 1",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 220,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2026-12-22 08:00",
+      "end_date": "2026-12-22 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 221,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2026-12-22 09:00",
+      "end_date": "2026-12-22 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 222,
+      "text": "PERMANENCE",
+      "matiere": "PERMANENCE",
+      "codeMatiere": "PERM",
+      "typeCours": "PERMANENCE",
+      "start_date": "2026-12-22 10:15",
+      "end_date": "2026-12-22 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 223,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2026-12-22 11:15",
+      "end_date": "2026-12-22 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 224,
+      "text": "PHYSIQUE-CHIMIE",
+      "matiere": "PHYSIQUE-CHIMIE",
+      "codeMatiere": "PH-CH",
+      "typeCours": "COURS",
+      "start_date": "2026-12-22 13:30",
+      "end_date": "2026-12-22 15:30",
+      "color": "#a68ce8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Moreau",
+      "salle": "LABO 2",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 225,
+      "text": "ED.PHYSIQUE & SPORT.",
+      "matiere": "ED.PHYSIQUE & SPORT.",
+      "codeMatiere": "EPS",
+      "typeCours": "COURS",
+      "start_date": "2026-12-22 15:45",
+      "end_date": "2026-12-22 16:45",
+      "color": "#6cc4e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Chevalier",
+      "salle": "LABO 1",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 230,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2026-12-23 08:00",
+      "end_date": "2026-12-23 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 231,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2026-12-23 09:00",
+      "end_date": "2026-12-23 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 232,
+      "text": "ANGLAIS LV1",
+      "matiere": "ANGLAIS LV1",
+      "codeMatiere": "AGL1",
+      "typeCours": "COURS",
+      "start_date": "2026-12-23 10:15",
+      "end_date": "2026-12-23 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 233,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2026-12-23 11:15",
+      "end_date": "2026-12-23 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 240,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2026-12-24 08:00",
+      "end_date": "2026-12-24 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 241,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2026-12-24 09:00",
+      "end_date": "2026-12-24 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": true,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 242,
+      "text": "ANGLAIS LV1",
+      "matiere": "ANGLAIS LV1",
+      "codeMatiere": "AGL1",
+      "typeCours": "COURS",
+      "start_date": "2026-12-24 10:15",
+      "end_date": "2026-12-24 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 243,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2026-12-24 11:15",
+      "end_date": "2026-12-24 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 244,
+      "text": "PHYSIQUE-CHIMIE",
+      "matiere": "PHYSIQUE-CHIMIE",
+      "codeMatiere": "PH-CH",
+      "typeCours": "COURS",
+      "start_date": "2026-12-24 13:30",
+      "end_date": "2026-12-24 15:30",
+      "color": "#a68ce8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Moreau",
+      "salle": "LABO 2",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 245,
+      "text": "SCIENCES VIE & TERRE",
+      "matiere": "SCIENCES VIE & TERRE",
+      "codeMatiere": "SVT",
+      "typeCours": "COURS",
+      "start_date": "2026-12-24 15:45",
+      "end_date": "2026-12-24 16:45",
+      "color": "#8ed36d",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Fontaine",
+      "salle": "LABO 1",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 250,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2026-12-25 08:00",
+      "end_date": "2026-12-25 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 251,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2026-12-25 09:00",
+      "end_date": "2026-12-25 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 252,
+      "text": "ANGLAIS LV1",
+      "matiere": "ANGLAIS LV1",
+      "codeMatiere": "AGL1",
+      "typeCours": "COURS",
+      "start_date": "2026-12-25 10:15",
+      "end_date": "2026-12-25 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 253,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2026-12-25 11:15",
+      "end_date": "2026-12-25 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 254,
+      "text": "PHYSIQUE-CHIMIE",
+      "matiere": "PHYSIQUE-CHIMIE",
+      "codeMatiere": "PH-CH",
+      "typeCours": "COURS",
+      "start_date": "2026-12-25 13:30",
+      "end_date": "2026-12-25 15:30",
+      "color": "#a68ce8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Moreau",
+      "salle": "LABO 2",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     }
+    ]
+   }
+  },
+  "GET /api/dashboard/week?start=2026-12-28": {
+   "status": 200,
+   "body": {
+    "from": "2026-12-28T00:00:00.000Z",
+    "to": "2027-01-04T00:00:00.000Z",
+    "timezone": "Europe/Paris",
+    "days": [
+     "2026-12-28",
+     "2026-12-29",
+     "2026-12-30",
+     "2026-12-31",
+     "2027-01-01",
+     "2027-01-02",
+     "2027-01-03"
+    ],
+    "events": {
+     "ok": true,
+     "data": [
+      {
+       "id": "ev-annule-2026-12-28",
+       "title": "Histoire-Géo",
+       "start": "2026-12-28T11:15:00.000Z",
+       "end": "2026-12-28T12:15:00.000Z",
+       "allDay": false,
+       "location": null,
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-piano-2026-12-29",
+       "title": "Cours de piano",
+       "start": "2026-12-29T18:00:00.000Z",
+       "end": "2026-12-29T19:00:00.000Z",
+       "allDay": false,
+       "location": "Conservatoire",
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-sport-2026-12-30",
+       "title": "Entraînement de basket",
+       "start": "2026-12-30T14:00:00.000Z",
+       "end": "2026-12-30T16:00:00.000Z",
+       "allDay": false,
+       "location": "Gymnase",
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-dentiste-2026-12-30",
+       "title": "Dentiste",
+       "start": "2026-12-30T17:00:00.000Z",
+       "end": "2026-12-30T17:45:00.000Z",
+       "allDay": false,
+       "location": "12 rue des Lilas, Paris",
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-piano-2026-12-31",
+       "title": "Cours de piano",
+       "start": "2026-12-31T18:00:00.000Z",
+       "end": "2026-12-31T19:00:00.000Z",
+       "allDay": false,
+       "location": "Conservatoire",
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-family-2027-01-02",
+       "title": "Déjeuner en famille",
+       "start": "2027-01-02T12:00:00.000Z",
+       "end": "2027-01-02T14:30:00.000Z",
+       "allDay": false,
+       "location": null,
+       "htmlLink": null,
+       "taskId": null
+      }
+     ]
+    },
+    "scheduledTasks": [
+     {
+      "sourceRef": null,
+      "completedAt": null,
+      "linkedRef": null,
+      "linkedDate": null,
+      "linkedSubject": null,
+      "planId": null,
+      "calendarState": null,
+      "id": "t3",
+      "title": "Répondre à Lucie pour le projet",
+      "description": "Mail du 25/11",
+      "estimatedMinutes": 20,
+      "priority": "urgent",
+      "dueAt": "2026-12-28T18:00:00.000Z",
+      "status": "in_progress",
+      "source": "gmail",
+      "sourceUrl": null,
+      "scheduledStart": "2026-12-27T17:00:00.000Z",
+      "scheduledEnd": "2026-12-27T17:30:00.000Z",
+      "calendarEventId": "ev-task-t3",
+      "createdAt": "2026-12-27T20:16:02.560Z",
+      "updatedAt": "2026-12-27T20:16:02.560Z"
+     }
+    ]
+   }
+  },
+  "GET /api/dashboard/week/slots?start=2026-12-28": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "data": {
+     "slots": [
+      {
+       "start": "2026-12-28T11:15:00.000Z",
+       "end": "2026-12-28T12:00:00.000Z"
+      },
+      {
+       "start": "2026-12-28T16:45:00.000Z",
+       "end": "2026-12-28T22:00:00.000Z"
+      },
+      {
+       "start": "2026-12-29T10:00:00.000Z",
+       "end": "2026-12-29T11:15:00.000Z"
+      },
+      {
+       "start": "2026-12-29T16:45:00.000Z",
+       "end": "2026-12-29T17:30:00.000Z"
+      },
+      {
+       "start": "2026-12-29T19:30:00.000Z",
+       "end": "2026-12-29T22:00:00.000Z"
+      },
+      {
+       "start": "2026-12-30T16:00:00.000Z",
+       "end": "2026-12-30T16:30:00.000Z"
+      },
+      {
+       "start": "2026-12-30T18:15:00.000Z",
+       "end": "2026-12-30T22:00:00.000Z"
+      },
+      {
+       "start": "2026-12-31T16:45:00.000Z",
+       "end": "2026-12-31T17:30:00.000Z"
+      },
+      {
+       "start": "2026-12-31T19:30:00.000Z",
+       "end": "2026-12-31T22:00:00.000Z"
+      },
+      {
+       "start": "2027-01-01T15:30:00.000Z",
+       "end": "2027-01-01T22:00:00.000Z"
+      },
+      {
+       "start": "2027-01-02T08:00:00.000Z",
+       "end": "2027-01-02T12:00:00.000Z"
+      },
+      {
+       "start": "2027-01-02T14:30:00.000Z",
+       "end": "2027-01-02T22:00:00.000Z"
+      }
+     ],
+     "coursesIssue": null
+    }
+   }
+  },
+  "GET /api/dashboard/week/travel?start=2026-12-28": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "data": [
+     {
+      "start": "2026-12-29T17:30:00.000Z",
+      "end": "2026-12-29T18:00:00.000Z",
+      "from": null,
+      "to": "Conservatoire"
+     },
+     {
+      "start": "2026-12-29T19:00:00.000Z",
+      "end": "2026-12-29T19:30:00.000Z",
+      "from": "Conservatoire",
+      "to": null
+     },
+     {
+      "start": "2026-12-30T13:30:00.000Z",
+      "end": "2026-12-30T14:00:00.000Z",
+      "from": null,
+      "to": "Gymnase"
+     },
+     {
+      "start": "2026-12-30T16:30:00.000Z",
+      "end": "2026-12-30T17:00:00.000Z",
+      "from": "Gymnase",
+      "to": "12 rue des Lilas, Paris"
+     },
+     {
+      "start": "2026-12-30T17:45:00.000Z",
+      "end": "2026-12-30T18:15:00.000Z",
+      "from": "12 rue des Lilas, Paris",
+      "to": null
+     },
+     {
+      "start": "2026-12-31T17:30:00.000Z",
+      "end": "2026-12-31T18:00:00.000Z",
+      "from": null,
+      "to": "Conservatoire"
+     },
+     {
+      "start": "2026-12-31T19:00:00.000Z",
+      "end": "2026-12-31T19:30:00.000Z",
+      "from": "Conservatoire",
+      "to": null
+     }
+    ]
+   }
+  },
+  "GET /api/ecoledirecte/timetable/courses?start=2026-12-28&end=2027-01-03": {
+   "status": 200,
+   "body": {
+    "courses": [
+     {
+      "id": 280,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2026-12-28 08:00",
+      "end_date": "2026-12-28 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 281,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2026-12-28 09:00",
+      "end_date": "2026-12-28 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 282,
+      "text": "ANGLAIS LV1",
+      "matiere": "ANGLAIS LV1",
+      "codeMatiere": "AGL1",
+      "typeCours": "COURS",
+      "start_date": "2026-12-28 10:15",
+      "end_date": "2026-12-28 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 283,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2026-12-28 11:15",
+      "end_date": "2026-12-28 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": true,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 284,
+      "text": "PHYSIQUE-CHIMIE",
+      "matiere": "PHYSIQUE-CHIMIE",
+      "codeMatiere": "PH-CH",
+      "typeCours": "COURS",
+      "start_date": "2026-12-28 13:30",
+      "end_date": "2026-12-28 15:30",
+      "color": "#a68ce8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Moreau",
+      "salle": "LABO 2",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 285,
+      "text": "SCIENCES VIE & TERRE",
+      "matiere": "SCIENCES VIE & TERRE",
+      "codeMatiere": "SVT",
+      "typeCours": "COURS",
+      "start_date": "2026-12-28 15:45",
+      "end_date": "2026-12-28 16:45",
+      "color": "#8ed36d",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Fontaine",
+      "salle": "LABO 1",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 290,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2026-12-29 08:00",
+      "end_date": "2026-12-29 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 291,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2026-12-29 09:00",
+      "end_date": "2026-12-29 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 292,
+      "text": "PERMANENCE",
+      "matiere": "PERMANENCE",
+      "codeMatiere": "PERM",
+      "typeCours": "PERMANENCE",
+      "start_date": "2026-12-29 10:15",
+      "end_date": "2026-12-29 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 293,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2026-12-29 11:15",
+      "end_date": "2026-12-29 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 294,
+      "text": "PHYSIQUE-CHIMIE",
+      "matiere": "PHYSIQUE-CHIMIE",
+      "codeMatiere": "PH-CH",
+      "typeCours": "COURS",
+      "start_date": "2026-12-29 13:30",
+      "end_date": "2026-12-29 15:30",
+      "color": "#a68ce8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Moreau",
+      "salle": "LABO 2",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 295,
+      "text": "ED.PHYSIQUE & SPORT.",
+      "matiere": "ED.PHYSIQUE & SPORT.",
+      "codeMatiere": "EPS",
+      "typeCours": "COURS",
+      "start_date": "2026-12-29 15:45",
+      "end_date": "2026-12-29 16:45",
+      "color": "#6cc4e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Chevalier",
+      "salle": "LABO 1",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 300,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2026-12-30 08:00",
+      "end_date": "2026-12-30 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 301,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2026-12-30 09:00",
+      "end_date": "2026-12-30 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 302,
+      "text": "ANGLAIS LV1",
+      "matiere": "ANGLAIS LV1",
+      "codeMatiere": "AGL1",
+      "typeCours": "COURS",
+      "start_date": "2026-12-30 10:15",
+      "end_date": "2026-12-30 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 303,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2026-12-30 11:15",
+      "end_date": "2026-12-30 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 310,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2026-12-31 08:00",
+      "end_date": "2026-12-31 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 311,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2026-12-31 09:00",
+      "end_date": "2026-12-31 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": true,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 312,
+      "text": "ANGLAIS LV1",
+      "matiere": "ANGLAIS LV1",
+      "codeMatiere": "AGL1",
+      "typeCours": "COURS",
+      "start_date": "2026-12-31 10:15",
+      "end_date": "2026-12-31 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 313,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2026-12-31 11:15",
+      "end_date": "2026-12-31 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 314,
+      "text": "PHYSIQUE-CHIMIE",
+      "matiere": "PHYSIQUE-CHIMIE",
+      "codeMatiere": "PH-CH",
+      "typeCours": "COURS",
+      "start_date": "2026-12-31 13:30",
+      "end_date": "2026-12-31 15:30",
+      "color": "#a68ce8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Moreau",
+      "salle": "LABO 2",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 315,
+      "text": "SCIENCES VIE & TERRE",
+      "matiere": "SCIENCES VIE & TERRE",
+      "codeMatiere": "SVT",
+      "typeCours": "COURS",
+      "start_date": "2026-12-31 15:45",
+      "end_date": "2026-12-31 16:45",
+      "color": "#8ed36d",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Fontaine",
+      "salle": "LABO 1",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 10,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2027-01-01 08:00",
+      "end_date": "2027-01-01 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 11,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2027-01-01 09:00",
+      "end_date": "2027-01-01 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 12,
+      "text": "ANGLAIS LV1",
+      "matiere": "ANGLAIS LV1",
+      "codeMatiere": "AGL1",
+      "typeCours": "COURS",
+      "start_date": "2027-01-01 10:15",
+      "end_date": "2027-01-01 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 13,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2027-01-01 11:15",
+      "end_date": "2027-01-01 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 14,
+      "text": "PHYSIQUE-CHIMIE",
+      "matiere": "PHYSIQUE-CHIMIE",
+      "codeMatiere": "PH-CH",
+      "typeCours": "COURS",
+      "start_date": "2027-01-01 13:30",
+      "end_date": "2027-01-01 15:30",
+      "color": "#a68ce8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Moreau",
+      "salle": "LABO 2",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     }
+    ]
+   }
+  },
+  "GET /api/dashboard/week?start=2027-01-04": {
+   "status": 200,
+   "body": {
+    "from": "2027-01-04T00:00:00.000Z",
+    "to": "2027-01-11T00:00:00.000Z",
+    "timezone": "Europe/Paris",
+    "days": [
+     "2027-01-04",
+     "2027-01-05",
+     "2027-01-06",
+     "2027-01-07",
+     "2027-01-08",
+     "2027-01-09",
+     "2027-01-10"
+    ],
+    "events": {
+     "ok": true,
+     "data": [
+      {
+       "id": "ev-annule-2027-01-04",
+       "title": "Histoire-Géo",
+       "start": "2027-01-04T11:15:00.000Z",
+       "end": "2027-01-04T12:15:00.000Z",
+       "allDay": false,
+       "location": null,
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-piano-2027-01-05",
+       "title": "Cours de piano",
+       "start": "2027-01-05T18:00:00.000Z",
+       "end": "2027-01-05T19:00:00.000Z",
+       "allDay": false,
+       "location": "Conservatoire",
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-sport-2027-01-06",
+       "title": "Entraînement de basket",
+       "start": "2027-01-06T14:00:00.000Z",
+       "end": "2027-01-06T16:00:00.000Z",
+       "allDay": false,
+       "location": "Gymnase",
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-dentiste-2027-01-06",
+       "title": "Dentiste",
+       "start": "2027-01-06T17:00:00.000Z",
+       "end": "2027-01-06T17:45:00.000Z",
+       "allDay": false,
+       "location": "12 rue des Lilas, Paris",
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-piano-2027-01-07",
+       "title": "Cours de piano",
+       "start": "2027-01-07T18:00:00.000Z",
+       "end": "2027-01-07T19:00:00.000Z",
+       "allDay": false,
+       "location": "Conservatoire",
+       "htmlLink": null,
+       "taskId": null
+      },
+      {
+       "id": "ev-family-2027-01-09",
+       "title": "Déjeuner en famille",
+       "start": "2027-01-09T12:00:00.000Z",
+       "end": "2027-01-09T14:30:00.000Z",
+       "allDay": false,
+       "location": null,
+       "htmlLink": null,
+       "taskId": null
+      }
+     ]
+    },
+    "scheduledTasks": [
+     {
+      "sourceRef": null,
+      "completedAt": null,
+      "linkedRef": null,
+      "linkedDate": null,
+      "linkedSubject": null,
+      "planId": null,
+      "calendarState": null,
+      "id": "t3",
+      "title": "Répondre à Lucie pour le projet",
+      "description": "Mail du 25/11",
+      "estimatedMinutes": 20,
+      "priority": "urgent",
+      "dueAt": "2026-12-28T18:00:00.000Z",
+      "status": "in_progress",
+      "source": "gmail",
+      "sourceUrl": null,
+      "scheduledStart": "2026-12-27T17:00:00.000Z",
+      "scheduledEnd": "2026-12-27T17:30:00.000Z",
+      "calendarEventId": "ev-task-t3",
+      "createdAt": "2026-12-27T20:16:02.560Z",
+      "updatedAt": "2026-12-27T20:16:02.560Z"
+     }
+    ]
+   }
+  },
+  "GET /api/dashboard/week/slots?start=2027-01-04": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "data": {
+     "slots": [
+      {
+       "start": "2027-01-04T11:15:00.000Z",
+       "end": "2027-01-04T12:00:00.000Z"
+      },
+      {
+       "start": "2027-01-04T16:45:00.000Z",
+       "end": "2027-01-04T22:00:00.000Z"
+      },
+      {
+       "start": "2027-01-05T10:00:00.000Z",
+       "end": "2027-01-05T11:15:00.000Z"
+      },
+      {
+       "start": "2027-01-05T16:45:00.000Z",
+       "end": "2027-01-05T17:30:00.000Z"
+      },
+      {
+       "start": "2027-01-05T19:30:00.000Z",
+       "end": "2027-01-05T22:00:00.000Z"
+      },
+      {
+       "start": "2027-01-06T16:00:00.000Z",
+       "end": "2027-01-06T16:30:00.000Z"
+      },
+      {
+       "start": "2027-01-06T18:15:00.000Z",
+       "end": "2027-01-06T22:00:00.000Z"
+      },
+      {
+       "start": "2027-01-07T16:45:00.000Z",
+       "end": "2027-01-07T17:30:00.000Z"
+      },
+      {
+       "start": "2027-01-07T19:30:00.000Z",
+       "end": "2027-01-07T22:00:00.000Z"
+      },
+      {
+       "start": "2027-01-08T15:30:00.000Z",
+       "end": "2027-01-08T22:00:00.000Z"
+      },
+      {
+       "start": "2027-01-09T08:00:00.000Z",
+       "end": "2027-01-09T12:00:00.000Z"
+      },
+      {
+       "start": "2027-01-09T14:30:00.000Z",
+       "end": "2027-01-09T22:00:00.000Z"
+      }
+     ],
+     "coursesIssue": null
+    }
+   }
+  },
+  "GET /api/dashboard/week/travel?start=2027-01-04": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "data": [
+     {
+      "start": "2027-01-05T17:30:00.000Z",
+      "end": "2027-01-05T18:00:00.000Z",
+      "from": null,
+      "to": "Conservatoire"
+     },
+     {
+      "start": "2027-01-05T19:00:00.000Z",
+      "end": "2027-01-05T19:30:00.000Z",
+      "from": "Conservatoire",
+      "to": null
+     },
+     {
+      "start": "2027-01-06T13:30:00.000Z",
+      "end": "2027-01-06T14:00:00.000Z",
+      "from": null,
+      "to": "Gymnase"
+     },
+     {
+      "start": "2027-01-06T16:30:00.000Z",
+      "end": "2027-01-06T17:00:00.000Z",
+      "from": "Gymnase",
+      "to": "12 rue des Lilas, Paris"
+     },
+     {
+      "start": "2027-01-06T17:45:00.000Z",
+      "end": "2027-01-06T18:15:00.000Z",
+      "from": "12 rue des Lilas, Paris",
+      "to": null
+     },
+     {
+      "start": "2027-01-07T17:30:00.000Z",
+      "end": "2027-01-07T18:00:00.000Z",
+      "from": null,
+      "to": "Conservatoire"
+     },
+     {
+      "start": "2027-01-07T19:00:00.000Z",
+      "end": "2027-01-07T19:30:00.000Z",
+      "from": "Conservatoire",
+      "to": null
+     }
+    ]
+   }
+  },
+  "GET /api/ecoledirecte/timetable/courses?start=2027-01-04&end=2027-01-10": {
+   "status": 200,
+   "body": {
+    "courses": [
+     {
+      "id": 40,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2027-01-04 08:00",
+      "end_date": "2027-01-04 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 41,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2027-01-04 09:00",
+      "end_date": "2027-01-04 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 42,
+      "text": "ANGLAIS LV1",
+      "matiere": "ANGLAIS LV1",
+      "codeMatiere": "AGL1",
+      "typeCours": "COURS",
+      "start_date": "2027-01-04 10:15",
+      "end_date": "2027-01-04 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 43,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2027-01-04 11:15",
+      "end_date": "2027-01-04 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": true,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 44,
+      "text": "PHYSIQUE-CHIMIE",
+      "matiere": "PHYSIQUE-CHIMIE",
+      "codeMatiere": "PH-CH",
+      "typeCours": "COURS",
+      "start_date": "2027-01-04 13:30",
+      "end_date": "2027-01-04 15:30",
+      "color": "#a68ce8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Moreau",
+      "salle": "LABO 2",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 45,
+      "text": "SCIENCES VIE & TERRE",
+      "matiere": "SCIENCES VIE & TERRE",
+      "codeMatiere": "SVT",
+      "typeCours": "COURS",
+      "start_date": "2027-01-04 15:45",
+      "end_date": "2027-01-04 16:45",
+      "color": "#8ed36d",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Fontaine",
+      "salle": "LABO 1",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 50,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2027-01-05 08:00",
+      "end_date": "2027-01-05 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 51,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2027-01-05 09:00",
+      "end_date": "2027-01-05 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 52,
+      "text": "PERMANENCE",
+      "matiere": "PERMANENCE",
+      "codeMatiere": "PERM",
+      "typeCours": "PERMANENCE",
+      "start_date": "2027-01-05 10:15",
+      "end_date": "2027-01-05 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 53,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2027-01-05 11:15",
+      "end_date": "2027-01-05 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 54,
+      "text": "PHYSIQUE-CHIMIE",
+      "matiere": "PHYSIQUE-CHIMIE",
+      "codeMatiere": "PH-CH",
+      "typeCours": "COURS",
+      "start_date": "2027-01-05 13:30",
+      "end_date": "2027-01-05 15:30",
+      "color": "#a68ce8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Moreau",
+      "salle": "LABO 2",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 55,
+      "text": "ED.PHYSIQUE & SPORT.",
+      "matiere": "ED.PHYSIQUE & SPORT.",
+      "codeMatiere": "EPS",
+      "typeCours": "COURS",
+      "start_date": "2027-01-05 15:45",
+      "end_date": "2027-01-05 16:45",
+      "color": "#6cc4e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Chevalier",
+      "salle": "LABO 1",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 60,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2027-01-06 08:00",
+      "end_date": "2027-01-06 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 61,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2027-01-06 09:00",
+      "end_date": "2027-01-06 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 62,
+      "text": "ANGLAIS LV1",
+      "matiere": "ANGLAIS LV1",
+      "codeMatiere": "AGL1",
+      "typeCours": "COURS",
+      "start_date": "2027-01-06 10:15",
+      "end_date": "2027-01-06 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 63,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2027-01-06 11:15",
+      "end_date": "2027-01-06 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 70,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2027-01-07 08:00",
+      "end_date": "2027-01-07 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 71,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2027-01-07 09:00",
+      "end_date": "2027-01-07 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": true,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 72,
+      "text": "ANGLAIS LV1",
+      "matiere": "ANGLAIS LV1",
+      "codeMatiere": "AGL1",
+      "typeCours": "COURS",
+      "start_date": "2027-01-07 10:15",
+      "end_date": "2027-01-07 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 73,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2027-01-07 11:15",
+      "end_date": "2027-01-07 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 74,
+      "text": "PHYSIQUE-CHIMIE",
+      "matiere": "PHYSIQUE-CHIMIE",
+      "codeMatiere": "PH-CH",
+      "typeCours": "COURS",
+      "start_date": "2027-01-07 13:30",
+      "end_date": "2027-01-07 15:30",
+      "color": "#a68ce8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Moreau",
+      "salle": "LABO 2",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 75,
+      "text": "SCIENCES VIE & TERRE",
+      "matiere": "SCIENCES VIE & TERRE",
+      "codeMatiere": "SVT",
+      "typeCours": "COURS",
+      "start_date": "2027-01-07 15:45",
+      "end_date": "2027-01-07 16:45",
+      "color": "#8ed36d",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Fontaine",
+      "salle": "LABO 1",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 80,
+      "text": "MATHEMATIQUES",
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "typeCours": "COURS",
+      "start_date": "2027-01-08 08:00",
+      "end_date": "2027-01-08 09:00",
+      "color": "#7e88e8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Robert",
+      "salle": "B12",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": true,
+      "devoirAFaire": false
+     },
+     {
+      "id": 81,
+      "text": "FRANCAIS",
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "typeCours": "COURS",
+      "start_date": "2027-01-08 09:00",
+      "end_date": "2027-01-08 10:00",
+      "color": "#e88ca4",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Petit",
+      "salle": "A04",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 82,
+      "text": "ANGLAIS LV1",
+      "matiere": "ANGLAIS LV1",
+      "codeMatiere": "AGL1",
+      "typeCours": "COURS",
+      "start_date": "2027-01-08 10:15",
+      "end_date": "2027-01-08 11:15",
+      "color": "#7fd1b9",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Garnier",
+      "salle": "C21",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 83,
+      "text": "HISTOIRE-GEOGRAPHIE",
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "typeCours": "COURS",
+      "start_date": "2027-01-08 11:15",
+      "end_date": "2027-01-08 12:15",
+      "color": "#f0b36a",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "M. Lefèvre",
+      "salle": "A11",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     },
+     {
+      "id": 84,
+      "text": "PHYSIQUE-CHIMIE",
+      "matiere": "PHYSIQUE-CHIMIE",
+      "codeMatiere": "PH-CH",
+      "typeCours": "COURS",
+      "start_date": "2027-01-08 13:30",
+      "end_date": "2027-01-08 15:30",
+      "color": "#a68ce8",
+      "dispensable": false,
+      "dispense": 0,
+      "prof": "Mme Moreau",
+      "salle": "LABO 2",
+      "classe": "1ère G3",
+      "groupe": "",
+      "isFlexible": false,
+      "isModifie": false,
+      "isAnnule": false,
+      "contenuDeSeance": false,
+      "devoirAFaire": false
+     }
+    ]
+   }
+  },
+  "GET /api/ecoledirecte/homework": {
+   "status": 200,
+   "body": {
+    "days": {
+     "2026-12-28": [
+      {
+       "matiere": "MATHEMATIQUES",
+       "codeMatiere": "MATHS",
+       "aFaire": true,
+       "idDevoir": 9101,
+       "donneLe": "2026-12-25",
+       "effectue": false,
+       "interrogation": false,
+       "rendreEnLigne": false
+      },
+      {
+       "matiere": "ANGLAIS LV1",
+       "codeMatiere": "AGL1",
+       "aFaire": true,
+       "idDevoir": 9102,
+       "donneLe": "2026-12-25",
+       "effectue": true,
+       "interrogation": false,
+       "rendreEnLigne": false
+      }
+     ],
+     "2026-12-29": [
+      {
+       "matiere": "PHYSIQUE-CHIMIE",
+       "codeMatiere": "PH-CH",
+       "aFaire": true,
+       "idDevoir": 9103,
+       "donneLe": "2026-12-25",
+       "effectue": false,
+       "interrogation": true,
+       "rendreEnLigne": false
+      }
+     ],
+     "2026-12-30": [
+      {
+       "matiere": "FRANCAIS",
+       "codeMatiere": "FRANC",
+       "aFaire": true,
+       "idDevoir": 9104,
+       "donneLe": "2026-12-25",
+       "effectue": false,
+       "interrogation": false,
+       "rendreEnLigne": false
+      }
+     ],
+     "2026-12-31": [
+      {
+       "matiere": "HISTOIRE-GEOGRAPHIE",
+       "codeMatiere": "HI-GE",
+       "aFaire": true,
+       "idDevoir": 9105,
+       "donneLe": "2026-12-25",
+       "effectue": false,
+       "interrogation": true,
+       "rendreEnLigne": false
+      }
+     ],
+     "2027-01-04": [
+      {
+       "matiere": "SCIENCES VIE & TERRE",
+       "codeMatiere": "SVT",
+       "aFaire": true,
+       "idDevoir": 9106,
+       "donneLe": "2026-12-25",
+       "effectue": false,
+       "interrogation": false,
+       "rendreEnLigne": false
+      }
+     ],
+     "2027-01-05": [
+      {
+       "matiere": "MATHEMATIQUES",
+       "codeMatiere": "MATHS",
+       "aFaire": true,
+       "idDevoir": 9107,
+       "donneLe": "2026-12-25",
+       "effectue": false,
+       "interrogation": true,
+       "rendreEnLigne": false
+      }
+     ]
+    }
+   }
+  },
+  "GET /api/ecoledirecte/homework/2026-12-14": {
+   "status": 200,
+   "body": {
+    "date": "2026-12-14",
+    "matieres": []
+   }
+  },
+  "GET /api/ecoledirecte/homework/2026-12-15": {
+   "status": 200,
+   "body": {
+    "date": "2026-12-15",
+    "matieres": []
+   }
+  },
+  "GET /api/ecoledirecte/homework/2026-12-16": {
+   "status": 200,
+   "body": {
+    "date": "2026-12-16",
+    "matieres": []
+   }
+  },
+  "GET /api/ecoledirecte/homework/2026-12-17": {
+   "status": 200,
+   "body": {
+    "date": "2026-12-17",
+    "matieres": []
+   }
+  },
+  "GET /api/ecoledirecte/homework/2026-12-18": {
+   "status": 200,
+   "body": {
+    "date": "2026-12-18",
+    "matieres": []
+   }
+  },
+  "GET /api/ecoledirecte/homework/2026-12-19": {
+   "status": 200,
+   "body": {
+    "date": "2026-12-19",
+    "matieres": []
+   }
+  },
+  "GET /api/ecoledirecte/homework/2026-12-20": {
+   "status": 200,
+   "body": {
+    "date": "2026-12-20",
+    "matieres": []
+   }
+  },
+  "GET /api/ecoledirecte/homework/2026-12-21": {
+   "status": 200,
+   "body": {
+    "date": "2026-12-21",
+    "matieres": []
+   }
+  },
+  "GET /api/ecoledirecte/homework/2026-12-22": {
+   "status": 200,
+   "body": {
+    "date": "2026-12-22",
+    "matieres": []
+   }
+  },
+  "GET /api/ecoledirecte/homework/2026-12-23": {
+   "status": 200,
+   "body": {
+    "date": "2026-12-23",
+    "matieres": []
+   }
+  },
+  "GET /api/ecoledirecte/homework/2026-12-24": {
+   "status": 200,
+   "body": {
+    "date": "2026-12-24",
+    "matieres": []
+   }
+  },
+  "GET /api/ecoledirecte/homework/2026-12-25": {
+   "status": 200,
+   "body": {
+    "date": "2026-12-25",
+    "matieres": []
+   }
+  },
+  "GET /api/ecoledirecte/homework/2026-12-26": {
+   "status": 200,
+   "body": {
+    "date": "2026-12-26",
+    "matieres": []
+   }
+  },
+  "GET /api/ecoledirecte/homework/2026-12-27": {
+   "status": 200,
+   "body": {
+    "date": "2026-12-27",
+    "matieres": []
+   }
+  },
+  "GET /api/ecoledirecte/homework/2026-12-28": {
+   "status": 200,
+   "body": {
+    "date": "2026-12-28",
+    "matieres": [
+     {
+      "id": 9101,
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "nomProf": "M. Robert",
+      "interrogation": false,
+      "aFaire": {
+       "idDevoir": 9101,
+       "contenu": "PHA+RXhlcmNpY2VzIDM0IMOgIDM4IHBhZ2UgMTEyIChkw6lyaXZhdGlvbikuPC9wPg==",
+       "rendreEnLigne": false,
+       "donneLe": "2026-12-25",
+       "effectue": false,
+       "documents": [
+        {
+         "id": 77001,
+         "libelle": "fiche-derivation.pdf",
+         "date": "2026-12-27",
+         "taille": 48211,
+         "type": "FICHIER_CDT"
+        }
+       ],
+       "contenuDeSeance": {
+        "contenu": "PHA+Q29ycmVjdGlvbiBkZSBs4oCZZXhlcmNpY2UgMTIsIHJhcHBlbCBkdSBjb3Vycy48L3A+",
+        "documents": []
+       }
+      }
+     },
+     {
+      "id": 9102,
+      "matiere": "ANGLAIS LV1",
+      "codeMatiere": "AGL1",
+      "nomProf": "Mme Garnier",
+      "interrogation": false,
+      "aFaire": {
+       "idDevoir": 9102,
+       "contenu": "PHA+QXBwcmVuZHJlIGxlIHZvY2FidWxhaXJlIGRlIGzigJl1bml0w6kgNC48L3A+",
+       "rendreEnLigne": false,
+       "donneLe": "2026-12-25",
+       "effectue": true,
+       "documents": [],
+       "contenuDeSeance": {
+        "contenu": "PHA+Q29ycmVjdGlvbiBkZSBs4oCZZXhlcmNpY2UgMTIsIHJhcHBlbCBkdSBjb3Vycy48L3A+",
+        "documents": []
+       }
+      }
+     },
+     {
+      "id": 9200,
+      "matiere": "SCIENCES VIE & TERRE",
+      "codeMatiere": "SVT",
+      "nomProf": "M. Fontaine",
+      "interrogation": false,
+      "contenuDeSeance": {
+       "idDevoir": 9200,
+       "contenu": "PHA+T2JzZXJ2YXRpb24gZGUgY2VsbHVsZXMgYXUgbWljcm9zY29wZS48L3A+",
+       "documents": []
+      }
+     }
+    ]
+   }
+  },
+  "GET /api/ecoledirecte/homework/2026-12-29": {
+   "status": 200,
+   "body": {
+    "date": "2026-12-29",
+    "matieres": [
+     {
+      "id": 9103,
+      "matiere": "PHYSIQUE-CHIMIE",
+      "codeMatiere": "PH-CH",
+      "nomProf": "Mme Moreau",
+      "interrogation": true,
+      "aFaire": {
+       "idDevoir": 9103,
+       "contenu": "PHA+Q29udHLDtGxlIHN1ciBsZSBjaGFwaXRyZSDCqyBNb3V2ZW1lbnQgZXQgaW50ZXJhY3Rpb25zIMK7LjwvcD4=",
+       "rendreEnLigne": false,
+       "donneLe": "2026-12-25",
+       "effectue": false,
+       "documents": [],
+       "contenuDeSeance": {
+        "contenu": "PHA+Q29ycmVjdGlvbiBkZSBs4oCZZXhlcmNpY2UgMTIsIHJhcHBlbCBkdSBjb3Vycy48L3A+",
+        "documents": []
+       }
+      }
+     }
+    ]
+   }
+  },
+  "GET /api/ecoledirecte/homework/2026-12-30": {
+   "status": 200,
+   "body": {
+    "date": "2026-12-30",
+    "matieres": [
+     {
+      "id": 9104,
+      "matiere": "FRANCAIS",
+      "codeMatiere": "FRANC",
+      "nomProf": "Mme Petit",
+      "interrogation": false,
+      "aFaire": {
+       "idDevoir": 9104,
+       "contenu": "PHA+TGlyZSBs4oCZYWN0ZSBJSSBkZSA8ZW0+T24gbmUgYmFkaW5lIHBhcyBhdmVjIGzigJlhbW91cjwvZW0+LjwvcD4=",
+       "rendreEnLigne": false,
+       "donneLe": "2026-12-25",
+       "effectue": false,
+       "documents": [],
+       "contenuDeSeance": {
+        "contenu": "PHA+Q29ycmVjdGlvbiBkZSBs4oCZZXhlcmNpY2UgMTIsIHJhcHBlbCBkdSBjb3Vycy48L3A+",
+        "documents": []
+       }
+      }
+     }
+    ]
+   }
+  },
+  "GET /api/ecoledirecte/homework/2026-12-31": {
+   "status": 200,
+   "body": {
+    "date": "2026-12-31",
+    "matieres": [
+     {
+      "id": 9105,
+      "matiere": "HISTOIRE-GEOGRAPHIE",
+      "codeMatiere": "HI-GE",
+      "nomProf": "M. Lefèvre",
+      "interrogation": true,
+      "aFaire": {
+       "idDevoir": 9105,
+       "contenu": "PHA+w4l2YWx1YXRpb24gOiBsYSBSw6l2b2x1dGlvbiBmcmFuw6dhaXNlLCByZXDDqHJlcyBldCBub3Rpb25zLjwvcD4=",
+       "rendreEnLigne": false,
+       "donneLe": "2026-12-25",
+       "effectue": false,
+       "documents": [],
+       "contenuDeSeance": {
+        "contenu": "PHA+Q29ycmVjdGlvbiBkZSBs4oCZZXhlcmNpY2UgMTIsIHJhcHBlbCBkdSBjb3Vycy48L3A+",
+        "documents": []
+       }
+      }
+     }
+    ]
+   }
+  },
+  "GET /api/ecoledirecte/homework/2027-01-01": {
+   "status": 200,
+   "body": {
+    "date": "2027-01-01",
+    "matieres": []
+   }
+  },
+  "GET /api/ecoledirecte/homework/2027-01-02": {
+   "status": 200,
+   "body": {
+    "date": "2027-01-02",
+    "matieres": []
+   }
+  },
+  "GET /api/ecoledirecte/homework/2027-01-03": {
+   "status": 200,
+   "body": {
+    "date": "2027-01-03",
+    "matieres": []
+   }
+  },
+  "GET /api/ecoledirecte/homework/2027-01-04": {
+   "status": 200,
+   "body": {
+    "date": "2027-01-04",
+    "matieres": [
+     {
+      "id": 9106,
+      "matiere": "SCIENCES VIE & TERRE",
+      "codeMatiere": "SVT",
+      "nomProf": "M. Fontaine",
+      "interrogation": false,
+      "aFaire": {
+       "idDevoir": 9106,
+       "contenu": "PHA+Q29tcHRlIHJlbmR1IGR1IFRQIHN1ciBsYSBtaXRvc2UgKDEgcGFnZSkuPC9wPg==",
+       "rendreEnLigne": false,
+       "donneLe": "2026-12-25",
+       "effectue": false,
+       "documents": [],
+       "contenuDeSeance": {
+        "contenu": "PHA+Q29ycmVjdGlvbiBkZSBs4oCZZXhlcmNpY2UgMTIsIHJhcHBlbCBkdSBjb3Vycy48L3A+",
+        "documents": []
+       }
+      }
+     }
+    ]
+   }
+  },
+  "GET /api/ecoledirecte/homework/2027-01-05": {
+   "status": 200,
+   "body": {
+    "date": "2027-01-05",
+    "matieres": [
+     {
+      "id": 9107,
+      "matiere": "MATHEMATIQUES",
+      "codeMatiere": "MATHS",
+      "nomProf": "M. Robert",
+      "interrogation": true,
+      "aFaire": {
+       "idDevoir": 9107,
+       "contenu": "PHA+Q29udHLDtGxlIHN1ciBsYSBkw6lyaXZhdGlvbiA6IG5vbWJyZSBkw6lyaXbDqSwgdGFuZ2VudGUgZXQgdmFyaWF0aW9ucy48L3A+",
+       "rendreEnLigne": false,
+       "donneLe": "2026-12-25",
+       "effectue": false,
+       "documents": [
+        {
+         "id": 77001,
+         "libelle": "fiche-derivation.pdf",
+         "date": "2026-12-27",
+         "taille": 48211,
+         "type": "FICHIER_CDT"
+        }
+       ],
+       "contenuDeSeance": {
+        "contenu": "PHA+Q29ycmVjdGlvbiBkZSBs4oCZZXhlcmNpY2UgMTIsIHJhcHBlbCBkdSBjb3Vycy48L3A+",
+        "documents": []
+       }
+      }
+     }
+    ]
+   }
+  },
+  "GET /api/revision/availability?examDate=2026-12-29&google=1": {
+   "status": 200,
+   "body": {
+    "timezone": "Europe/Paris",
+    "slots": [
+     {
+      "start": "2026-12-28T11:15:00.000Z",
+      "end": "2026-12-28T12:00:00.000Z"
+     },
+     {
+      "start": "2026-12-28T16:45:00.000Z",
+      "end": "2026-12-28T22:00:00.000Z"
+     }
+    ],
+    "busy": [
+     {
+      "start": "2026-12-28T08:00:00.000Z",
+      "end": "2026-12-28T09:00:00.000Z",
+      "kind": "course",
+      "label": "MATHEMATIQUES"
+     },
+     {
+      "start": "2026-12-28T09:00:00.000Z",
+      "end": "2026-12-28T10:00:00.000Z",
+      "kind": "course",
+      "label": "FRANCAIS"
+     },
+     {
+      "start": "2026-12-28T10:15:00.000Z",
+      "end": "2026-12-28T11:15:00.000Z",
+      "kind": "course",
+      "label": "ANGLAIS LV1"
+     },
+     {
+      "start": "2026-12-28T13:30:00.000Z",
+      "end": "2026-12-28T15:30:00.000Z",
+      "kind": "course",
+      "label": "PHYSIQUE-CHIMIE"
+     },
+     {
+      "start": "2026-12-28T15:45:00.000Z",
+      "end": "2026-12-28T16:45:00.000Z",
+      "kind": "course",
+      "label": "SCIENCES VIE & TERRE"
+     },
+     {
+      "start": "2026-12-29T08:00:00.000Z",
+      "end": "2026-12-29T09:00:00.000Z",
+      "kind": "course",
+      "label": "MATHEMATIQUES"
+     },
+     {
+      "start": "2026-12-29T09:00:00.000Z",
+      "end": "2026-12-29T10:00:00.000Z",
+      "kind": "course",
+      "label": "FRANCAIS"
+     },
+     {
+      "start": "2026-12-29T11:15:00.000Z",
+      "end": "2026-12-29T12:15:00.000Z",
+      "kind": "course",
+      "label": "HISTOIRE-GEOGRAPHIE"
+     },
+     {
+      "start": "2026-12-29T13:30:00.000Z",
+      "end": "2026-12-29T15:30:00.000Z",
+      "kind": "course",
+      "label": "PHYSIQUE-CHIMIE"
+     },
+     {
+      "start": "2026-12-29T15:45:00.000Z",
+      "end": "2026-12-29T16:45:00.000Z",
+      "kind": "course",
+      "label": "ED.PHYSIQUE & SPORT."
+     }
+    ],
+    "coursesIssue": null,
+    "aiLinked": true
+   }
+  },
+  "GET /api/ecoledirecte/goals/1201": {
+   "status": 200,
+   "body": {
+    "goals": []
+   }
+  },
+  "GET /api/ecoledirecte/messages/801?mode=destinataire": {
+   "status": 200,
+   "body": {
+    "id": 801,
+    "mtype": "received",
+    "read": true,
+    "idDossier": 0,
+    "idClasseur": 0,
+    "transferred": false,
+    "answered": false,
+    "brouillon": false,
+    "canAnswer": true,
+    "subject": "Sortie au musée des sciences",
+    "date": "2026-12-26 09:11:00",
+    "from": {
+     "id": 1,
+     "name": "M. Fontaine",
+     "nom": "M. Fontaine",
+     "prenom": "",
+     "civilite": "",
+     "particule": "",
+     "role": "P"
+    },
+    "to": [],
+    "files": [
+     {
+      "id": 66001,
+      "libelle": "autorisation-sortie.pdf",
+      "type": "PIECE_JOINTE"
+     }
+    ],
+    "content": "PHA+Qm9uam91ciw8L3A+PHA+TGEgc29ydGllIGF1IG11c8OpZSBhdXJhIGxpZXUgPHN0cm9uZz5qZXVkaSBwcm9jaGFpbjwvc3Ryb25nPi4gTWVyY2kgZGUgcmVuZHJlIGzigJlhdXRvcmlzYXRpb24gc2lnbsOpZS48L3A+PHA+Q29yZGlhbGVtZW50LDxicj5NLiBGb250YWluZTwvcD4="
+   }
+  },
+  "GET /api/ecoledirecte/messages/802?mode=destinataire": {
+   "status": 200,
+   "body": {
+    "id": 802,
+    "mtype": "received",
+    "read": true,
+    "idDossier": 0,
+    "idClasseur": 0,
+    "transferred": false,
+    "answered": false,
+    "brouillon": false,
+    "canAnswer": true,
+    "subject": "Conseil de classe du 1er trimestre",
+    "date": "2026-12-24 09:13:00",
+    "from": {
+     "id": 1,
+     "name": "Vie scolaire",
+     "nom": "Vie scolaire",
+     "prenom": "",
+     "civilite": "",
+     "particule": "",
+     "role": "A"
+    },
+    "to": [],
+    "files": [],
+    "content": "PHA+TGUgY29uc2VpbCBkZSBjbGFzc2Ugc2UgdGllbmRyYSBsZSAxMCBkw6ljZW1icmUgw6AgMTdoMzAuPC9wPg=="
+   }
+  },
+  "GET /api/ecoledirecte/messages/803?mode=destinataire": {
+   "status": 200,
+   "body": {
+    "id": 803,
+    "mtype": "received",
+    "read": true,
+    "idDossier": 0,
+    "idClasseur": 7,
+    "transferred": false,
+    "answered": false,
+    "brouillon": false,
+    "canAnswer": true,
+    "subject": "Correction du DS de mathématiques",
+    "date": "2026-12-22 09:15:00",
+    "from": {
+     "id": 1,
+     "name": "M. Robert",
+     "nom": "M. Robert",
+     "prenom": "",
+     "civilite": "",
+     "particule": "",
+     "role": "P"
+    },
+    "to": [],
+    "files": [],
+    "content": "PHA+TGEgY29ycmVjdGlvbiBlc3QgZGlzcG9uaWJsZSBkYW5zIGxlIGNhaGllciBkZSB0ZXh0ZS48L3A+PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg=="
+   }
+  },
+  "GET /api/gmail/threads/th4": {
+   "status": 200,
+   "body": {
+    "id": "th4",
+    "subject": "Audition de fin de trimestre",
+    "labelIds": [
+     "INBOX",
+     "Label_1"
+    ],
+    "messages": [
+     {
+      "id": "m4a",
+      "threadId": "th4",
+      "fromName": "Conservatoire",
+      "fromAddr": "accueil@conservatoire.example",
+      "subject": "Audition de fin de trimestre",
+      "date": "2026-12-23T12:00:00.000Z",
+      "unread": false,
+      "replyTo": "accueil@conservatoire.example",
+      "to": "alex.martin@example.com",
+      "sent": false,
+      "html": "<p>L’audition aura lieu le 15 décembre à 18h.</p>",
+      "attachments": [
+       {
+        "partId": "1",
+        "name": "programme.pdf",
+        "size": 52000
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "GET /api/gmail/threads/th1": {
+   "status": 200,
+   "body": {
+    "id": "th1",
+    "subject": "Projet de SVT : on se répartit les parties ?",
+    "labelIds": [
+     "INBOX",
+     "Label_3",
+     "SENT",
+     "UNREAD"
+    ],
+    "messages": [
+     {
+      "id": "m1a",
+      "threadId": "th1",
+      "fromName": "Lucie Dupré",
+      "fromAddr": "lucie@example.com",
+      "subject": "Projet de SVT : on se répartit les parties ?",
+      "date": "2026-12-25T10:00:00.000Z",
+      "unread": false,
+      "replyTo": "lucie@example.com",
+      "to": "alex.martin@example.com",
+      "sent": false,
+      "html": "<p>Salut&nbsp;!</p><p>Je propose que je fasse l’introduction et toi la partie expérience. On en parle demain&nbsp;?</p><p>Lucie</p>",
+      "attachments": []
+     },
+     {
+      "id": "m1b",
+      "threadId": "th1",
+      "fromName": "Alex Martin",
+      "fromAddr": "alex.martin@example.com",
+      "subject": "Re: Projet de SVT : on se répartit les parties ?",
+      "date": "2026-12-26T09:00:00.000Z",
+      "unread": false,
+      "replyTo": "alex.martin@example.com",
+      "to": "Lucie Dupré <lucie@example.com>",
+      "sent": true,
+      "html": "<p>Ça me va&nbsp;! Je commence le protocole ce soir et je t’envoie le brouillon.</p>",
+      "attachments": []
+     },
+     {
+      "id": "m1c",
+      "threadId": "th1",
+      "fromName": "Lucie Dupré",
+      "fromAddr": "lucie@example.com",
+      "subject": "Re: Projet de SVT : on se répartit les parties ?",
+      "date": "2026-12-27T08:00:00.000Z",
+      "unread": true,
+      "replyTo": "lucie@example.com",
+      "to": "alex.martin@example.com",
+      "sent": false,
+      "html": "<p>Super, voici mon plan. Dis-moi ce que tu en penses&nbsp;:</p><ul><li>Introduction et problématique</li><li>Protocole de l’expérience</li><li>Résultats et conclusion</li></ul><blockquote>Je commence le protocole ce soir et je t’envoie le brouillon.</blockquote>",
+      "attachments": [
+       {
+        "partId": "1",
+        "name": "plan-projet-svt.pdf",
+        "size": 84000
+       },
+       {
+        "partId": "2",
+        "name": "photos de l’expérience au microscope.zip",
+        "size": 2400000
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "GET /api/gmail/threads/th2": {
+   "status": 200,
+   "body": {
+    "id": "th2",
+    "subject": "Match de samedi : convocation",
+    "labelIds": [
+     "INBOX",
+     "UNREAD",
+     "Label_1"
+    ],
+    "messages": [
+     {
+      "id": "m2a",
+      "threadId": "th2",
+      "fromName": "Club de basket",
+      "fromAddr": "contact@basket.example",
+      "subject": "Match de samedi : convocation",
+      "date": "2026-12-26T09:00:00.000Z",
+      "unread": true,
+      "replyTo": "contact@basket.example",
+      "to": "alex.martin@example.com",
+      "sent": false,
+      "html": "<table width=\"100%\" cellpadding=\"0\"><tr><td><img src=\"/api/gmail/image?t=bandeau\" alt=\"Club de basket\" width=\"480\" height=\"120\"></td></tr><tr><td style=\"padding: 16px\"><h2 style=\"color: #5b5bae\">Convocation</h2><p>Rendez-vous <b>samedi à 13h</b> au gymnase, maillot bleu.</p><p><a href=\"https://basket.example/match\">Voir le plan d’accès</a></p></td></tr></table>",
+      "attachments": []
+     }
+    ]
+   }
+  },
+  "GET /api/gmail/threads/th3": {
+   "status": 200,
+   "body": {
+    "id": "th3",
+    "subject": "Rappel : retour de vos documents",
+    "labelIds": [
+     "INBOX"
+    ],
+    "messages": [
+     {
+      "id": "m3a",
+      "threadId": "th3",
+      "fromName": "Bibliothèque municipale",
+      "fromAddr": "biblio@ville.example",
+      "subject": "Rappel : retour de vos documents",
+      "date": "2026-12-25T10:00:00.000Z",
+      "unread": false,
+      "replyTo": "biblio@ville.example",
+      "to": "alex.martin@example.com",
+      "sent": false,
+      "html": "<p>Bonjour,</p><p>Vos documents sont à rendre avant le 3 décembre.</p>",
+      "attachments": []
+     }
+    ]
+   }
+  }
+ }
+}
