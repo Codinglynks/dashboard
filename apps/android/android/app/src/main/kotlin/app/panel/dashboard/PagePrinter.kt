@@ -1,6 +1,5 @@
 package app.panel.dashboard
 
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -10,56 +9,59 @@ import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintManager
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import java.io.ByteArrayInputStream
 
-/** Impression par le service d'Android : `window.print()` ne fait rien dans une WebView. */
+/** Impression du contenu d'un message par le service d'Android : ni script, ni réseau. */
 class PagePrinter(private val activity: Activity) {
     /** WebView hors écran gardée en vie jusqu'à la fin de l'impression. */
     private var offscreen: WebView? = null
 
-    /** Page affichée, avec ses styles d'impression. `onFinish` est appelé quand l'écran d'impression est fermé. */
-    fun printPage(webView: WebView, title: String, onFinish: () -> Unit) {
-        val adapter = webView.createPrintDocumentAdapter(title)
-        activity.getSystemService(PrintManager::class.java)
-            .print(title, FinishingAdapter(adapter, onFinish), PrintAttributes.Builder().build())
-    }
-
-    /** Contenu d'un message : ni script ni réseau, comme la page qui l'affiche. */
-    @SuppressLint("SetJavaScriptEnabled")
-    fun printHtml(html: String, title: String, onFinish: () -> Unit) {
+    fun printHtml(html: String, title: String) {
         val webView = WebView(activity)
         offscreen = webView
-        webView.settings.apply {
-            javaScriptEnabled = false
-            blockNetworkLoads = true
-            allowFileAccess = false
-            allowContentAccess = false
-        }
+        webView.lockDown()
         webView.webViewClient = object : WebViewClient() {
             private var printed = false
 
             override fun onPageFinished(view: WebView, url: String?) {
                 if (printed) return
                 printed = true
-                printPage(view, title) {
-                    offscreen = null
-                    view.destroy()
-                    onFinish()
-                }
+                val adapter = FinishingAdapter(view.createPrintDocumentAdapter(title)) { release(view) }
+                activity.getSystemService(PrintManager::class.java).print(title, adapter, PrintAttributes.Builder().build())
             }
 
             // Sans cette réponse, Android fermerait toute l'application.
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                offscreen = null
-                view.destroy()
-                onFinish()
+                release(view)
                 return true
             }
+
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = refusedResource()
         }
         webView.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
     }
+
+    private fun release(view: WebView) {
+        offscreen = null
+        view.destroy()
+    }
 }
+
+/** Contenu écrit par un inconnu : ni script, ni fichier de l'appareil, ni stockage. */
+fun WebView.lockDown() = settings.run {
+    javaScriptEnabled = false
+    domStorageEnabled = false
+    allowFileAccess = false
+    allowContentAccess = false
+    setGeolocationEnabled(false)
+}
+
+/** Réponse vide : rien n'est demandé au réseau. */
+fun refusedResource() = WebResourceResponse("text/plain", "utf-8", 403, "Refusé", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
 private class FinishingAdapter(
     private val adapter: PrintDocumentAdapter,
