@@ -15,6 +15,8 @@ import { useAction } from '../ui';
 import { AiSection } from './AiSection';
 import { Message } from './SecurityForms';
 import { Status, SubHeading } from './SettingsParts';
+import { GOOGLE_LINK_ON_SITE } from '../native/google';
+import { isNativeApp } from '../native/plugins';
 
 const GOOGLE_FEATURES: {
   feature: GoogleFeature;
@@ -76,6 +78,7 @@ function GoogleConnections() {
           'Aucun compte Google rattaché. Activer une fonctionnalité le rattache automatiquement.'
         )}
       </p>
+      {isNativeApp() && <p className="panel-muted">{GOOGLE_LINK_ON_SITE}</p>}
       {google.needsReauth && (
         <p className="panel-form-error">
           La connexion a expiré ou a été révoquée côté Google : reconnectez les fonctionnalités.
@@ -95,7 +98,10 @@ function GoogleConnections() {
               </span>
               <small>{f.help}</small>
             </div>
-            <Button disabled={blocked || action.busy} onClick={() => void connect(f.feature)}>
+            <Button
+              disabled={blocked || action.busy || isNativeApp()}
+              onClick={() => void connect(f.feature)}
+            >
               {on ? 'Reconnecter' : 'Connecter'}
             </Button>
           </div>

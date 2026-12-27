@@ -1,5 +1,7 @@
 export type Bindings = {
   DB: D1Database;
+  /** Optionnel : APK et manifestes de l'application Android. Sans lui, aucune mise à jour n'est proposée. */
+  ANDROID_RELEASES?: KVNamespace;
   /** Secret obligatoire : sans lui l'API répond 503 `misconfigured`. */
   ENCRYPTION_KEY: string;
   /** Ancienne clé, le temps que le nettoyage quotidien ait tout rechiffré avec la nouvelle. */

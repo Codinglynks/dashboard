@@ -53,7 +53,9 @@ apps/web/        Frontend (projet Cloudflare n°2, racine = apps/web) + worker/i
   src/vendor/edp/    interface d'Ecole Directe Plus (MIT, voir LICENSE.md et NOTICE.md)
   src/edp/           couche de données (data.ts), adaptateurs et contexte qui font tourner l'interface d'EDP
   src/panel/         pages et composants propres au panel (connexion, tâches, agenda, Gmail, réglages, admin)
+  src/panel/native/  code actif seulement dans l'application Android
   scripts/           API factice pour le développement (mock-api.mjs)
+apps/android/    application Android (Capacitor) : coquille native, mise à jour intégrée, publication (docs/android.md)
 packages/shared/ schémas zod et types partagés (consommé en TypeScript source, sans étape de build)
 deploy/ed-proxy/ relais École Directe hors Cloudflare : VPS Ubuntu (server.mjs, install.sh, systemd, Caddy) ou Netlify
 ```
@@ -180,6 +182,7 @@ Taille du bundle API : ≈ 335 Kio (73 Kio gzip), très en dessous des 3 Mo du p
 | Nom                       | Type       | Description                                                                                                                                                                       |
 | ------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DB`                      | Binding D1 | Base `panel-db` (`wrangler.toml`)                                                                                                                                                 |
+| `ANDROID_RELEASES`        | Binding KV | Espace `panel-android` : APK et manifestes de l'application Android (`wrangler.toml`, [docs/android.md](docs/android.md))                                                         |
 | `ENCRYPTION_KEY`          | **Secret** | Clé AES-256 en base64 (32 octets) : `openssl rand -base64 32`. **À sauvegarder : la perdre rend les jetons chiffrés illisibles.**                                                 |
 | `ENCRYPTION_KEY_PREVIOUS` | **Secret** | Optionnel. Ancienne clé, le temps d'un changement de clé ([procédure](docs/wiki/Configuration.md#changer-la-clé-de-chiffrement))                                                  |
 | `GOOGLE_CLIENT_ID`        | **Secret** | ID client OAuth Google                                                                                                                                                            |
@@ -390,6 +393,12 @@ activées appareil par appareil dans **Paramètres → Notifications** :
   service du navigateur (Google, Mozilla, Apple, Microsoft) ne peut pas le lire.
 - **Déconnexion** : l'appareil n'est plus abonné dès qu'il se déconnecte, est déconnecté à distance ou que le compte est
   désactivé.
+
+### Application Android
+
+`apps/android` est une coquille Capacitor qui affiche ce site et sait se mettre à jour elle-même (nightly et releases
+construites par GitHub Actions). Construction, clé de signature, secrets à créer, publication et points à tester :
+[docs/android.md](docs/android.md).
 
 ### Développer sans Cloudflare, Google ni École Directe
 

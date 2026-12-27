@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fonds d'EDP (vendor/edp/App.css) : background-color-0 et background-color-header. -->
+<resources>
+    <color name="panel_background">#E4E4FF</color>
+    <color name="panel_accent">#37398F</color>
+    <color name="ic_launcher_background">#181829</color>
+</resources>

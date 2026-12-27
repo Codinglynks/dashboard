@@ -1,10 +1,18 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import type { ReleaseResponse } from '@panel/shared';
+import {
+  ANDROID_CHANNELS,
+  androidApkKey,
+  androidManifestKey,
+  androidManifestSchema,
+  type AndroidChannel,
+  type ReleaseResponse,
+} from '@panel/shared';
 import { readRefreshToken } from '../lib/app-refresh';
-import { parseJson } from '../lib/http';
+import { clientNetwork, notFound, parseJson } from '../lib/http';
 import { errorSummary, logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
+import { enforceRateLimit, POLICIES } from '../lib/ratelimit';
 import { getLatestRelease, isReleaseUnread, markReleaseSeen } from '../services/releases';
 import type { AppEnv } from '../types';
 
@@ -40,4 +48,36 @@ appRoutes.post('/release/seen', requireAuth, async (c) => {
   const { tag } = await parseJson(c, z.object({ tag: z.string().min(1).max(200) }));
   await markReleaseSeen(c.env.DB, auth(c).userId, tag);
   return c.json({ ok: true });
+});
+
+const isAndroidChannel = (value: string): value is AndroidChannel =>
+  (ANDROID_CHANNELS as readonly string[]).includes(value);
+
+/**
+ * Mises à jour de l'application Android, déposées dans KV par le workflow android.yml. Lecture seule et sans
+ * session : l'application vérifie aussi les mises à jour quand personne n'est connecté. L'APK ne contient aucun
+ * secret. Sans espace KV relié ou sans publication sur ce canal : 404.
+ */
+appRoutes.get('/android/:channel', async (c) => {
+  const channel = c.req.param('channel');
+  const manifest = isAndroidChannel(channel)
+    ? await c.env.ANDROID_RELEASES?.get(androidManifestKey(channel), 'json')
+    : null;
+  if (!manifest) throw notFound('Aucune version publiée');
+  return c.json(androidManifestSchema.parse(manifest));
+});
+
+appRoutes.get('/android/:channel/:file{[0-9]+\\.apk}', async (c) => {
+  const channel = c.req.param('channel');
+  const versionCode = parseInt(c.req.param('file'), 10);
+  if (!c.env.ANDROID_RELEASES || !isAndroidChannel(channel)) throw notFound();
+  const { limit, windowSec } = POLICIES.androidApk;
+  await enforceRateLimit(c.env.DB, `android:apk:${clientNetwork(c)}`, limit, windowSec);
+  const apk = await c.env.ANDROID_RELEASES.get(androidApkKey(channel, versionCode), 'arrayBuffer');
+  if (!apk) throw notFound('Version introuvable');
+  return c.body(apk, 200, {
+    'Content-Type': 'application/vnd.android.package-archive',
+    'Content-Length': String(apk.byteLength),
+    'Content-Disposition': `attachment; filename="panel-${versionCode}.apk"`,
+  });
 });

@@ -27,6 +27,12 @@ database_name = "panel-db"
 database_id = "921debba-9adc-47c5-a583-23ab6958088f"
 migrations_dir = "migrations"
 
+# Application Android : APK et manifestes déposés par .github/workflows/android.yml, lus par /api/app/android/*.
+# ID de l'espace KV « panel-android » (`wrangler kv namespace create panel-android`), aussi lu par le workflow.
+[[kv_namespaces]]
+binding = "ANDROID_RELEASES"
+id = "9f9dcaae3c164df2b838eb88a56692ca"
+
 # Cron Triggers (UTC) :
 #  - toutes les 15 min      : synchro Gmail (history.list)
 #  - 5, 20, 35 et 50       : rappel du soir (notifications), puis analyse des mails à répondre par l'IA de l'utilisateur

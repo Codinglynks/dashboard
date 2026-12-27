@@ -21,4 +21,5 @@ export * from './push';
 export * from './grade-goals';
 export * from './revision';
 export * from './revision-planner';
+export * from './android';
 export * from './releases';

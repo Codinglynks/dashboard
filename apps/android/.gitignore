@@ -1,0 +1,8 @@
+# Page de secours, écrite par scripts/offline-page.mjs
+www/
+
+# Clé de signature : jamais dans le dépôt (docs/android.md)
+*.jks
+*.keystore
+*.p12
+keystore.properties

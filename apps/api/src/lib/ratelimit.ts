@@ -64,6 +64,8 @@ export const POLICIES = {
   bootstrap: { limit: 5, windowSec: 900 },
   register: { limit: 10, windowSec: 900 },
   oauthStart: { limit: 30, windowSec: 600 },
+  /** Téléchargements de l'application Android. */
+  androidApk: { limit: 30, windowSec: 600 },
 } as const;
 
 const identifierKeys = (c: Context<AppEnv>, scope: string, identifier: string) => [

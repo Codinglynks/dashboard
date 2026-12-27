@@ -3,8 +3,11 @@ import { useCreateNotification } from '../../vendor/edp/components/generic/PopUp
 
 type AddNotification = (content: ReactNode, options: Record<string, unknown>) => void;
 
-/** Notification d'EDP (son second argument est obligatoire). */
-export function useNotify(): (content: ReactNode) => void {
+/** Notification d'EDP (son second argument est obligatoire), affichée 3 s par défaut. */
+export function useNotify(): (content: ReactNode, timer?: number) => void {
   const add = (useCreateNotification as () => AddNotification | undefined)();
-  return useCallback((content: ReactNode) => add?.(content, {}), [add]);
+  return useCallback(
+    (content: ReactNode, timer?: number) => add?.(content, timer ? { timer } : {}),
+    [add],
+  );
 }
