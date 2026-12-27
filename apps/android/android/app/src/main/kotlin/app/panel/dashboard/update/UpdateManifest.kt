@@ -31,7 +31,7 @@ data class UpdateManifest(
 
     companion object {
         const val MAX_SIZE = 25L * 1024 * 1024
-        private val VERSION_NAME = Regex("""^\d+\.\d+\.\d+(-nightly\.[0-9a-f]{7,40})?$""")
+        private val VERSION_NAME = Regex("""^\d+\.\d+\.\d+(\+[0-9a-f]{7,40})?$""")
         private val SHA256 = Regex("^[0-9a-f]{64}$")
 
         /** Null si le manifeste est illisible, incomplet ou d'un autre canal : il n'est alors jamais utilisé. */
