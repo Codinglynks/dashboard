@@ -28,7 +28,20 @@ android {
     buildFeatures {
         buildConfig = true
     }
+    signingConfigs {
+        // Clé d'essai publique, la même partout : un APK de pull request remplace le précédent (docs/android.md).
+        debug {
+            storeFile = file('debug.keystore')
+            storePassword = 'android'
+            keyAlias = 'androiddebugkey'
+            keyPassword = 'android'
+        }
+    }
     buildTypes {
+        // Autre identifiant : s'installe à côté de l'application publiée.
+        debug {
+            applicationIdSuffix = '.debug'
+        }
         // Sans signature : la clé n'est disponible que dans le travail de publication (docs/android.md).
         release {
             minifyEnabled = true
