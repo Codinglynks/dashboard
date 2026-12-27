@@ -1,0 +1,4 @@
+rootProject.name = 'panel-android'
+include ':app'
+
+apply from: 'capacitor.settings.gradle'

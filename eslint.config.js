@@ -13,6 +13,9 @@ export default tseslint.config(
       '**/coverage/**',
       // Code d'Ecole Directe Plus repris tel quel (JSX, MIT) : voir apps/web/src/vendor/edp/LICENSE.md
       '**/vendor/edp/**',
+      // Projet natif : écrit par Gradle et `cap sync`
+      'apps/android/android/**',
+      'apps/android/www/**',
     ],
   },
   js.configs.recommended,
@@ -50,6 +53,7 @@ export default tseslint.config(
       'scripts/**/*.mjs',
       'apps/web/scripts/**/*.mjs',
       'apps/api/scripts/**/*.mjs',
+      'apps/android/scripts/**/*.mjs',
     ],
     languageOptions: { globals: { ...globals.node } },
     rules: { 'no-console': 'off' },
