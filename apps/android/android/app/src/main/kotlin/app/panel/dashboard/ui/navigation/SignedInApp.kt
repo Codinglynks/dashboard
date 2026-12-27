@@ -5,10 +5,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -77,13 +77,13 @@ import app.panel.dashboard.ui.mail.SchoolMessagesScreen
 import app.panel.dashboard.ui.more.DocumentsScreen
 import app.panel.dashboard.ui.more.MoreScreen
 import app.panel.dashboard.ui.more.SchoolLifeScreen
+import app.panel.dashboard.ui.notebook.HomeworkScreen
+import app.panel.dashboard.ui.notebook.NotebookScreen
 import app.panel.dashboard.ui.onboarding.OnboardingScreen
 import app.panel.dashboard.ui.settings.SettingsScreen
 import app.panel.dashboard.ui.settings.SettingsSectionScreen
 import app.panel.dashboard.ui.startup.PatchNotesScreen
 import app.panel.dashboard.ui.startup.StartupHost
-import app.panel.dashboard.ui.notebook.HomeworkScreen
-import app.panel.dashboard.ui.notebook.NotebookScreen
 import app.panel.dashboard.ui.tasks.LocalTaskActions
 import app.panel.dashboard.ui.tasks.TaskActionHost
 import app.panel.dashboard.ui.tasks.TaskActions
@@ -131,9 +131,9 @@ private fun WithSnackbar(content: @Composable () -> Unit) = Box(Modifier.fillMax
 private fun StudentApp(linked: Integrations, request: PageRequest) {
     val container = LocalContainer.current
     val user = LocalUser.current
-    val planner = container.planner
+    // Avant le premier affichage : aucun devoir de l'élève précédent n'est entrevu.
+    val planner = remember { container.planner.apply { forgetHomework() } }
     val ready = linked.schoolReady
-    remember { planner.forgetHomework() }
     LaunchedEffect(ready) {
         launch { quietly { planner.loadZone() } }
         launch {

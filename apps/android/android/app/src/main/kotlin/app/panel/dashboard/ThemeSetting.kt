@@ -4,6 +4,7 @@ import android.app.UiModeManager
 import android.content.Context
 import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.edit
 
 /**
  * Thème choisi dans Panel (clair, sombre ou automatique), appliqué au mode nuit de l'application : écran de
@@ -31,7 +32,7 @@ object ThemeSetting {
             )
             return
         }
-        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putString(KEY, mode).apply()
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit { putString(KEY, mode) }
         AppCompatDelegate.setDefaultNightMode(compatMode(mode))
     }
 

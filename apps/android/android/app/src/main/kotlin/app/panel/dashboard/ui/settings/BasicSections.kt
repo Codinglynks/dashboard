@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -463,7 +464,8 @@ fun AboutSection() {
         )
     }
     if (licence) {
-        val text = remember { context.resources.openRawResource(R.raw.licence_ecole_directe_plus).bufferedReader().use { it.readText() } }
+        val resources = LocalResources.current
+        val text = remember(resources) { resources.openRawResource(R.raw.licence_ecole_directe_plus).bufferedReader().use { it.readText() } }
         // Paragraphes sans les retours à la ligne du fichier, lisibles sur un téléphone.
         Help(text.trim().split(Regex("\\n\\s*\\n")).joinToString("\n\n") { it.replace(Regex("\\s*\\n\\s*"), " ") })
         SecondaryButton("Voir le dépôt", { context.openWeb(EDP_REPOSITORY) }, icon = R.drawable.ic_open_in_new)

@@ -2,7 +2,6 @@ package app.panel.dashboard.update
 
 import android.Manifest
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -14,6 +13,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
 import app.panel.dashboard.MainActivity
 import app.panel.dashboard.NotificationAccess
 import app.panel.dashboard.PanelApplication
@@ -55,7 +55,7 @@ class UpdateActivity : AppCompatActivity() {
                 UpdateWorker.onDemand(this)
             },
             openInstallSettings = {
-                open(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES) { data = Uri.parse("package:$packageName") }
+                open(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES) { data = "package:$packageName".toUri() }
             },
             enableNotifications = ::enableNotifications,
         )

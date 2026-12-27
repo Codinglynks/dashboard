@@ -1,6 +1,7 @@
 package app.panel.dashboard.push
 
 import android.content.Context
+import androidx.core.content.edit
 import app.panel.dashboard.NotificationAccess
 import app.panel.dashboard.data.api.ApiException
 import app.panel.dashboard.data.api.PanelApi
@@ -29,7 +30,7 @@ class PushDevice(private val context: Context, private val api: PanelApi) {
     /** Compte pour lequel l'appareil est abonné : réabonné après une reconnexion, jamais pour un autre compte. */
     private var owner: String?
         get() = owners.getString("user", null)
-        set(value) = owners.edit().putString("user", value).apply()
+        set(value) = owners.edit { putString("user", value) }
 
     private val hasFirebase by lazy { FirebaseApp.getApps(context).isNotEmpty() }
 
