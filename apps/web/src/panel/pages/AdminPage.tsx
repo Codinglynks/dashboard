@@ -9,7 +9,9 @@
  */
 import { useState } from 'react';
 import {
+  androidVersionSchema,
   PRIVACY_POLICY_VERSION,
+  type AdminAndroidMinimum,
   type AdminInvitation,
   type AdminUser,
   type AuditEntryDto,
@@ -709,6 +711,89 @@ function RefreshWindow() {
   );
 }
 
+/** Version nécessaire de l'application Android : en dessous, elle n'affiche plus que son écran de mise à jour. */
+function AndroidWindow() {
+  const minimum = useLoad(() => api.get<AdminAndroidMinimum>('/api/admin/android-minimum'));
+  const action = useAction();
+  const [draft, setDraft] = useState<string | null>(null);
+  const { confirm, confirmPopUp } = useConfirm();
+  const current = minimum.data?.version ?? null;
+  const published = minimum.data?.published ?? null;
+  const value = draft ?? current ?? '';
+  const next = value.trim() || null;
+
+  const save = async () => {
+    const parsed = next === null ? null : androidVersionSchema.safeParse(next);
+    if (parsed && !parsed.success) {
+      action.setError(parsed.error.issues[0]!.message);
+      return;
+    }
+    const message = next
+      ? `Les applications Android plus anciennes que la ${next} seront bloquées sur l’écran de mise à jour.`
+      : 'Toutes les versions de l’application Android seront de nouveau acceptées.';
+    if (!(await confirm(message, { confirmLabel: 'Enregistrer' }))) return;
+    void action.run(async () => {
+      await api.put('/api/admin/android-minimum', { version: next });
+      await minimum.reload();
+      setDraft(null);
+    });
+  };
+
+  return (
+    <Window className="panel-window">
+      <WindowHeader>
+        <h2>Application Android</h2>
+      </WindowHeader>
+      <PanelWindowBody>
+        {minimum.loading && !minimum.data ? (
+          <PanelLoading />
+        ) : minimum.error ? (
+          <PanelError error={minimum.error} onRetry={() => void minimum.reload()} />
+        ) : (
+          <form
+            className="panel-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void save();
+            }}
+          >
+            <p className="panel-muted">
+              Une application plus ancienne que la version nécessaire n’affiche plus que sa mise à
+              jour. Laissez vide pour accepter toutes les versions.
+            </p>
+            <label className="panel-field">
+              <span>Version nécessaire</span>
+              <TextInput
+                textType="text"
+                placeholder="Aucune (ex. 1.2.0)"
+                value={value}
+                enterKeyHint="done"
+                autoComplete="off"
+                maxLength={20}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDraft(e.target.value)}
+              />
+            </label>
+            <p className="panel-muted">
+              {published
+                ? `Dernière version publiée : ${published}`
+                : 'Aucune version Android n’est publiée.'}
+            </p>
+            {action.error && <p className="panel-form-error">{action.error}</p>}
+            <Button
+              buttonType="submit"
+              state={action.busy ? 'submitting' : ''}
+              disabled={next === current}
+            >
+              Enregistrer
+            </Button>
+          </form>
+        )}
+        {confirmPopUp}
+      </PanelWindowBody>
+    </Window>
+  );
+}
+
 function SyncTab() {
   const sync = useLoad(() => api.get<{ sync: SyncStatusDto[] }>('/api/admin/sync-status'));
   return (
@@ -798,6 +883,7 @@ export function AdminPage() {
                 <>
                   <SyncTab />
                   <RefreshWindow />
+                  <AndroidWindow />
                 </>
               )}
             </WindowsLayout>

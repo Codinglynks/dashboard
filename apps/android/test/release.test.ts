@@ -6,7 +6,6 @@ import {
   describeCommit,
   latestReleaseTag,
   nightlyCommit,
-  previewUrl,
   releaseNotes,
   resolveVersion,
   staleNightlies,
@@ -14,16 +13,6 @@ import {
 
 const sha = 'abcdef0123456789abcdef0123456789abcdef01';
 const dev = { ref: 'refs/heads/dev', sha };
-
-describe('site affiché', () => {
-  it('aperçu Cloudflare de la branche', () => {
-    const production = 'https://panel-web.exemple.workers.dev';
-    expect(previewUrl(production, 'dev')).toBe('https://dev-panel-web.exemple.workers.dev');
-    expect(previewUrl(production, 'claude/Essai_1')).toBe(
-      'https://claude-essai-1-panel-web.exemple.workers.dev',
-    );
-  });
-});
 
 describe('version', () => {
   it('release : le tag sans « v »', () => {

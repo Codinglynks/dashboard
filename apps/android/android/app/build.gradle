@@ -1,10 +1,12 @@
 apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 
 def androidxActivityVersion = rootProject.ext.androidxActivityVersion
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
 def androidxCoreVersion = rootProject.ext.androidxCoreVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def composeBomVersion = rootProject.ext.composeBomVersion
 def workVersion = rootProject.ext.workVersion
 def firebaseMessagingVersion = rootProject.ext.firebaseMessagingVersion
 def junitVersion = rootProject.ext.junitVersion
@@ -28,6 +30,7 @@ android {
     }
     buildFeatures {
         buildConfig = true
+        compose = true
     }
     signingConfigs {
         // Clé d'essai publique, la même partout : un APK de pull request remplace le précédent (docs/android.md).
@@ -63,7 +66,10 @@ android {
 dependencies {
     implementation project(':capacitor-android')
     implementation "androidx.activity:activity:$androidxActivityVersion"
+    implementation "androidx.activity:activity-compose:$androidxActivityVersion"
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation platform("androidx.compose:compose-bom:$composeBomVersion")
+    implementation 'androidx.compose.material3:material3'
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core:$androidxCoreVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"

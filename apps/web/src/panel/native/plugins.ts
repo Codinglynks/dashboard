@@ -22,21 +22,15 @@ export interface PanelAppPlugin {
   printHtml(options: { title: string; html: string }): Promise<void>;
 }
 
-/** Mise à jour intégrée (UpdatePlugin.kt). */
+/** Mise à jour intégrée (UpdatePlugin.kt). Son écran est natif : la page lit l'état et l'ouvre. */
 export interface PanelUpdatePlugin {
   getState(): Promise<UpdateState>;
-  check(): Promise<void>;
-  install(): Promise<void>;
-  setNightly(options: { enabled: boolean }): Promise<void>;
-  openInstallSettings(): Promise<void>;
-  requestNotifications(): Promise<UpdateState>;
-  openNotificationSettings(): Promise<void>;
+  /** `start` : passe aussitôt à l'étape suivante (téléchargement ou installation). */
+  openScreen(options?: { start?: boolean }): Promise<void>;
   addListener(
     event: 'state',
     listener: (state: UpdateState) => void,
   ): Promise<PluginListenerHandle>;
-  /** Notification de mise à jour touchée. */
-  addListener(event: 'open', listener: () => void): Promise<PluginListenerHandle>;
 }
 
 export interface NativePushState {

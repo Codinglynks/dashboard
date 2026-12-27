@@ -3,15 +3,18 @@ import type { Context } from 'hono';
 import {
   ADMIN_UNLOCK_SEC,
   adminUnlockSchema,
+  androidMinimumSchema,
   announcementCreateSchema,
   announcementQuerySchema,
   announcementUpdateSchema,
+  compareAndroidVersions,
   IDLE_ONBOARDING,
   inviteSchema,
   ONBOARDING_STATUSES,
   logQuerySchema,
   reduceOnboarding,
   roleChangeSchema,
+  type AdminAndroidMinimum,
   type AdminAnnouncementDto,
   type AdminAnnouncementsResponse,
   type AdminInvitation,
@@ -42,6 +45,7 @@ import { appOrigin } from '../lib/origin';
 import { enforceRateLimit, POLICIES } from '../lib/ratelimit';
 import { revokeUserSessions, unlockAdmin } from '../lib/sessions';
 import { consumeTotp } from '../services/accounts';
+import { readAndroidManifest, readAndroidMinimum, writeAndroidMinimum } from '../services/android';
 import {
   announcementStatus,
   compareAdminAnnouncements,
@@ -142,6 +146,34 @@ adminRoutes.post('/refresh', async (c) => {
     .run();
   rememberRefreshToken(token);
   await audit(c, 'app_refresh', null);
+  return c.json({ ok: true });
+});
+
+// --- Application Android ----------------------------------------------------------------------
+
+adminRoutes.get('/android-minimum', async (c) => {
+  const [version, release] = await Promise.all([
+    readAndroidMinimum(c.env.DB),
+    readAndroidManifest(c.env, 'release'),
+  ]);
+  return c.json({ version, published: release?.versionName ?? null } satisfies AdminAndroidMinimum);
+});
+
+/** Refuse une version pas encore publiée : les applications seraient bloquées sans mise à jour à installer. */
+adminRoutes.put('/android-minimum', async (c) => {
+  const { version } = await parseJson(c, androidMinimumSchema);
+  if (version !== null) {
+    const release = await readAndroidManifest(c.env, 'release');
+    if (!release) throw conflict('Aucune version Android n’est publiée.', 'android_unpublished');
+    if (compareAndroidVersions(release.versionName, version) < 0) {
+      throw conflict(
+        `La version ${version} n’est pas publiée : la dernière est la ${release.versionName}.`,
+        'android_unpublished',
+      );
+    }
+  }
+  await writeAndroidMinimum(c.env.DB, version);
+  await audit(c, 'android_minimum', null, { version });
   return c.json({ ok: true });
 });
 

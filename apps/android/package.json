@@ -4,8 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "offline-page": "node scripts/offline-page.mjs",
-    "sync": "node scripts/offline-page.mjs && cap sync android",
+    "sync": "pnpm --filter @panel/web run build && node scripts/site.mjs && node scripts/offline-page.mjs && cap sync android",
     "test": "vitest run"
   },
   "dependencies": {

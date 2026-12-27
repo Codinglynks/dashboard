@@ -1,25 +1,20 @@
 /**
  * Nouvelle version de l'application Android : proposée à l'ouverture, dans la PopUp d'EDP (bottom sheet sur mobile).
- * « Plus tard » la repousse au lendemain. La suite (téléchargement, autorisation, échec) se lit dans Paramètres › Mise
+ * « Plus tard » la repousse au lendemain. La suite (téléchargement, autorisation, échec) se lit sur l'écran natif de mise
  * à jour.
  */
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../edp/components';
-import { useEdp } from '../../edp/EdpProvider';
 import { useTour } from '../onboarding/TourContext';
 import { PanelModal } from '../ui';
 import { PanelUpdate } from './plugins';
-import { candidateToPrompt, rememberPrompt, UPDATE_SECTION } from './update';
+import { candidateToPrompt, rememberPrompt } from './update';
 import type { UpdateCandidate } from './update';
 import { useUpdateState } from './useUpdateState';
 
 export function UpdatePrompt() {
   const state = useUpdateState();
   const tour = useTour();
-  const { activeAccount } = useEdp();
-  const { pathname } = useLocation();
-  const navigate = useNavigate();
   // Gardée tant que la pop-up est ouverte : l'état repasse par « recherche » pendant une vérification.
   const [candidate, setCandidate] = useState<UpdateCandidate | null>(null);
   const [closing, setClosing] = useState(false);
@@ -29,23 +24,11 @@ export function UpdatePrompt() {
     if (next) setCandidate(next);
   }, [state]);
 
-  const updatePage = `/app/${activeAccount}/settings/${UPDATE_SECTION}`;
-  const onUpdatePage = pathname === updatePage;
-
-  // Sa page la montre déjà : inutile de la proposer en la quittant.
-  useEffect(() => {
-    if (!onUpdatePage || !candidate || closing) return;
-    rememberPrompt(candidate);
-    setCandidate(null);
-  }, [onUpdatePage, candidate, closing]);
-
-  if (!state || !candidate || tour.active || (onUpdatePage && !closing)) return null;
+  if (!candidate || tour.active) return null;
 
   const update = () => {
-    if (state.status === 'ready' && state.canInstall) void PanelUpdate.install();
-    else if (state.status === 'available') void PanelUpdate.check();
     setClosing(true);
-    navigate(updatePage);
+    void PanelUpdate.openScreen({ start: true });
   };
 
   return (
@@ -60,7 +43,7 @@ export function UpdatePrompt() {
       <h2>Mise à jour disponible</h2>
       <p className="panel-muted">
         {candidate.channel === 'nightly' ? 'La nightly' : 'La version'} {candidate.versionName} est
-        disponible. Vous avez la {state.installed}. Panel se ferme pendant l’installation.
+        disponible. Vous avez la {state?.installed}. Panel se ferme pendant l’installation.
       </p>
       <div className="panel-pop-up-buttons">
         <Button onClick={() => setClosing(true)}>Plus tard</Button>

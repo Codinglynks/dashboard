@@ -3,9 +3,8 @@ import { z } from 'zod';
 import {
   ANDROID_CHANNELS,
   androidApkKey,
-  androidManifestKey,
-  androidManifestSchema,
   type AndroidChannel,
+  type AndroidMinimum,
   type ReleaseResponse,
 } from '@panel/shared';
 import { readRefreshToken } from '../lib/app-refresh';
@@ -13,6 +12,7 @@ import { clientNetwork, notFound, parseJson } from '../lib/http';
 import { errorSummary, logEvent } from '../lib/logger';
 import { auth, requireAuth } from '../lib/middleware';
 import { enforceRateLimit, POLICIES } from '../lib/ratelimit';
+import { readAndroidManifest, readAndroidMinimum } from '../services/android';
 import { getLatestRelease, isReleaseUnread, markReleaseSeen } from '../services/releases';
 import type { AppEnv } from '../types';
 
@@ -53,6 +53,11 @@ appRoutes.post('/release/seen', requireAuth, async (c) => {
 const isAndroidChannel = (value: string): value is AndroidChannel =>
   (ANDROID_CHANNELS as readonly string[]).includes(value);
 
+/** Version nécessaire (Admin) : l'application la lit elle-même et, plus ancienne, n'affiche plus que sa mise à jour. */
+appRoutes.get('/android/minimum', async (c) =>
+  c.json({ version: await readAndroidMinimum(c.env.DB) } satisfies AndroidMinimum),
+);
+
 /**
  * Mises à jour de l'application Android, déposées dans KV par le workflow android.yml. Lecture seule et sans
  * session : l'application vérifie aussi les mises à jour quand personne n'est connecté. L'APK ne contient aucun
@@ -60,11 +65,9 @@ const isAndroidChannel = (value: string): value is AndroidChannel =>
  */
 appRoutes.get('/android/:channel', async (c) => {
   const channel = c.req.param('channel');
-  const manifest = isAndroidChannel(channel)
-    ? await c.env.ANDROID_RELEASES?.get(androidManifestKey(channel), 'json')
-    : null;
+  const manifest = isAndroidChannel(channel) ? await readAndroidManifest(c.env, channel) : null;
   if (!manifest) throw notFound('Aucune version publiée');
-  return c.json(androidManifestSchema.parse(manifest));
+  return c.json(manifest);
 });
 
 appRoutes.get('/android/:channel/:file{[0-9]+\\.apk}', async (c) => {
