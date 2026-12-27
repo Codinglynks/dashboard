@@ -3,6 +3,7 @@ import {
   type PushKind,
   type PushSettings,
   type PushSettingsInput,
+  type FcmSubscriptionInput,
   type PushSubscriptionInput,
 } from '@panel/shared';
 import type { Bindings } from '../env';
@@ -12,10 +13,11 @@ import { nowIso, nowSec } from '../lib/http';
 /** Appareils par compte : au-delà, le plus ancien est oublié (un envoi = une sous-requête). */
 const MAX_DEVICES = 5;
 
-export interface StoredSubscription extends PushSubscriptionInput {
+/** Navigateur (Web Push) ou application Android (Firebase). */
+export type StoredSubscription = (PushSubscriptionInput | FcmSubscriptionInput) & {
   /** Origine de l'instance, donnée au service push comme contact. */
   origin: string;
-}
+};
 
 export const pushContext = (userId: string) => `push:${userId}`;
 
@@ -66,7 +68,9 @@ export async function saveSubscription(
   subscription: StoredSubscription,
 ): Promise<void> {
   const db = env.DB;
-  const id = await sha256Hex(subscription.endpoint);
+  const id = await sha256Hex(
+    'fid' in subscription ? `fcm:${subscription.fid}` : subscription.endpoint,
+  );
   const dataEnc = await encryptJson(env, pushContext(userId), subscription);
   await db.batch([
     ensureSettings(db, userId),

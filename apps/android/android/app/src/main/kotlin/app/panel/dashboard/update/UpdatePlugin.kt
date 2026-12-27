@@ -1,14 +1,13 @@
 package app.panel.dashboard.update
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import app.panel.dashboard.BuildConfig
+import app.panel.dashboard.NotificationAccess
 import com.getcapacitor.JSObject
-import com.getcapacitor.PermissionState
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
@@ -106,15 +105,6 @@ class UpdatePlugin : Plugin() {
         call.resolve()
     }
 
-    @SuppressLint("InlinedApi")
-    private fun notificationState(): String = when {
-        UpdateNotifications.allowed(context) -> "granted"
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> "denied"
-        getPermissionState("notifications") == PermissionState.PROMPT ||
-            getPermissionState("notifications") == PermissionState.PROMPT_WITH_RATIONALE -> "prompt"
-        else -> "denied"
-    }
-
     private fun state(): JSObject {
         val state = engine.state()
         return JSObject()
@@ -127,6 +117,6 @@ class UpdatePlugin : Plugin() {
             .put("failure", state.failure?.name?.lowercase())
             .put("lastCheck", state.lastCheck)
             .put("canInstall", state.canInstall)
-            .put("notifications", notificationState())
+            .put("notifications", NotificationAccess.state(context, getPermissionState("notifications")))
     }
 }

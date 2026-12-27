@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { z } from 'zod';
 import {
   bootstrapSchema,
   loginSchema,
@@ -11,12 +12,20 @@ import {
 } from '@panel/shared';
 import { getIdentity, identityContext, listIdentities, replaceIdentityData } from '../db/users';
 import { encryptJson } from '../lib/crypto';
-import { badRequest, clientNetwork, notFound, nowSec, parseJson, unauthorized } from '../lib/http';
+import {
+  badRequest,
+  clientNetwork,
+  conflict,
+  notFound,
+  nowSec,
+  parseJson,
+  unauthorized,
+} from '../lib/http';
 import { edServerReachable } from '../integrations/ecoledirecte';
 import { pronoteEnabled } from '../services/pronote';
 import { googleEnabled } from '../lib/google-config';
 import { logEvent } from '../lib/logger';
-import { ensureCsrfToken } from '../lib/middleware';
+import { auth, ensureCsrfToken, requireAuth } from '../lib/middleware';
 import { assertPasswordAllowed } from '../lib/password-policy';
 import {
   enforceLoginLimits,
@@ -25,7 +34,12 @@ import {
   resetLoginLimits,
   resetRateLimit,
 } from '../lib/ratelimit';
-import { createSession, destroySession, revokeUserSessions } from '../lib/sessions';
+import {
+  createSession,
+  destroySession,
+  extendRecentAuth,
+  revokeUserSessions,
+} from '../lib/sessions';
 import { verifyTotp } from '../lib/totp';
 import {
   authenticatePassword,
@@ -46,6 +60,7 @@ import {
   revokeResetLinks,
 } from '../services/invitations';
 import { unlinkIdentity } from '../services/unlink';
+import { consumeWebHandoff, createWebHandoff } from '../services/web-handoff';
 import type { Bindings } from '../env';
 import type { AppEnv } from '../types';
 
@@ -240,6 +255,47 @@ authRoutes.post('/logout', async (c) => {
   const a = c.get('auth');
   await destroySession(c);
   if (a) logEvent(c, { level: 'info', category: 'auth', event: 'logout', userId: a.userId });
+  return c.json({ ok: true });
+});
+
+// --- De l'application Android au navigateur -------------------------------------------------
+
+/** Google refuse sa page dans une WebView : le site s'ouvre dans le navigateur, connecté au même compte. */
+authRoutes.post('/web-handoff', requireAuth, async (c) => {
+  const { userId, sessionId } = auth(c);
+  await enforceRateLimit(c.env.DB, `web-handoff:${userId}`, 20, 600);
+  return c.json({ token: await createWebHandoff(c.env.DB, sessionId) });
+});
+
+authRoutes.post('/web-handoff/open', async (c) => {
+  await enforceRateLimit(
+    c.env.DB,
+    `web-handoff:ip:${clientNetwork(c)}`,
+    POLICIES.loginIp.limit,
+    POLICIES.loginIp.windowSec,
+  );
+  const { token } = await parseJson(c, z.object({ token: z.string().min(1).max(200) }));
+  const handoff = await consumeWebHandoff(c.env.DB, token);
+  if (!handoff) {
+    throw unauthorized('Ce lien a expiré : recommencez depuis l’application.', 'invalid_handoff');
+  }
+  const current = c.get('auth');
+  // Jamais remplacé en silence : la suite se ferait sur un autre compte que celui affiché jusque-là.
+  if (current && current.userId !== handoff.userId) {
+    throw conflict(
+      'Ce navigateur est connecté à un autre compte Panel. Déconnectez-le, puis recommencez depuis l’application.',
+      'other_account',
+    );
+  }
+  // L'ancienneté de la connexion est gardée : une action sensible peut encore demander le mot de passe.
+  if (current) await extendRecentAuth(c.env.DB, current.sessionId, handoff.authenticatedAt);
+  else await createSession(c, handoff.userId, 'application', handoff.authenticatedAt);
+  logEvent(c, {
+    level: 'info',
+    category: 'auth',
+    event: 'web_handoff',
+    userId: handoff.userId,
+  });
   return c.json({ ok: true });
 });
 

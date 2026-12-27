@@ -18,6 +18,7 @@
  *
  *   MOCK_REVISION=google                           # plan de révision : Google Agenda en panne ;
  *                                                  # loading : la réponse ne vient pas
+ *   MOCK_FCM=0                                     # Notifications de l'application Android non configurées
  *   MOCK_PUSH=fail                                 # Notifications : l'essai échoue (service push injoignable)
  *   MOCK_AI=1                                      # IA déjà reliée ; invalid_key, quota ou error : dans cet état
  *   MOCK_ADMIN_TOTP=0                              # admin sans double authentification (écran d'ajout imposé) ;
@@ -1732,6 +1733,17 @@ route(
     needsReauth: false,
   })),
 );
+// Site ouvert par l'application Android : tout jeton est accepté, sauf « expire ».
+route(
+  'POST',
+  '/api/auth/web-handoff',
+  needUser(() => ({ token: 'jeton-factice' })),
+);
+route('POST', '/api/auth/web-handoff/open', ({ body, res }) =>
+  body.token === 'expire'
+    ? err(res, 401, 'invalid_handoff', 'Ce lien a expiré : recommencez depuis l’application.')
+    : { ok: true },
+);
 route(
   'POST',
   '/api/google/connect',
@@ -2849,6 +2861,7 @@ const pushStatus = () => ({
   publicKey:
     'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8',
   settings: pushSettings,
+  fcm: process.env.MOCK_FCM !== '0',
 });
 route('GET', '/api/push', needUser(pushStatus));
 route(
@@ -2878,7 +2891,7 @@ route(
           res,
           502,
           'push_unavailable',
-          'Le service de notifications du navigateur ne répond pas. Réessayez plus tard.',
+          'Le service de notifications ne répond pas. Réessayez plus tard.',
         )
       : { ok: true },
   ),

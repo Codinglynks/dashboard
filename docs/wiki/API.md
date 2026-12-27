@@ -27,29 +27,30 @@ API interne, réservée au frontend de Panel : pas de clé d'API, pas de garanti
 
 ### Session et compte
 
-| Route                                                   | Rôle                                                |
-| ------------------------------------------------------- | --------------------------------------------------- |
-| `GET /api/health`                                       | État de la configuration                            |
-| `GET /api/auth/config`, `/csrf`, `/session`             | Fonctions disponibles, jeton CSRF, session          |
-| `POST /api/auth/login`, `/login/totp`, `/logout`        | Connexion par mot de passe, code, déconnexion       |
-| `GET`, `POST /api/auth/bootstrap`                       | Premier administrateur                              |
-| `GET /api/auth/invitation/:token`                       | Lire une invitation                                 |
-| `POST /api/auth/register`, `/reset-password`            | Créer un compte, changer de mot de passe par lien   |
-| `POST /api/auth/ecoledirecte/login`, `/mfa`             | Connexion École Directe et QCM                      |
-| `POST /api/auth/ecoledirecte/register`, `/register/mfa` | Création de compte avec École Directe               |
-| `GET /api/auth/google/login`, `/callback`               | Connexion Google par redirection                    |
-| `POST /api/auth/google/fedcm/start`, `/fedcm`           | Connexion Google sans quitter la page               |
-| `GET /api/account`                                      | Informations du compte                              |
-| `PATCH /api/account/profile`, `/preferences`            | Nom affiché, page d'accueil                         |
-| `GET`, `PUT`, `DELETE /api/account/avatar`              | Photo de profil                                     |
-| `POST /api/account/password`                            | Créer ou changer le mot de passe                    |
-| `POST /api/account/reauth`                              | Confirmer le mot de passe avant une action sensible |
-| `POST /api/account/totp/setup`, `/enable`, `/disable`   | Double authentification                             |
-| `PATCH /api/account/totp/login`                         | Demander ou non le code à la connexion (admin)      |
-| `POST /api/account/sessions/revoke-others`              | Déconnecter les autres appareils                    |
-| `DELETE /api/account/identities/:id`                    | Détacher une méthode de connexion                   |
-| `POST /api/account/privacy/accept`                      | Accepter la politique de confidentialité            |
-| `GET`, `PATCH /api/onboarding`                          | Assistant de première connexion                     |
+| Route                                                   | Rôle                                                       |
+| ------------------------------------------------------- | ---------------------------------------------------------- |
+| `GET /api/health`                                       | État de la configuration                                   |
+| `GET /api/auth/config`, `/csrf`, `/session`             | Fonctions disponibles, jeton CSRF, session                 |
+| `POST /api/auth/login`, `/login/totp`, `/logout`        | Connexion par mot de passe, code, déconnexion              |
+| `GET`, `POST /api/auth/bootstrap`                       | Premier administrateur                                     |
+| `GET /api/auth/invitation/:token`                       | Lire une invitation                                        |
+| `POST /api/auth/register`, `/reset-password`            | Créer un compte, changer de mot de passe par lien          |
+| `POST /api/auth/ecoledirecte/login`, `/mfa`             | Connexion École Directe et QCM                             |
+| `POST /api/auth/ecoledirecte/register`, `/register/mfa` | Création de compte avec École Directe                      |
+| `GET /api/auth/google/login`, `/callback`               | Connexion Google par redirection                           |
+| `POST /api/auth/web-handoff`, `/open`                   | Ouvrir le site depuis l'application Android, déjà connecté |
+| `POST /api/auth/google/fedcm/start`, `/fedcm`           | Connexion Google sans quitter la page                      |
+| `GET /api/account`                                      | Informations du compte                                     |
+| `PATCH /api/account/profile`, `/preferences`            | Nom affiché, page d'accueil                                |
+| `GET`, `PUT`, `DELETE /api/account/avatar`              | Photo de profil                                            |
+| `POST /api/account/password`                            | Créer ou changer le mot de passe                           |
+| `POST /api/account/reauth`                              | Confirmer le mot de passe avant une action sensible        |
+| `POST /api/account/totp/setup`, `/enable`, `/disable`   | Double authentification                                    |
+| `PATCH /api/account/totp/login`                         | Demander ou non le code à la connexion (admin)             |
+| `POST /api/account/sessions/revoke-others`              | Déconnecter les autres appareils                           |
+| `DELETE /api/account/identities/:id`                    | Détacher une méthode de connexion                          |
+| `POST /api/account/privacy/accept`                      | Accepter la politique de confidentialité                   |
+| `GET`, `PATCH /api/onboarding`                          | Assistant de première connexion                            |
 
 ### Tâches et agenda
 

@@ -161,33 +161,77 @@ surveiller : sans inscription, l'installation à la main pourrait demander des �
    un téléchargement interrompu. Une version annulée ou en échec n'est plus téléchargée d'office : seulement à la
    demande.
 
-Les notifications sont créées sur le téléphone, sans Firebase. Si elles sont refusées, l'écran de mise à jour donne les
+Ces notifications sont créées sur le téléphone, sans Firebase. Si elles sont refusées, l'écran de mise à jour donne les
 mêmes informations.
+
+## Google
+
+Google refuse ses pages dans une WebView. Dans l'app, « Connecter » (Agenda, Gmail) ouvre le site dans le navigateur,
+**déjà connecté au même compte**, sur Paramètres › Connexions. L'app relit l'état de Google à son retour. Se connecter à
+Panel **avec** Google n'est pas proposé dans l'app.
+
+- L'app demande un jeton (`POST /api/auth/web-handoff`) et ouvre `/from-app#<jeton>`. Il est aléatoire, haché en base,
+  valable une minute, utilisable une fois, et ne marche plus si l'app s'est déconnectée. Dans le fragment, il n'est pas
+  envoyé avec l'adresse.
+- La session du navigateur garde l'ancienneté de la connexion de l'app : rattacher un nouveau compte Google peut encore
+  demander le mot de passe.
+- Un navigateur déjà connecté à un **autre** compte Panel n'est pas changé de compte : un message le signale.
+- Limite connue : un lien fabriqué par un autre utilisateur de Panel, ouvert dans la minute dans un navigateur
+  **non connecté**, le connecterait au compte de cet utilisateur. Vérifier le nom affiché avant de connecter Google.
+
+## Notifications de Panel (Firebase)
+
+Notes, devoirs, mails et rappel du soir arrivent même app fermée, avec les mêmes textes que sur le site (jamais la
+note). Le site et la PWA gardent le Web Push.
+
+- **Pas de `@capacitor/push-notifications`** : il n'affiche pas un message chiffré quand l'app est fermée, et utilise des
+  fonctions de Firebase obsolètes depuis juin 2026. `push/` (Kotlin) le remplace.
+- **Contenu chiffré de bout en bout** (RFC 8291, comme le Web Push) avec des clés créées sur le téléphone. Google voit
+  l'identifiant de l'appareil, l'heure, la taille, la priorité et la durée de vie du message, ni le texte ni la page.
+- **Base** : `push_subscriptions`, sans migration. `id` est l'empreinte de l'identifiant Firebase ; `data_enc` contient
+  cet identifiant et les clés publiques, chiffrés.
+- **Fin** : déconnexion, fermeture des sessions et désactivation du compte effacent la ligne. L'app supprime aussi ses
+  clés à la déconnexion, même hors ligne.
+
+### Mise en place (gratuite, sans carte bancaire)
+
+Sans ces étapes, tout le reste fonctionne : l'app n'active simplement pas ces notifications.
+
+1. [Console Firebase](https://console.firebase.google.com) : créer un projet, **sans Google Analytics**.
+2. Ajouter une application **Android**, paquet `app.panel.dashboard`, puis télécharger `google-services.json` et le
+   placer dans `apps/android/android/app/src/release/` (l'APK d'essai, au nom différent, n'a pas ces notifications).
+   **Fait** : projet `app-panel-a93df`. Ce fichier est dans chaque APK et ne contient aucun secret : sa clé d'API
+   identifie le projet, sans permettre d'envoyer une notification.
+3. [Comptes de service](https://console.cloud.google.com/iam-admin/serviceaccounts) du même projet : créer un compte
+   avec le seul rôle **Firebase Cloud Messaging API Admin**, puis une clé JSON.
+4. Coller tout le contenu de ce JSON dans le secret `FCM_SERVICE_ACCOUNT` du Worker `panel-api` (Cloudflare › Workers ›
+   `panel-api` › Settings › Variables and Secrets, type **Secret**), puis supprimer le fichier. **Jamais dans le dépôt.**
+5. Publier une nightly, l'installer, puis Paramètres › Notifications › « Activer les notifications sur cet appareil ».
 
 ## Permissions
 
-| Permission                            | Raison                                                   |
-| ------------------------------------- | -------------------------------------------------------- |
-| `INTERNET`                            | Charger Panel                                            |
-| `REQUEST_INSTALL_PACKAGES`            | Installer une mise à jour                                |
-| `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | Se mettre à jour sans confirmation (Android 12+)         |
-| `POST_NOTIFICATIONS`                  | Notifications de mise à jour (Android 13+, à la demande) |
+| Permission                            | Raison                                                       |
+| ------------------------------------- | ------------------------------------------------------------ |
+| `INTERNET`                            | Charger Panel                                                |
+| `REQUEST_INSTALL_PACKAGES`            | Installer une mise à jour                                    |
+| `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | Se mettre à jour sans confirmation (Android 12+)             |
+| `POST_NOTIFICATIONS`                  | Mises à jour et alertes de Panel (Android 13+, à la demande) |
 
 WorkManager ajoute `ACCESS_NETWORK_STATE`, `WAKE_LOCK` et `RECEIVE_BOOT_COMPLETED` (accordées d'office), pour chercher
-une mise à jour app fermée. Trafic en clair interdit ; aucune sauvegarde ni transfert Android des données.
+une mise à jour app fermée ; Firebase, la permission de recevoir ses messages. Trafic en clair interdit ; aucune sauvegarde ni transfert Android des données.
 
 ## Pas encore disponible dans l'app
 
-- **Google** : se connecter, rattacher ou reconnecter Google se fait sur le site, dans un navigateur (Google refuse sa
-  page de connexion dans une WebView). Agenda et Gmail déjà rattachés fonctionnent.
-- **Notifications de Panel** (notes, devoirs, mails) : le Web Push n'existe pas dans une WebView. Le site et la PWA les
-  gardent.
+- **Google** : se connecter à Panel avec Google.
 - **Choisir un fichier** à joindre passe par le sélecteur d'Android ; prendre une photo directement n'est pas proposé.
 
 ## À tester sur un vrai téléphone
 
 Rien de ce qui suit n'a été essayé sur un appareil :
 
+- [ ] Google : « Connecter » ouvre le navigateur déjà connecté au bon compte ; l'état est à jour au retour dans l'app.
+- [ ] Alertes : activation, bouton « Tester », réception app ouverte, en arrière-plan et fermée, téléphone en veille.
+- [ ] Alerte touchée : la bonne page s'ouvre, app ouverte ou fermée. Plus rien n'arrive après la déconnexion.
 - [ ] Installation, icône (dont icône thématique), écran de démarrage en clair et en sombre.
 - [ ] Couleur des icônes des barres système en changeant de thème dans Panel ; zones de sécurité ; clavier dans une
       fenêtre et dans une bottom sheet.

@@ -1,6 +1,15 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-pool-workers';
 import { defineConfig } from 'vitest/config';
+
+// Compte de service Firebase fictif : la clé, créée à chaque lancement, ne sert qu'aux tests.
+const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const serviceAccount = {
+  project_id: 'panel-test',
+  client_email: 'panel@panel-test.iam.gserviceaccount.com',
+  private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
+};
 
 export default defineConfig(async () => {
   const migrations = await readD1Migrations(
@@ -23,6 +32,7 @@ export default defineConfig(async () => {
             ED_RELAY_KEY: '',
             GITHUB_REPO: 'exemple/panel',
             GITHUB_TOKEN: 'test-github-token',
+            FCM_SERVICE_ACCOUNT: JSON.stringify(serviceAccount),
           },
         },
       }),

@@ -17,13 +17,15 @@ import {
   listSubscriptions,
   wantsPush,
 } from '../db/push';
+import type { StoredSubscription } from '../db/push';
 import { DEFAULT_SETTINGS } from '../db/settings';
 import type { EdGrade, EdHomework } from '../integrations/ecoledirecte';
 import { decryptJson, encryptJson } from '../lib/crypto';
+import { fcmAccessToken, fcmAccount, sendFcm } from '../lib/fcm';
 import { nowIso, nowSec } from '../lib/http';
 import { writeLog } from '../lib/logger';
 import { addDays, isValidTimeZone, localDateStr, zonedToUtcMs, longDay } from '../lib/time';
-import { generateVapidKeys, sendWebPush, type VapidKeys } from '../lib/webpush';
+import { encryptPayload, generateVapidKeys, sendWebPush, type VapidKeys } from '../lib/webpush';
 import { fetchUpcomingHomework } from './ed';
 import { BULK_LABELS } from './mail-replies';
 
@@ -35,7 +37,7 @@ const DAY_SEC = 86400;
 const REMINDER_LAST_HOUR = 21;
 /** Une note plus ancienne (saisie tardive, retour d'une note retirée) n'est plus une nouveauté. */
 const GRADE_MAX_AGE_DAYS = 60;
-/** Abonnement supprimé par le navigateur, ou créé avec une autre clé VAPID. */
+/** Web Push : abonnement supprimé par le navigateur, ou créé avec une autre clé VAPID. */
 const GONE = [403, 404, 410];
 
 async function readVapidKeys(
@@ -74,11 +76,34 @@ export async function getPushStatus(env: Bindings, userId: string): Promise<Push
   return {
     publicKey: (await vapidKeys(env)).publicKey,
     settings: await getPushSettings(env.DB, userId),
+    fcm: fcmAccount(env) !== null,
   };
 }
 
 const cut = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+
+/** Envoi vers chaque type d'appareil ; les clés et le jeton ne sont lus que si l'un d'eux en a besoin. */
+async function deliverer(
+  env: Bindings,
+  devices: { subscription: StoredSubscription }[],
+  ttlSec: number,
+): Promise<(subscription: StoredSubscription, payload: string) => Promise<number>> {
+  const account = fcmAccount(env);
+  const token =
+    account && devices.some((d) => 'fid' in d.subscription)
+      ? await fcmAccessToken(env, account).catch(() => null)
+      : null;
+  const vapid = devices.some((d) => 'endpoint' in d.subscription) ? await vapidKeys(env) : null;
+  return async (subscription, payload) => {
+    if ('endpoint' in subscription) {
+      return sendWebPush(vapid!, subscription, payload, { ttlSec, subject: subscription.origin });
+    }
+    if (!account || !token) return 0;
+    const body = await encryptPayload(new TextEncoder().encode(payload), subscription.keys);
+    return sendFcm(account, token, subscription.fid, body, ttlSec);
+  };
+}
 
 /**
  * Envoie une notification aux appareils du compte (ou à celui de `sessionId`) et oublie ceux qui n'existent plus.
@@ -93,23 +118,23 @@ export async function sendPush(
 ): Promise<number> {
   const devices = await listSubscriptions(env, userId, opts.sessionId);
   if (devices.length === 0) return 0;
-  const vapid = await vapidKeys(env);
+  const deliver = await deliverer(env, devices, opts.ttlSec ?? DAY_SEC);
   const payload = JSON.stringify({
     ...message,
     title: cut(message.title, 100),
     body: cut(message.body, 400),
   } satisfies PushMessage);
   const statuses = await Promise.all(
-    devices.map(({ subscription }) =>
-      sendWebPush(vapid, subscription, payload, {
-        ttlSec: opts.ttlSec ?? DAY_SEC,
-        subject: subscription.origin,
-      }).catch(() => 0),
-    ),
+    devices.map(({ subscription }) => deliver(subscription, payload).catch(() => 0)),
   );
   await deleteSubscriptions(
     env.DB,
-    devices.filter((_, i) => GONE.includes(statuses[i]!)).map((d) => d.id),
+    devices
+      .filter(({ subscription }, i) =>
+        // Firebase : un 403 vient de la configuration du serveur, pas de l'appareil (lib/fcm.ts).
+        'fid' in subscription ? statuses[i] === 410 : GONE.includes(statuses[i]!),
+      )
+      .map((d) => d.id),
   );
   const sent = statuses.filter((s) => s >= 200 && s < 300).length;
   // Le contenu n'est jamais journalisé.
