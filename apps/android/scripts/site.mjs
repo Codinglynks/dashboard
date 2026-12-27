@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Site affiché par l'application : remplace `server.url` avant `sync`. Sans cette étape (release), la production.
- *   site.mjs nightly             # aperçu « nightly », déployé par Cloudflare à chaque push sur dev
+ *   site.mjs nightly             # aperçu de la branche dev, déployé par Cloudflare à chaque push
  *   site.mjs branche <branche>   # aperçu de la branche d'une pull request ; la production s'il ne répond pas
  * Les mises à jour restent lues en production (`plugins.PanelUpdate.origin`), même si l'aperçu est en panne.
  */
@@ -35,7 +35,7 @@ async function waitFor(url) {
 
 const [command, branch] = process.argv.slice(2);
 if (command === 'nightly') {
-  config.server.url = previewUrl(config.server.url, 'nightly');
+  config.server.url = previewUrl(config.server.url, 'dev');
 } else if (command === 'branche' && branch) {
   const url = previewUrl(config.server.url, branch);
   if (await waitFor(url)) config.server.url = url;
