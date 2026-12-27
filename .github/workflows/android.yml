@@ -175,6 +175,7 @@ jobs:
           fi
       - name: Notes et manifeste
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
@@ -183,14 +184,14 @@ jobs:
             RELEASE_BODY="$(gh release view "$GITHUB_REF_NAME" --json body --jq .body 2> /dev/null || true)"
             export RELEASE_BODY
           fi
-          node apps/android/scripts/release.mjs notes > notes.md
-          node apps/android/scripts/release.mjs manifest panel.apk notes.md > manifest.json
+          node apps/android/scripts/kv.mjs get "$CHANNEL.json" published.json
+          node apps/android/scripts/release.mjs notes published.json
+          node apps/android/scripts/release.mjs manifest panel.apk app-notes.md > manifest.json
           cat manifest.json
       - name: APK dans Workers KV
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          node apps/android/scripts/kv.mjs get "$CHANNEL.json" published.json
           node apps/android/scripts/release.mjs check published.json
           node apps/android/scripts/kv.mjs put "$CHANNEL/$VERSION_CODE.apk" panel.apk
       - name: GitHub Release
@@ -212,7 +213,7 @@ jobs:
               gh release delete nightly --cleanup-tag --yes
             fi
             gh release create nightly "$asset" --prerelease --target "$GITHUB_SHA" \
-              --title "Panel $VERSION_NAME" --notes-file notes.md
+              --title "v$VERSION_NAME" --notes-file notes.md
           fi
       # En dernier : les téléphones ne voient la version qu'une fois tout le reste publié.
       - name: Manifeste, puis suppression des anciennes nightly

@@ -13,7 +13,8 @@ export const ANDROID_NOTES_MAX = 4000;
 
 export const androidManifestSchema = z.object({
   channel: z.enum(ANDROID_CHANNELS),
-  versionName: z.string().regex(/^\d+\.\d+\.\d+(-nightly\.[0-9a-f]{7,40})?$/),
+  /** 1.2.0 ou, pour une nightly, 1.2.0+<commit> (1.2.1-nightly.<commit> pour les toutes premières). */
+  versionName: z.string().regex(/^\d+\.\d+\.\d+((\+|-nightly\.)[0-9a-f]{7,40})?$/),
   versionCode: z.number().int().min(1).max(2_100_000_000),
   /** Taille de l'APK, en octets. */
   size: z.number().int().min(1).max(ANDROID_APK_MAX_BYTES),
