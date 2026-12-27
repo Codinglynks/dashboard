@@ -51,4 +51,17 @@ class UpdatePolicyTest {
         val next = manifest(Channel.RELEASE, 22)
         assertEquals(next, UpdatePolicy.choose(listOf(next), installed = 21, nightly = false))
     }
+
+    @Test
+    fun `version exigée par Panel`() {
+        assertEquals(false, UpdatePolicy.isOutdated("1.2.0", null))
+        assertEquals(false, UpdatePolicy.isOutdated("1.2.0", "1.2.0"))
+        assertEquals(false, UpdatePolicy.isOutdated("1.10.0", "1.9.9"))
+        assertEquals(false, UpdatePolicy.isOutdated("1.2.0+abcdef0", "1.2.0"))
+        assertEquals(true, UpdatePolicy.isOutdated("1.1.9+abcdef0", "1.2.0"))
+        assertEquals(true, UpdatePolicy.isOutdated("1.9.9", "1.10.0"))
+        // Réponse ou version illisible : personne n'est bloqué.
+        assertEquals(false, UpdatePolicy.isOutdated("1.2.0", "bientôt"))
+        assertEquals(false, UpdatePolicy.isOutdated("", "1.2.0"))
+    }
 }

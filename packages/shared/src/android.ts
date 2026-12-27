@@ -28,3 +28,22 @@ export type AndroidManifest = z.infer<typeof androidManifestSchema>;
 export const androidManifestKey = (channel: AndroidChannel) => `${channel}.json`;
 export const androidApkKey = (channel: AndroidChannel, versionCode: number) =>
   `${channel}/${versionCode}.apk`;
+
+/** Version nécessaire, choisie dans Admin : une application plus ancienne n'affiche plus que sa mise à jour. */
+export const androidVersionSchema = z
+  .string()
+  .regex(/^\d{1,6}\.\d{1,6}\.\d{1,6}$/, 'Numéro de version attendu, par exemple 1.2.0');
+export const androidMinimumSchema = z.object({ version: androidVersionSchema.nullable() });
+export type AndroidMinimum = z.infer<typeof androidMinimumSchema>;
+
+export interface AdminAndroidMinimum extends AndroidMinimum {
+  /** Release proposée par la mise à jour intégrée ; null : aucune. */
+  published: string | null;
+}
+
+/** Compare X.Y.Z ; une nightly 1.2.0+<commit> compte comme la 1.2.0. Négatif si `a` est plus ancienne. */
+export function compareAndroidVersions(a: string, b: string): number {
+  const parts = (version: string) => version.split(/[+-]/)[0]!.split('.').map(Number);
+  const other = parts(b);
+  return parts(a).reduce((result, part, i) => result || part - (other[i] ?? 0), 0);
+}

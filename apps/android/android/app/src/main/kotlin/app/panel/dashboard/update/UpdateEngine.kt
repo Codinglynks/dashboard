@@ -6,10 +6,12 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.net.ConnectivityManager
 import android.os.Build
+import app.panel.dashboard.BuildConfig
 import app.panel.dashboard.Foreground
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
@@ -42,9 +44,8 @@ class UpdateEngine private constructor(private val context: Context) {
     @Volatile
     private var downloaded = 0L
 
-    /** Prévenu à chaque changement, tant que l'écran de mise à jour peut être ouvert. */
-    @Volatile
-    var listener: (() -> Unit)? = null
+    /** Prévenus à chaque changement : l'écran de mise à jour et la page de Panel. */
+    val listeners = CopyOnWriteArraySet<() -> Unit>()
 
     fun state() = UpdateState(
         status = store.status,
@@ -59,6 +60,19 @@ class UpdateEngine private constructor(private val context: Context) {
     )
 
     fun canInstall(): Boolean = context.packageManager.canRequestPackageInstalls()
+
+    /** Panel exige une version plus récente (Admin). Un APK d'essai n'a pas de version publiée : jamais bloqué. */
+    fun isOutdated(): Boolean = !BuildConfig.DEBUG && UpdatePolicy.isOutdated(installedName, store.minimum)
+
+    /** Relit la version exigée ; sans réponse du serveur, la dernière connue reste valable. */
+    fun refreshMinimum() {
+        try {
+            store.minimum = client.minimum()
+        } catch (_: IOException) {
+            return
+        }
+        notifyListeners()
+    }
 
     /** Au démarrage du processus : range ce qu'un arrêt a interrompu, et supprime l'APK d'une version installée. */
     fun recover() {
@@ -142,7 +156,7 @@ class UpdateEngine private constructor(private val context: Context) {
                         val percent = (downloaded * 100 / manifest.size).toInt()
                         if (percent >= shown + 5) {
                             shown = percent
-                            listener?.invoke()
+                            notifyListeners()
                             if (!quiet) notifications.downloading(manifest, percent)
                         }
                     }
@@ -281,7 +295,7 @@ class UpdateEngine private constructor(private val context: Context) {
     /** Une nightly déjà téléchargée est abandonnée si l'option est retirée ; la version installée ne change pas. */
     fun setNightly(enabled: Boolean) {
         store.nightly = enabled
-        listener?.invoke()
+        notifyListeners()
     }
 
     private fun abandonSession() {
@@ -318,8 +332,10 @@ class UpdateEngine private constructor(private val context: Context) {
 
     private fun change(status: Status) {
         store.status = status
-        listener?.invoke()
+        notifyListeners()
     }
+
+    private fun notifyListeners() = listeners.forEach { it() }
 
     private val client by lazy { UpdateClient(context) }
 

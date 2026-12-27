@@ -397,7 +397,7 @@ activées appareil par appareil dans **Paramètres → Notifications** :
 
 ### Application Android
 
-`apps/android` est une coquille Capacitor qui affiche ce site et sait se mettre à jour elle-même (nightly et releases
+`apps/android` est une coquille Capacitor qui contient ce site et sait se mettre à jour elle-même (nightly et releases
 construites par GitHub Actions). Construction, clé de signature, secrets à créer, publication et points à tester :
 [docs/android.md](docs/android.md).
 

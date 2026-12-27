@@ -1,106 +1,38 @@
 package app.panel.dashboard.update
 
-import android.Manifest
 import android.content.Intent
-import android.net.Uri
-import android.os.Build
-import android.provider.Settings
 import app.panel.dashboard.BuildConfig
-import app.panel.dashboard.NotificationAccess
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
-import com.getcapacitor.annotation.Permission
-import com.getcapacitor.annotation.PermissionCallback
 import java.util.concurrent.TimeUnit
-import kotlin.concurrent.thread
 
-/**
- * Écran de mise à jour des Paramètres. La page peut demander une recherche ou une installation, mais ne choisit ni
- * l'adresse, ni le fichier, ni la version : tout vient de l'application.
- */
-@CapacitorPlugin(
-    name = "PanelUpdate",
-    permissions = [Permission(alias = "notifications", strings = [Manifest.permission.POST_NOTIFICATIONS])],
-)
+/** Pop-up et menu de Panel : la page lit l'état et ouvre l'écran de mise à jour, qui fait tout le reste. */
+@CapacitorPlugin(name = "PanelUpdate")
 class UpdatePlugin : Plugin() {
     private val engine by lazy { UpdateEngine.get(context) }
+    private val listener = { notifyListeners("state", state()) }
 
     override fun load() {
-        engine.listener = { notifyListeners("state", state()) }
+        engine.listeners += listener
         val recent = System.currentTimeMillis() - engine.state().lastCheck < TimeUnit.HOURS.toMillis(1)
         if (!BuildConfig.DEBUG && !recent) UpdateWorker.onLaunch(context)
     }
 
     override fun handleOnDestroy() {
-        engine.listener = null
-    }
-
-    /** Retour des réglages d'Android : les autorisations ont pu changer. */
-    override fun handleOnResume() {
-        notifyListeners("state", state())
-    }
-
-    override fun handleOnNewIntent(intent: Intent) {
-        if (!intent.getBooleanExtra(UpdateNotifications.EXTRA_OPEN_UPDATE, false)) return
-        // Consommé : l'écran ne se rouvre pas si Android recrée l'activité.
-        intent.removeExtra(UpdateNotifications.EXTRA_OPEN_UPDATE)
-        notifyListeners("open", JSObject(), true)
+        engine.listeners -= listener
     }
 
     @PluginMethod
     fun getState(call: PluginCall) = call.resolve(state())
 
+    /** `start` : l'utilisateur a déjà choisi « Mettre à jour », l'écran passe à l'étape suivante. */
     @PluginMethod
-    fun check(call: PluginCall) {
-        UpdateWorker.onDemand(context)
-        call.resolve()
-    }
-
-    @PluginMethod
-    fun install(call: PluginCall) {
-        // Copie de l'APK : hors du fil des plugins.
-        thread { engine.install() }
-        call.resolve()
-    }
-
-    @PluginMethod
-    fun setNightly(call: PluginCall) {
-        engine.setNightly(call.getBoolean("enabled") ?: false)
-        UpdateWorker.onDemand(context)
-        call.resolve()
-    }
-
-    @PluginMethod
-    fun openInstallSettings(call: PluginCall) = openSettings(
-        call,
-        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")),
-    )
-
-    @PluginMethod
-    fun requestNotifications(call: PluginCall) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            requestPermissionForAlias("notifications", call, "notificationsAnswered")
-        } else {
-            call.resolve(state())
-        }
-    }
-
-    @PermissionCallback
-    fun notificationsAnswered(call: PluginCall) {
-        call.resolve(state())
-        notifyListeners("state", state())
-    }
-
-    @PluginMethod
-    fun openNotificationSettings(call: PluginCall) = openSettings(
-        call,
-        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-    )
-
-    private fun openSettings(call: PluginCall, intent: Intent) {
+    fun openScreen(call: PluginCall) {
+        val intent = Intent(context, UpdateActivity::class.java)
+            .putExtra(UpdateActivity.EXTRA_START, call.getBoolean("start") ?: false)
         activity.startActivity(intent)
         call.resolve()
     }
@@ -110,13 +42,6 @@ class UpdatePlugin : Plugin() {
         return JSObject()
             .put("status", state.status.name.lowercase())
             .put("installed", state.installed)
-            .put("nightly", state.nightly)
-            .put("waitsForRelease", state.waitsForRelease)
             .put("candidate", state.candidate?.toJson())
-            .put("downloaded", state.downloaded)
-            .put("failure", state.failure?.name?.lowercase())
-            .put("lastCheck", state.lastCheck)
-            .put("canInstall", state.canInstall)
-            .put("notifications", NotificationAccess.state(context, getPermissionState("notifications")))
     }
 }

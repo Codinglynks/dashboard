@@ -6,12 +6,13 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import org.json.JSONException
+import org.json.JSONObject
 import javax.net.ssl.HttpsURLConnection
 
-/** Lit les mises à jour sur l'origine de Panel, sans cookie ni redirection. */
+/** Lit les mises à jour sur le site de production, sans cookie ni redirection. */
 class UpdateClient(context: Context) {
-    /** Même adresse que la WebView (`server.url` de capacitor.config.json). */
-    private val origin = CapConfig.loadDefault(context).serverUrl.trimEnd('/')
+    private val origin = CapConfig.loadDefault(context).getPluginConfiguration("PanelUpdate").getString("origin")
 
     /** Null si rien n'est publié sur ce canal. */
     fun manifest(channel: Channel): UpdateManifest? = open("/api/app/android/${channel.path}") { code, body ->
@@ -22,6 +23,18 @@ class UpdateClient(context: Context) {
             }
             HttpURLConnection.HTTP_NOT_FOUND -> null
             else -> throw IOException("Réponse $code")
+        }
+    }
+
+    /** Version exigée, ou null si toutes sont acceptées. */
+    fun minimum(): String? = open("/api/app/android/minimum") { code, body ->
+        if (code != HttpURLConnection.HTTP_OK) throw IOException("Réponse $code")
+        val json = body().use { it.readNBytesCompat(MAX_MANIFEST_BYTES) }.toString(Charsets.UTF_8)
+        try {
+            val source = JSONObject(json)
+            if (source.isNull("version")) null else source.getString("version")
+        } catch (error: JSONException) {
+            throw IOException(error)
         }
     }
 

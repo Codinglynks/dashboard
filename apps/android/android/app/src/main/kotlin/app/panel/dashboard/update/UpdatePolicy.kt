@@ -12,6 +12,19 @@ object UpdatePolicy {
             .filter { it.channel in channels(nightly) && it.versionCode > installed }
             .maxByOrNull { it.versionCode }
 
+    /** Version exigée par Panel (Admin), au format X.Y.Z. Une nightly 1.2.0+abcdef0 compte comme la 1.2.0. */
+    fun isOutdated(installedName: String, minimum: String?): Boolean {
+        val required = parts(minimum ?: return false) ?: return false
+        val installed = parts(installedName) ?: return false
+        val difference = installed.zip(required).firstOrNull { (a, b) -> a != b } ?: return false
+        return difference.first < difference.second
+    }
+
+    private fun parts(version: String): List<Int>? =
+        VERSION.find(version)?.groupValues?.drop(1)?.map(String::toInt)
+
+    private val VERSION = Regex("""^(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?!\d)""")
+
     /** Une nightly porte la dernière release et son commit : 1.2.0+abcdef0. */
     fun isNightly(versionName: String): Boolean = '+' in versionName
 

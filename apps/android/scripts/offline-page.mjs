@@ -1,6 +1,6 @@
 /**
- * Page de secours de l'application (`www/offline.html`), affichée quand le site n'a pas pu être chargé : premier
- * lancement hors ligne ou WebView trop ancienne. Seul ce fichier est servi depuis l'APK, donc tout y est inclus.
+ * Page de secours de l'application (`www/offline.html`), affichée quand une page n'a pas pu être chargée ou que la
+ * WebView est trop ancienne pour le site embarqué. Elle ne dépend d'aucun autre fichier.
  * Elle reprend la page d'erreur d'EDP (Error404) avec son CSS réel, traité comme dans apps/web/vite.config.ts.
  */
 import { createHash } from 'node:crypto';
@@ -117,5 +117,3 @@ const html = `<!doctype html>
 
 mkdirSync(new URL('../www/', import.meta.url), { recursive: true });
 writeFileSync(new URL('../www/offline.html', import.meta.url), html);
-// La CLI de Capacitor exige un index.html ; avec `server.url`, il n'est jamais affiché.
-writeFileSync(new URL('../www/index.html', import.meta.url), html);

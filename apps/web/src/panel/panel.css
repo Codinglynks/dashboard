@@ -758,13 +758,15 @@ label.panel-slot {
 }
 
 /* Icône de la messagerie d'EDP au gabarit et à la couleur des icônes de dossiers. */
-.folders-container a.folder-button .folder-icon-tooltip {
+.folders-container a.folder-button .folder-icon-tooltip,
+.panel-settings-menu .folder-button .folder-icon-tooltip {
   width: 3rem;
   padding: var(--space-0-5);
   box-sizing: border-box;
 }
 
-.folders-container a.folder-button .folder-icon-tooltip path {
+.folders-container a.folder-button .folder-icon-tooltip path,
+.panel-settings-menu .folder-button .folder-icon-tooltip path {
   stroke: rgb(var(--text-color-alt));
 }
 

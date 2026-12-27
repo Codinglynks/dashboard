@@ -1,16 +1,14 @@
-/** Branche l'application Android sur Panel : retour, fichiers, impression, liens et notifications de mise à jour. */
-import { useEffect, useRef, useState } from 'react';
+/** Branche l'application Android sur Panel : retour, fichiers, impression, liens et alertes. */
+import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { App } from '@capacitor/app';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../edp/components';
-import { useSession } from '../../session';
 import { useNotify } from '../mail/useNotify';
 import { closeTopLayer, handleBack, historyIndex } from './back';
 import { interceptBlobLinks, saveBlob } from './files';
-import { hasNativePush, isNativeApp, PanelApp, PanelPush, PanelUpdate } from './plugins';
+import { hasNativePush, isNativeApp, PanelApp, PanelPush } from './plugins';
 import { interceptPrinting } from './print';
-import { UPDATE_SECTION } from './update';
 
 /** Page de l'application, comme celles qu'envoie l'API (`/app/-/grades`). */
 export const isAppPage = (url: unknown): url is string =>
@@ -35,8 +33,6 @@ export function useNativeShell(): void {
   useEffect(() => {
     notifyRef.current = notify;
   }, [notify]);
-  const { user } = useSession();
-  const [updateRequested, setUpdateRequested] = useState(false);
 
   useEffect(() => {
     if (!isNativeApp()) return;
@@ -49,11 +45,9 @@ export function useNativeShell(): void {
         exit: () => void App.exitApp(),
       }),
     );
-    const open = PanelUpdate.addListener('open', () => setUpdateRequested(true));
     document.addEventListener('click', openNewTabOutside);
     return () => {
       void back.then((handle) => handle.remove());
-      void open.then((handle) => handle.remove());
       document.removeEventListener('click', openNewTabOutside);
     };
   }, []);
@@ -102,11 +96,4 @@ export function useNativeShell(): void {
     });
     return () => void open.then((handle) => handle.remove());
   }, [navigate]);
-
-  // Notification touchée sans être connecté : l'écran s'ouvre après la connexion.
-  useEffect(() => {
-    if (!updateRequested || !user) return;
-    setUpdateRequested(false);
-    navigate(`/app/0/settings/${UPDATE_SECTION}`);
-  }, [navigate, updateRequested, user]);
 }
