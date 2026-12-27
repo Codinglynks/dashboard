@@ -95,7 +95,7 @@ private fun HomeworkRow(item: HomeworkItem, place: Place, modifier: Modifier) {
             else -> null
         },
         leading = if (item.isHomework) {
-            { DoneBox(item.isDone, "${item.subject} : fait") { done -> run { planner.setDone(item, done) } } }
+            { DoneBox(item.isDone, "${subjectTitle(item.subject)} : fait") { done -> run { planner.setDone(item, done) } } }
         } else {
             null
         },

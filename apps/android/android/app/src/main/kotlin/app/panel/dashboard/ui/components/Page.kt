@@ -1,5 +1,6 @@
 package app.panel.dashboard.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,7 +83,8 @@ fun Page(
         contentWindowInsets = WindowInsets.safeDrawing,
         floatingActionButton = floatingAction,
         topBar = {
-            if (showBar) Column {
+            // Fond sous les onglets et filtres de `header`, qui restent en place pendant le défilement.
+            if (showBar) Column(Modifier.background(background)) {
                 if (large) {
                     MediumFlexibleTopAppBar(
                         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },

@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
@@ -261,7 +262,12 @@ private fun Block(block: AgendaBlock, compact: Boolean, narrow: Boolean, short: 
                     compact -> MaterialTheme.typography.labelSmallEmphasized
                     narrow -> MaterialTheme.typography.labelMediumEmphasized
                     else -> MaterialTheme.typography.labelLargeEmphasized
-                }.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph),
+                }.copy(
+                    // Césures françaises, même sur un téléphone réglé dans une autre langue.
+                    localeList = LocaleList("fr"),
+                    hyphens = Hyphens.Auto,
+                    lineBreak = LineBreak.Paragraph,
+                ),
                 textDecoration = if (course?.isAnnule == true) TextDecoration.LineThrough else null,
                 maxLines = if (short) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
