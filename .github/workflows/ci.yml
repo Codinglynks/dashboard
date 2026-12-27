@@ -3,7 +3,7 @@ name: CI
 # Les autres branches sont vérifiées par leur pull request.
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     tags: ['**']
   pull_request:
 

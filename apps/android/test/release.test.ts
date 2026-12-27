@@ -12,7 +12,7 @@ import {
 } from '../scripts/release-lib.mjs';
 
 const sha = 'abcdef0123456789abcdef0123456789abcdef01';
-const main = { ref: 'refs/heads/main', sha };
+const dev = { ref: 'refs/heads/dev', sha };
 
 describe('version', () => {
   it('release : le tag sans « v »', () => {
@@ -25,13 +25,13 @@ describe('version', () => {
 
   it('nightly : dernière release et sha court', () => {
     expect(
-      resolveVersion({ ...main, runNumber: '58', tags: ['v1.9.0', 'v1.10.0', 'nightly'] }),
+      resolveVersion({ ...dev, runNumber: '58', tags: ['v1.9.0', 'v1.10.0', 'nightly'] }),
     ).toEqual({ channel: 'nightly', versionName: '1.10.0+abcdef0', versionCode: 58 });
-    expect(resolveVersion({ ...main, runNumber: '1', tags: [] }).versionName).toBe('0.0.0+abcdef0');
+    expect(resolveVersion({ ...dev, runNumber: '1', tags: [] }).versionName).toBe('0.0.0+abcdef0');
   });
 
   it('le numéro augmente à chaque exécution, tous canaux confondus', () => {
-    const refs = ['refs/heads/main', 'refs/tags/v1.0.0', 'refs/heads/main', 'refs/tags/v1.0.1'];
+    const refs = ['refs/heads/dev', 'refs/tags/v1.0.0', 'refs/heads/dev', 'refs/tags/v1.0.1'];
     const codes = refs.map(
       (ref, i) => resolveVersion({ ref, sha, runNumber: String(i + 1), tags: [] }).versionCode,
     );
@@ -42,7 +42,7 @@ describe('version', () => {
     for (const ref of ['refs/tags/v1.2', 'refs/tags/v1.2.0-rc1', 'refs/tags/nightly']) {
       expect(() => resolveVersion({ ref, runNumber: '1', sha, tags: [] })).toThrow('Tag');
     }
-    expect(() => resolveVersion({ ...main, runNumber: '', tags: [] })).toThrow('invalide');
+    expect(() => resolveVersion({ ...dev, runNumber: '', tags: [] })).toThrow('invalide');
   });
 
   it('compare les tags nombre par nombre', () => {
