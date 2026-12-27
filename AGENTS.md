@@ -22,6 +22,11 @@
 > - **En cas de doute ou de conflit apparent avec une demande : NE PAS trancher seul en faveur d'un rendu non natif.
 >   S'arrêter et poser la question.** Le choix par défaut est TOUJOURS le rendu natif EDP.
 
+> [!NOTE]
+> **SEULE EXCEPTION : `apps/android`.** L'application Android est native et sa référence est **Material 3 Expressive**
+> (Material You), pas EDP. Cette exception a été demandée et **ne s'étend à rien d'autre** : le site, y compris affiché sur un
+> téléphone, reste 100 % EDP. Règles de l'application : [§ 8](#8-application-android-appsandroid).
+
 Le projet s'appelle **Panel** ; son interface est celle
 d'[Ecole Directe Plus](https://github.com/Magic-Fish-Labs/Ecole-Directe-Plus) (EDP, MIT).
 
@@ -76,6 +81,7 @@ apps/web/src/
     icons.tsx              icônes complémentaires, dans le style d'EDP
 apps/web/scripts/mock-api.mjs   API factice pour développer et vérifier l'interface sans backend
 apps/api/                backend Hono + D1 (ses propres conventions)
+apps/android/            application Android native, Material 3 (§ 8 et docs/android.md)
 packages/shared/         schémas zod et types partagés
 ```
 
@@ -281,3 +287,20 @@ pnpm run format     # Prettier (singleQuote, semi, printWidth 100, trailingComma
 - Messages de commit en français ou en anglais, courts et à l'impératif, comme l'historique du dépôt.
 - Un commit = un changement cohérent ; ne pas mélanger modification de `vendor/edp/` et code du panel si on peut
   l'éviter.
+
+## 8. Application Android (`apps/android`)
+
+Kotlin et Jetpack Compose, sans aucune page web. Lire [`docs/android.md`](docs/android.md) avant toute modification. Les § 1, 2, 3
+et 5 ne s'y appliquent pas ; à leur place :
+
+- **Material 3 Expressive uniquement** : composants de `androidx.compose.material3`, et d'abord ceux de `ui/components`
+  (`Page`, `PanelListItem`, `PanelSheet`, `PanelField`…). Aucun composant imité d'EDP ni du site.
+- **Aucune couleur, forme ou police en dur** : `MaterialTheme`, et `page`/`card` de `PanelTheme.kt` pour les fonds. Les couleurs
+  viennent du téléphone (Material You) ; tout doit rester lisible en clair, en sombre et avec n'importe quelle palette.
+- **Icônes** : Material Symbols, dans `res/drawable/ic_*.xml`.
+- **Accessibilité** : zones de toucher de 48 dp, descriptions des boutons sans texte, grande taille de police, tablette.
+- **Textes** : français, mêmes mots que sur le site ; vouvoiement.
+- **Mêmes données et mêmes règles que le site** : une règle modifiée dans `packages/shared` ou `apps/web` l'est aussi dans
+  `domain/`, puis `fixtures.mjs` et `golden.mjs` sont relancés.
+- **Vérifier** : `./gradlew :app:testDebugUnitTest :app:lintDebug`, puis **regarder** les captures des écrans touchés
+  (`recordRoborazziDebug`), en clair, en sombre et sur tablette. Un nouvel écran s'ajoute à `ui/Shots.kt`.

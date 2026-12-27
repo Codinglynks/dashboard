@@ -1,59 +1,93 @@
 # Application Android
 
-Panel pour Android est une coquille [Capacitor](https://capacitorjs.com) (`apps/android`) qui contient le site et
-l'affiche dans une WebView, avec ce que la WebView ne sait pas faire : enregistrer un fichier, imprimer, se mettre à jour.
-Seule l'API est lue sur le réseau. Elle s'installe à la main (APK), sans Play Store.
+Panel pour Android (`apps/android`) est une application **native** : Kotlin, Jetpack Compose et **Material 3 Expressive**,
+avec les couleurs du téléphone (**Material You**) sur Android 12 et plus. Elle parle à la même API que le site et ne
+contient aucune page web. Elle s'installe à la main (APK), sans Play Store.
 
-| Élément                   | Valeur                                                                |
-| ------------------------- | --------------------------------------------------------------------- |
-| Identifiant               | `app.panel.dashboard`                                                 |
-| Site                      | `apps/web/dist`, copié dans l'APK par `scripts/site.mjs`              |
-| Adresse de l'API          | `server.url` d'`apps/android/capacitor.config.json`                   |
-| Android                   | 8.0 (API 26) au minimum, cible API 37                                 |
-| Capacitor                 | 9.2                                                                   |
-| Code propre à l'app (web) | `apps/web/src/panel/native/`, actif si `Capacitor.isNativePlatform()` |
-| Code natif                | `apps/android/android/app/src/main/kotlin/app/panel/dashboard/`       |
+| Élément          | Valeur                                                                  |
+| ---------------- | ----------------------------------------------------------------------- |
+| Identifiant      | `app.panel.dashboard`                                                   |
+| Adresse de l'API | `productionOrigin` d'`app/build.gradle` (`BuildConfig.PANEL_ORIGIN`)    |
+| Android          | 8.0 (API 26) au minimum, cible API 37                                   |
+| Interface        | Compose, Material 3 1.5 (Expressive), navigation-compose                |
+| Réseau, données  | OkHttp, kotlinx.serialization, fichiers privés ; pas de base de données |
+| Code             | `apps/android/android/app/src/main/kotlin/app/panel/dashboard/`         |
 
-## Le site embarqué
+Son apparence est une **exception** à la règle n°1 d'[`AGENTS.md`](../AGENTS.md) : la référence y est Material 3, pas Ecole
+Directe Plus. Le site n'est pas concerné.
 
-Le site est dans l'APK, mais la page garde **l'adresse du site en ligne** (`server.url`). `SiteAssets.kt` répond à la place
-du réseau à toute requête vers cette adresse, sauf `/api/*` :
+## En images
 
-| Requête                            | Réponse                                      |
-| ---------------------------------- | -------------------------------------------- |
-| `/api/*`, ou autre chose qu'un GET | Le réseau, sans changement                   |
-| Fichier du site                    | L'APK, avec les en-têtes de `_headers` (CSP) |
-| `/assets/*` ou fichier absent      | 404, comme le Worker du site                 |
-| Toute autre page                   | `index.html`                                 |
+Données inventées (API factice), rendues par les tests à partir du vrai code de l'application.
 
-L'origine reste donc celle de l'API : cookies `__Host-` en `SameSite=Lax`, contrôle CSRF et service worker fonctionnent sans
-rien changer. La façon habituelle de Capacitor (`https://localhost`) aurait demandé des cookies `SameSite=None` et CORS.
+| Clair                                                  | Sombre                                                   |
+| ------------------------------------------------------ | -------------------------------------------------------- |
+| ![Accueil, clair](android/captures/accueil-clair.webp) | ![Accueil, sombre](android/captures/accueil-sombre.webp) |
+| ![Agenda, clair](android/captures/agenda-clair.webp)   | ![Agenda, sombre](android/captures/agenda-sombre.webp)   |
 
-- **Service worker** : ses requêtes, dont `/sw.js`, passent par un `ServiceWorkerClient` posé avant la WebView. Il garde les
-  données consultables hors ligne.
-- **Premier lancement hors ligne** : l'application s'ouvre ; la connexion demande le réseau. La page de secours
-  (`scripts/offline-page.mjs`) ne sert plus que pour une WebView trop ancienne ou une page de l'API injoignable.
-- **Le pont natif** n'est exposé qu'à cette origine (aucun `allowNavigation` : tout autre lien s'ouvre dans le navigateur).
-  Les plugins sont réduits au nécessaire : ils n'exposent aucun fichier existant, et la page ne peut qu'ouvrir l'écran de
-  mise à jour. `CapacitorHttp` et `CapacitorCookies` sont désactivés, les chemins `/_capacitor_…` fermés.
-- **L'API et l'APK évoluent séparément** : l'API doit rester compatible avec les APK encore utilisés, ou exiger une version
-  plus récente ([ci-dessous](#version-nécessaire)).
+Tous les écrans : [`android/captures`](android/captures).
 
-Une nightly et un APK d'essai contiennent le site de **leur propre commit**, avec l'API et la base de **production** : les
-données sont les vraies, et un changement d'API sur une branche n'y est pas visible. Release et nightly partagent la même
-session.
+## Organisation du code
+
+| Dossier         | Contenu                                                                                            |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| `data/api`      | Client de l'API : cookies, CSRF, erreurs et refus (confidentialité, TOTP, mot de passe à redonner) |
+| `data/model`    | Modèles Kotlin des schémas de `packages/shared`                                                    |
+| `data/offline`  | Copies des lectures, file d'attente des cases cochées, préchargement                               |
+| `data/repo`     | Session, comptes reliés, données de l'école, tâches et révisions                                   |
+| `domain`        | Règles sans Android, portées du TypeScript et testées avec ses résultats (`golden.json`)           |
+| `ui/theme`      | Couleurs, formes, typographie ; `page` et `card` sont les deux fonds de l'application              |
+| `ui/components` | Page, listes, champs, fenêtres : **à réutiliser avant d'écrire un nouveau composant**              |
+| `ui/<écran>`    | Un dossier par écran                                                                               |
+| `push`          | Alertes Firebase, déchiffrées sur le téléphone                                                     |
+| `update`        | Mise à jour intégrée                                                                               |
+
+`AppContainer` crée ces objets à la main (pas d'injection automatique). Un écran les lit par `LocalContainer` et charge ses
+données avec `rememberLoader`.
+
+### Session
+
+Les cookies `__Host-session` et `__Host-csrf` sont ceux du site, gardés dans le stockage privé de l'application. Au premier
+lancement après l'ancienne application, elle **reprend la session** de sa WebView : pas de reconnexion. À la déconnexion,
+toutes les données de l'appareil sont effacées, même hors ligne.
+
+### Hors ligne
+
+Mêmes règles que le service worker du site (`apps/web/sw/policy.ts`) : le réseau d'abord, une copie s'il ne répond pas. Le
+préchargement suit celui du site, au plus toutes les 30 minutes. Devoirs et tâches se cochent hors ligne ; les cases partent au
+retour du réseau. Une barre en bas de l'écran indique la date des données et ce qui attend.
+
+### Mails
+
+Un mail simple s'affiche en texte natif. Un mail avec sa propre mise en page (tableaux, images, styles) reste dans une **WebView
+verrouillée** : ni JavaScript, ni réseau, ni accès aux fichiers ; les images passent par l'API. Compose ne sait pas afficher un
+mail HTML. C'est la seule WebView de l'application.
+
+### L'API et l'APK évoluent séparément
+
+L'API doit rester compatible avec les APK encore utilisés, ou exiger une version plus récente
+([ci-dessous](#version-nécessaire)). Une nightly et un APK d'essai utilisent l'API et la base de **production** : les données
+sont les vraies.
 
 ## Construire en local
 
-Il faut Node 24, un JDK 21 et le SDK Android (`platforms;android-37.0`, `build-tools;37.0.0`), avec `ANDROID_HOME`.
+Il faut un JDK 21 et le SDK Android (`platforms;android-37.0`, `build-tools;37.0.0`), avec `ANDROID_HOME`. Le dossier
+`apps/android/android` s'ouvre dans Android Studio.
 
 ```bash
-pnpm install
-pnpm --filter @panel/android run sync      # site, page de secours, puis cap sync
 cd apps/android/android
 ./gradlew :app:testDebugUnitTest :app:lintDebug      # tests et analyse
-./gradlew assembleDebug                    # app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleDebug                              # app/build/outputs/apk/debug/app-debug.apk
 ```
+
+Avec l'**API factice**, depuis un émulateur (l'ordinateur y est `10.0.2.2`) :
+
+```bash
+node apps/web/scripts/mock-api.mjs                   # port 8787
+cd apps/android/android && ./gradlew installDebug -PpanelOrigin=http://10.0.2.2:8787
+```
+
+HTTP n'est accepté que dans un APK de débogage, et seulement vers cette adresse.
 
 Un APK de débogage a son propre identifiant (`app.panel.dashboard.debug`) et s'appelle « Panel (essai) » : il s'installe
 à côté de l'application publiée. Il a la version 1, ne cherche pas de mise à jour tout seul et refuserait une version
@@ -61,6 +95,19 @@ publiée (autre identifiant, autre signature).
 
 Sa clé, `app/debug.keystore` (mot de passe `android`), est volontairement dans le dépôt : elle est la même sur chaque
 ordinateur et dans GitHub Actions, donc un APK d'essai s'installe par-dessus le précédent. Elle ne signe rien d'autre.
+
+### Tests
+
+- **Contrat avec l'API** : `node apps/android/scripts/fixtures.mjs` enregistre les réponses de l'API factice. Un champ que les
+  modèles Kotlin ne savent pas lire fait échouer les tests. À relancer quand l'API change.
+- **Mêmes résultats que le site** : `node apps/android/scripts/golden.mjs` enregistre ce que calcule le TypeScript (moyennes,
+  objectifs, révisions…), comparé au portage Kotlin.
+- **Chaque écran** (`ui/Shots.kt`) s'affiche en clair et en sombre avec ces données, dans la JVM (Robolectric). Pour en garder
+  les images :
+
+```bash
+./gradlew :app:recordRoborazziDebug -Pshots='agenda|notes'   # app/build/captures ; sans -Pshots : tous
+```
 
 ## Clé de signature
 
@@ -109,7 +156,7 @@ même valeur.
 
 `.github/workflows/android.yml` :
 
-- **Nightly** : chaque push sur `dev`. Version `vX.Y.Z+<sha court>`, où X.Y.Z est la dernière release. Ses notes
+- **Nightly** : chaque push sur `dev` qui change `apps/android` ou ce workflow. Version `vX.Y.Z+<sha court>`, où X.Y.Z est la dernière release. Ses notes
   listent les commits, avec leurs contributeurs, depuis cette release puis depuis la nightly précédente : tous sur GitHub,
   15 par section dans l'app. Le tag de la pre-release reste `nightly`, remplacé à chaque fois ; KV garde les 5 dernières.
   Si `dev` modifie les workflows avant `main`, GitHub refuse de déplacer ce tag : la nightly est publiée quand même, avec
@@ -160,10 +207,9 @@ surveiller : sans inscription, l'installation à la main pourrait demander des �
 
 ## Déploiement du site
 
-- **Un déploiement du site ne change pas l'app** : un correctif l'atteint avec le prochain APK (tag de release, ou push sur
-  `dev` pour les nightly). « Forcer le rechargement » (Admin) la recharge, avec le site de l'APK.
-- **Numéro sous le logo et patch notes** : ils suivent la version de l'APK. Les notes d'une release s'ouvrent une fois
-  l'APK mis à jour, sauf si l'utilisateur les a déjà lues sur le site.
+Un déploiement du site ne change pas l'application, et « Forcer le rechargement » (Admin) ne la concerne pas. Les notes d'une
+release s'ouvrent une fois l'APK mis à jour, sauf si l'utilisateur les a déjà lues sur le site ; elles restent dans
+Plus › Nouveautés.
 
 ## Mise à jour intégrée
 
@@ -188,9 +234,7 @@ mêmes informations.
 
 ### L'écran de mise à jour
 
-`UpdateActivity` et `UpdateScreen.kt`, en Jetpack Compose et **Material 3**. C'est une **exception demandée** à la règle n°1
-d'`AGENTS.md` (interface 100 % native EDP), limitée à cet écran : le menu des Paramètres et la pop-up restent ceux d'EDP.
-Clair ou sombre selon le thème de Panel, couleurs du téléphone sur Android 12 et plus.
+`UpdateActivity` et `UpdateScreen.kt`, séparés du reste : ils marchent sans être connecté et même si Panel est bloqué.
 
 Il s'ouvre depuis Paramètres › Mise à jour, la pop-up ou une notification, même sans être connecté.
 
@@ -200,19 +244,18 @@ Admin › Synchronisations › « Application Android » : numéro `X.Y.Z` en de
 mise à jour**, sans retour possible à Panel. Le téléchargement y commence tout seul.
 
 - L'API refuse une version qui n'est pas encore publiée en release : personne n'est bloqué sans rien à installer.
-- L'app lit `GET /api/app/android/minimum` au lancement, à son retour à l'écran, puis toutes les 5 minutes, sans passer par la
-  page. Sans réponse, la dernière valeur connue s'applique, même hors ligne.
+- L'app lit `GET /api/app/android/minimum` au lancement, à son retour à l'écran, puis toutes les 5 minutes. Sans réponse, la dernière valeur connue s'applique, même hors ligne.
 - Une nightly `1.2.0+<sha>` compte comme la `1.2.0`. Un APK d'essai n'est jamais bloqué.
 - Vider le champ débloque les applications à leur prochaine vérification.
 - Les APK publiés avant cet écran ne connaissent pas la version nécessaire : ils ne sont pas bloqués.
 
 ## Google
 
-Google refuse ses pages dans une WebView. Dans l'app, « Connecter » (Agenda, Gmail) ouvre le site dans le navigateur,
+Google refuse ses pages dans une application. « Connecter » (Agenda, Gmail) ouvre le site dans le navigateur,
 **déjà connecté au même compte**, sur Paramètres › Connexions. L'app relit l'état de Google à son retour. Se connecter à
 Panel **avec** Google n'est pas proposé dans l'app.
 
-- L'app demande un jeton (`POST /api/auth/web-handoff`) et ouvre `/from-app#<jeton>`. Il est aléatoire, haché en base,
+- L'app demande un jeton (`POST /api/auth/web-handoff`) et ouvre `/from-app#<jeton>` (`?to=admin` pour Panel Admin). Il est aléatoire, haché en base,
   valable une minute, utilisable une fois, et ne marche plus si l'app s'est déconnectée. Dans le fragment, il n'est pas
   envoyé avec l'adresse.
 - La session du navigateur garde l'ancienneté de la connexion de l'app : rattacher un nouveau compte Google peut encore
@@ -226,8 +269,6 @@ Panel **avec** Google n'est pas proposé dans l'app.
 Notes, devoirs, mails et rappel du soir arrivent même app fermée, avec les mêmes textes que sur le site (jamais la
 note). Le site et la PWA gardent le Web Push.
 
-- **Pas de `@capacitor/push-notifications`** : il n'affiche pas un message chiffré quand l'app est fermée, et utilise des
-  fonctions de Firebase obsolètes depuis juin 2026. `push/` (Kotlin) le remplace.
 - **Contenu chiffré de bout en bout** (RFC 8291, comme le Web Push) avec des clés créées sur le téléphone. Google voit
   l'identifiant de l'appareil, l'heure, la taille, la priorité et la durée de vie du message, ni le texte ni la page.
 - **Base** : `push_subscriptions`, sans migration. `id` est l'empreinte de l'identifiant Firebase ; `data_enc` contient
@@ -260,35 +301,36 @@ Sans ces étapes, tout le reste fonctionne : l'app n'active simplement pas ces n
 | `POST_NOTIFICATIONS`                  | Mises à jour et alertes de Panel (Android 13+, à la demande) |
 
 WorkManager ajoute `ACCESS_NETWORK_STATE`, `WAKE_LOCK` et `RECEIVE_BOOT_COMPLETED` (accordées d'office), pour chercher
-une mise à jour app fermée ; Firebase, la permission de recevoir ses messages. Trafic en clair interdit ; aucune sauvegarde ni transfert Android des données.
+une mise à jour app fermée ; Firebase, la permission de recevoir ses messages. Trafic en clair interdit (sauf l'API factice, en débogage) ; aucune sauvegarde ni transfert Android des données.
 
-## Pas encore disponible dans l'app
+## Différences avec le site
 
-- **Google** : se connecter à Panel avec Google.
-- **Choisir un fichier** à joindre passe par le sélecteur d'Android ; prendre une photo directement n'est pas proposé.
+- **Panel Admin** et la création du premier compte (`/setup`) restent sur le site. L'entrée « Administration » de l'onglet Plus
+  l'ouvre dans le navigateur, déjà connecté.
+- **Se connecter à Panel avec Google** n'est pas proposé ; relier Google passe par le navigateur.
+- Pas de raccourcis clavier, d'effets saisonniers, de filtres d'affichage, ni d'agencement ou de densité des fenêtres d'EDP : la
+  taille du texte, le contraste et les animations suivent les réglages d'Android.
+- Pas de graphique radar dans les notes : courbe et barres seulement. L'emploi du temps ne s'imprime pas.
 
 ## À tester sur un vrai téléphone
 
 Rien de ce qui suit n'a été essayé sur un appareil :
 
-- [ ] Google : « Connecter » ouvre le navigateur déjà connecté au bon compte ; l'état est à jour au retour dans l'app.
-- [ ] Alertes : activation, bouton « Tester », réception app ouverte, en arrière-plan et fermée, téléphone en veille.
-- [ ] Alerte touchée : la bonne page s'ouvre, app ouverte ou fermée. Plus rien n'arrive après la déconnexion.
+- [ ] Mise à jour depuis l'ancienne application (nightly) : **session gardée**, alertes toujours actives.
+- [ ] Connexion, déconnexion, session gardée après fermeture de l'app ; double authentification.
+- [ ] Couleurs du fond d'écran, puis « désactivé » ; changement de thème ; icônes des barres système.
 - [ ] Installation, icône (dont icône thématique), écran de démarrage en clair et en sombre.
-- [ ] Couleur des icônes des barres système en changeant de thème dans Panel ; zones de sécurité ; clavier dans une
-      fenêtre et dans une bottom sheet.
-- [ ] Connexion, déconnexion, session gardée après fermeture de l'app.
-- [ ] Mise à jour depuis un APK qui affichait le site en ligne : session gardée, nouveau site affiché.
-- [ ] `/sw.js` vient de l'APK (inspection par `chrome://inspect`) ; aucune requête hors `/api` ne part sur le réseau.
-- [ ] Premier lancement en mode avion : page de connexion. Lancement hors ligne ensuite, données consultables.
-- [ ] Écran de mise à jour : depuis les Paramètres, la pop-up et une notification (app ouverte ou fermée), puis retour.
-- [ ] Version nécessaire : blocage au lancement et app ouverte, retour, installation, puis déblocage depuis Admin.
-- [ ] Retour : fenêtre, bottom sheet, menu, page précédente, puis sortie de l'app. Geste et boutons.
-- [ ] Liens externes, politique de confidentialité, pièces jointes École Directe et Gmail (« Ouvrir » compris).
-- [ ] Impression d'un message École Directe, d'un mail et de l'emploi du temps.
+- [ ] Clavier dans une page, une fenêtre et une feuille du bas ; geste de retour prédictif ; TalkBack.
+- [ ] Agenda : glisser une tâche, changer de semaine d'un geste, créneaux proposés.
+- [ ] Mode avion : données consultables, devoir coché puis envoyé au retour du réseau.
+- [ ] Google : « Connecter » ouvre le navigateur déjà connecté au bon compte ; l'état est à jour au retour. Administration de même.
+- [ ] Alertes : activation, essai, réception app ouverte, en arrière-plan et fermée, téléphone en veille.
+- [ ] Alerte touchée : la bonne page s'ouvre, app ouverte ou fermée. Plus rien n'arrive après la déconnexion.
+- [ ] Écran de mise à jour : depuis les Paramètres, la fenêtre et une notification (app ouverte ou fermée), puis retour.
+- [ ] Version nécessaire : blocage au lancement et app ouverte, installation, puis déblocage depuis Admin.
+- [ ] Pièces jointes École Directe et Gmail (« Ouvrir » compris) ; impression d'un message et d'un mail.
 - [ ] Mise à jour au bouton, puis app fermée ; avec et sans « Installer des applis inconnues » ; annulation ; réseau coupé
       pendant le téléchargement ; passage nightly › release.
-- [ ] Pop-up de mise à jour : « Mettre à jour » et « Plus tard » ; patch notes seulement après l'installation.
-- [ ] Notifications : disponible, téléchargement, prête, installée, échec, refusées. Les toucher, app fermée ou ouverte,
-      connecté ou non.
+- [ ] Nouveautés : seulement après l'installation. Annonce urgente : fenêtre, puis bandeau.
+- [ ] Notifications de mise à jour : disponible, téléchargement, prête, installée, échec, refusées.
 - [ ] Android 8 à 11 (confirmation toujours demandée) et surcouches Samsung ou Xiaomi (arrière-plan plus strict).
