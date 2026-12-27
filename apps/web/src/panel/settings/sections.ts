@@ -8,10 +8,17 @@ export const SETTINGS_SECTIONS = [
   { id: 'securite', title: 'Compte et sécurité' },
   { id: 'raccourcis', title: 'Raccourcis clavier' },
   { id: 'avance', title: 'Avancé' },
+  // Application Android seulement (panel/native).
+  { id: 'mise-a-jour', title: 'Mise à jour', nativeOnly: true },
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 export type SettingsSectionId = SettingsSection['id'];
+
+/** Sous-pages proposées sur le site (`native` faux) ou dans l'application Android. */
+export function visibleSections(native: boolean): SettingsSection[] {
+  return SETTINGS_SECTIONS.filter((section) => native || !('nativeOnly' in section));
+}
 
 export function findSection(id: string | undefined): SettingsSection | undefined {
   return SETTINGS_SECTIONS.find((section) => section.id === id);

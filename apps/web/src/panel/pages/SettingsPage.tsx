@@ -5,9 +5,18 @@
 import { useEffect } from 'react';
 import type { ComponentType } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
-import { BackArrow, ClockIcon, ExtensionIcon, PadlockIcon, SunIcon } from '../../edp/components';
+import {
+  BackArrow,
+  ClockIcon,
+  DownloadIcon,
+  ExtensionIcon,
+  PadlockIcon,
+  SunIcon,
+} from '../../edp/components';
 import { BellIcon, KeyboardIcon, SettingsIcon, SlidersIcon } from '../icons';
 import { useIsMobileLayout } from '../mobile/MobileNav';
+import { isNativeApp } from '../native/plugins';
+import { UpdateSection } from '../native/UpdateSection';
 import { PrivacyLink } from '../PrivacyLink';
 import { AccountSection } from '../settings/AccountSection';
 import { AdvancedSection } from '../settings/AdvancedSection';
@@ -15,7 +24,7 @@ import { ConnectionsSection } from '../settings/ConnectionsSection';
 import { DisplaySection } from '../settings/DisplaySection';
 import { GeneralSection } from '../settings/GeneralSection';
 import { NotificationsSection } from '../settings/NotificationsSection';
-import { SETTINGS_SECTIONS, findSection, sectionFromHash } from '../settings/sections';
+import { findSection, sectionFromHash, visibleSections } from '../settings/sections';
 import type { SettingsSectionId } from '../settings/sections';
 import { ShortcutsSection } from '../settings/ShortcutsSection';
 import { TimeRulesSection } from '../settings/TimeRulesSection';
@@ -34,13 +43,16 @@ const CONTENT: Record<
   securite: { Icon: PadlockIcon, Section: AccountSection },
   raccourcis: { Icon: KeyboardIcon, Section: ShortcutsSection },
   avance: { Icon: SlidersIcon, Section: AdvancedSection },
+  'mise-a-jour': { Icon: DownloadIcon, Section: UpdateSection },
 };
+
+const SECTIONS = visibleSections(isNativeApp());
 
 function SettingsMenu({ current }: { current?: SettingsSectionId }) {
   return (
     <nav className="panel-settings-menu" aria-label="Catégories des paramètres">
       <ul className="folders-container">
-        {SETTINGS_SECTIONS.map(({ id, title }) => {
+        {SECTIONS.map(({ id, title }) => {
           const { Icon } = CONTENT[id];
           return (
             <li key={id} className="folder-button-container">
@@ -68,8 +80,8 @@ export function SettingsPage() {
   const params = useParams();
   const { hash } = useLocation();
   const mobile = useIsMobileLayout();
-  const requested = findSection(params.section);
-  const section = requested ?? (mobile ? undefined : SETTINGS_SECTIONS[0]);
+  const requested = SECTIONS.find((s) => s === findSection(params.section));
+  const section = requested ?? (mobile ? undefined : SECTIONS[0]);
 
   useEffect(() => {
     document.title = `${section?.title ?? 'Paramètres'} • Panel`;

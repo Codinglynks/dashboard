@@ -13,6 +13,7 @@ import { PanelError, PanelLoading, useAction, useLoad } from '../ui';
 import { AVATAR_ACCEPT, avatarUrl, fileToAvatarDataUrl } from './avatar';
 import { Message, PasswordForm, TotpPanel } from './SecurityForms';
 import { SubHeading } from './SettingsParts';
+import { isNativeApp } from '../native/plugins';
 
 /** Photo de profil stockée par l'API ; sans photo, les initiales du nom s'affichent. */
 function ProfilePhotoForm({ account, onChange }: { account: AccountInfo; onChange: () => void }) {
@@ -192,21 +193,23 @@ function LoginMethods({ account, onChange }: { account: AccountInfo; onChange: (
       </ul>
       {action.error && <p className="panel-form-error">{action.error}</p>}
       <div className="panel-pop-up-buttons panel-left">
-        {config.googleEnabled && !account.identities.some((i) => i.provider === 'google') && (
-          <Button
-            disabled={action.busy}
-            onClick={() =>
-              void action.run(async () => {
-                const { url } = await api.post<{ url: string }>('/api/google/connect', {
-                  feature: null,
-                });
-                window.location.assign(url);
-              })
-            }
-          >
-            Rattacher Google
-          </Button>
-        )}
+        {config.googleEnabled &&
+          !isNativeApp() &&
+          !account.identities.some((i) => i.provider === 'google') && (
+            <Button
+              disabled={action.busy}
+              onClick={() =>
+                void action.run(async () => {
+                  const { url } = await api.post<{ url: string }>('/api/google/connect', {
+                    feature: null,
+                  });
+                  window.location.assign(url);
+                })
+              }
+            >
+              Rattacher Google
+            </Button>
+          )}
         {!account.identities.some((i) => i.provider === 'ecoledirecte') &&
           config.edServerEnabled && (
             <Link className="button" to="../settings/connexions">
