@@ -1,6 +1,6 @@
-[![CI](https://github.com/Codinglynks/dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/Codinglynks/dashboard/actions/workflows/ci.yml)  [![Android](https://github.com/Codinglynks/dashboard/actions/workflows/android.yml/badge.svg)](https://github.com/Codinglynks/dashboard/actions/workflows/android.yml)
-# Panel — tableau de bord perso (tâches, Google Calendar, Gmail, École Directe)
+[![CI](https://github.com/Codinglynks/dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/Codinglynks/dashboard/actions/workflows/ci.yml) [![Android](https://github.com/Codinglynks/dashboard/actions/workflows/android.yml/badge.svg)](https://github.com/Codinglynks/dashboard/actions/workflows/android.yml)
 
+# Panel — tableau de bord perso (tâches, Google Calendar, Gmail, École Directe)
 
 Panel regroupe au même endroit : vos **tâches** (manuelles ou créées depuis un mail, affichées dans le cahier de texte),
 votre **agenda Google**, vos **mails Gmail** et vos **devoirs / notes École Directe**, avec le calcul de vos
