@@ -199,7 +199,9 @@ Sans ces étapes, tout le reste fonctionne : l'app n'active simplement pas ces n
 
 1. [Console Firebase](https://console.firebase.google.com) : créer un projet, **sans Google Analytics**.
 2. Ajouter une application **Android**, paquet `app.panel.dashboard`, puis télécharger `google-services.json` et le
-   placer dans `apps/android/android/app/src/release/` (l'APK d'essai, au nom différent, n'a pas ces notifications). Il ne contient aucun secret et se met dans le dépôt.
+   placer dans `apps/android/android/app/src/release/` (l'APK d'essai, au nom différent, n'a pas ces notifications).
+   **Fait** : projet `app-panel-a93df`. Ce fichier est dans chaque APK et ne contient aucun secret : sa clé d'API
+   identifie le projet, sans permettre d'envoyer une notification.
 3. [Comptes de service](https://console.cloud.google.com/iam-admin/serviceaccounts) du même projet : créer un compte
    avec le seul rôle **Firebase Cloud Messaging API Admin**, puis une clé JSON.
 4. Coller tout le contenu de ce JSON dans le secret `FCM_SERVICE_ACCOUNT` du Worker `panel-api` (Cloudflare › Workers ›
