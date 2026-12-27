@@ -173,13 +173,6 @@ champs de `vendor/edp` (recherche Messagerie), vérification sur appareil réel 
 
 ## Application Android (2026-12-27)
 
-- Coquille Capacitor (`apps/android`) autour du site ; code web dans `panel/native/`, sans effet hors de l'app. Détail,
-  publication et points à tester : [`android.md`](android.md).
-- **Retour** : plein écran, mini-tour, menu ouvert, dernière fenêtre (par sa croix, sinon Échap), page précédente, sortie.
-  Une fenêtre qui refuse Échap (`PanelModal dismissible={false}`) garde le retour.
-- **Écran « Mise à jour »** (Paramètres, dans l'app seulement) : modèles `Settings.jsx` (`.setting`, `.split-heading`),
-  `.calendar progress` pour la progression et `#account .frame` pour les notes de version. Icône `DownloadIcon` d'EDP.
-- **Fichier enregistré** : notification d'EDP avec un bouton « Ouvrir », affichée 6 s.
-- **Page de secours** : `Error404` d'EDP, avec ses vraies feuilles de style.
-- **Vérifié** dans Chromium avec un faux pont natif : tous les états à 375 px, principaux états à 390, 768 et 1440 px, en
-  clair et sombre ; retour, fichiers et impression. Pas encore essayé sur un vrai téléphone.
+- L'application (`apps/android`) est désormais native, en Material 3 : elle n'affiche plus ce site et n'en suit pas les règles
+  visuelles. Détail, captures et points à tester : [`android.md`](android.md).
+- Le site n'a plus de code propre à l'application (`panel/native/` retiré), sans changement visible dans un navigateur.
