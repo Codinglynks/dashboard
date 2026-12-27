@@ -48,7 +48,7 @@ jobs:
           fi
           echo "android=$android" >> "$GITHUB_OUTPUT"
 
-  # Sans aucun secret : installe des dépendances et exécute leur code. Une pull request s'arrête ici.
+  # Sans aucun secret : installe des dépendances et exécute leur code.
   build:
     needs: accord
     if: needs.accord.outputs.android == 'true'
@@ -57,6 +57,7 @@ jobs:
       channel: ${{ steps.version.outputs.channel }}
       version-name: ${{ steps.version.outputs.version-name }}
       version-code: ${{ steps.version.outputs.version-code }}
+      apk-essai: ${{ steps.essai.outputs.artifact-url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -82,7 +83,24 @@ jobs:
       - name: APK d'essai (pull request)
         if: github.event_name != 'push'
         working-directory: apps/android/android
-        run: ./gradlew --no-daemon :app:assembleDebug
+        env:
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          version="pr$PULL_REQUEST-${HEAD_SHA:0:7}"
+          ./gradlew --no-daemon :app:assembleDebug "-PpanelVersionName=0.0.0-$version"
+          mv app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/panel-essai-$version.apk"
+      # Sans archive : le lien donne directement l'APK, installable depuis le téléphone.
+      - name: Envoi de l'APK d'essai
+        id: essai
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: ${{ runner.temp }}/panel-essai-*.apk
+          archive: false
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
       - name: APK à signer
         if: github.event_name == 'push'
         working-directory: apps/android/android
@@ -92,12 +110,50 @@ jobs:
         run: >-
           ./gradlew --no-daemon :app:assembleRelease
           "-PpanelVersionCode=$VERSION_CODE" "-PpanelVersionName=$VERSION_NAME"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      - name: Envoi de l'APK à signer
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: ${{ github.event_name == 'push' && 'apk-non-signe' || 'apk-essai' }}
+          name: apk-non-signe
           path: apps/android/android/app/build/outputs/apk/*/*.apk
           if-no-files-found: error
           retention-days: 7
+
+  # Travail séparé : le droit d'écrire n'est jamais donné au code de la pull request. Un seul commentaire, mis à jour.
+  comment:
+    # Depuis un fork, le jeton est en lecture seule : l'APK reste dans les artefacts.
+    if: >-
+      github.event_name != 'push' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Lien de l'APK dans la pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          APK_URL: ${{ needs.build.outputs.apk-essai }}
+        run: |
+          marker='<!-- apk-essai -->'
+          cat > comment.md <<EOF
+          $marker
+          ### APK d'essai
+
+          **[Télécharger panel-essai-pr$PULL_REQUEST-${HEAD_SHA:0:7}.apk]($APK_URL)** (commit $HEAD_SHA)
+
+          Il s'installe à côté de l'application publiée, sous le nom « Panel (essai) ». Le lien demande d'être connecté à GitHub et expire au bout de 7 jours.
+          EOF
+          comment="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PULL_REQUEST/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" |
+            head -n 1)"
+          if [ -n "$comment" ]; then
+            gh api --silent -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment" -F body=@comment.md
+          else
+            gh api --silent "repos/$GITHUB_REPOSITORY/issues/$PULL_REQUEST/comments" -F body=@comment.md
+          fi
 
   publish:
     if: github.event_name == 'push'
