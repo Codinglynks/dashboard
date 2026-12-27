@@ -28,10 +28,10 @@ database_id = "921debba-9adc-47c5-a583-23ab6958088f"
 migrations_dir = "migrations"
 
 # Application Android : APK et manifestes déposés par .github/workflows/android.yml, lus par /api/app/android/*.
-# Le bucket doit exister avant le déploiement (`wrangler r2 bucket create panel-android`), voir docs/android.md.
-[[r2_buckets]]
+# ID de l'espace KV « panel-android » (`wrangler kv namespace create panel-android`), aussi lu par le workflow.
+[[kv_namespaces]]
 binding = "ANDROID_RELEASES"
-bucket_name = "panel-android"
+id = "9f9dcaae3c164df2b838eb88a56692ca"
 
 # Cron Triggers (UTC) :
 #  - toutes les 15 min      : synchro Gmail (history.list)
@@ -57,6 +57,9 @@ ED_API_BASE = "https://panel-ed-relais.netlify.app/v3"
 # En cas de « identifiants invalides » alors qu'ils sont corrects, lancer deploy/ed-proxy/tools/ed-login-test.mjs
 # sur le VPS (README) pour savoir lequel accepte votre compte.
 ED_PROTOCOL = "web"
+# Dépôt dont les releases GitHub sont annoncées aux utilisateurs (pop-up « Patch notes »). Il est privé : le secret
+# GITHUB_TOKEN (lecture seule) se définit dans Cloudflare, jamais ici. Sans lui, rien n'est annoncé.
+GITHUB_REPO = "Codinglynks/dashboard"
 # Nombre maximum d'utilisateurs synchronisés par exécution du cron (limite de sous-requêtes du plan gratuit).
 SYNC_BATCH_SIZE = "3"
 # Durée de rétention des logs, en jours.

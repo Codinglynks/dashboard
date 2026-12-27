@@ -179,25 +179,27 @@ Taille du bundle API : ≈ 335 Kio (73 Kio gzip), très en dessous des 3 Mo du p
 
 **Worker `panel-api`**
 
-| Nom                       | Type       | Description                                                                                                                                                                                           |
-| ------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DB`                      | Binding D1 | Base `panel-db` (`wrangler.toml`)                                                                                                                                                                     |
-| `ANDROID_RELEASES`        | Binding R2 | Bucket `panel-android` : APK et manifestes de l'application Android (`wrangler.toml`). **À créer avant de déployer** : `wrangler r2 bucket create panel-android` ([docs/android.md](docs/android.md)) |
-| `ENCRYPTION_KEY`          | **Secret** | Clé AES-256 en base64 (32 octets) : `openssl rand -base64 32`. **À sauvegarder : la perdre rend les jetons chiffrés illisibles.**                                                                     |
-| `ENCRYPTION_KEY_PREVIOUS` | **Secret** | Optionnel. Ancienne clé, le temps d'un changement de clé ([procédure](docs/wiki/Configuration.md#changer-la-clé-de-chiffrement))                                                                      |
-| `GOOGLE_CLIENT_ID`        | **Secret** | ID client OAuth Google                                                                                                                                                                                |
-| `GOOGLE_CLIENT_SECRET`    | **Secret** | Code secret OAuth Google                                                                                                                                                                              |
-| `DISABLE_GMAIL`           | Variable   | Optionnel. `true` désactive **uniquement Gmail** (menu, tableau de bord, routes `/api/gmail`, cron) ; Calendar et la connexion Google restent actifs                                                  |
-| `APP_URL`                 | Variable   | Optionnel. Origine publique (`https://panel.tondomaine.fr`). Vide = origine de la requête                                                                                                             |
-| `ALLOWED_ORIGINS`         | Variable   | Optionnel. Origines supplémentaires acceptées pour le contrôle `Origin` (CSRF)                                                                                                                        |
-| `SYNC_BATCH_SIZE`         | Variable   | Utilisateurs synchronisés par exécution de cron (défaut `3`, limite de sous-requêtes du plan gratuit)                                                                                                 |
-| `ADMIN_CONTACT_EMAIL`     | Variable   | Optionnel. Adresse de contact de l'administrateur, affichée dans la politique de confidentialité (`/privacy`) et à l'écran d'acceptation. Vide ou invalide = non affichée.                            |
-| `LOG_RETENTION_DAYS`      | Variable   | Rétention des logs (défaut `90`)                                                                                                                                                                      |
-| `ED_API_BASE`             | Variable   | URL du **relais École Directe** sur votre VPS, ex. `https://relais.exemple.fr/v3` (§ « École Directe »). Vide = École Directe désactivé                                                               |
-| `ED_PROTOCOL`             | Variable   | Protocole École Directe : `web` (défaut) ou `mobile` (§ « Identifiants invalides »)                                                                                                                   |
-| `ED_RELAY_KEY`            | **Secret** | Clé partagée avec le relais (valeur de `RELAY_KEY` sur le VPS)                                                                                                                                        |
-| `DISABLE_PRONOTE`         | Variable   | Optionnel. `true` désactive l'intégration **Pronote** (section des Paramètres, routes `/api/pronote`) ; École Directe n'est pas concerné                                                              |
-| `PRONOTE_ALLOWED_HOSTS`   | Variable   | Optionnel. Domaines Pronote acceptés en plus de `index-education.net`, séparés par des virgules (ex. `pronote.lycee.fr`), pour les établissements qui hébergent Pronote eux-mêmes                     |
+| Nom                       | Type       | Description                                                                                                                                                                       |
+| ------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DB`                      | Binding D1 | Base `panel-db` (`wrangler.toml`)                                                                                                                                                 |
+| `ANDROID_RELEASES`        | Binding KV | Espace `panel-android` : APK et manifestes de l'application Android (`wrangler.toml`, [docs/android.md](docs/android.md))                                                         |
+| `ENCRYPTION_KEY`          | **Secret** | Clé AES-256 en base64 (32 octets) : `openssl rand -base64 32`. **À sauvegarder : la perdre rend les jetons chiffrés illisibles.**                                                 |
+| `ENCRYPTION_KEY_PREVIOUS` | **Secret** | Optionnel. Ancienne clé, le temps d'un changement de clé ([procédure](docs/wiki/Configuration.md#changer-la-clé-de-chiffrement))                                                  |
+| `GOOGLE_CLIENT_ID`        | **Secret** | ID client OAuth Google                                                                                                                                                            |
+| `GOOGLE_CLIENT_SECRET`    | **Secret** | Code secret OAuth Google                                                                                                                                                          |
+| `DISABLE_GMAIL`           | Variable   | Optionnel. `true` désactive **uniquement Gmail** (menu, tableau de bord, routes `/api/gmail`, cron) ; Calendar et la connexion Google restent actifs                              |
+| `APP_URL`                 | Variable   | Optionnel. Origine publique (`https://panel.tondomaine.fr`). Vide = origine de la requête                                                                                         |
+| `ALLOWED_ORIGINS`         | Variable   | Optionnel. Origines supplémentaires acceptées pour le contrôle `Origin` (CSRF)                                                                                                    |
+| `SYNC_BATCH_SIZE`         | Variable   | Utilisateurs synchronisés par exécution de cron (défaut `3`, limite de sous-requêtes du plan gratuit)                                                                             |
+| `ADMIN_CONTACT_EMAIL`     | Variable   | Optionnel. Adresse de contact de l'administrateur, affichée dans la politique de confidentialité (`/privacy`) et à l'écran d'acceptation. Vide ou invalide = non affichée.        |
+| `LOG_RETENTION_DAYS`      | Variable   | Rétention des logs (défaut `90`)                                                                                                                                                  |
+| `ED_API_BASE`             | Variable   | URL du **relais École Directe** sur votre VPS, ex. `https://relais.exemple.fr/v3` (§ « École Directe »). Vide = École Directe désactivé                                           |
+| `ED_PROTOCOL`             | Variable   | Protocole École Directe : `web` (défaut) ou `mobile` (§ « Identifiants invalides »)                                                                                               |
+| `ED_RELAY_KEY`            | **Secret** | Clé partagée avec le relais (valeur de `RELAY_KEY` sur le VPS)                                                                                                                    |
+| `GITHUB_REPO`             | Variable   | Dépôt dont les releases sont annoncées dans l'application                                                                                                                         |
+| `GITHUB_TOKEN`            | **Secret** | Optionnel. Jeton GitHub en lecture seule, pour annoncer les releases ([Versions et patch notes](docs/wiki/Configuration.md#versions-et-patch-notes))                              |
+| `DISABLE_PRONOTE`         | Variable   | Optionnel. `true` désactive l'intégration **Pronote** (section des Paramètres, routes `/api/pronote`) ; École Directe n'est pas concerné                                          |
+| `PRONOTE_ALLOWED_HOSTS`   | Variable   | Optionnel. Domaines Pronote acceptés en plus de `index-education.net`, séparés par des virgules (ex. `pronote.lycee.fr`), pour les établissements qui hébergent Pronote eux-mêmes |
 
 ```bash
 cd apps/api
@@ -414,7 +416,7 @@ Identifiants de démonstration : compte `demo` (tout mot de passe), `totp` (code
 `qcm` (bonne réponse : « Mars »). Variables : `MOCK_LOGGED_IN=0` (démarrer déconnecté), `MOCK_GOOGLE=0`, `MOCK_ED=0`,
 `MOCK_ED_SERVER=0` (fonctionnalités désactivées), `MOCK_BOOTSTRAP=1` (première installation), `MOCK_ANNOUNCEMENTS=0`
 (aucune annonce ; sinon une annonce non lue de chaque niveau, plus une expirée et une désactivée dans l'admin),
-`MOCK_PUSH=fail` (échec de la notification d'essai).
+`MOCK_RELEASE=1` (nouvelle version à annoncer), `MOCK_PUSH=fail` (échec de la notification d'essai).
 Pronote : `MOCK_PRONOTE=0` (désactivé), `MOCK_PRONOTE_LINKED=1` (déjà rattaché), `MOCK_PRONOTE_REAUTH=1` (session
 expirée) ; au rattachement, l'identifiant `faux` est refusé et `pin` simule la double authentification. Les données
 Pronote factices sont celles d'École Directe. Panel Admin : verrouillé au démarrage (code `123456`) ;

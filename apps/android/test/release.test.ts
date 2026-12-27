@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ANDROID_NOTES_MAX, androidManifestSchema } from '@panel/shared';
+import { ANDROID_APK_MAX_BYTES, ANDROID_NOTES_MAX, androidManifestSchema } from '@panel/shared';
 import {
   assertNewer,
   buildManifest,
@@ -95,5 +95,30 @@ describe('rétention', () => {
     ];
     expect(staleNightlies(keys, 2)).toEqual(['nightly/9.apk']);
     expect(staleNightlies(keys)).toEqual([]);
+  });
+
+  it('reprend les notes écrites dans la release GitHub', () => {
+    const notes = releaseNotes({
+      releaseBody: '## Nouveautés\r\n- Android\r\n',
+      tagMessage: 'v1.2.0',
+      commits: ['Commit'],
+    });
+    expect(notes).toBe('## Nouveautés\n- Android');
+    expect(releaseNotes({ releaseBody: ' ', commits: ['Commit'] })).toBe('- Commit');
+  });
+
+  it('refuse un APK trop lourd pour Workers KV', () => {
+    const apk = {
+      channel: 'release',
+      versionName: '1.2.0',
+      versionCode: 1,
+      sha256: 'a',
+      notes: '',
+    };
+    const date = new Date();
+    expect(() => buildManifest({ ...apk, size: ANDROID_APK_MAX_BYTES + 1, date })).toThrow('lourd');
+    expect(buildManifest({ ...apk, size: ANDROID_APK_MAX_BYTES, date }).size).toBe(
+      ANDROID_APK_MAX_BYTES,
+    );
   });
 });

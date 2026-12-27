@@ -37,6 +37,7 @@ function notes() {
       : git('tag', '--list', 'nightly') || latestReleaseTag(tags());
   const range = previous ? [`${previous}..${GITHUB_SHA}`] : [GITHUB_SHA];
   return releaseNotes({
+    releaseBody: channel === 'release' ? process.env.RELEASE_BODY : '',
     tagMessage: annotated
       ? git('tag', '--list', '--format=%(contents:subject)%0a%0a%(contents:body)', tag)
       : '',

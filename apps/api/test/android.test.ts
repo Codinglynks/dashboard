@@ -13,11 +13,11 @@ const manifest: AndroidManifest = {
   notes: 'Première version',
   publishedAt: '2026-12-01T10:00:00Z',
 };
-const bucket = () => env.ANDROID_RELEASES!;
+const store = () => env.ANDROID_RELEASES!;
 
 beforeEach(async () => {
-  await bucket().put('release.json', JSON.stringify(manifest));
-  await bucket().put('release/42.apk', APK);
+  await store().put('release.json', JSON.stringify(manifest));
+  await store().put('release/42.apk', APK);
 });
 
 describe('/api/app/android', () => {
@@ -36,7 +36,7 @@ describe('/api/app/android', () => {
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(APK);
   });
 
-  it('404 pour un canal vide ou inconnu, une version absente ou un autre fichier du bucket', async () => {
+  it('404 pour un canal vide ou inconnu, une version absente ou un autre fichier de l’espace', async () => {
     for (const path of [
       'nightly',
       'beta',
@@ -53,7 +53,7 @@ describe('/api/app/android', () => {
   });
 
   it('un manifeste invalide ne parvient pas à l’application', async () => {
-    await bucket().put('release.json', JSON.stringify({ ...manifest, sha256: 'x' }));
+    await store().put('release.json', JSON.stringify({ ...manifest, sha256: 'x' }));
     const res = await SELF.fetch(`${BASE}/release`);
     expect(res.status).toBe(500);
     await res.body?.cancel();
@@ -65,7 +65,7 @@ describe('/api/app/android', () => {
       expect([403, 404], method).toContain(res.status);
       await res.body?.cancel();
     }
-    expect(await (await bucket().get('release.json'))!.json()).toEqual(manifest);
+    expect(await store().get('release.json', 'json')).toEqual(manifest);
   });
 
   it('limite les téléchargements par réseau', async () => {

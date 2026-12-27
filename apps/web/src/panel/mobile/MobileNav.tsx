@@ -8,8 +8,9 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useEdp } from '../../edp/EdpProvider';
-import { AccountIcon, PadlockIcon } from '../../edp/components';
+import { AccountIcon, PadlockIcon, PatchNotesIcon } from '../../edp/components';
 import { PRIVACY_PATH } from '../PrivacyLink';
+import { PATCH_NOTES_HASH } from '../releases/PatchNotesHost';
 import DashboardIcon from '../../vendor/edp/components/graphics/DashboardIcon';
 import GradesIcon from '../../vendor/edp/components/graphics/GradesIcon';
 import MessagingIcon from '../../vendor/edp/components/graphics/MessagingIcon';
@@ -82,7 +83,16 @@ function entryIcon(icon: MoreEntry['icon']): ReactNode {
   }
 }
 
-export function MobileNav({ ctx, onLogout }: { ctx: MobileNavContext; onLogout: () => void }) {
+export function MobileNav({
+  ctx,
+  patchNotes,
+  onLogout,
+}: {
+  ctx: MobileNavContext;
+  /** Une version a été publiée : ses patch notes sont proposées. */
+  patchNotes: boolean;
+  onLogout: () => void;
+}) {
   const mobile = useIsMobileLayout();
   const { pathname } = useLocation();
   const edp = useEdp();
@@ -190,6 +200,21 @@ export function MobileNav({ ctx, onLogout }: { ctx: MobileNavContext; onLogout: 
                 <span>Politique de confidentialité</span>
               </Link>
             </li>
+            {patchNotes && (
+              <li>
+                <Link
+                  to={PATCH_NOTES_HASH}
+                  replace
+                  className="panel-more-link"
+                  onClick={() => setMoreOpen(false)}
+                >
+                  <span className="panel-more-icon">
+                    <PatchNotesIcon />
+                  </span>
+                  <span>Patch Notes</span>
+                </Link>
+              </li>
+            )}
             <li>
               <button type="button" className="panel-more-link" onClick={onLogout}>
                 <span className="panel-more-icon">

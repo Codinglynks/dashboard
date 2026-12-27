@@ -1,7 +1,7 @@
 export type Bindings = {
   DB: D1Database;
   /** Optionnel : APK et manifestes de l'application Android. Sans lui, aucune mise à jour n'est proposée. */
-  ANDROID_RELEASES?: R2Bucket;
+  ANDROID_RELEASES?: KVNamespace;
   /** Secret obligatoire : sans lui l'API répond 503 `misconfigured`. */
   ENCRYPTION_KEY: string;
   /** Ancienne clé, le temps que le nettoyage quotidien ait tout rechiffré avec la nouvelle. */
@@ -25,6 +25,10 @@ export type Bindings = {
   PRONOTE_ALLOWED_HOSTS?: string;
   /** Adresse de contact de l'administrateur, affichée dans la politique de confidentialité (secret ou variable). */
   ADMIN_CONTACT_EMAIL?: string;
+  /** Dépôt dont les releases sont annoncées (`propriétaire/dépôt`). */
+  GITHUB_REPO?: string;
+  /** Secret optionnel : jeton GitHub en lecture seule. Sans lui, aucune version n'est annoncée. */
+  GITHUB_TOKEN?: string;
   SYNC_BATCH_SIZE?: string;
   LOG_RETENTION_DAYS?: string;
 };

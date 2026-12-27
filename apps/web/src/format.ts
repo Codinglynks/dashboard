@@ -42,6 +42,11 @@ export function fmtDateTime(iso: string, tz = DEFAULT_TZ): string {
   }).format(new Date(iso));
 }
 
+/** « 27 décembre 2026 » */
+export function fmtDate(iso: string, tz = DEFAULT_TZ): string {
+  return fmt(tz, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
+}
+
 export function fmtDuration(minutes: number): string {
   if (minutes < 60) return `${minutes} min`;
   const h = Math.floor(minutes / 60);

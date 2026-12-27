@@ -1,0 +1,17 @@
+/* Reprise de PatchNotes.css d'EDP (src/components/generic/PatchNotes.css). */
+#patch-notes #info-pop-up-content li {
+  color: rgb(var(--text-color-main));
+  margin-bottom: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+#patch-notes #info-pop-up-content hr {
+  height: 0.3rem;
+  background-color: rgb(var(--background-color-2));
+  border-color: rgb(var(--background-color-2));
+  border-style: solid;
+}
+
+#patch-notes #info-pop-up-content .first-paragraph {
+  margin-top: var(--space-4);
+}
