@@ -8,6 +8,7 @@
  *    notification d'avertissement persistante d'EDP (`.pop-up-notification.extension-warning`).
  */
 import { useCallback, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { AnnouncementDto, AnnouncementsResponse } from '@panel/shared';
 import { api } from '../../api';
@@ -92,12 +93,14 @@ function UrgentBanner({
   );
 }
 
-export function AnnouncementsHost() {
+/** `children` : pop-up affichée ensuite (patch notes), une fois les annonces fermées. */
+export function AnnouncementsHost({ children }: { children?: ReactNode }) {
   const tour = useTour();
   const [data, setData] = useState<AnnouncementsResponse | null>(null);
   // Annonce rouverte depuis le bandeau (déjà lue : rien n'est enregistré en la fermant).
   const [reopened, setReopened] = useState<AnnouncementDto | null>(null);
   const [shown, setShown] = useState(0);
+  const [checked, setChecked] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -105,6 +108,7 @@ export function AnnouncementsHost() {
     } catch {
       // Hors ligne ou serveur injoignable : les annonces attendront la prochaine ouverture.
     }
+    setChecked(true);
   }, []);
 
   useEffect(() => {
@@ -153,6 +157,7 @@ export function AnnouncementsHost() {
           onClose={() => setReopened(null)}
         />
       )}
+      {checked && !current && !reopened && children}
     </>
   );
 }

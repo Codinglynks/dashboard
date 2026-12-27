@@ -53,6 +53,7 @@ describe('service worker : stratégie par requête', () => {
     );
     expect(strategyFor('GET', url('/api/auth/csrf'), 'cors', ORIGIN)).toBe('network');
     expect(strategyFor('GET', url('/api/app/refresh'), 'cors', ORIGIN)).toBe('network');
+    expect(strategyFor('GET', url('/api/app/release'), 'cors', ORIGIN)).toBe('network');
     for (const path of [
       '/api/gmail/threads/18c2f',
       '/api/gmail/messages/18c2f/attachments/1',

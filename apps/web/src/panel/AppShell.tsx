@@ -19,7 +19,7 @@ import { encouragementRenderers } from '../edp/encouragements';
 import { taskRenderers } from '../edp/taskFooter';
 import VHeader from '../vendor/edp/components/app/Header/Header';
 import VLoginBottomSheet from '../vendor/edp/components/Login/LoginBottomSheet';
-import { HomeworksIcon, PadlockIcon } from '../edp/components';
+import { HomeworksIcon, PadlockIcon, PatchNotesIcon } from '../edp/components';
 import { useCreateNotification } from '../vendor/edp/components/generic/PopUps/Notification';
 import { EdLinkForm } from './EdLinkForm';
 import { PronoteLinkForm } from './PronoteLinkForm';
@@ -36,6 +36,8 @@ import { renderSubjectGoal } from './grades/GradeGoals';
 import { OnboardingGate } from './onboarding/OnboardingGate';
 import { OfflineIndicator } from './offline/OfflineIndicator';
 import { AnnouncementsHost } from './announcements/AnnouncementsHost';
+import { PATCH_NOTES_HASH, PatchNotesHost, VersionTag } from './releases/PatchNotesHost';
+import { useRelease } from './releases/useRelease';
 import { TourProvider } from './onboarding/Tour';
 import { FullPageLoading, useAuthConfig } from './auth/LoginPage';
 import type { AuthConfig } from './auth/LoginPage';
@@ -99,6 +101,8 @@ function ShellContent() {
   const { user, ed, google, config } = integrations;
   useKeyboardInset();
   usePushSync(user.id);
+  const { release, unread: releaseUnread, markSeen: markReleaseSeen } = useRelease();
+  const hasRelease = release !== null;
   const account = edp.activeAccount;
   const edEnabled = Boolean(ed?.linked);
   const gmailEnabled = Boolean(google?.enabled && google.gmailEnabled);
@@ -161,8 +165,18 @@ function ShellContent() {
         title: 'Confidentialité',
         icon: <PadlockIcon />,
       },
+      ...(hasRelease
+        ? [
+            {
+              id: 'patch-notes',
+              to: PATCH_NOTES_HASH,
+              title: 'Patch Notes',
+              icon: <PatchNotesIcon />,
+            },
+          ]
+        : []),
     ],
-    [],
+    [hasRelease],
   );
 
   // Raccourcis clavier d'EDP (Ctrl + Alt + …), sur les pages réellement disponibles.
@@ -207,11 +221,15 @@ function ShellContent() {
       />
       <MobileNav
         ctx={{ edLinked: edEnabled, gmailEnabled, isAdmin: user.role === 'admin' }}
+        patchNotes={hasRelease}
         onLogout={() => void doLogout()}
       />
       <GestureLayer />
       <OfflineIndicator />
-      <AnnouncementsHost />
+      <VersionTag release={release} />
+      <AnnouncementsHost>
+        <PatchNotesHost release={release} unread={releaseUnread} onSeen={markReleaseSeen} />
+      </AnnouncementsHost>
       {edEnabled && !edp.isLoggedIn && ed?.needsReauth && integrations.school === 'pronote' && (
         <LoginBottomSheet
           explanation="Votre session Pronote a expiré : reconnectez-vous pour mettre à jour vos données."

@@ -9,6 +9,7 @@
  *   MOCK_ED_CONTACTS=0                             # aucun destinataire École Directe ; error : liste en erreur
  *   MOCK_USER=u-new                                # utilisateur connecté d'office (voir ci-dessous)
  *   MOCK_ANNOUNCEMENTS=0                           # aucune annonce (sinon une de chaque niveau, non lues)
+ *   MOCK_RELEASE=1                                 # une release GitHub non lue (patch notes à l'ouverture)
  *   MOCK_PRONOTE=0                                 # Pronote désactivé (DISABLE_PRONOTE) ; MOCK_PRONOTE_LINKED=1 :
  *                                                  # Pronote rattaché à `demo` (avec MOCK_ED=0 : source affichée)
  *   MOCK_TIMETABLE=unavailable                     # créneaux libres : emploi du temps en panne (aussi partial, outdated, reauth)
@@ -1408,6 +1409,7 @@ route('GET', '/api/auth/config', () => ({
 route('GET', '/api/auth/csrf', () => ({ csrfToken: 'mock-csrf' }));
 let refreshToken = '0';
 route('GET', '/api/app/refresh', () => ({ token: refreshToken }));
+
 const needsTotp = (user) => user.role === 'admin' && !userStates[user.id]?.totp;
 const unlockSeconds = () =>
   Math.max(0, Math.round((current.adminUnlockedUntil - Date.now()) / 1000));
@@ -3200,6 +3202,45 @@ route(
       },
     ],
   })),
+);
+
+// Version publiée (release GitHub) : absente par défaut.
+const release = flag('MOCK_RELEASE', '0')
+  ? {
+      tag: 'v1.2.0',
+      version: '1.2.0',
+      title: 'Les révisions trouvent leur place dans l’agenda',
+      notes:
+        '## Nouveautés\n\n- **Plans de révision** : répartissez vos séances avant un contrôle.\n- Envoyez des messages École Directe et répondez-y.\n\n## Améliorations\n\n- Le temps de trajet est pris en compte quand le lieu change.\n\n**Full Changelog**: https://example.test/compare/v1.1.0...v1.2.0',
+      publishedAt: new Date(Date.now() - 2 * 3600_000).toISOString(),
+      commits: [
+        'Afficher le résumé de l’année dans le Profil et corriger ses informations',
+        'Envoyer des messages École Directe et y répondre',
+        'Proposer un objectif par séance de révision avec l’IA reliée',
+        'Signaler les contrôles Pronote annoncés dans l’emploi du temps',
+        'Offer to adapt a revision plan when its test moves',
+        'Keep revision sessions and Google Calendar in step',
+        'Add revision plans before a test',
+        'Prévoir un temps de trajet dans l’Agenda quand le lieu change',
+      ].map((title, i) => ({ sha: `sha-${i}`, title })),
+    }
+  : null;
+const releaseSeen = new Map();
+route(
+  'GET',
+  '/api/app/release',
+  needUser(({ user }) => ({
+    release,
+    unread: release !== null && releaseSeen.get(user.id) !== release.tag,
+  })),
+);
+route(
+  'POST',
+  '/api/app/release/seen',
+  needUser(({ user, body }) => {
+    releaseSeen.set(user.id, body.tag);
+    return { ok: true };
+  }),
 );
 
 // Annonces
