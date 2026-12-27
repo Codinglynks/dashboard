@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
 import androidx.exifinterface.media.ExifInterface
 import app.panel.dashboard.R
 import app.panel.dashboard.data.api.ApiException
@@ -239,7 +240,7 @@ private fun squarePhoto(context: Context, uri: Uri): String {
     val side = minOf(source.width, source.height)
     val left = (source.width - side) / 2
     val top = (source.height - side) / 2
-    val square = Bitmap.createBitmap(SIDE, SIDE, Bitmap.Config.ARGB_8888)
+    val square = createBitmap(SIDE, SIDE)
     Canvas(square).run {
         // Un PNG transparent devient un JPEG lisible.
         drawColor(Color.WHITE)
