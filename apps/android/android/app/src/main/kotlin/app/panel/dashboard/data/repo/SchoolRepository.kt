@@ -19,6 +19,7 @@ import app.panel.dashboard.data.model.SchoolDocuments
 import app.panel.dashboard.data.model.SchoolLife
 import app.panel.dashboard.data.model.SchoolMessage
 import app.panel.dashboard.data.model.SchoolMessages
+import app.panel.dashboard.data.model.SchoolSync
 import app.panel.dashboard.data.model.StoredGrades
 import app.panel.dashboard.data.model.Task
 import app.panel.dashboard.data.model.TaskResult
@@ -181,7 +182,7 @@ class SchoolRepository(private val api: PanelApi, private val integrations: Inte
     fun filePath(file: SchoolDocument, homework: Long? = null) =
         "$base/files/${encode(file.type)}/${encode(file.id)}${query("idDevoir" to homework, "name" to file.libelle)}"
 
-    suspend fun sync() = api.post<Ok>("$base/sync")
+    suspend fun sync() = guarded { api.post<SchoolSync>("$base/sync") }
 }
 
 @Serializable

@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.panel.dashboard.R
+import app.panel.dashboard.ui.components.ReleaseNotesText
 import java.util.Date
 
 data class UpdateUi(
@@ -258,25 +259,10 @@ private fun ButtonProgress() = CircularProgressIndicator(
 
 @Composable
 private fun Notes(markdown: String) {
-    val whatsNew = stringResource(R.string.update_whats_new)
-    val blocks = remember(markdown, whatsNew) { ReleaseNotes.parse(markdown, whatsNew) }
-    if (blocks.isEmpty()) return
+    if (markdown.isBlank()) return
     HorizontalDivider(Modifier.padding(vertical = 12.dp))
     CardTitle(stringResource(R.string.update_notes))
-    for (block in blocks) {
-        when (block) {
-            is NoteBlock.Heading -> Text(
-                block.text,
-                modifier = Modifier.padding(top = 8.dp).semantics { heading() },
-                style = MaterialTheme.typography.titleSmall,
-            )
-            is NoteBlock.Paragraph -> Secondary(block.text)
-            is NoteBlock.Item -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Secondary("•")
-                Secondary(block.text)
-            }
-        }
-    }
+    ReleaseNotesText(markdown, stringResource(R.string.update_whats_new))
 }
 
 @Composable

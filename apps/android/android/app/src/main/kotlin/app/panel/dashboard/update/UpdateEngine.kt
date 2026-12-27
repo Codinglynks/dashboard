@@ -44,7 +44,7 @@ class UpdateEngine private constructor(private val context: Context) {
     @Volatile
     private var downloaded = 0L
 
-    /** Prévenus à chaque changement : l'écran de mise à jour et la page de Panel. */
+    /** Prévenus à chaque changement : l'écran de mise à jour et la fenêtre qui la propose. */
     val listeners = CopyOnWriteArraySet<() -> Unit>()
 
     fun state() = UpdateState(

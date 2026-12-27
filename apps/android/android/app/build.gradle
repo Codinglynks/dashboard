@@ -64,6 +64,11 @@ android {
     }
     testOptions {
         unitTests.includeAndroidResources = true
+        // `-Pshots=agenda` : seulement les captures dont le nom correspond (docs/android.md).
+        unitTests.all {
+            maxParallelForks = 2
+            if (project.hasProperty('shots')) systemProperty 'shots', project.property('shots')
+        }
     }
     lint {
         abortOnError = true
@@ -96,6 +101,7 @@ dependencies {
     implementation libs.navigation.compose
     implementation libs.work
     implementation libs.browser
+    implementation libs.exifinterface
     implementation libs.okhttp
     implementation libs.serialization.json
     implementation libs.coroutines.android

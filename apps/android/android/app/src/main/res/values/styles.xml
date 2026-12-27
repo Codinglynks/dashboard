@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Nom imposé par BridgeActivity. Le fond suit le thème de Panel (PanelPlugin.setTheme). -->
+    <!-- Fond de la fenêtre avant le premier affichage ; il suit le thème choisi (ThemeSetting). -->
     <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/panel_background</item>
     </style>
