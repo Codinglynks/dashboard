@@ -15,7 +15,7 @@ import { useAction } from '../ui';
 import { AiSection } from './AiSection';
 import { Message } from './SecurityForms';
 import { Status, SubHeading } from './SettingsParts';
-import { GOOGLE_LINK_ON_SITE } from '../native/google';
+import { connectGoogle, GOOGLE_LINK_ON_SITE, useReloadOnReturn } from '../native/google';
 import { isNativeApp } from '../native/plugins';
 
 const GOOGLE_FEATURES: {
@@ -52,6 +52,7 @@ function GoogleConnections() {
   const { google, reloadGoogle } = useIntegrations();
   const action = useAction();
   const { confirm, confirmPopUp } = useConfirm();
+  useReloadOnReturn(reloadGoogle);
   if (!google) return <p className="panel-muted">Statut Google indisponible.</p>;
   if (!google.enabled) {
     return (
@@ -62,11 +63,6 @@ function GoogleConnections() {
       </p>
     );
   }
-  const connect = (feature: GoogleFeature | null) =>
-    action.run(async () => {
-      const { url } = await api.post<{ url: string }>('/api/google/connect', { feature });
-      window.location.assign(url);
-    });
   return (
     <>
       <p className="panel-muted">
@@ -99,8 +95,8 @@ function GoogleConnections() {
               <small>{f.help}</small>
             </div>
             <Button
-              disabled={blocked || action.busy || isNativeApp()}
-              onClick={() => void connect(f.feature)}
+              disabled={blocked || action.busy}
+              onClick={() => void action.run(() => connectGoogle(f.feature))}
             >
               {on ? 'Reconnecter' : 'Connecter'}
             </Button>

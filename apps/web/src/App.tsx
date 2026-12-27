@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AdminOnly, AppShell, HomeRedirect } from './panel/AppShell';
 import { InvitePage, SetupPage } from './panel/auth/AccountForms';
+import { FromAppPage } from './panel/auth/FromAppPage';
 import { LoginPage } from './panel/auth/LoginPage';
 import { ReauthPopUp } from './panel/auth/TotpPopUp';
 import { DashboardPage } from './panel/pages/DashboardPage';
@@ -36,6 +37,7 @@ export function App() {
     <>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/from-app" element={<FromAppPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/setup" element={<SetupPage />} />
         <Route path="/invite/:token" element={<InvitePage />} />

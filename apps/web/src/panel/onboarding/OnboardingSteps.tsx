@@ -6,7 +6,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { availableHomePages } from '@panel/shared';
-import type { GoogleFeature, HomePage, StepStatus } from '@panel/shared';
+import type { HomePage, StepStatus } from '@panel/shared';
 import { api } from '../../api';
 import {
   Button,
@@ -25,7 +25,7 @@ import { useAction } from '../ui';
 import { PrivacyLink } from '../PrivacyLink';
 import type { SettingsSectionId } from '../settings/sections';
 import type { RecapItem } from './recap';
-import { GOOGLE_LINK_ON_SITE } from '../native/google';
+import { connectGoogle, GOOGLE_LINK_ON_SITE, useReloadOnReturn } from '../native/google';
 import { isNativeApp } from '../native/plugins';
 
 function Callout({ kind, children }: { kind: 'ok' | 'warn' | 'info'; children: ReactNode }) {
@@ -188,12 +188,8 @@ export function GoogleStep() {
   useEffect(() => {
     void reloadGoogle();
   }, [reloadGoogle]);
+  useReloadOnReturn(reloadGoogle);
   if (!google?.enabled) return null;
-  const connect = (feature: GoogleFeature) =>
-    action.run(async () => {
-      const { url } = await api.post<{ url: string }>('/api/google/connect', { feature });
-      window.location.assign(url);
-    });
   return (
     <div className="panel-onboarding-step">
       <p>
@@ -217,9 +213,9 @@ export function GoogleStep() {
               <small>{row.help}</small>
             </div>
             <Button
-              disabled={action.busy || isNativeApp()}
+              disabled={action.busy}
               aria-label={`${on ? 'Reconnecter' : 'Connecter'} ${row.label}`}
-              onClick={() => void connect(row.feature)}
+              onClick={() => void action.run(() => connectGoogle(row.feature))}
             >
               {on ? 'Reconnecter' : 'Connecter'}
             </Button>
