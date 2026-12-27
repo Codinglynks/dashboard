@@ -22,20 +22,23 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Format
-        run: pnpm run format:check
-      - name: Lint
-        run: pnpm run lint
-      - name: Typecheck
-        run: pnpm run typecheck
-      - name: Tests (hors api)
-        run: pnpm -r --workspace-concurrency=1 --filter '!@panel/api' run test
-      - name: Build web (standalone, depuis son dossier)
-        run: pnpm --filter @panel/web run build
-      - name: Dry-run deploy api (bundle < 3 Mo)
-        run: cd apps/api && pnpm exec wrangler deploy --dry-run --outdir=dist
-      - name: Dry-run deploy web
-        run: cd apps/web && pnpm exec wrangler deploy --dry-run --outdir=dist-worker
+      # En même temps, sur la même machine. Un échec n'arrête pas les autres : tout est signalé d'un coup.
+      - parallel:
+          - name: Format
+            run: pnpm run format:check
+          - name: Lint
+            run: pnpm run lint
+          - name: Typecheck
+            run: pnpm run typecheck
+          - name: Tests (hors api)
+            run: pnpm -r --workspace-concurrency=1 --filter '!@panel/api' run test
+          # Ensemble : le dry-run a besoin du build.
+          - name: Build web (standalone, depuis son dossier) et dry-run deploy
+            run: |
+              pnpm --filter @panel/web run build
+              cd apps/web && pnpm exec wrangler deploy --dry-run --outdir=dist-worker
+          - name: Dry-run deploy api (bundle < 3 Mo)
+            run: cd apps/api && pnpm exec wrangler deploy --dry-run --outdir=dist
 
   # De loin les plus longs : répartis sur plusieurs machines.
   tests-api:
