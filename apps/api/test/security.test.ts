@@ -14,6 +14,9 @@ function routes() {
 const PUBLIC_GET = new Set([
   '/api/health',
   '/api/app/refresh',
+  // Mises à jour de l'application Android : lecture seule, vérifiées même déconnecté (docs/android.md).
+  '/api/app/android/x',
+  '/api/app/android/x/x{[0-9]+\\.apk}',
   '/api/auth/config',
   '/api/auth/csrf',
   '/api/auth/session',
