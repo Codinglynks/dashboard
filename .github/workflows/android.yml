@@ -266,10 +266,19 @@ jobs:
             fi
           else
             if gh release view nightly > /dev/null 2>&1; then
-              gh release delete nightly --cleanup-tag --yes
+              gh api --method PATCH "repos/$GH_REPO/git/refs/tags/nightly" \
+                -f sha="$GITHUB_SHA" -F force=true
+              gh release upload nightly "$asset" --clobber
+              gh release edit nightly --title "v$VERSION_NAME" --notes-file notes.md
+              gh release view nightly --json assets --jq '.assets[].name' |
+                while IFS= read -r old_asset; do
+                  [ -z "$old_asset" ] || [ "$old_asset" = "$asset" ] ||
+                    gh release delete-asset nightly "$old_asset" --yes
+                done
+            else
+              gh release create nightly "$asset" --prerelease --target "$GITHUB_SHA" \
+                --title "v$VERSION_NAME" --notes-file notes.md
             fi
-            gh release create nightly "$asset" --prerelease --target "$GITHUB_SHA" \
-              --title "v$VERSION_NAME" --notes-file notes.md
           fi
       # En dernier : les téléphones ne voient la version qu'une fois tout le reste publié.
       - name: Manifeste, puis suppression des anciennes nightly
