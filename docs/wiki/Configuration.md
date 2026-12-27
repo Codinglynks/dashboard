@@ -47,6 +47,8 @@ menu du compte (« Plus » sur mobile), et le numéro de version s'affiche sous 
 Un déploiement **sans release** est un hotfix : la page se recharge avec le nouveau code, sans rien annoncer. Les brouillons
 et les préversions sont ignorés. Un compte créé après la release ne la voit pas s'ouvrir.
 
+Dans l'[application Android](../android.md), un déploiement ne recharge rien, et les notes attendent la mise à jour de l'APK.
+
 Le navigateur ne contacte jamais GitHub : `panel-api` lit les releases, les garde 10 minutes en base et les expose sur
 `GET /api/app/release`. Le dépôt étant privé, il lui faut un jeton :
 
