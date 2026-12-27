@@ -1,6 +1,3 @@
-# Site et page de secours, écrits par scripts/site.mjs et scripts/offline-page.mjs
-www/
-
 # Clé de signature : jamais dans le dépôt (docs/android.md)
 *.jks
 *.keystore

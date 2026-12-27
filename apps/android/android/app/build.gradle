@@ -1,29 +1,31 @@
-apply plugin: 'com.android.application'
-apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 
-def androidxActivityVersion = rootProject.ext.androidxActivityVersion
-def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
-def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
-def androidxCoreVersion = rootProject.ext.androidxCoreVersion
-def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
-def composeBomVersion = rootProject.ext.composeBomVersion
-def workVersion = rootProject.ext.workVersion
-def firebaseMessagingVersion = rootProject.ext.firebaseMessagingVersion
-def junitVersion = rootProject.ext.junitVersion
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.google.services)
+    alias(libs.plugins.roborazzi)
+}
 
 // Fournis par le workflow android.yml ; une construction locale reste en version 1.
 def panelVersionCode = (findProperty('panelVersionCode') ?: '1').toInteger()
 def panelVersionName = findProperty('panelVersionName') ?: '0.0.0'
+// Adresse de Panel : l'API et les mises à jour y sont lues.
+def productionOrigin = 'https://panel-web.marco-haswani-7f2.workers.dev'
 
 android {
     namespace = 'app.panel.dashboard'
-    compileSdk = rootProject.ext.compileSdkVersion
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     defaultConfig {
         applicationId = 'app.panel.dashboard'
-        minSdk = rootProject.ext.minSdkVersion
-        targetSdk = rootProject.ext.targetSdkVersion
+        minSdk = 26
+        targetSdk = 37
         versionCode = panelVersionCode
         versionName = panelVersionName
+        buildConfigField 'String', 'PANEL_ORIGIN', "\"$productionOrigin\""
     }
     androidResources {
         localeFilters += ['fr']
@@ -45,6 +47,9 @@ android {
         // Autre identifiant : s'installe à côté de l'application publiée.
         debug {
             applicationIdSuffix = '.debug'
+            // -PpanelOrigin=http://10.0.2.2:5173 : API factice, en débogage seulement (docs/android.md).
+            def origin = findProperty('panelOrigin') ?: productionOrigin
+            buildConfigField 'String', 'PANEL_ORIGIN', "\"$origin\""
         }
         // Sans signature : la clé n'est disponible que dans le travail de publication (docs/android.md).
         release {
@@ -57,33 +62,59 @@ android {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
     lint {
         abortOnError = true
         checkDependencies = false
     }
 }
 
-dependencies {
-    implementation project(':capacitor-android')
-    implementation "androidx.activity:activity:$androidxActivityVersion"
-    implementation "androidx.activity:activity-compose:$androidxActivityVersion"
-    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
-    implementation platform("androidx.compose:compose-bom:$composeBomVersion")
-    implementation 'androidx.compose.material3:material3'
-    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
-    implementation "androidx.core:core:$androidxCoreVersion"
-    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
-    implementation "androidx.work:work-runtime:$workVersion"
-    implementation "com.google.firebase:firebase-messaging:$firebaseMessagingVersion"
-    testImplementation "junit:junit:$junitVersion"
-    testImplementation 'org.json:json:20261213'
+kotlin {
+    compilerOptions {
+        optIn.addAll(
+            'androidx.compose.material3.ExperimentalMaterial3Api',
+            'androidx.compose.material3.ExperimentalMaterial3ExpressiveApi',
+            'androidx.compose.foundation.ExperimentalFoundationApi',
+            'androidx.compose.foundation.layout.ExperimentalLayoutApi',
+            'kotlinx.coroutines.ExperimentalCoroutinesApi',
+        )
+    }
 }
 
-apply from: 'capacitor.build.gradle'
+dependencies {
+    implementation platform(libs.compose.bom)
+    implementation libs.compose.material3
+    implementation libs.compose.navigation.suite
+    implementation libs.activity.compose
+    implementation libs.appcompat
+    implementation libs.core
+    implementation libs.splashscreen
+    implementation libs.lifecycle.viewmodel.compose
+    implementation libs.lifecycle.runtime.compose
+    implementation libs.navigation.compose
+    implementation libs.work
+    implementation libs.browser
+    implementation libs.okhttp
+    implementation libs.serialization.json
+    implementation libs.coroutines.android
+    implementation libs.firebase.messaging
+
+    testImplementation platform(libs.compose.bom)
+    testImplementation libs.junit
+    testImplementation libs.org.json
+    testImplementation libs.coroutines.test
+    testImplementation libs.okhttp.mockwebserver
+    testImplementation libs.robolectric
+    testImplementation libs.roborazzi
+    testImplementation libs.roborazzi.compose
+    testImplementation libs.compose.ui.test.junit4
+    debugImplementation libs.compose.ui.test.manifest
+}
 
 // Projet Firebase des notifications de Panel : src/release/google-services.json (docs/android.md). Sans ce fichier, et
 // dans l'APK d'essai, l'application n'en propose pas.
-apply plugin: 'com.google.gms.google-services'
 googleServices {
-    missingGoogleServicesStrategy = com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy.IGNORE
+    missingGoogleServicesStrategy = MissingGoogleServicesStrategy.IGNORE
 }
