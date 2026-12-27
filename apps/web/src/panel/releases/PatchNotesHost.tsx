@@ -1,7 +1,8 @@
 /**
  * Versions de Panel : numéro sous le logo (`#version-tag` du header d'EDP) et patch notes, ouvertes d'elles-mêmes à
  * la première visite qui suit une release, ou depuis le menu (`#patch-notes`, comme EDP). Un déploiement sans
- * release est un hotfix : la page se recharge (appRefresh.ts) et rien n'est annoncé.
+ * release est un hotfix : la page se recharge (appRefresh.ts) et rien n'est annoncé. Dans l'application Android, tout
+ * suit la version de l'APK (useRelease.ts).
  */
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -13,11 +14,11 @@ import { PatchNotes } from './PatchNotes';
 export const PATCH_NOTES_HASH = '#patch-notes';
 
 /** Numéro de version sous le logo. Le header d'EDP est monté avant ce composant. */
-export function VersionTag({ release }: { release: ReleaseDto | null }) {
+export function VersionTag({ version }: { version: string | null }) {
   const [logo, setLogo] = useState<Element | null>(null);
   useEffect(() => setLogo(document.querySelector('.header-logo-container a')), []);
-  if (!logo || !release) return null;
-  return createPortal(<div id="version-tag">{release.version}</div>, logo);
+  if (!logo || !version) return null;
+  return createPortal(<div id="version-tag">{version}</div>, logo);
 }
 
 export function PatchNotesHost({

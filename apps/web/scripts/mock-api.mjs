@@ -3192,6 +3192,30 @@ route(
     return { ok: true };
   }),
 );
+// Version Android nécessaire ; la release publiée est la 1.2.0.
+let androidMinimum = null;
+route('GET', '/api/app/android/minimum', () => ({ version: androidMinimum }));
+route(
+  'GET',
+  '/api/admin/android-minimum',
+  adminOnly(() => ({ version: androidMinimum, published: '1.2.0' })),
+);
+route(
+  'PUT',
+  '/api/admin/android-minimum',
+  adminOnly(({ body, res }) => {
+    if (body.version && body.version.localeCompare('1.2.0', 'en', { numeric: true }) > 0) {
+      return err(
+        res,
+        409,
+        'android_unpublished',
+        `La version ${body.version} n’est pas publiée : la dernière est la 1.2.0.`,
+      );
+    }
+    androidMinimum = body.version;
+    return { ok: true };
+  }),
+);
 route(
   'GET',
   '/api/admin/sync-status',

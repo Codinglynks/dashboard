@@ -37,6 +37,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Écran de mise à jour : Paramètres, notification, ou version exigée par Panel. -->
+        <activity
+            android:name=".update.UpdateActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/AppTheme.NoActionBar" />
+
         <!-- Firebase n'est contacté qu'une fois les notifications activées dans Panel. -->
         <meta-data
             android:name="firebase_messaging_auto_init_enabled"

@@ -58,5 +58,7 @@ La liste indique l'état et le nombre de lectures. Une annonce se modifie, se d�
 - **Synchronisations** : dernier passage et statut, par utilisateur, pour École Directe et Gmail.
 - **Forcer le rechargement** (onglet Synchronisations) : recharge la page de tous les appareils connectés, dans la minute.
   C'est rarement utile, car Panel se recharge déjà après chaque mise à jour.
+- **Application Android** (onglet Synchronisations) : version nécessaire. Une application plus ancienne n'affiche plus que
+  son écran de mise à jour ; la version doit déjà être publiée. Champ vide : toutes les versions sont acceptées.
 
 Les journaux sont conservés 90 jours par défaut et ne contiennent ni mot de passe, ni jeton, ni contenu personnel.

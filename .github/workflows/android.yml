@@ -13,6 +13,8 @@ on:
     types: [labeled]
     paths:
       - 'apps/android/**'
+      - 'apps/web/**'
+      - 'packages/shared/**'
       - '.github/workflows/android.yml'
       - 'pnpm-lock.yaml'
 
@@ -43,7 +45,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = pull_request_review ]; then
             files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST/files" \
               --jq '.[] | .filename, (.previous_filename // empty)')"
-            grep -qE '^(apps/android/|\.github/workflows/android\.yml$|pnpm-lock\.yaml$)' <<< "$files" ||
+            grep -qE '^(apps/android/|apps/web/|packages/shared/|\.github/workflows/android\.yml$|pnpm-lock\.yaml$)' <<< "$files" ||
               android=false
           fi
           echo "android=$android" >> "$GITHUB_OUTPUT"
@@ -75,7 +77,7 @@ jobs:
       - name: Version
         id: version
         run: node apps/android/scripts/release.mjs version
-      - name: Page de secours et configuration de Capacitor
+      - name: Site embarqué, page de secours et configuration de Capacitor
         run: pnpm --filter @panel/android run sync
       - name: Tests et analyse
         working-directory: apps/android/android
@@ -143,6 +145,8 @@ jobs:
           ### APK d'essai
 
           **[Télécharger panel-essai-pr$PULL_REQUEST-${HEAD_SHA:0:7}.apk]($APK_URL)** (commit $HEAD_SHA)
+
+          Il contient le site de cette branche, relié à l'API de production.
 
           Il s'installe à côté de l'application publiée, sous le nom « Panel (essai) ». Le lien demande d'être connecté à GitHub et expire au bout de 7 jours.
           EOF

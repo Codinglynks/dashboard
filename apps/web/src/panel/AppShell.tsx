@@ -37,6 +37,8 @@ import { OnboardingGate } from './onboarding/OnboardingGate';
 import { OfflineIndicator } from './offline/OfflineIndicator';
 import { AnnouncementsHost } from './announcements/AnnouncementsHost';
 import { PATCH_NOTES_HASH, PatchNotesHost, VersionTag } from './releases/PatchNotesHost';
+import { isNativeApp } from './native/plugins';
+import { UpdatePrompt } from './native/UpdatePrompt';
 import { useRelease } from './releases/useRelease';
 import { TourProvider } from './onboarding/Tour';
 import { FullPageLoading, useAuthConfig } from './auth/LoginPage';
@@ -101,7 +103,7 @@ function ShellContent() {
   const { user, ed, google, config } = integrations;
   useKeyboardInset();
   usePushSync(user.id);
-  const { release, unread: releaseUnread, markSeen: markReleaseSeen } = useRelease();
+  const { release, version, unread: releaseUnread, markSeen: markReleaseSeen } = useRelease();
   const hasRelease = release !== null;
   const account = edp.activeAccount;
   const edEnabled = Boolean(ed?.linked);
@@ -226,9 +228,10 @@ function ShellContent() {
       />
       <GestureLayer />
       <OfflineIndicator />
-      <VersionTag release={release} />
+      <VersionTag version={version} />
       <AnnouncementsHost>
         <PatchNotesHost release={release} unread={releaseUnread} onSeen={markReleaseSeen} />
+        {isNativeApp() && !releaseUnread && <UpdatePrompt />}
       </AnnouncementsHost>
       {edEnabled && !edp.isLoggedIn && ed?.needsReauth && integrations.school === 'pronote' && (
         <LoginBottomSheet

@@ -5,6 +5,8 @@ buildscript {
     }
     dependencies {
         classpath 'com.android.tools.build:gradle:9.4.1'
+        // Version du Kotlin intégré à AGP : à changer avec lui.
+        classpath 'org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.2.10'
         classpath 'com.google.gms:google-services:4.6.0'
     }
 }
