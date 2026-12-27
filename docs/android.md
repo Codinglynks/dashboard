@@ -73,7 +73,7 @@ même valeur.
 
 ## Préparer la publication
 
-À faire dans cet ordre, **avant** de fusionner sur `main` :
+À faire dans cet ordre, **avant** de fusionner sur `dev` ou de poser un tag :
 
 1. **Espace Workers KV** `panel-android` : déjà créé, son ID est dans `apps/api/wrangler.toml` (binding
    `ANDROID_RELEASES`). Sur un autre compte : `wrangler kv namespace create panel-android`, puis remplacer cet ID et
@@ -98,7 +98,7 @@ même valeur.
 
 `.github/workflows/android.yml` :
 
-- **Nightly** : chaque push sur `main`. Version `vX.Y.Z+<sha court>`, où X.Y.Z est la dernière release. Ses notes
+- **Nightly** : chaque push sur `dev`. Version `vX.Y.Z+<sha court>`, où X.Y.Z est la dernière release. Ses notes
   listent les commits, avec leurs contributeurs, depuis cette release puis depuis la nightly précédente : tous sur GitHub,
   15 par section dans l'app. Le tag de la pre-release reste `nightly`, remplacé à chaque fois ; KV garde les 5 dernières.
 - **Release** : un tag `vX.Y.Z` posé sur `main`, le plus simple étant de publier une release depuis GitHub. Ses notes
