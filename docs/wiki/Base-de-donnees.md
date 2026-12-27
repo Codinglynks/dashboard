@@ -35,7 +35,7 @@ en `_ts` sont en secondes ; les autres dates sont en ISO 8601 UTC, sauf quelques
 | `push_settings`      | Alertes choisies, derniers mails et rappel annoncés                                        |
 | `announcements`      | Annonces                                                                                   |
 | `announcement_reads` | Lectures des annonces                                                                      |
-| `app_state`          | État global : ordre de rechargement, clés VAPID chiffrées                                  |
+| `app_state`          | État global : ordre de rechargement, clés VAPID chiffrées, dernière release GitHub         |
 | `logs`, `audit_log`  | Journal technique, journal d'audit                                                         |
 
 Une tâche a une origine (`source`) : `manual`, `gmail` ou `ecoledirecte`. Cette dernière est créée seulement quand on

@@ -10,6 +10,9 @@ ENCRYPTION_KEY=
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 
+# Optionnel : jeton GitHub en lecture seule (Contents), pour annoncer les releases (docs/wiki/Configuration.md)
+# GITHUB_TOKEN=
+
 # Optionnel : origine publique. En local : http://localhost:8788 (le Worker web).
 # Si vide, l'origine de la requête est utilisée.
 APP_URL=http://localhost:8788
