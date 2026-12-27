@@ -19,7 +19,6 @@ data class DisplaySettings(
     val dynamicColor: Boolean = true,
     /** Barème d'affichage des notes : 20, ou celui de chaque note. */
     val uniformScale: Boolean = false,
-    val confetti: Boolean = true,
 )
 
 /** Couches de l'agenda ; `null` : valeur d'office. */
@@ -43,7 +42,6 @@ class Preferences(context: Context) {
         theme = ThemeMode.entries.find { it.id == store.getString("theme", null) } ?: ThemeMode.AUTO,
         dynamicColor = store.getBoolean("dynamicColor", true),
         uniformScale = store.getBoolean("uniformScale", false),
-        confetti = store.getBoolean("confetti", true),
     )
 
     fun updateDisplay(change: (DisplaySettings) -> DisplaySettings) {
@@ -53,7 +51,6 @@ class Preferences(context: Context) {
             putString("theme", next.theme.id)
             putBoolean("dynamicColor", next.dynamicColor)
             putBoolean("uniformScale", next.uniformScale)
-            putBoolean("confetti", next.confetti)
         }
     }
 
@@ -72,9 +69,9 @@ class Preferences(context: Context) {
         store.edit { putBoolean("layer:$id", shown) }
     }
 
-    /** Nombre de jours affichés par l'agenda : 1, 3 ou 7. */
+    /** Nombre de jours affichés par l’agenda : 1, 3 ou 7 ; 0 tant qu’il n’a pas été choisi. */
     var agendaDays: Int
-        get() = store.getInt("agendaDays", 3)
+        get() = store.getInt("agendaDays", 0)
         set(value) = store.edit { putInt("agendaDays", value) }
 
     fun lastWarmup(user: String): Long? = store.getLong("warmup:$user", 0).takeIf { it > 0 }

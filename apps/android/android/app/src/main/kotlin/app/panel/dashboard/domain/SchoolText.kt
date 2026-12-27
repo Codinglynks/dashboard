@@ -36,11 +36,18 @@ fun sameCourse(homeworkCode: String, homeworkSubject: String, courseCode: String
     return a == b || (minOf(a.length, b.length) >= 5 && (a.startsWith(b) || b.startsWith(a)))
 }
 
-/** « MATHEMATIQUES » → « Mathematiques » : les matières arrivent en capitales, lourdes à lire en liste. */
+/** Mots courants des matières : les capitales arrivent sans accent. */
+private val ACCENTS = listOf(
+    "mathématiques", "français", "géographie", "littérature", "économie", "économiques", "éducation", "enseignement", "scientifique",
+    "spécialité", "numérique", "numériques", "sciences", "géopolitique", "théâtre", "itinéraire", "méthodologie", "électricité",
+    "ingénieur", "étude", "études", "littéraire", "générale", "général", "société", "vie", "européenne", "algèbre", "géométrie", "mécanique",
+).associateBy { Normalizer.normalize(it, Normalizer.Form.NFD).replace(Regex("\\p{M}"), "") }
+
+/** « MATHEMATIQUES » → « Mathématiques » : les matières arrivent en capitales, lourdes à lire en liste. */
 fun subjectTitle(value: String): String {
     val text = value.trim()
     if (text != text.uppercase(Locale.FRENCH) || text.length <= 4) return text
     return text.lowercase(Locale.FRENCH).split(' ').joinToString(" ") { word ->
-        if (word.length <= 2) word else word.split('-').joinToString("-", transform = ::capitalized)
+        if (word.length <= 2) word else word.split('-').joinToString("-") { capitalized(ACCENTS[it] ?: it) }
     }.let(::capitalized)
 }

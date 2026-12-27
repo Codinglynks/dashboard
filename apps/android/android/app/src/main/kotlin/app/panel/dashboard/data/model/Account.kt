@@ -85,24 +85,24 @@ class HandoffToken(val token: String)
 // --- Assistant de première connexion ---
 
 @Serializable
-enum class OnboardingStep {
+enum class OnboardingStep(val id: String) {
     @SerialName("welcome")
-    WELCOME,
+    WELCOME("welcome"),
 
     @SerialName("ed")
-    SCHOOL,
+    SCHOOL("ed"),
 
     @SerialName("google")
-    GOOGLE,
+    GOOGLE("google"),
 
     @SerialName("preferences")
-    PREFERENCES,
+    PREFERENCES("preferences"),
 
     @SerialName("tour")
-    TOUR,
+    TOUR("tour"),
 
     @SerialName("done")
-    DONE,
+    DONE("done"),
 }
 
 @Serializable
@@ -123,6 +123,7 @@ data class Announcement(
     val message: String,
     val level: String = "info",
     val createdAt: String,
+    val expiresAt: String? = null,
 ) {
     val isUrgent get() = level == "urgent"
 }
@@ -137,7 +138,11 @@ data class Release(
     val title: String = "",
     val notes: String = "",
     val publishedAt: String? = null,
+    val commits: List<ReleaseCommit> = emptyList(),
 )
+
+@Serializable
+data class ReleaseCommit(val sha: String, val title: String)
 
 @Serializable
 data class ReleaseResponse(val release: Release? = null, val unread: Boolean = false)
@@ -171,3 +176,7 @@ data class AiModel(val id: String, val name: String)
 
 @Serializable
 data class AiModels(val models: List<AiModel> = emptyList())
+
+/** Nombre de devoirs et de notes relus par `POST /api/ecoledirecte/sync`. */
+@Serializable
+data class SchoolSync(val homework: Int = 0, val grades: Int = 0)

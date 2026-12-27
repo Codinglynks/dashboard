@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.panel.dashboard.MainActivity
 import app.panel.dashboard.NotificationAccess
+import app.panel.dashboard.PanelApplication
+import app.panel.dashboard.ui.theme.PanelTheme
 import kotlin.concurrent.thread
 
 /**
@@ -60,7 +62,8 @@ class UpdateActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this) { close() }
         engine.listeners += listener
         refresh()
-        setContent { ui?.let { UpdateTheme { UpdateScreen(it, actions) } } }
+        val dynamicColor = (application as PanelApplication).container.preferences.display.value.dynamicColor
+        setContent { ui?.let { PanelTheme(dynamicColor = dynamicColor) { UpdateScreen(it, actions) } } }
         RequiredUpdate.watch(this, ::onRequirement)
         if (intent.getBooleanExtra(EXTRA_START, false)) start()
     }
