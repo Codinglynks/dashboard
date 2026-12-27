@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { ANDROID_NOTES_MAX, androidManifestSchema } from '@panel/shared';
+import {
+  assertNewer,
+  buildManifest,
+  latestReleaseTag,
+  releaseNotes,
+  resolveVersion,
+  staleNightlies,
+} from '../scripts/release-lib.mjs';
+
+const sha = 'abcdef0123456789abcdef0123456789abcdef01';
+const main = { ref: 'refs/heads/main', sha };
+
+describe('version', () => {
+  it('release : le tag sans « v »', () => {
+    expect(resolveVersion({ ref: 'refs/tags/v1.2.0', runNumber: '57', sha, tags: [] })).toEqual({
+      channel: 'release',
+      versionName: '1.2.0',
+      versionCode: 57,
+    });
+  });
+
+  it('nightly : version corrective suivante et sha court', () => {
+    expect(
+      resolveVersion({ ...main, runNumber: '58', tags: ['v1.9.0', 'v1.10.0', 'nightly'] }),
+    ).toEqual({ channel: 'nightly', versionName: '1.10.1-nightly.abcdef0', versionCode: 58 });
+    expect(resolveVersion({ ...main, runNumber: '1', tags: [] }).versionName).toBe(
+      '0.0.1-nightly.abcdef0',
+    );
+  });
+
+  it('le numéro augmente à chaque exécution, tous canaux confondus', () => {
+    const refs = ['refs/heads/main', 'refs/tags/v1.0.0', 'refs/heads/main', 'refs/tags/v1.0.1'];
+    const codes = refs.map(
+      (ref, i) => resolveVersion({ ref, sha, runNumber: String(i + 1), tags: [] }).versionCode,
+    );
+    expect(codes).toEqual([1, 2, 3, 4]);
+  });
+
+  it('refuse un tag ou un numéro invalide', () => {
+    for (const ref of ['refs/tags/v1.2', 'refs/tags/v1.2.0-rc1', 'refs/tags/nightly']) {
+      expect(() => resolveVersion({ ref, runNumber: '1', sha, tags: [] })).toThrow('Tag');
+    }
+    expect(() => resolveVersion({ ...main, runNumber: '', tags: [] })).toThrow('invalide');
+  });
+
+  it('compare les tags nombre par nombre', () => {
+    expect(latestReleaseTag(['v1.10.0', 'v1.9.9', 'v0.99.0', 'vX', 'nightly'])).toBe('v1.10.0');
+    expect(latestReleaseTag(['nightly'])).toBeUndefined();
+  });
+});
+
+describe('manifeste', () => {
+  it('est accepté par l’API et l’application', () => {
+    for (const version of [
+      { channel: 'release', versionName: '1.2.0', versionCode: 57 },
+      { channel: 'nightly', versionName: '1.2.1-nightly.abcdef0', versionCode: 58 },
+    ]) {
+      const manifest = buildManifest({
+        ...version,
+        size: 4_000_000,
+        sha256: 'a'.repeat(64),
+        notes: releaseNotes({ commits: ['Corriger'] }),
+        date: new Date('2026-12-01T10:00:00Z'),
+      });
+      expect(androidManifestSchema.parse(manifest)).toEqual(manifest);
+    }
+  });
+
+  it('refuse de publier une version déjà dépassée', () => {
+    expect(() => assertNewer({ versionCode: 57 }, 57)).toThrow('57');
+    expect(() => assertNewer({ versionCode: 58 }, 57)).toThrow('58');
+    expect(() => assertNewer({ versionCode: 56 }, 57)).not.toThrow();
+    expect(() => assertNewer(undefined, 1)).not.toThrow();
+  });
+
+  it('notes : message du tag, sinon les commits, sans dépasser la limite', () => {
+    expect(releaseNotes({ tagMessage: 'Nouveautés\n', commits: ['x'] })).toBe('Nouveautés');
+    expect(releaseNotes({ commits: ['Un', 'Deux'] })).toBe('- Un\n- Deux');
+    expect(releaseNotes({})).toBe('Aucune note pour cette version.');
+    expect(releaseNotes({ tagMessage: 'a'.repeat(9000) })).toHaveLength(ANDROID_NOTES_MAX);
+  });
+});
+
+describe('rétention', () => {
+  it('garde les nightly les plus récentes et toutes les releases', () => {
+    const keys = [
+      'nightly.json',
+      'nightly/9.apk',
+      'nightly/10.apk',
+      'nightly/100.apk',
+      'release/1.apk',
+      'release.json',
+    ];
+    expect(staleNightlies(keys, 2)).toEqual(['nightly/9.apk']);
+    expect(staleNightlies(keys)).toEqual([]);
+  });
+});
