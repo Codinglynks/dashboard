@@ -43,6 +43,15 @@ export function resolveVersion({ ref, runNumber, sha, tags }) {
   };
 }
 
+/** Aperçu Cloudflare d'une branche : claude/essai devient https://claude-essai-<production>. */
+export function previewUrl(production, branch) {
+  const slug = branch
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  return production.replace('https://', `https://${slug}-`);
+}
+
 /** Commit d'une nightly publiée, lu dans son nom de version. */
 export function nightlyCommit(versionName) {
   return /[+.]([0-9a-f]{7,40})$/.exec(versionName)?.[1];

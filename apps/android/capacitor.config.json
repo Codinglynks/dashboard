@@ -16,6 +16,7 @@
   "plugins": {
     "CapacitorHttp": { "disabled": true },
     "CapacitorCookies": { "disabled": true },
+    "PanelUpdate": { "origin": "https://panel-web.marco-haswani-7f2.workers.dev" },
     "SystemBars": { "initialViewportFitValueHint": "cover" }
   }
 }

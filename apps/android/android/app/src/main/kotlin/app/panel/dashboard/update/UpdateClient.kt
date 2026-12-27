@@ -8,10 +8,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
-/** Lit les mises à jour sur l'origine de Panel, sans cookie ni redirection. */
+/** Lit les mises à jour sur le site de production, sans cookie ni redirection. */
 class UpdateClient(context: Context) {
-    /** Même adresse que la WebView (`server.url` de capacitor.config.json). */
-    private val origin = CapConfig.loadDefault(context).serverUrl.trimEnd('/')
+    /** Dans capacitor.config.json, à part de `server.url` : une nightly affiche un autre site. */
+    private val origin = CapConfig.loadDefault(context).getPluginConfiguration("PanelUpdate").getString("origin")
 
     /** Null si rien n'est publié sur ce canal. */
     fun manifest(channel: Channel): UpdateManifest? = open("/api/app/android/${channel.path}") { code, body ->
