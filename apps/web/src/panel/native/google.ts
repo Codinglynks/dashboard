@@ -12,7 +12,7 @@ export const GOOGLE_LOGIN_ON_SITE =
   'La connexion avec Google n’est pas disponible dans l’application. Connectez-vous d’une autre façon.';
 
 export const GOOGLE_LINK_ON_SITE =
-  'Panel s’ouvre dans votre navigateur, déjà connecté à votre compte : connectez-y Google, puis revenez ici.';
+  'Panel s’ouvre dans votre navigateur, déjà connecté à votre compte\u00a0: connectez-y Google, puis revenez ici.';
 
 /** Autorise une fonctionnalité : page de Google sur le site, Paramètres › Connexions du site dans l'application. */
 export async function connectGoogle(feature: GoogleFeature): Promise<void> {
