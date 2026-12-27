@@ -5,6 +5,7 @@ import {
   APP_REFRESH_TOKEN_HEADER,
   PRIVACY_CLIENT_HEADER,
 } from '@panel/shared';
+import { isNativeApp } from './native/plugins';
 
 declare const __BUILD_ID__: string;
 
@@ -16,9 +17,14 @@ const GUARD_DELAY = 30_000;
 // Jeton de rechargement vu à la première réponse du serveur.
 let refreshToken: string | null = null;
 
-/** En-têtes à joindre à chaque requête /api/* : le serveur y répond en disant si la page est périmée. */
+/**
+ * En-têtes à joindre à chaque requête /api/* : le serveur y répond en disant si la page est périmée.
+ * L'application Android a ses propres mises à jour (APK) : elle n'annonce pas son build, donc un déploiement du site
+ * ne la recharge pas. L'ordre de rechargement d'un admin, lui, vaut aussi pour elle.
+ */
 export function appRefreshHeaders(): Record<string, string> {
-  const headers: Record<string, string> = { [APP_BUILD_HEADER]: __BUILD_ID__ };
+  const headers: Record<string, string> = {};
+  if (!isNativeApp()) headers[APP_BUILD_HEADER] = __BUILD_ID__;
   if (refreshToken) headers[APP_REFRESH_TOKEN_HEADER] = refreshToken;
   return headers;
 }
