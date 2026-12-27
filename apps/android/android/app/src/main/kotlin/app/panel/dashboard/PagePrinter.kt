@@ -9,6 +9,7 @@ import android.print.PageRange
 import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
 import android.webkit.WebViewClient
 
@@ -46,6 +47,14 @@ class PagePrinter(private val activity: Activity) {
                     view.destroy()
                     onFinish()
                 }
+            }
+
+            // Sans cette réponse, Android fermerait toute l'application.
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                offscreen = null
+                view.destroy()
+                onFinish()
+                return true
             }
         }
         webView.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
