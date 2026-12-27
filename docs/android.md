@@ -101,6 +101,8 @@ même valeur.
 - **Nightly** : chaque push sur `dev`. Version `vX.Y.Z+<sha court>`, où X.Y.Z est la dernière release. Ses notes
   listent les commits, avec leurs contributeurs, depuis cette release puis depuis la nightly précédente : tous sur GitHub,
   15 par section dans l'app. Le tag de la pre-release reste `nightly`, remplacé à chaque fois ; KV garde les 5 dernières.
+  Si `dev` modifie les workflows avant `main`, GitHub refuse de déplacer ce tag : la nightly est publiée quand même, avec
+  un avertissement.
 - **Release** : un tag `vX.Y.Z` posé sur `main`, le plus simple étant de publier une release depuis GitHub. Ses notes
   deviennent celles de l'app et l'APK y est ajouté. Pour un tag poussé seul, le workflow crée la release avec le message
   du tag annoté ou, sinon, les commits depuis la release précédente.
