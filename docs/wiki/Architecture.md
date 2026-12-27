@@ -63,6 +63,7 @@ service est appelé ; s'il échoue ou met plus de 1,5 seconde, la dernière copi
 en arrière-plan. Une modification vide le cache.
 
 **Les pages périmées se rechargent seules.** Le Worker web compare la version du client à celle qui est déployée.
+L'[application Android](../android.md), mise à jour par APK, n'est pas rechargée.
 
 ## Pour aller plus loin
 

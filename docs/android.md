@@ -164,6 +164,14 @@ installées hors du Play Store : quatre pays depuis le 30 septembre 2026 pour le
 progressivement partout en 2027. Un compte « limited distribution » est prévu pour un partage jusqu'à 50 appareils. À
 surveiller : sans inscription, l'installation à la main pourrait demander des étapes de plus.
 
+## Déploiement du site
+
+- **Pas de rechargement** : un déploiement ne recharge pas l'app ouverte, contrairement au site et à la PWA. Elle affiche
+  le nouveau site à son prochain démarrage, puisqu'elle le charge à distance. « Forcer le rechargement » (Admin) vaut
+  toujours pour elle.
+- **Numéro sous le logo et patch notes** : ils suivent la version de l'APK. Les notes d'une release s'ouvrent une fois
+  l'APK mis à jour, sauf si l'utilisateur les a déjà lues sur le site.
+
 ## Mise à jour intégrée
 
 1. Recherche au lancement (au plus une fois par heure), toutes les 12 heures en arrière-plan (WorkManager) et à la
@@ -176,7 +184,9 @@ surveiller : sans inscription, l'installation à la main pourrait demander des �
    `versionCode` annoncé et supérieur. Le SHA-256 est recalculé pendant la remise à Android.
 5. Installation (`PackageInstaller`). Sur Android 12 et plus, elle peut se faire sans confirmation si l'app n'est pas à
    l'écran ; sinon par le bouton « Installer ». Android garde le dernier mot et peut demander une confirmation.
-6. L'APK est supprimé après l'installation (au redémarrage de l'app), un échec, une annulation, un fichier corrompu ou
+6. Pop-up « Mise à jour disponible » dans l'app, quand une version est prête ou à télécharger. « Mettre à jour »
+   lance l'étape suivante et ouvre l'écran de mise à jour ; « Plus tard » la repousse au lendemain.
+7. L'APK est supprimé après l'installation (au redémarrage de l'app), un échec, une annulation, un fichier corrompu ou
    un téléchargement interrompu. Une version annulée ou en échec n'est plus téléchargée d'office : seulement à la
    demande.
 
@@ -261,6 +271,7 @@ Rien de ce qui suit n'a été essayé sur un appareil :
 - [ ] Impression d'un message École Directe, d'un mail et de l'emploi du temps.
 - [ ] Mise à jour au bouton, puis app fermée ; avec et sans « Installer des applis inconnues » ; annulation ; réseau coupé
       pendant le téléchargement ; passage nightly › release.
+- [ ] Pop-up de mise à jour : « Mettre à jour » et « Plus tard » ; patch notes seulement après l'installation.
 - [ ] Notifications : disponible, téléchargement, prête, installée, échec, refusées. Les toucher, app fermée ou ouverte,
       connecté ou non.
 - [ ] Android 8 à 11 (confirmation toujours demandée) et surcouches Samsung ou Xiaomi (arrière-plan plus strict).
