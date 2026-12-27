@@ -4,6 +4,13 @@ Objectif : chaque page et popup de `apps/web/src/panel/` doit être indiscernabl
 Plus (mêmes espacements, typographie, composants), sans changement fonctionnel et sans modifier `vendor/edp`.
 Exception documentée : les écarts volontaires ci-dessous (dont une modification de `vendor/edp` signalée par `// Panel :`).
 
+## Versions et patch notes (2026-12-27)
+
+Modèle : `PatchNotes.jsx` / `PatchNotes.css` d'EDP (`InfoPopUp`, hash `#patch-notes`, entrée « Patch Notes » du menu du
+compte) et `#version-tag` du header. Recomposés dans `apps/web/src/panel/releases/`, sans modifier `vendor/edp` : le
+numéro est placé par un portail sous le logo. Contenu : dernière release GitHub (`docs/wiki/Configuration.md`). Écarts :
+pas d'emoji, ni contributeurs, ni liens (dépôt privé).
+
 ## Écarts volontaires
 
 - **2026-11-29 — compétences affichées en pastille colorée dans la grille Résultats, au lieu du libellé « Comp »

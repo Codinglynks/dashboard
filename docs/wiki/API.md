@@ -130,21 +130,22 @@ Pour Pronote, `/timeline`, `/grades` et `/documents` renvoient des listes vides.
 
 ### Annonces et administration
 
-| Route                                                           | Rôle                                |
-| --------------------------------------------------------------- | ----------------------------------- |
-| `GET /api/announcements`, `POST /api/announcements/:id/read`    | Annonces à lire, marquer comme lue  |
-| `GET /api/app/refresh`                                          | Version de l'ordre de rechargement  |
-| `POST /api/admin/unlock`                                        | Déverrouiller pour 15 minutes       |
-| `GET`, `POST /api/admin/invitations`, `DELETE …/:id`            | Invitations                         |
-| `GET /api/admin/users`, `DELETE …/:id`                          | Comptes                             |
-| `PATCH /api/admin/users/:id/role`                               | Rôle                                |
-| `POST /api/admin/users/:id/deactivate`, `/reactivate`           | Accès                               |
-| `POST /api/admin/users/:id/reset-password`                      | Lien de mot de passe                |
-| `POST /api/admin/users/:id/onboarding/reset`, `/privacy/reset`  | Relancer l'assistant, l'acceptation |
-| `DELETE /api/admin/users/:id/identities/:identityId`            | Délier une méthode de connexion     |
-| `POST /api/admin/privacy/reset`                                 | Redemander l'acceptation à tous     |
-| `GET /api/admin/logs`, `/audit`, `/sync-status`                 | Journaux et synchronisations        |
-| `GET`, `POST /api/admin/announcements`, `PATCH`, `DELETE …/:id` | Gérer les annonces                  |
-| `POST /api/admin/refresh`                                       | Recharger tous les appareils        |
+| Route                                                           | Rôle                                               |
+| --------------------------------------------------------------- | -------------------------------------------------- |
+| `GET /api/announcements`, `POST /api/announcements/:id/read`    | Annonces à lire, marquer comme lue                 |
+| `GET /api/app/refresh`                                          | Version de l'ordre de rechargement                 |
+| `GET /api/app/release`, `POST /api/app/release/seen`            | Dernière release et ses commits, marquer comme vue |
+| `POST /api/admin/unlock`                                        | Déverrouiller pour 15 minutes                      |
+| `GET`, `POST /api/admin/invitations`, `DELETE …/:id`            | Invitations                                        |
+| `GET /api/admin/users`, `DELETE …/:id`                          | Comptes                                            |
+| `PATCH /api/admin/users/:id/role`                               | Rôle                                               |
+| `POST /api/admin/users/:id/deactivate`, `/reactivate`           | Accès                                              |
+| `POST /api/admin/users/:id/reset-password`                      | Lien de mot de passe                               |
+| `POST /api/admin/users/:id/onboarding/reset`, `/privacy/reset`  | Relancer l'assistant, l'acceptation                |
+| `DELETE /api/admin/users/:id/identities/:identityId`            | Délier une méthode de connexion                    |
+| `POST /api/admin/privacy/reset`                                 | Redemander l'acceptation à tous                    |
+| `GET /api/admin/logs`, `/audit`, `/sync-status`                 | Journaux et synchronisations                       |
+| `GET`, `POST /api/admin/announcements`, `PATCH`, `DELETE …/:id` | Gérer les annonces                                 |
+| `POST /api/admin/refresh`                                       | Recharger tous les appareils                       |
 
 Toute route `/api/admin/*` est verrouillée par défaut, sauf le déverrouillage et les invitations.

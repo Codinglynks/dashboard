@@ -32,6 +32,7 @@ Quelques variables utiles, à placer avant `node` :
 | `MOCK_PRONOTE_LINKED=1` | Pronote déjà rattaché            |
 | `MOCK_BOOTSTRAP=1`      | Première installation            |
 | `MOCK_ANNOUNCEMENTS=0`  | Sans annonce                     |
+| `MOCK_RELEASE=1`        | Nouvelle version à annoncer      |
 | `MOCK_PUSH=fail`        | Échec de la notification d'essai |
 
 Liste complète :
