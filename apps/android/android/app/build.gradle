@@ -55,7 +55,7 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation "androidx.work:work-runtime:$workVersion"
     testImplementation "junit:junit:$junitVersion"
-    testImplementation 'org.json:json:20250517'
+    testImplementation 'org.json:json:20261213'
 }
 
 apply from: 'capacitor.build.gradle'
