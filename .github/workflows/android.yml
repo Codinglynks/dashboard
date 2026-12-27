@@ -1,0 +1,197 @@
+name: Android
+
+# Construction, signature et publication de l'application Android : voir docs/android.md.
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  pull_request:
+    paths:
+      - 'apps/android/**'
+      - '.github/workflows/android.yml'
+      - 'pnpm-lock.yaml'
+
+permissions:
+  contents: read
+
+jobs:
+  # Sans aucun secret : installe des dépendances et exécute leur code. Une pull request s'arrête ici.
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      channel: ${{ steps.version.outputs.channel }}
+      version-name: ${{ steps.version.outputs.version-name }}
+      version-code: ${{ steps.version.outputs.version-code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # Tags et commits : version et notes.
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: pnpm install --frozen-lockfile
+      - name: Version
+        id: version
+        run: node apps/android/scripts/release.mjs version
+      - name: Page de secours et configuration de Capacitor
+        run: pnpm --filter @panel/android run sync
+      - name: Tests et analyse
+        working-directory: apps/android/android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug
+      - name: APK d'essai (pull request)
+        if: github.event_name == 'pull_request'
+        working-directory: apps/android/android
+        run: ./gradlew --no-daemon :app:assembleDebug
+      - name: APK à signer
+        if: github.event_name == 'push'
+        working-directory: apps/android/android
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.version-code }}
+          VERSION_NAME: ${{ steps.version.outputs.version-name }}
+        run: >-
+          ./gradlew --no-daemon :app:assembleRelease
+          "-PpanelVersionCode=$VERSION_CODE" "-PpanelVersionName=$VERSION_NAME"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ github.event_name == 'push' && 'apk-non-signe' || 'apk-essai' }}
+          path: apps/android/android/app/build/outputs/apk/*/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # GitHub Release.
+    concurrency:
+      group: android-${{ github.ref_type }}
+      cancel-in-progress: false
+    env:
+      CHANNEL: ${{ needs.build.outputs.channel }}
+      VERSION_NAME: ${{ needs.build.outputs.version-name }}
+      VERSION_CODE: ${{ needs.build.outputs.version-code }}
+      BUCKET: ${{ secrets.R2_BUCKET }}
+      # R2 ne gère pas les sommes de contrôle ajoutées d'office par la CLI d'AWS.
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+      AWS_DEFAULT_REGION: auto
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Secrets présents
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          missing=0
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS \
+            ANDROID_KEY_PASSWORD R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY BUCKET; do
+            if [ -z "${!name}" ]; then
+              [ "$name" = BUCKET ] && name=R2_BUCKET
+              echo "::error::Secret absent : $name (voir docs/android.md)"
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: Le tag vient de main
+        if: github.ref_type == 'tag'
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main ||
+            { echo "::error::Ce tag n'est pas sur main."; exit 1; }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: apk-non-signe
+          path: unsigned
+      - name: Signature
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          EXPECTED_CERTIFICATE: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          keystore="$RUNNER_TEMP/panel.keystore"
+          trap 'rm -f "$keystore"' EXIT
+          (umask 077 && printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore")
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          unsigned="$(find unsigned -name '*.apk')"
+          "$apksigner" sign --min-sdk-version 26 --ks "$keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+            --out panel.apk "$unsigned"
+          "$apksigner" verify --min-sdk-version 26 --print-certs panel.apk | tee certificate.txt
+          # Une autre clé rendrait la mise à jour impossible sur les téléphones déjà équipés.
+          if [ -n "$EXPECTED_CERTIFICATE" ]; then
+            expected="$(printf '%s' "$EXPECTED_CERTIFICATE" | tr -d ': ' | tr 'A-F' 'a-f')"
+            grep -q "SHA-256 digest: $expected" certificate.txt ||
+              { echo "::error::La clé de signature n'est pas celle attendue (ANDROID_CERT_SHA256)."; exit 1; }
+          fi
+      - name: Notes et manifeste
+        run: |
+          node apps/android/scripts/release.mjs notes > notes.md
+          node apps/android/scripts/release.mjs manifest panel.apk notes.md > manifest.json
+          cat manifest.json
+      - name: APK dans R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+        run: |
+          found="$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix "$CHANNEL.json" \
+            --query 'length(Contents || `[]`)' --output text)"
+          if [ "$found" != 0 ]; then
+            aws s3 cp --only-show-errors "s3://$BUCKET/$CHANNEL.json" published.json
+          fi
+          node apps/android/scripts/release.mjs check published.json
+          aws s3 cp --only-show-errors --content-type application/vnd.android.package-archive \
+            panel.apk "s3://$BUCKET/$CHANNEL/$VERSION_CODE.apk"
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          asset="panel-$VERSION_NAME.apk"
+          cp panel.apk "$asset"
+          if [ "$CHANNEL" = release ]; then
+            gh release create "$GITHUB_REF_NAME" "$asset" --verify-tag \
+              --title "Panel $VERSION_NAME" --notes-file notes.md
+          else
+            if gh release view nightly > /dev/null 2>&1; then
+              gh release delete nightly --cleanup-tag --yes
+            fi
+            gh release create nightly "$asset" --prerelease --target "$GITHUB_SHA" \
+              --title "Panel $VERSION_NAME" --notes-file notes.md
+          fi
+      # En dernier : les téléphones ne voient la version qu'une fois tout le reste publié.
+      - name: Manifeste, puis suppression des anciennes nightly
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+        run: |
+          aws s3 cp --only-show-errors --content-type application/json \
+            manifest.json "s3://$BUCKET/$CHANNEL.json"
+          aws s3api list-objects-v2 --bucket "$BUCKET" --prefix nightly/ \
+            --query 'Contents[].Key' --output text | tr '\t' '\n' > keys.txt
+          node apps/android/scripts/release.mjs stale keys.txt | while read -r key; do
+            aws s3 rm --only-show-errors "s3://$BUCKET/$key"
+          done
