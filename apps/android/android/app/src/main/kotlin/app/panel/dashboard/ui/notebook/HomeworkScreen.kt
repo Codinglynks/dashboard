@@ -1,5 +1,6 @@
 package app.panel.dashboard.ui.notebook
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -23,9 +23,9 @@ import app.panel.dashboard.domain.fmtDayLong
 import app.panel.dashboard.domain.relativeDay
 import app.panel.dashboard.domain.revisionOf
 import app.panel.dashboard.domain.subjectTitle
+import app.panel.dashboard.ui.components.Appear
 import app.panel.dashboard.ui.components.FileItem
 import app.panel.dashboard.ui.components.ItemGroup
-import app.panel.dashboard.ui.components.LoadingBox
 import app.panel.dashboard.ui.components.LocalContainer
 import app.panel.dashboard.ui.components.LocalIntegrations
 import app.panel.dashboard.ui.components.MessageBox
@@ -34,11 +34,14 @@ import app.panel.dashboard.ui.components.PageColumn
 import app.panel.dashboard.ui.components.PanelIcon
 import app.panel.dashboard.ui.components.PanelListItem
 import app.panel.dashboard.ui.components.Place
+import app.panel.dashboard.ui.components.RollingText
 import app.panel.dashboard.ui.components.SchoolErrorBox
 import app.panel.dashboard.ui.components.SchoolText
 import app.panel.dashboard.ui.components.SecondaryButton
 import app.panel.dashboard.ui.components.SectionTitle
 import app.panel.dashboard.ui.components.ShapedIcon
+import app.panel.dashboard.ui.components.SkeletonMessage
+import app.panel.dashboard.ui.components.SkeletonText
 import app.panel.dashboard.ui.components.Tag
 import app.panel.dashboard.ui.components.plainText
 import app.panel.dashboard.ui.components.plannerState
@@ -81,17 +84,18 @@ fun HomeworkScreen(route: HomeworkRoute) {
         item?.let { subjectTitle(it.subject) } ?: "Devoir",
         subtitle = item?.teacher?.ifBlank { null },
         onBack = navigator::back,
+        busy = reading.updating,
     ) { padding ->
         PageColumn(padding, spacing = 12.dp) {
             val error = reading.error
             when {
                 item != null -> HomeworkContent(item)
-                reading.loading -> LoadingBox()
+                reading.loading -> SkeletonMessage()
                 error != null -> SchoolErrorBox(error, reading::reload)
                 else -> MessageBox(R.drawable.ic_help, "Ce devoir n’est plus dans votre cahier de texte.")
             }
             if (item != null && !item.isDetailed) {
-                if (error != null) SchoolErrorBox(error, reading::reload) else LoadingBox()
+                if (error != null) SchoolErrorBox(error, reading::reload) else SkeletonText()
             }
         }
     }
@@ -123,11 +127,13 @@ private fun HomeworkContent(item: HomeworkItem) {
             { done -> run { container.planner.setDone(item, done) } },
             Modifier.fillMaxWidth().heightIn(min = 56.dp),
         ) {
-            PanelIcon(if (item.isDone) R.drawable.ic_check_circle_filled else R.drawable.ic_radio_button_unchecked, modifier = Modifier.padding(end = 8.dp))
-            Text(if (item.isDone) "Devoir fait" else "Marquer comme fait", style = MaterialTheme.typography.titleMedium)
+            Crossfade(item.isDone, Modifier.padding(end = 8.dp), label = "fait") {
+                PanelIcon(if (it) R.drawable.ic_check_circle_filled else R.drawable.ic_radio_button_unchecked)
+            }
+            RollingText(if (item.isDone) "Devoir fait" else "Marquer comme fait", style = MaterialTheme.typography.titleMedium)
         }
     }
-    if (item.content.isNotBlank()) TextCard(item.content)
+    if (item.content.isNotBlank()) Appear { TextCard(item.content) }
     Attachments(item.files, item.id)
 
     if (item.isHomework && item.ref != null) {

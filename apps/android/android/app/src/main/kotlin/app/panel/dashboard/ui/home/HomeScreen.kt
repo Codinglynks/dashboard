@@ -1,6 +1,7 @@
 package app.panel.dashboard.ui.home
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateBounds
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,20 +16,21 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LookaheadScope
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -56,13 +58,16 @@ import app.panel.dashboard.domain.relativeDay
 import app.panel.dashboard.domain.relativeDue
 import app.panel.dashboard.domain.subjectTitle
 import app.panel.dashboard.domain.zoneOf
+import app.panel.dashboard.ui.components.Appear
+import app.panel.dashboard.ui.components.Arrival
+import app.panel.dashboard.ui.components.Bone
 import app.panel.dashboard.ui.components.ErrorBox
 import app.panel.dashboard.ui.components.ItemGroup
-import app.panel.dashboard.ui.components.LoadingBox
 import app.panel.dashboard.ui.components.LocalContainer
 import app.panel.dashboard.ui.components.LocalGrades
 import app.panel.dashboard.ui.components.LocalIntegrations
 import app.panel.dashboard.ui.components.Page
+import app.panel.dashboard.ui.components.PageAction
 import app.panel.dashboard.ui.components.PagePadding
 import app.panel.dashboard.ui.components.PanelIcon
 import app.panel.dashboard.ui.components.PanelListItem
@@ -72,6 +77,8 @@ import app.panel.dashboard.ui.components.SchoolNotLinked
 import app.panel.dashboard.ui.components.SchoolReauthNotice
 import app.panel.dashboard.ui.components.SectionTitle
 import app.panel.dashboard.ui.components.ShapedIcon
+import app.panel.dashboard.ui.components.Skeleton
+import app.panel.dashboard.ui.components.SkeletonList
 import app.panel.dashboard.ui.components.plannerState
 import app.panel.dashboard.ui.components.rememberLoader
 import app.panel.dashboard.ui.grades.GradeCard
@@ -132,14 +139,10 @@ fun HomeScreen() {
             }
         },
         floatingAction = {
-            ExtendedFloatingActionButton(
-                text = { Text("Tâche") },
-                icon = { PanelIcon(R.drawable.ic_add) },
-                onClick = { tasks.open(TaskAction.Create()) },
-                modifier = Modifier.semantics { contentDescription = "Nouvelle tâche" },
-            )
+            PageAction("Tâche", R.drawable.ic_add, "Nouvelle tâche") { tasks.open(TaskAction.Create()) }
         },
         refreshing = today.refreshing,
+        busy = today.updating || slots.updating || grades?.updating == true,
         onRefresh = {
             today.refresh()
             slots.reload()
@@ -187,11 +190,10 @@ fun HomeScreen() {
                 HomeSection("Créneaux libres", AgendaRoute) {
                     val free = slots.data
                     val error = slots.error
-                    when {
-                        free == null && error != null -> ErrorBox(error, slots::reload)
-                        free == null -> LoadingBox()
-                        !free.ok || free.data == null -> EmptyLine(sectionError(free.error), R.drawable.ic_info)
-                        else -> FreeSlotList(free.data, planner.zone)
+                    if (free == null && error != null) ErrorBox(error, slots::reload)
+                    else Arrival(free, skeleton = { SkeletonList(rows = 2) }) {
+                        if (!it.ok || it.data == null) EmptyLine(sectionError(it.error), R.drawable.ic_info)
+                        else FreeSlotList(it.data, planner.zone)
                     }
                 }
             }
@@ -231,9 +233,11 @@ private fun LastGrades() {
     HomeSection("Dernières notes", GradesRoute) {
         val data = loader.data
         val error = loader.error
-        when {
-            data != null -> {
-                val last = rememberGradeBook(data).lastGrades
+        if (data == null && error != null) {
+            SchoolErrorBox(error, loader::reload)
+        } else {
+            Arrival(data, skeleton = { SkeletonGradeCards() }) { loaded ->
+                val last = rememberGradeBook(loaded).lastGrades
                 if (last.isEmpty()) {
                     EmptyLine("Aucune note pour le moment.", R.drawable.ic_leaderboard)
                 } else {
@@ -241,15 +245,21 @@ private fun LastGrades() {
                         Modifier.edgeToEdge().horizontalScroll(rememberScrollState()).padding(horizontal = PagePadding),
                         Arrangement.spacedBy(8.dp),
                     ) {
-                        last.forEach { GradeCard(it) { opened = it } }
+                        last.forEachIndexed { index, grade -> Appear(index = index) { GradeCard(grade) { opened = grade } } }
                     }
                 }
             }
-            error != null -> SchoolErrorBox(error, loader::reload)
-            else -> LoadingBox()
         }
     }
     opened?.let { GradeSheet(it) { opened = null } }
+}
+
+/** Aux mesures de [GradeCard]. */
+@Composable
+private fun SkeletonGradeCards() = Skeleton {
+    Row(Modifier.edgeToEdge().horizontalScroll(rememberScrollState(), false).padding(horizontal = PagePadding), Arrangement.spacedBy(8.dp)) {
+        repeat(4) { Bone(Modifier.size(168.dp, 132.dp), RoundedCornerShape(24.dp)) }
+    }
 }
 
 /** Déborde des marges de la page : les cartes défilent jusqu'au bord de l'écran. */
@@ -265,8 +275,9 @@ private fun Exams() {
     val navigator = LocalNavigator.current
     val exams = planner.homework.filterKeys { it >= planner.today }.toSortedMap().values.flatten().filter { it.isExam }.take(4)
     HomeSection("Prochains contrôles", null) {
-        when {
-            exams.isNotEmpty() -> ItemGroup(exams) { exam, place ->
+        Arrival(exams.takeIf { it.isNotEmpty() || planner.homeworkLoaded }, skeleton = { SkeletonList(rows = 2) }) { coming ->
+            if (coming.isEmpty()) EmptyLine("Aucun contrôle prévu.")
+            else ItemGroup(coming, key = { it.key }) { exam, place ->
                 val colors = subjectColors(exam.subject)
                 val days = daysBetween(planner.today, exam.date)
                 PanelListItem(
@@ -278,8 +289,6 @@ private fun Exams() {
                     onClick = { navigator.open(HomeworkRoute(exam.date.toString(), exam.id)) },
                 )
             }
-            planner.homeworkLoaded -> EmptyLine("Aucun contrôle prévu.")
-            else -> LoadingBox()
         }
     }
 }
@@ -294,41 +303,48 @@ private fun NotebookPreview() {
         .filterValues { it.isNotEmpty() }
         .entries.take(2)
     HomeSection("Cahier de texte", NotebookRoute) {
-        when {
-            days.isNotEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                days.forEach { (date, items) ->
-                    Text(
-                        relativeDay(date, planner.zone),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                    ItemGroup(items.take(5)) { item, place -> NotebookRow(item, place) }
+        val known = days.isNotEmpty() || (planner.tasks != null && (planner.homeworkLoaded || !linked.schoolReady))
+        Arrival(days.takeIf { known }) { shown ->
+            if (shown.isEmpty()) EmptyLine("Rien à faire pour le moment.")
+            else LookaheadScope {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    shown.forEach { (date, items) ->
+                        key(date) {
+                            // Un jour terminé s'en va : le suivant glisse à sa place.
+                            Column(Modifier.animateBounds(this@LookaheadScope), Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    relativeDay(date, planner.zone),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
+                                ItemGroup(items.take(5), key = { it.key }) { item, place -> NotebookRow(item, place) }
+                            }
+                        }
+                    }
                 }
             }
-            planner.tasks != null && (planner.homeworkLoaded || !linked.schoolReady) -> EmptyLine("Rien à faire pour le moment.")
-            else -> LoadingBox()
         }
     }
 }
 
 @Composable
 private fun TodayAgenda(view: TodayView?, zone: ZoneId) = HomeSection("Agenda du jour", AgendaRoute) {
-    val events = view?.events
-    when {
-        events == null -> LoadingBox()
-        !events.ok -> EmptyLine(sectionError(events.error), R.drawable.ic_info)
-        events.data.isNullOrEmpty() -> EmptyLine("Rien de prévu aujourd’hui dans votre agenda.")
-        else -> ItemGroup(events.data) { event, place ->
-            PanelListItem(
-                event.title,
-                place = place,
-                text = listOfNotNull(
-                    if (event.allDay) "Journée" else "${fmtTime(event.start, zone)} – ${fmtTime(event.end, zone)}",
-                    event.location,
-                ).joinToString(" • "),
-                leading = { ShapedIcon(if (event.taskId != null) R.drawable.ic_task_alt else R.drawable.ic_calendar_month) },
-            )
+    Arrival(view?.events) { events ->
+        when {
+            !events.ok -> EmptyLine(sectionError(events.error), R.drawable.ic_info)
+            events.data.isNullOrEmpty() -> EmptyLine("Rien de prévu aujourd’hui dans votre agenda.")
+            else -> ItemGroup(events.data) { event, place ->
+                PanelListItem(
+                    event.title,
+                    place = place,
+                    text = listOfNotNull(
+                        if (event.allDay) "Journée" else "${fmtTime(event.start, zone)} – ${fmtTime(event.end, zone)}",
+                        event.location,
+                    ).joinToString(" • "),
+                    leading = { ShapedIcon(if (event.taskId != null) R.drawable.ic_task_alt else R.drawable.ic_calendar_month) },
+                )
+            }
         }
     }
 }
@@ -355,10 +371,9 @@ private fun PriorityTasks(view: TodayView?) = HomeSection("Tâches prioritaires"
     // La liste partagée suit les cases cochées ; la réponse du jour en donne l'ordre.
     val known = plannerState().tasks?.associateBy { it.id }
     val tasks = view?.tasks?.map { known?.get(it.id) ?: it }?.take(6)
-    when {
-        tasks == null -> LoadingBox()
-        tasks.isEmpty() -> EmptyLine("Aucune tâche en cours.")
-        else -> ItemGroup(tasks) { task, place -> TaskRow(task, place) }
+    Arrival(tasks) { shown ->
+        if (shown.isEmpty()) EmptyLine("Aucune tâche en cours.")
+        else ItemGroup(shown, key = { it.id }) { task, place -> TaskRow(task, place) }
     }
 }
 
@@ -372,14 +387,15 @@ private fun MailsToReply(view: TodayView, zone: ZoneId) {
 
 @Composable
 private fun UnreadMails(view: TodayView?, zone: ZoneId) {
-    val mails = view?.mails
-    val total = mails?.data?.unreadTotal?.takeIf { it > 0 }?.let { " ($it)" }.orEmpty()
+    val known = view?.mails
+    val total = known?.data?.unreadTotal?.takeIf { it > 0 }?.let { " ($it)" }.orEmpty()
     HomeSection("Mails non lus$total", GmailRoute) {
-        when {
-            mails == null -> LoadingBox()
-            !mails.ok -> EmptyLine(sectionError(mails.error), R.drawable.ic_info)
-            mails.data?.messages.isNullOrEmpty() -> EmptyLine("Aucun mail non lu.")
-            else -> ItemGroup(mails.data!!.messages.take(5)) { mail, place -> MailRow(mail, place, zone) }
+        Arrival(known) { mails ->
+            when {
+                !mails.ok -> EmptyLine(sectionError(mails.error), R.drawable.ic_info)
+                mails.data?.messages.isNullOrEmpty() -> EmptyLine("Aucun mail non lu.")
+                else -> ItemGroup(mails.data!!.messages.take(5), key = { it.id }) { mail, place -> MailRow(mail, place, zone) }
+            }
         }
     }
 }

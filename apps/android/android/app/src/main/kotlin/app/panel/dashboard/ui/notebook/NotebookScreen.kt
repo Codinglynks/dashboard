@@ -1,5 +1,8 @@
 package app.panel.dashboard.ui.notebook
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +22,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.panel.dashboard.R
 import app.panel.dashboard.data.api.ApiException
@@ -51,18 +54,20 @@ import app.panel.dashboard.domain.relativeDay
 import app.panel.dashboard.ui.components.ChoiceGroup
 import app.panel.dashboard.ui.components.ErrorBox
 import app.panel.dashboard.ui.components.ItemGroup
-import app.panel.dashboard.ui.components.LoadingBox
 import app.panel.dashboard.ui.components.LocalContainer
 import app.panel.dashboard.ui.components.LocalIntegrations
 import app.panel.dashboard.ui.components.MessageBox
 import app.panel.dashboard.ui.components.Page
+import app.panel.dashboard.ui.components.PageAction
 import app.panel.dashboard.ui.components.PagePadding
 import app.panel.dashboard.ui.components.PanelIcon
 import app.panel.dashboard.ui.components.ReadableWidth
 import app.panel.dashboard.ui.components.SchoolReauthNotice
 import app.panel.dashboard.ui.components.SectionTitle
+import app.panel.dashboard.ui.components.SkeletonList
 import app.panel.dashboard.ui.components.plannerState
 import app.panel.dashboard.ui.components.rememberLoader
+import app.panel.dashboard.ui.components.slideThrough
 import app.panel.dashboard.ui.tasks.LocalTaskActions
 import app.panel.dashboard.ui.tasks.NotebookRow
 import app.panel.dashboard.ui.tasks.TaskAction
@@ -96,24 +101,23 @@ fun NotebookScreen() {
             if (linked.schoolReady) launch { container.planner.loadHomework() }
         }
     }
+    val waiting = reading.loading && (planner.tasks == null || (linked.schoolReady && !planner.homeworkLoaded))
 
     Page(
         "Cahier de texte",
-        subtitle = remaining(planner.notebook, today),
+        subtitle = if (waiting && planner.notebook.isEmpty()) "Chargement…" else remaining(planner.notebook, today),
         actions = {
             if (view == View.DAYS && day != today) {
                 IconButton({ scope.launch { pager.animateScrollToPage(RANGE) } }) { PanelIcon(R.drawable.ic_today, "Aujourd’hui") }
             }
         },
         floatingAction = {
-            ExtendedFloatingActionButton(
-                text = { Text("Tâche") },
-                icon = { PanelIcon(R.drawable.ic_add) },
-                onClick = { actions.open(TaskAction.Create(date = day.takeIf { view == View.DAYS })) },
-                modifier = Modifier.semantics { contentDescription = "Nouvelle tâche" },
-            )
+            PageAction("Tâche", R.drawable.ic_add, "Nouvelle tâche") {
+                actions.open(TaskAction.Create(date = day.takeIf { view == View.DAYS }))
+            }
         },
         refreshing = reading.refreshing,
+        busy = reading.updating,
         onRefresh = {
             reading.refresh()
             if (view == View.DAYS) scope.launch { quietly { container.planner.loadDay(day, force = true) } }
@@ -125,16 +129,23 @@ fun NotebookScreen() {
                 { view = it },
                 Modifier.widthIn(max = ReadableWidth).padding(horizontal = PagePadding, vertical = 4.dp),
             )
-            if (view == View.DAYS) {
+            AnimatedVisibility(view == View.DAYS) {
                 DayStrip(day, today, planner.notebook) { scope.launch { pager.animateScrollToPage(RANGE + it) } }
             }
         },
     ) { padding ->
-        if (view == View.UPCOMING) {
-            Upcoming(padding, reading.error, reading::reload)
-        } else {
-            HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { page ->
-                DayPage(today.plusDays((page - RANGE).toLong()), padding)
+        val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+        AnimatedContent(
+            view,
+            transitionSpec = { slideThrough(targetState > initialState, slide) },
+            label = "vue",
+        ) { shown ->
+            if (shown == View.UPCOMING) {
+                Upcoming(padding, reading.error, reading::reload)
+            } else {
+                HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { page ->
+                    DayPage(today.plusDays((page - RANGE).toLong()), padding)
+                }
             }
         }
     }
@@ -183,7 +194,7 @@ private fun Upcoming(padding: PaddingValues, error: ApiException?, onRetry: () -
             when {
                 late.isNotEmpty() || coming.isNotEmpty() -> Unit
                 error != null -> item("error") { ErrorBox(error, onRetry) }
-                planner.tasks == null || (linked.schoolReady && !planner.homeworkLoaded) -> item("loading") { LoadingBox() }
+                planner.tasks == null || (linked.schoolReady && !planner.homeworkLoaded) -> item("loading") { SkeletonList(Modifier.animateItem(), 6) }
                 else -> item("empty") {
                     MessageBox(
                         R.drawable.ic_celebration,
@@ -194,9 +205,9 @@ private fun Upcoming(padding: PaddingValues, error: ApiException?, onRetry: () -
             }
             if (late.isNotEmpty()) {
                 item("late") {
-                    Column {
+                    Column(Modifier.animateItem()) {
                         SectionTitle("En retard")
-                        ItemGroup(late.flatMap { it.second }) { item, place -> NotebookRow(item, place) }
+                        ItemGroup(late.flatMap { it.second }, key = { it.key }) { item, place -> NotebookRow(item, place) }
                     }
                 }
             }
@@ -243,7 +254,7 @@ private fun DayPage(date: LocalDate, padding: PaddingValues) {
             item("title") { SectionTitle(capitalized(fmtDayLong(date))) }
             val error = reading.error
             when {
-                items.isEmpty() && reading.loading -> item("loading") { LoadingBox() }
+                items.isEmpty() && reading.loading -> item("loading") { SkeletonList(Modifier.animateItem()) }
                 items.isEmpty() && error != null -> item("error") { ErrorBox(error, reading::reload) }
                 items.isEmpty() -> item("empty") {
                     MessageBox(R.drawable.ic_event_available, "Rien ce jour-là", text = "Ni devoir, ni tâche, ni contenu de séance.")
@@ -275,16 +286,25 @@ private fun DayStrip(selected: LocalDate, today: LocalDate, notebook: Map<LocalD
             val isSelected = date == selected
             val colors = MaterialTheme.colorScheme
             val waiting = todo(notebook[date].orEmpty()).size
+            val container by animateColorAsState(
+                when {
+                    isSelected -> colors.primary
+                    date == today -> colors.primaryContainer
+                    else -> colors.card
+                },
+                label = "jour",
+            )
             Surface(
                 { onSelect(index - RANGE) },
                 Modifier.padding(end = 4.dp).width(52.dp).semantics {
                     contentDescription = fmtDayLong(date) + if (waiting > 0) ", $waiting à faire" else ""
                 },
                 shape = MaterialTheme.shapes.extraLarge,
-                color = when {
-                    isSelected -> colors.primary
-                    date == today -> colors.primaryContainer
-                    else -> colors.card
+                color = container,
+                contentColor = when {
+                    isSelected -> colors.onPrimary
+                    date == today -> colors.onPrimaryContainer
+                    else -> colors.onSurface
                 },
             ) {
                 Column(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) {

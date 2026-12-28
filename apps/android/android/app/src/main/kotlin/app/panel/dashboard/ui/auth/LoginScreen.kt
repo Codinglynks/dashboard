@@ -1,5 +1,6 @@
 package app.panel.dashboard.ui.auth
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +34,7 @@ import app.panel.dashboard.ui.components.LocalNotify
 import app.panel.dashboard.ui.components.PanelField
 import app.panel.dashboard.ui.components.PasswordField
 import app.panel.dashboard.ui.components.SubmitButton
+import app.panel.dashboard.ui.components.fadeThrough
 import app.panel.dashboard.ui.components.rememberAction
 import app.panel.dashboard.ui.components.rememberLoader
 import kotlinx.serialization.json.JsonPrimitive
@@ -64,10 +66,10 @@ fun LoginScreen() {
             data == null -> LoadingBox()
             else -> {
                 if (data.edServerEnabled) ChoiceGroup(METHODS, method, { method = it })
-                if (data.edServerEnabled && method == Method.SCHOOL) {
-                    EcoleDirecteForm(SchoolFormMode.LOGIN, done)
-                } else {
-                    PanelLoginForm(done)
+                AnimatedContent(data.edServerEnabled && method == Method.SCHOOL, transitionSpec = { fadeThrough() }, label = "connexion") { school ->
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (school) EcoleDirecteForm(SchoolFormMode.LOGIN, done) else PanelLoginForm(done)
+                    }
                 }
                 TextButton({ pasting = true }, Modifier.heightIn(min = 48.dp)) { Text("J’ai un lien d’invitation") }
                 FinePrint(privacyText("En vous connectant, vous acceptez la ", "."))

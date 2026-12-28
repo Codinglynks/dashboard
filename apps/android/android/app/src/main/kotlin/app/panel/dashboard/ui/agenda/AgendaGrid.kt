@@ -1,5 +1,8 @@
 package app.panel.dashboard.ui.agenda
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -10,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -24,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -50,9 +55,13 @@ import app.panel.dashboard.domain.fmtDayLong
 import app.panel.dashboard.domain.fmtTime
 import app.panel.dashboard.domain.lanes
 import app.panel.dashboard.domain.subjectTitle
+import app.panel.dashboard.ui.components.Appear
+import app.panel.dashboard.ui.components.Bone
+import app.panel.dashboard.ui.components.Skeleton
 import app.panel.dashboard.ui.theme.ColorPair
 import app.panel.dashboard.ui.theme.card
 import app.panel.dashboard.ui.theme.subjectColors
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -119,6 +128,8 @@ fun HourAxis(scroll: ScrollState, padding: PaddingValues) = Column(
 fun DayColumns(
     days: List<LocalDate>,
     blocks: List<AgendaBlock>,
+    /** Première lecture : des silhouettes de cours tiennent la place. */
+    awaited: Boolean,
     zone: ZoneId,
     scroll: ScrollState,
     padding: PaddingValues,
@@ -153,6 +164,7 @@ fun DayColumns(
             DayColumn(
                 day,
                 blocks,
+                awaited,
                 now = here.toLocalTime().takeIf { here.toLocalDate() == day },
                 dense = days.size > 1,
                 onSelect,
@@ -183,28 +195,59 @@ private fun place(day: LocalDate, blocks: List<AgendaBlock>): List<PlacedBlock> 
         others.mapIndexed { index, (block, span) -> PlacedBlock(block, span, placed[index]) }
 }
 
+/** Matinée et après-midi vraisemblables, en minutes ; elles changent d'un jour à l'autre. */
+private val LIKELY_DAYS = listOf(
+    listOf(480 to 600, 615 to 735, 810 to 930),
+    listOf(480 to 540, 555 to 720, 840 to 960),
+    listOf(540 to 660, 675 to 735, 810 to 870, 885 to 1005),
+)
+
+@Composable
+private fun SkeletonDay(day: LocalDate) = Skeleton(Modifier.fillMaxSize()) {
+    Box {
+        LIKELY_DAYS[day.dayOfWeek.ordinal % LIKELY_DAYS.size].forEach { (start, end) ->
+            Bone(
+                Modifier.padding(horizontal = 2.dp).offset(y = HourHeight * (start / 60f) + 1.dp).fillMaxWidth()
+                    .height(HourHeight * ((end - start) / 60f) - 2.dp),
+                RoundedCornerShape(12.dp),
+            )
+        }
+    }
+}
+
 @Composable
 private fun DayColumn(
     day: LocalDate,
     blocks: List<AgendaBlock>,
+    awaited: Boolean,
     now: LocalTime?,
     dense: Boolean,
     onSelect: (AgendaBlock) -> Unit,
     modifier: Modifier = Modifier,
 ) = BoxWithConstraints(modifier.fillMaxHeight()) {
     val placed = remember(day, blocks) { place(day, blocks) }
-    placed.forEach { item ->
+    AnimatedVisibility(awaited && day.dayOfWeek < DayOfWeek.SATURDAY, enter = EnterTransition.None, exit = fadeOut(), label = "attente") {
+        SkeletonDay(day)
+    }
+    placed.forEachIndexed { index, item ->
         val width = (maxWidth - 3.dp) / item.lane.count
-        Block(
-            item.block,
-            compact = dense && width < 72.dp,
-            narrow = width < 160.dp,
-            short = item.span.end - item.span.start < 40,
-            onClick = { onSelect(item.block) },
-            modifier = Modifier
-                .offset(2.dp + width * item.lane.index, HourHeight * (item.span.start / 60f) + 1.dp)
-                .size(width - 1.dp, HourHeight * ((item.span.end - item.span.start) / 60f) - 2.dp),
-        )
+        key(item.block.key) {
+            Appear(
+                Modifier
+                    .offset(2.dp + width * item.lane.index, HourHeight * (item.span.start / 60f) + 1.dp)
+                    .size(width - 1.dp, HourHeight * ((item.span.end - item.span.start) / 60f) - 2.dp),
+                index,
+                rise = 12.dp,
+            ) {
+                Block(
+                    item.block,
+                    compact = dense && width < 72.dp,
+                    narrow = width < 160.dp,
+                    short = item.span.end - item.span.start < 40,
+                    onClick = { onSelect(item.block) },
+                )
+            }
+        }
     }
     if (now != null) {
         val color = MaterialTheme.colorScheme.error
@@ -232,7 +275,7 @@ fun blockColors(block: AgendaBlock): ColorPair {
 }
 
 @Composable
-private fun Block(block: AgendaBlock, compact: Boolean, narrow: Boolean, short: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun Block(block: AgendaBlock, compact: Boolean, narrow: Boolean, short: Boolean, onClick: () -> Unit) {
     val pair = blockColors(block)
     val course = block.course
     val title = if (course != null) subjectTitle(block.title) else block.title
@@ -245,7 +288,7 @@ private fun Block(block: AgendaBlock, compact: Boolean, narrow: Boolean, short: 
     val details = listOfNotNull(state, course?.salle?.ifBlank { null } ?: block.event?.location, hours.takeIf { !narrow })
     Surface(
         onClick = onClick,
-        modifier = modifier.semantics {
+        modifier = Modifier.semantics {
             contentDescription = listOfNotNull(title, block.kind.label, state, hours, course?.salle?.ifBlank { null }).joinToString(", ")
         },
         shape = RoundedCornerShape(if (short) 8.dp else 12.dp),
