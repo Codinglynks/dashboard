@@ -79,7 +79,9 @@ jobs:
         run: node apps/android/scripts/release.mjs version
       - name: Site embarqué, page de secours et configuration de Capacitor
         run: pnpm --filter @panel/android run sync
+      # Pas pour une nightly (push sur dev), afin de la construire plus vite.
       - name: Tests et analyse
+        if: github.event_name != 'push' || github.ref_type == 'tag'
         working-directory: apps/android/android
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug
       - name: APK d'essai (pull request)
@@ -109,8 +111,10 @@ jobs:
         env:
           VERSION_CODE: ${{ steps.version.outputs.version-code }}
           VERSION_NAME: ${{ steps.version.outputs.version-name }}
+          # assembleRelease lance sinon sa propre analyse (lintVital).
+          SKIP_LINT: ${{ github.ref_type == 'branch' && '-x :app:lintVitalRelease' || '' }}
         run: >-
-          ./gradlew --no-daemon :app:assembleRelease
+          ./gradlew --no-daemon :app:assembleRelease $SKIP_LINT
           "-PpanelVersionCode=$VERSION_CODE" "-PpanelVersionName=$VERSION_NAME"
       - name: Envoi de l'APK à signer
         if: github.event_name == 'push'
