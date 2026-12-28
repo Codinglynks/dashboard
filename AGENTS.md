@@ -284,6 +284,16 @@ pnpm run format     # Prettier (singleQuote, semi, printWidth 100, trailingComma
 
 ## 7. Git
 
+- **Identité : tous les commits sont faits sous l'identité Git du propriétaire du dépôt**, auteur ET committer :
+  `Codinglynks <193745545+Codinglynks@users.noreply.github.com>`. Un agent ne commite jamais sous son propre nom. Vérifier
+  avec `git config user.name` et `git config user.email` avant de commiter ; si l'identité est absente ou différente (session
+  cloud, conteneur…), la définir pour ce dépôt seulement (`git config --local`).
+- **Signature : signer chaque commit avec la clé GPG du propriétaire dès qu'elle est disponible** (`commit.gpgsign` et
+  `user.signingkey` de sa configuration). Ne jamais désactiver la signature (`--no-gpg-sign`, `commit.gpgsign=false`), ni créer
+  ou utiliser une autre clé. Si la clé n'est pas accessible sur la machine, le commit peut être fait sans signature, mais le
+  message final doit le dire. Contrôler avec `git log -1 --format='%an <%ae> | %cn <%ce> | %G?'` (`G` = signature valide).
+- **Aucune mention de Claude dans les commits** : pas de ligne `Co-Authored-By: Claude …` ni `Claude-Session: …`, même si
+  l'outil les ajoute par défaut. Même règle pour tout autre agent.
 - Messages de commit en français ou en anglais, courts et à l'impératif, comme l'historique du dépôt.
 - Un commit = un changement cohérent ; ne pas mélanger modification de `vendor/edp/` et code du panel si on peut
   l'éviter.
