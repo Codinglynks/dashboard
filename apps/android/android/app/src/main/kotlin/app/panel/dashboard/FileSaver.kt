@@ -6,44 +6,21 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import android.util.Base64
 import androidx.annotation.RequiresApi
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
 
-/** Fichier reçu de la page par morceaux, gardé dans le cache privé le temps de l'enregistrer. */
+/** Fichier téléchargé dans le cache privé, le temps de l'enregistrer. */
 class IncomingFile(val name: String, val type: String, val file: File)
 
-/** Enregistre dans Téléchargements les fichiers que la page produit en `blob:` (la WebView ne sait pas le faire). */
+/** Enregistre les fichiers dans Téléchargements. */
 class FileSaver(private val context: Context) {
-    private val incoming = mutableMapOf<String, IncomingFile>()
-
-    fun begin(name: String, type: String): String {
-        val id = UUID.randomUUID().toString()
-        val directory = directory(context).apply { mkdirs() }
-        incoming[id] = IncomingFile(FileNames.clean(name), FileNames.cleanType(type), File(directory, id))
-        return id
-    }
-
-    fun append(id: String, data: String) {
-        val target = get(id)
-        val bytes = Base64.decode(data, Base64.DEFAULT)
-        if (target.file.length() + bytes.size > MAX_BYTES) throw IOException("Fichier trop volumineux")
-        FileOutputStream(target.file, true).use { it.write(bytes) }
-    }
-
-    fun get(id: String): IncomingFile = incoming[id] ?: throw IOException("Fichier inconnu")
-
-    fun discard(id: String) {
-        incoming.remove(id)?.file?.delete()
-    }
+    fun temporary(): File = File(directory(context).apply { mkdirs() }, UUID.randomUUID().toString())
 
     /** Android 10+ : Téléchargements est accessible sans permission. Avant, l'utilisateur choisit l'emplacement. */
     @RequiresApi(Build.VERSION_CODES.Q)
-    fun saveToDownloads(id: String): Uri {
-        val source = get(id)
+    fun saveToDownloads(source: IncomingFile): Uri {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, source.name)
@@ -54,7 +31,7 @@ class FileSaver(private val context: Context) {
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
             ?: throw IOException("Téléchargements indisponible")
         try {
-            write(id, uri)
+            write(source, uri)
             resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
         } catch (error: IOException) {
             resolver.delete(uri, null, null)
@@ -63,15 +40,13 @@ class FileSaver(private val context: Context) {
         return uri
     }
 
-    fun write(id: String, uri: Uri) {
+    fun write(source: IncomingFile, uri: Uri) {
         val output = context.contentResolver.openOutputStream(uri) ?: throw IOException("Écriture impossible")
-        // Fichier vide : aucun morceau reçu, donc aucun fichier temporaire.
-        output.use { out -> get(id).file.takeIf { it.exists() }?.inputStream()?.use { it.copyTo(out) } }
+        output.use { out -> source.file.inputStream().use { it.copyTo(out) } }
+        source.file.delete()
     }
 
     companion object {
-        private const val MAX_BYTES = 100L * 1024 * 1024
-
         private fun directory(context: Context) = File(context.cacheDir, "files")
 
         /** Au démarrage : restes d'un enregistrement interrompu. */

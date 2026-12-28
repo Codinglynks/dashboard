@@ -27,7 +27,6 @@ import type {
   Task,
 } from '@panel/shared';
 import { errorMessage, isOfflineError } from '../api';
-import { syncNativeTheme } from '../panel/native/theme';
 import { getOfflineState, subscribeOffline } from '../panel/offline/status';
 import { followExams } from '../panel/revision/exam-changes';
 import type { ExamChange, UpcomingHomework } from '../panel/revision/exam-changes';
@@ -163,7 +162,6 @@ export function applyDocumentSettings(settings: Record<string, unknown>, animate
   root.classList.toggle('light', theme === 'light');
   const meta = document.getElementById('theme-color');
   if (meta) meta.setAttribute('content', theme === 'dark' ? '#181829' : '#e4e4ff');
-  syncNativeTheme(settings.displayTheme);
   for (const mode of ['quality', 'balanced', 'performance']) root.classList.remove(mode);
   root.classList.add(String(settings.displayMode ?? 'quality'));
   let filters = '';
