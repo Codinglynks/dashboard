@@ -52,7 +52,7 @@ struct AgendaTests {
         let blocks = week([event]).blocks(all, [], defaultZone)
         let days = (0..<3).map { AgendaDay(monday + $0, blocks) }
         #expect(days.map(\.allDay.count) == [1, 1, 0])
-        #expect(days.allSatisfy(\.blocks.isEmpty))
+        #expect(days.flatMap(\.blocks).isEmpty)
         #expect(blocks.first?.lastDay == monday + 1)
     }
 
