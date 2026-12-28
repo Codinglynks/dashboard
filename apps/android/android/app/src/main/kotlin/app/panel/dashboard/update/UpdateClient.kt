@@ -1,19 +1,15 @@
 package app.panel.dashboard.update
 
-import android.content.Context
-import com.getcapacitor.CapConfig
+import app.panel.dashboard.BuildConfig
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONException
 import org.json.JSONObject
-import javax.net.ssl.HttpsURLConnection
 
 /** Lit les mises à jour sur le site de production, sans cookie ni redirection. */
-class UpdateClient(context: Context) {
-    private val origin = CapConfig.loadDefault(context).getPluginConfiguration("PanelUpdate").getString("origin")
-
+class UpdateClient(private val origin: String = BuildConfig.PANEL_ORIGIN) {
     /** Null si rien n'est publié sur ce canal. */
     fun manifest(channel: Channel): UpdateManifest? = open("/api/app/android/${channel.path}") { code, body ->
         when (code) {
@@ -44,7 +40,7 @@ class UpdateClient(context: Context) {
     }
 
     private fun <T> open(path: String, use: (code: Int, body: () -> InputStream) -> T): T {
-        val connection = URL(origin + path).openConnection() as HttpsURLConnection
+        val connection = URL(origin + path).openConnection() as HttpURLConnection
         connection.connectTimeout = 15_000
         connection.readTimeout = 30_000
         connection.instanceFollowRedirects = false

@@ -6,10 +6,3 @@ local.properties
 *.iml
 *.apk
 captures/
-
-# Écrits par `cap sync` (chemins de pnpm, configuration et page de secours copiées)
-capacitor.settings.gradle
-app/capacitor.build.gradle
-capacitor-cordova-android-plugins/
-app/src/main/assets/
-app/src/main/res/xml/config.xml

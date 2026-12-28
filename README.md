@@ -52,9 +52,8 @@ apps/web/        Frontend (projet Cloudflare n°2, racine = apps/web) + worker/i
   src/vendor/edp/    interface d'Ecole Directe Plus (MIT, voir LICENSE.md et NOTICE.md)
   src/edp/           couche de données (data.ts), adaptateurs et contexte qui font tourner l'interface d'EDP
   src/panel/         pages et composants propres au panel (connexion, tâches, agenda, Gmail, réglages, admin)
-  src/panel/native/  code actif seulement dans l'application Android
   scripts/           API factice pour le développement (mock-api.mjs)
-apps/android/    application Android (Capacitor) : coquille native, mise à jour intégrée, publication (docs/android.md)
+apps/android/    application Android native (Kotlin, Compose, Material 3) et sa publication (docs/android.md)
 packages/shared/ schémas zod et types partagés (consommé en TypeScript source, sans étape de build)
 deploy/ed-proxy/ relais École Directe hors Cloudflare : VPS Ubuntu (server.mjs, install.sh, systemd, Caddy) ou Netlify
 ```
@@ -397,8 +396,8 @@ activées appareil par appareil dans **Paramètres → Notifications** :
 
 ### Application Android
 
-`apps/android` est une coquille Capacitor qui contient ce site et sait se mettre à jour elle-même (nightly et releases
-construites par GitHub Actions). Construction, clé de signature, secrets à créer, publication et points à tester :
+`apps/android` est une application native (Kotlin, Jetpack Compose, Material 3 Expressive avec les couleurs du téléphone) qui
+utilise la même API et sait se mettre à jour elle-même (nightly et releases construites par GitHub Actions). Construction, clé de signature, secrets à créer, publication et points à tester :
 [docs/android.md](docs/android.md).
 
 ### Développer sans Cloudflare, Google ni École Directe

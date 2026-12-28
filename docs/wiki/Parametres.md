@@ -107,6 +107,6 @@ La suppression complète du compte se demande à l'administrateur.
 
 ## Mise à jour
 
-Seulement dans l'[application Android](../android.md), sur un écran d'Android : version installée, recherche, notes de version, progression et
+Seulement dans l'[application Android](../android.md) : version installée, recherche, notes de version, progression et
 option **Installer les nightly** (versions d'essai, désactivée par défaut). La décocher ne revient pas en arrière : Panel
 attend la prochaine version stable plus récente.
