@@ -60,8 +60,8 @@ fun WebView.lockDown() = settings.run {
     setGeolocationEnabled(false)
 }
 
-/** Réponse vide : rien n'est demandé au réseau. */
-fun refusedResource() = WebResourceResponse("text/plain", "utf-8", 403, "Refusé", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+/** Réponse vide : rien n'est demandé au réseau. Android refuse un motif avec accent et fermerait l'application. */
+fun refusedResource() = WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
 private class FinishingAdapter(
     private val adapter: PrintDocumentAdapter,
