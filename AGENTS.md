@@ -23,9 +23,10 @@
 >   S'arrêter et poser la question.** Le choix par défaut est TOUJOURS le rendu natif EDP.
 
 > [!NOTE]
-> **SEULE EXCEPTION : `apps/android`.** L'application Android est native et sa référence est **Material 3 Expressive**
-> (Material You), pas EDP. Cette exception a été demandée et **ne s'étend à rien d'autre** : le site, y compris affiché sur un
-> téléphone, reste 100 % EDP. Règles de l'application : [§ 8](#8-application-android-appsandroid).
+> **DEUX EXCEPTIONS SEULEMENT : `apps/android` et `apps/ios`.** Ces applications sont natives. Leur référence est
+> **Material 3 Expressive** (Material You) pour Android, et **l'interface native d'Apple** (SwiftUI, Liquid Glass) pour iOS, pas
+> EDP. Ces exceptions ont été demandées et **ne s'étendent à rien d'autre** : le site, y compris affiché sur un téléphone, reste
+> 100 % EDP. Règles des applications : [§ 8](#8-application-android-appsandroid) et [§ 9](#9-application-ios-appsios).
 
 Le projet s'appelle **Panel** ; son interface est celle
 d'[Ecole Directe Plus](https://github.com/Magic-Fish-Labs/Ecole-Directe-Plus) (EDP, MIT).
@@ -82,6 +83,7 @@ apps/web/src/
 apps/web/scripts/mock-api.mjs   API factice pour développer et vérifier l'interface sans backend
 apps/api/                backend Hono + D1 (ses propres conventions)
 apps/android/            application Android native, Material 3 (§ 8 et docs/android.md)
+apps/ios/                application iOS native, SwiftUI et Liquid Glass (§ 9 et docs/ios.md)
 packages/shared/         schémas zod et types partagés
 ```
 
@@ -311,6 +313,29 @@ et 5 ne s'y appliquent pas ; à leur place :
 - **Accessibilité** : zones de toucher de 48 dp, descriptions des boutons sans texte, grande taille de police, tablette.
 - **Textes** : français, mêmes mots que sur le site ; vouvoiement.
 - **Mêmes données et mêmes règles que le site** : une règle modifiée dans `packages/shared` ou `apps/web` l'est aussi dans
-  `domain/`, puis `fixtures.mjs` et `golden.mjs` sont relancés.
+  `domain/` (et dans celui d'iOS, § 9), puis `fixtures.mjs` et `golden.mjs` sont relancés.
 - **Vérifier** : `./gradlew :app:testDebugUnitTest :app:lintDebug`, puis **regarder** les captures des écrans touchés
   (`recordRoborazziDebug`), en clair, en sombre et sur tablette. Un nouvel écran s'ajoute à `ui/Shots.kt`.
+
+## 9. Application iOS (`apps/ios`)
+
+Swift et SwiftUI, iPhone et iPad, iOS 26 au minimum. Lire [`docs/ios.md`](docs/ios.md) avant toute modification. Les § 1, 2, 3
+et 5 ne s'y appliquent pas ; à leur place :
+
+- **Interface native d'Apple uniquement** : composants standard de SwiftUI, et d'abord ceux de `UI/Components`. Le verre
+  (Liquid Glass) est réservé à la navigation et aux commandes, jamais au contenu. Aucun composant imité d'EDP, du site ou de
+  l'application Android.
+- **Aucune couleur, police ou taille de texte en dur** : couleurs et styles de texte du système. Tout reste lisible en clair, en
+  sombre, en contraste élevé et en très grande taille de texte.
+- **Icônes** : SF Symbols.
+- **Accessibilité** : zones de toucher de 44 pt, libellés VoiceOver des boutons sans texte, « Réduire les animations » et
+  « Réduire la transparence » respectés, iPad.
+- **Textes** : français, mêmes mots que sur le site ; vouvoiement.
+- **Aucune dépendance** : seulement les bibliothèques d'Apple.
+- **Mêmes données et mêmes règles que le site et l'application Android** : une règle modifiée dans `packages/shared`,
+  `apps/web` ou le `domain/` d'Android l'est aussi dans `Domain/`. Les données d'essai (`fixtures.json`, `golden.json`)
+  restent dans `apps/android` et ne sont pas copiées.
+- **API factice uniquement** pour développer et tester : une construction d'essai ne parle jamais à la production.
+- **Vérifier** : le workflow `ios.yml` compile, teste et capture les écrans sur le simulateur. **Regarder** ensuite les captures
+  des écrans touchés, en clair, en sombre, sur iPhone, sur iPad et en grande taille de texte. Un nouvel écran s'ajoute à
+  `PanelUITests/Shots.swift`.

@@ -1,0 +1,17 @@
+#include "Shared.xcconfig"
+
+// Une construction d'essai ne parle qu'à l'API factice (apps/web/scripts/mock-api.mjs), jamais à la production.
+PANEL_ORIGIN = http:/$()/localhost:8787
+// Autre identifiant : s'installe à côté de l'application publiée.
+PANEL_BUNDLE_ID = app.panel.dashboard.debug
+PANEL_DISPLAY_NAME = Panel (essai)
+PANEL_INFO_PLIST = Config/Panel-Info-Debug.plist
+
+ONLY_ACTIVE_ARCH = YES
+ENABLE_TESTABILITY = YES
+DEBUG_INFORMATION_FORMAT = dwarf
+GCC_OPTIMIZATION_LEVEL = 0
+SWIFT_OPTIMIZATION_LEVEL = -Onone
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG $(inherited)
+
+#include? "Local.xcconfig"

@@ -1,0 +1,12 @@
+#include "Shared.xcconfig"
+
+PANEL_ORIGIN = https:/$()/panel-web.marco-haswani-7f2.workers.dev
+PANEL_BUNDLE_ID = app.panel.dashboard
+PANEL_DISPLAY_NAME = Panel
+PANEL_INFO_PLIST = Config/Panel-Info.plist
+
+DEBUG_INFORMATION_FORMAT = dwarf-with-dsym
+SWIFT_COMPILATION_MODE = wholemodule
+VALIDATE_PRODUCT = YES
+
+#include? "Local.xcconfig"

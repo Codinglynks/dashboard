@@ -6,3 +6,6 @@ coverage
 dist-worker
 apps/web/src/vendor/edp
 apps/android/android
+# Projet natif : fichiers écrits par Xcode
+apps/ios/Panel
+apps/ios/Panel.xcodeproj

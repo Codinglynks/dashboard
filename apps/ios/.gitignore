@@ -1,0 +1,12 @@
+# Constructions et réglages personnels de Xcode
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcresult
+# Équipe Apple et choix des entitlements de chacun (docs/ios.md)
+Config/Local.xcconfig
+# Clés Apple : jamais dans le dépôt
+*.p8
+*.p12
+*.mobileprovision

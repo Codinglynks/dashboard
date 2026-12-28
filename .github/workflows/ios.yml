@@ -1,0 +1,102 @@
+name: iOS
+
+# Compilation, tests et captures d'écran de l'application iOS : voir docs/ios.md. Rien n'est publié.
+on:
+  push:
+    branches: [feat/ios-app]
+    paths:
+      - 'apps/ios/**'
+      - '.github/workflows/ios.yml'
+
+permissions:
+  contents: read
+
+# Un nouveau push arrête l'exécution précédente : les minutes de macOS sont comptées.
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+  RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-26-5
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # Démarrés pendant la compilation.
+      - name: Simulateurs
+        run: |
+          prepare() {
+            local id
+            id="$(xcrun simctl create "$1" "$2" "$RUNTIME")"
+            echo "$3=$id" >> "$GITHUB_ENV"
+            xcrun simctl boot "$id"
+          }
+          prepare 'Panel iPhone' com.apple.CoreSimulator.SimDeviceType.iPhone-17 IPHONE
+          prepare 'Panel iPad' com.apple.CoreSimulator.SimDeviceType.iPad-Air-11-inch-M4 IPAD
+      - name: Compilation
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project apps/ios/Panel.xcodeproj -scheme Panel \
+            -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/build" 2>&1 |
+            tee "$RUNNER_TEMP/compilation.log" | xcbeautify --renderer github-actions --quiet
+      - name: Tests
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project apps/ios/Panel.xcodeproj -scheme Panel \
+            -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/build" \
+            -only-testing:PanelTests -resultBundlePath "$RUNNER_TEMP/tests.xcresult" 2>&1 |
+            tee "$RUNNER_TEMP/tests.log" | xcbeautify --renderer github-actions
+      - name: Captures
+        if: success() || failure()
+        run: |
+          captures() {
+            xcrun simctl bootstatus "$2" > /dev/null
+            xcrun simctl status_bar "$2" override --time 09:41 --batteryState charged --batteryLevel 100 \
+              --wifiBars 3 --cellularBars 4
+            TEST_RUNNER_CAPTURES="$RUNNER_TEMP/captures/$1" xcodebuild test-without-building \
+              -project apps/ios/Panel.xcodeproj -scheme Panel -destination "id=$2" \
+              -derivedDataPath "$RUNNER_TEMP/build" -only-testing:PanelUITests \
+              -resultBundlePath "$RUNNER_TEMP/captures-$1.xcresult" > "$RUNNER_TEMP/captures-$1.log" 2>&1
+          }
+          captures iphone "$IPHONE" & iphone=$!
+          captures ipad "$IPAD" & ipad=$!
+          status=0
+          wait "$iphone" || status=1
+          wait "$ipad" || status=1
+          grep -hE "error:|Test Case .*(failed|passed)|\*\* TEST" "$RUNNER_TEMP"/captures-*.log || true
+          exit "$status"
+      - name: Images réduites
+        if: success() || failure()
+        run: |
+          cd "$RUNNER_TEMP"
+          [ -d captures ] || exit 0
+          find captures -name '*.png' -print0 | while IFS= read -r -d '' image; do
+            sips -s format jpeg -s formatOptions 82 "$image" --out "${image%.png}.jpg" > /dev/null
+            rm "$image"
+          done
+          find captures -type f | wc -l
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: success() || failure()
+        with:
+          name: captures-ios
+          path: ${{ runner.temp }}/captures
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: failure()
+        with:
+          name: journaux-ios
+          path: |
+            ${{ runner.temp }}/*.log
+            ${{ runner.temp }}/*.xcresult
+          if-no-files-found: ignore
+          retention-days: 3

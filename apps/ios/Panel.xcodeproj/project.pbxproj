@@ -1,0 +1,582 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000000000000000000080 /* PanelNotifications.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000200 /* PanelNotifications.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A10000000000000000000081 /* fixtures.json in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000060 /* fixtures.json */; };
+		A10000000000000000000082 /* golden.json in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000061 /* golden.json */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A10000000000000000000090 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000201;
+			remoteInfo = PanelNotifications;
+		};
+		A10000000000000000000091 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000101;
+			remoteInfo = Panel;
+		};
+		A10000000000000000000092 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000101;
+			remoteInfo = Panel;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A10000000000000000000105 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A10000000000000000000080 /* PanelNotifications.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		A10000000000000000000100 /* Panel.app */ = {isa = PBXFileReference; explicitFileType = "wrapper.application"; includeInIndex = 0; path = Panel.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000200 /* PanelNotifications.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PanelNotifications.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000300 /* PanelTests.xctest */ = {isa = PBXFileReference; explicitFileType = "wrapper.cfbundle"; includeInIndex = 0; path = PanelTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000400 /* PanelUITests.xctest */ = {isa = PBXFileReference; explicitFileType = "wrapper.cfbundle"; includeInIndex = 0; path = PanelUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000040 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Shared.xcconfig"; sourceTree = "<group>"; };
+		A10000000000000000000041 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Debug.xcconfig"; sourceTree = "<group>"; };
+		A10000000000000000000042 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Release.xcconfig"; sourceTree = "<group>"; };
+		A10000000000000000000043 /* Panel-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Panel-Info.plist"; sourceTree = "<group>"; };
+		A10000000000000000000044 /* Panel-Info-Debug.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Panel-Info-Debug.plist"; sourceTree = "<group>"; };
+		A10000000000000000000045 /* PanelNotifications-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "PanelNotifications-Info.plist"; sourceTree = "<group>"; };
+		A10000000000000000000046 /* Panel.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Panel.entitlements"; sourceTree = "<group>"; };
+		A10000000000000000000047 /* PanelPush.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "PanelPush.entitlements"; sourceTree = "<group>"; };
+		A10000000000000000000048 /* PanelNotifications.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "PanelNotifications.entitlements"; sourceTree = "<group>"; };
+		A10000000000000000000060 /* fixtures.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = fixtures.json; path = ../android/android/app/src/test/resources/fixtures.json; sourceTree = SOURCE_ROOT; };
+		A10000000000000000000061 /* golden.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = golden.json; path = ../android/android/app/src/test/resources/golden.json; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A10000000000000000000020 /* Panel */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Panel;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000021 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000022 /* PanelNotifications */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PanelNotifications;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000023 /* PanelTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PanelTests;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000024 /* PanelUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PanelUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A10000000000000000000103 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000203 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000303 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000403 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A10000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000004 /* Config */,
+				A10000000000000000000020 /* Panel */,
+				A10000000000000000000021 /* Shared */,
+				A10000000000000000000022 /* PanelNotifications */,
+				A10000000000000000000023 /* PanelTests */,
+				A10000000000000000000024 /* PanelUITests */,
+				A10000000000000000000005 /* Données de test */,
+				A10000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A10000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000100 /* Panel.app */,
+				A10000000000000000000200 /* PanelNotifications.appex */,
+				A10000000000000000000300 /* PanelTests.xctest */,
+				A10000000000000000000400 /* PanelUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000004 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000040 /* Shared.xcconfig */,
+				A10000000000000000000041 /* Debug.xcconfig */,
+				A10000000000000000000042 /* Release.xcconfig */,
+				A10000000000000000000043 /* Panel-Info.plist */,
+				A10000000000000000000044 /* Panel-Info-Debug.plist */,
+				A10000000000000000000045 /* PanelNotifications-Info.plist */,
+				A10000000000000000000046 /* Panel.entitlements */,
+				A10000000000000000000047 /* PanelPush.entitlements */,
+				A10000000000000000000048 /* PanelNotifications.entitlements */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000005 /* Données de test */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000060 /* fixtures.json */,
+				A10000000000000000000061 /* golden.json */,
+			);
+			name = "Données de test";
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A10000000000000000000101 /* Panel */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000108 /* Build configuration list for PBXNativeTarget "Panel" */;
+			buildPhases = (
+				A10000000000000000000102 /* Sources */,
+				A10000000000000000000103 /* Frameworks */,
+				A10000000000000000000104 /* Resources */,
+				A10000000000000000000105 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000000098 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000020 /* Panel */,
+				A10000000000000000000021 /* Shared */,
+			);
+			name = Panel;
+			productName = Panel;
+			productReference = A10000000000000000000100 /* Panel.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A10000000000000000000201 /* PanelNotifications */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000208 /* Build configuration list for PBXNativeTarget "PanelNotifications" */;
+			buildPhases = (
+				A10000000000000000000202 /* Sources */,
+				A10000000000000000000203 /* Frameworks */,
+				A10000000000000000000204 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000022 /* PanelNotifications */,
+				A10000000000000000000021 /* Shared */,
+			);
+			name = PanelNotifications;
+			productName = PanelNotifications;
+			productReference = A10000000000000000000200 /* PanelNotifications.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		A10000000000000000000301 /* PanelTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000308 /* Build configuration list for PBXNativeTarget "PanelTests" */;
+			buildPhases = (
+				A10000000000000000000302 /* Sources */,
+				A10000000000000000000303 /* Frameworks */,
+				A10000000000000000000304 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000000099 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000023 /* PanelTests */,
+			);
+			name = PanelTests;
+			productName = PanelTests;
+			productReference = A10000000000000000000300 /* PanelTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A10000000000000000000401 /* PanelUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000408 /* Build configuration list for PBXNativeTarget "PanelUITests" */;
+			buildPhases = (
+				A10000000000000000000402 /* Sources */,
+				A10000000000000000000403 /* Frameworks */,
+				A10000000000000000000404 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A1000000000000000000009A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000024 /* PanelUITests */,
+			);
+			name = PanelUITests;
+			productName = PanelUITests;
+			productReference = A10000000000000000000400 /* PanelUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A10000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2660;
+				LastUpgradeCheck = 2660;
+				TargetAttributes = {
+					A10000000000000000000101 = {
+						CreatedOnToolsVersion = 26.6;
+					};
+					A10000000000000000000201 = {
+						CreatedOnToolsVersion = 26.6;
+					};
+					A10000000000000000000301 = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = A10000000000000000000101;
+					};
+					A10000000000000000000401 = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = A10000000000000000000101;
+					};
+				};
+			};
+			buildConfigurationList = A10000000000000000000010 /* Build configuration list for PBXProject "Panel" */;
+			developmentRegion = fr;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				fr,
+				Base,
+			);
+			mainGroup = A10000000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A10000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A10000000000000000000101 /* Panel */,
+				A10000000000000000000201 /* PanelNotifications */,
+				A10000000000000000000301 /* PanelTests */,
+				A10000000000000000000401 /* PanelUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A10000000000000000000104 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000204 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000304 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000081 /* fixtures.json in Resources */,
+				A10000000000000000000082 /* golden.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000404 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A10000000000000000000102 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000202 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000302 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000402 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A10000000000000000000098 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000201 /* PanelNotifications */;
+			targetProxy = A10000000000000000000090 /* PBXContainerItemProxy */;
+		};
+		A10000000000000000000099 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000101 /* Panel */;
+			targetProxy = A10000000000000000000091 /* PBXContainerItemProxy */;
+		};
+		A1000000000000000000009A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000101 /* Panel */;
+			targetProxy = A10000000000000000000092 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		A10000000000000000000011 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000041 /* Debug.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		A10000000000000000000012 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000042 /* Release.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		A10000000000000000000109 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "$(PANEL_ENTITLEMENTS)";
+				INFOPLIST_FILE = "$(PANEL_INFO_PLIST)";
+				INFOPLIST_KEY_CFBundleDisplayName = "$(PANEL_DISPLAY_NAME)";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PANEL_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		A1000000000000000000010A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "$(PANEL_ENTITLEMENTS)";
+				INFOPLIST_FILE = "$(PANEL_INFO_PLIST)";
+				INFOPLIST_KEY_CFBundleDisplayName = "$(PANEL_DISPLAY_NAME)";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PANEL_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		A10000000000000000000209 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/PanelNotifications.entitlements;
+				INFOPLIST_FILE = "Config/PanelNotifications-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "$(PANEL_DISPLAY_NAME)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PANEL_BUNDLE_ID).notifications";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		A1000000000000000000020A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/PanelNotifications.entitlements;
+				INFOPLIST_FILE = "Config/PanelNotifications-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "$(PANEL_DISPLAY_NAME)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PANEL_BUNDLE_ID).notifications";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		A10000000000000000000309 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PANEL_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Panel.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Panel";
+			};
+			name = Debug;
+		};
+		A1000000000000000000030A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PANEL_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Panel.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Panel";
+			};
+			name = Release;
+		};
+		A10000000000000000000409 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PANEL_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = Panel;
+			};
+			name = Debug;
+		};
+		A1000000000000000000040A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PANEL_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = Panel;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A10000000000000000000010 /* Build configuration list for PBXProject "Panel" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000011 /* Debug */,
+				A10000000000000000000012 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000108 /* Build configuration list for PBXNativeTarget "Panel" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000109 /* Debug */,
+				A1000000000000000000010A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000208 /* Build configuration list for PBXNativeTarget "PanelNotifications" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000209 /* Debug */,
+				A1000000000000000000020A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000308 /* Build configuration list for PBXNativeTarget "PanelTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000309 /* Debug */,
+				A1000000000000000000030A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000408 /* Build configuration list for PBXNativeTarget "PanelUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000409 /* Debug */,
+				A1000000000000000000040A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A10000000000000000000001 /* Project object */;
+}
