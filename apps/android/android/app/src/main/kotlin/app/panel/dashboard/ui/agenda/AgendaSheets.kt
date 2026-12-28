@@ -39,7 +39,6 @@ import app.panel.dashboard.domain.text
 import app.panel.dashboard.ui.components.DateField
 import app.panel.dashboard.ui.components.FormError
 import app.panel.dashboard.ui.components.ItemGroup
-import app.panel.dashboard.ui.components.LoadingBox
 import app.panel.dashboard.ui.components.LocalContainer
 import app.panel.dashboard.ui.components.LocalIntegrations
 import app.panel.dashboard.ui.components.PanelIcon
@@ -47,6 +46,7 @@ import app.panel.dashboard.ui.components.PanelListItem
 import app.panel.dashboard.ui.components.PanelSheet
 import app.panel.dashboard.ui.components.SecondaryButton
 import app.panel.dashboard.ui.components.SectionTitle
+import app.panel.dashboard.ui.components.SkeletonList
 import app.panel.dashboard.ui.components.SubmitButton
 import app.panel.dashboard.ui.components.Tag
 import app.panel.dashboard.ui.components.TimeField
@@ -59,7 +59,6 @@ import app.panel.dashboard.ui.notebook.SessionRow
 import app.panel.dashboard.ui.tasks.LocalTaskActions
 import app.panel.dashboard.ui.tasks.NotebookRow
 import app.panel.dashboard.ui.tasks.TaskAction
-import app.panel.dashboard.domain.TaskItem
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.serialization.json.add
@@ -112,7 +111,7 @@ private fun CourseDetails(block: AgendaBlock, onClose: () -> Unit) {
     val items: List<HomeworkItem> = state.homework[date].orEmpty()
         .filter { sameCourse(it.subjectCode, it.subject, course.codeMatiere, course.matiere) }
     if (items.isEmpty()) {
-        if (reading.loading) LoadingBox()
+        if (reading.loading) SkeletonList(rows = 2)
         return
     }
     val homework = items.filter { it.isHomework }

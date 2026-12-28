@@ -8,6 +8,7 @@ import app.panel.dashboard.ui.navigation.PageRequest
 import app.panel.dashboard.ui.navigation.PanelApp
 import app.panel.dashboard.ui.theme.LocalColorOverride
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -31,6 +32,9 @@ abstract class ScreenshotTest(private val shot: Shot, private val dark: Boolean)
 
     private val panel = FakePanel(if (shot.startup) shot.changes else STARTUP_DEFAULTS + shot.changes)
 
+    @After
+    fun release() = panel.release()
+
     @Test
     fun rendersWithoutError() {
         RuntimeEnvironment.setQualifiers("fr-${shot.screen}${if (dark) "-night" else "-notnight"}-xhdpi")
@@ -39,6 +43,7 @@ abstract class ScreenshotTest(private val shot: Shot, private val dark: Boolean)
         val container = panel.container()
         val request = PageRequest()
         panel.offline = shot.unreachable
+        if (shot.loading) panel.held = PAGE_DATA
         compose.setContent {
             CompositionLocalProvider(LocalColorOverride provides shot.wallpaper?.let(::wallpaper)) { PanelApp(container, request) }
         }
@@ -55,6 +60,9 @@ abstract class ScreenshotTest(private val shot: Shot, private val dark: Boolean)
         assertEquals("Requêtes sans réponse enregistrée", emptySet<String>(), panel.missing)
     }
 }
+
+/** Tout sauf la session et les comptes reliés, sans lesquels aucune page ne s'ouvre. */
+private val PAGE_DATA = Regex("/api/(?!auth/|announcements|app/|.*/status$)")
 
 /* Un thème par classe : Gradle les joue en parallèle. */
 

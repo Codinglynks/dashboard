@@ -38,6 +38,7 @@ import app.panel.dashboard.R
 import app.panel.dashboard.ui.components.CheckRow
 import app.panel.dashboard.ui.components.LocalContainer
 import app.panel.dashboard.ui.components.PanelIcon
+import app.panel.dashboard.ui.components.PopIn
 import app.panel.dashboard.ui.components.openWeb
 import app.panel.dashboard.ui.components.privacyUrl
 import app.panel.dashboard.ui.theme.page
@@ -58,7 +59,7 @@ fun AuthLayout(
         Arrangement.spacedBy(12.dp),
         Alignment.CenterHorizontally,
     ) {
-        PanelLogo()
+        PopIn { PanelLogo() }
         Text(
             title,
             style = MaterialTheme.typography.headlineLargeEmphasized,

@@ -1,12 +1,19 @@
 package app.panel.dashboard.ui.tasks
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -32,6 +39,7 @@ import app.panel.dashboard.ui.components.rememberQuickAction
 import app.panel.dashboard.ui.navigation.HomeworkRoute
 import app.panel.dashboard.ui.navigation.LocalNavigator
 import java.time.ZoneId
+import kotlinx.coroutines.launch
 
 @Composable
 fun PriorityTag(priority: Priority) {
@@ -75,9 +83,29 @@ fun NotebookRow(item: NotebookItem, place: Place, modifier: Modifier = Modifier)
     is TaskItem -> TaskRow(item.task, place, modifier, item.change)
 }
 
+/** Case qui rebondit et vibre quand on la touche. */
 @Composable
-private fun DoneBox(done: Boolean, label: String, onChange: (Boolean) -> Unit) =
-    Checkbox(done, onChange, Modifier.semantics { contentDescription = label })
+private fun DoneBox(done: Boolean, label: String, onChange: (Boolean) -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val scale = remember { Animatable(1f) }
+    val spring = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    Checkbox(
+        done,
+        {
+            haptic.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+            scope.launch {
+                scale.animateTo(1.35f, tween(90))
+                scale.animateTo(1f, spring)
+            }
+            onChange(it)
+        },
+        Modifier.graphicsLayer {
+            scaleX = scale.value
+            scaleY = scale.value
+        }.semantics { contentDescription = label },
+    )
+}
 
 @Composable
 private fun HomeworkRow(item: HomeworkItem, place: Place, modifier: Modifier) {

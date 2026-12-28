@@ -36,6 +36,9 @@ class Loader<T>(private val scope: CoroutineScope, private val load: suspend () 
     /** Rechargement demandé en tirant la page. */
     var refreshing by mutableStateOf(false)
         private set
+
+    /** Nouvelle lecture alors qu'une donnée est déjà affichée. */
+    val updating get() = loading && data != null && !refreshing
     private var job: Job? = null
 
     init {
@@ -119,16 +122,17 @@ fun rememberAction(): Action {
     return remember(scope) { Action(scope) }
 }
 
-/** Action sans formulaire : son erreur s'affiche en bas de l'écran. */
+/** Action sans formulaire : la barre d'activité la montre, et son erreur s'affiche en bas de l'écran. */
 @Composable
 fun rememberQuickAction(): (suspend () -> Unit) -> Unit {
     val scope = LocalContainer.current.scope
     val notify = LocalNotify.current
-    return remember(scope, notify) {
+    val pending = LocalPendingActions.current
+    return remember(scope, notify, pending) {
         { block ->
             scope.launch {
                 try {
-                    block()
+                    pending.track(block)
                 } catch (failure: ApiException) {
                     notify(failure.userMessage())
                 }
