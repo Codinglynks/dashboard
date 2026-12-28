@@ -31,8 +31,34 @@ const tags = () => lines(git('tag', '--list', 'v*'));
 const version = () =>
   resolveVersion({ ref: GITHUB_REF, runNumber: GITHUB_RUN_NUMBER, sha: GITHUB_SHA, tags: tags() });
 
-/** Commits de `base` à la version construite, du plus récent au plus ancien, sans les fusions. */
-async function commitsSince(base) {
+/** `base`, ou le même commit (contenu et date) dans l'historique construit si celui-ci a été réécrit depuis. */
+function baseInHistory(base) {
+  try {
+    git('merge-base', base, GITHUB_SHA);
+    return base;
+  } catch {
+    // Aucun ancêtre commun, ou commit disparu.
+  }
+  try {
+    const wanted = git('log', '-1', '--format=%T %ct', base);
+    const same = lines(git('log', '--format=%T %ct %H', GITHUB_SHA)).find((line) =>
+      line.startsWith(`${wanted} `),
+    );
+    return same?.split(' ')[2];
+  } catch {
+    return undefined;
+  }
+}
+
+/** Commits de `since` à la version construite, du plus récent au plus ancien, sans les fusions. */
+async function commitsSince(since) {
+  const base = baseInHistory(since);
+  if (!base) {
+    console.log(
+      `::warning::${since} est introuvable dans l'historique : ses commits manquent aux notes.`,
+    );
+    return [];
+  }
   const commits = [];
   for (let page = 1; ; page++) {
     const res = await fetch(
