@@ -9,46 +9,52 @@ on:
     paths:
       - 'apps/android/**'
       - '.github/workflows/android.yml'
-  # Pull request : la construction attend l'accord d'un mainteneur (« Review deployments », travail « accord »).
+  # Pull request : rien ne se construit sans l'accord d'un mainteneur (review approuvée ou étiquette
+  # « build-android », car GitHub interdit d'approuver sa propre pull request).
+  pull_request_review:
+    types: [submitted]
   pull_request:
+    types: [labeled]
     paths:
       - 'apps/android/**'
       - '.github/workflows/android.yml'
-
-# Un nouveau commit remplace la demande d'accord précédente. Nightly et releases ne sont jamais annulées ici.
-concurrency:
-  group: android-pr-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  # GitHub met ce travail en pause jusqu'à l'accord d'un relecteur de l'environnement « build-android ».
   accord:
-    if: github.event_name == 'pull_request'
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'pull_request' && github.event.label.name == 'build-android') ||
+      (github.event_name == 'pull_request_review' && github.event.review.state == 'approved' &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.review.author_association))
     runs-on: ubuntu-latest
-    environment: build-android
     permissions:
-      actions: read
+      pull-requests: read
+    outputs:
+      android: ${{ steps.files.outputs.android }}
     steps:
-      # GitHub crée un environnement absent sans aucune protection : sans relecteur, rien ne se construit.
-      - name: L'environnement demande un accord
+      # « paths » n'existe pas pour les reviews : même filtre que ci-dessus.
+      - name: L'application Android est concernée
+        id: files
         env:
           GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
         run: |
-          reviewers="$(gh api "repos/$GITHUB_REPOSITORY/environments/build-android" \
-            --jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]] | length')"
-          if [ "$reviewers" -eq 0 ]; then
-            echo "::error::L'environnement build-android n'a aucun relecteur (voir docs/android.md)."
-            exit 1
+          android=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request_review ]; then
+            files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST/files" \
+              --jq '.[] | .filename, (.previous_filename // empty)')"
+            grep -qE '^(apps/android/|\.github/workflows/android\.yml$)' <<< "$files" ||
+              android=false
           fi
+          echo "android=$android" >> "$GITHUB_OUTPUT"
 
   # Sans aucun secret : installe des dépendances et exécute leur code.
   build:
     needs: accord
-    # « accord » est ignoré pour un push ; sans « !cancelled() », les travaux suivants le seraient aussi.
-    if: ${{ !cancelled() && (github.event_name == 'push' || needs.accord.result == 'success') }}
+    if: needs.accord.outputs.android == 'true'
     runs-on: ubuntu-latest
     outputs:
       channel: ${{ steps.version.outputs.channel }}
@@ -119,7 +125,6 @@ jobs:
   comment:
     # Depuis un fork, le jeton est en lecture seule : l'APK reste dans les artefacts.
     if: >-
-      !cancelled() && needs.build.result == 'success' &&
       github.event_name != 'push' &&
       github.event.pull_request.head.repo.full_name == github.repository
     needs: build
@@ -155,7 +160,7 @@ jobs:
           fi
 
   publish:
-    if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name == 'push' }}
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     permissions:
