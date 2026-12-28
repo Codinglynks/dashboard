@@ -32,6 +32,7 @@ struct SheetPage<Content: View>: View {
                 .scrollDismissesKeyboard(.interactively)
         }
         .showsMessages()
+        .opensLinks()
     }
 }
 

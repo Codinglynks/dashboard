@@ -6,14 +6,14 @@ final class CapturesTests: XCTestCase {
         continueAfterFailure = true
     }
 
-    func testAccueil() throws {
+    @MainActor func testAccueil() throws {
         let app = XCUIApplication()
         app.launch()
         XCTAssertTrue(app.staticTexts["Panel"].firstMatch.waitForExistence(timeout: 30))
         try capture("accueil")
     }
 
-    private func capture(_ name: String) throws {
+    @MainActor private func capture(_ name: String) throws {
         for (appearance, suffix) in [(XCUIDevice.Appearance.light, "clair"), (.dark, "sombre")] {
             XCUIDevice.shared.appearance = appearance
             Thread.sleep(forTimeInterval: 1)

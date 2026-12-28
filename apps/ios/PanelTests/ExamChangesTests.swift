@@ -36,20 +36,20 @@ struct ExamChangesTests {
     }
 
     @Test func deplace() {
-        let change = change(upcoming(exam(9107, "2027-01-14")))
-        #expect(change?.key == "1201:9107@2027-01-14")
-        #expect(change?.text(Day(2027, 1, 12)) == "Le contrôle du mardi 12 janvier est déplacé au jeudi 14 janvier.")
+        let moved = change(upcoming(exam(9107, "2027-01-14")))
+        #expect(moved?.key == "1201:9107@2027-01-14")
+        #expect(moved?.text(Day(2027, 1, 12)) == "Le contrôle du mardi 12 janvier est déplacé au jeudi 14 janvier.")
     }
 
     @Test func disparuAvecUnAutreControleDeLaMatiere() throws {
-        let change = try #require(change(upcoming(
+        let moved = try #require(change(upcoming(
             exam(4, "2027-01-07", isExam: false),
             exam(2, "2027-01-13", "FRANCAIS"),
             exam(3, "2027-01-15", "Mathématiques"),
             exam(5, "2027-01-29")
         )))
-        #expect(change == .moved(Exam(ref: "1201:3", date: Day(2027, 1, 15), subject: "Mathématiques"), sure: false))
-        #expect(change.text().contains("semble déplacé au vendredi 15 janvier"))
+        #expect(moved == .moved(Exam(ref: "1201:3", date: Day(2027, 1, 15), subject: "Mathématiques"), sure: false))
+        #expect(moved.text().contains("semble déplacé au vendredi 15 janvier"))
     }
 
     @Test func disparuSansEquivalent() {
