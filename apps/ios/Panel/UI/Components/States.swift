@@ -193,3 +193,31 @@ struct SubmitButton: View {
         .listRowBackground(Color.clear)
     }
 }
+
+/// Explication sous un réglage ou un formulaire.
+struct Hint: View {
+    let text: String
+
+    init(_ text: String) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text).font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Section sans contenu : une ligne discrète.
+struct EmptyRow: View {
+    let text: String
+    var icon = "checkmark"
+
+    init(_ text: String, icon: String = "checkmark") {
+        self.text = text
+        self.icon = icon
+    }
+
+    var body: some View {
+        Label(text, systemImage: icon).foregroundStyle(.secondary)
+    }
+}
