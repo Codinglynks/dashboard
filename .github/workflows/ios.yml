@@ -38,7 +38,7 @@ jobs:
           set -o pipefail
           xcodebuild build-for-testing -project apps/ios/Panel.xcodeproj -scheme Panel \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/build" \
-            ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO 2>&1 |
+            -IDEBuildingContinueBuildingAfterErrors=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO 2>&1 |
             tee "$RUNNER_TEMP/compilation.log" | xcbeautify --renderer github-actions --quiet || {
             grep -E '(error|warning): ' "$RUNNER_TEMP/compilation.log" | sort -u
             exit 1

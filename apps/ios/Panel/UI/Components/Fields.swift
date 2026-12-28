@@ -4,13 +4,17 @@ struct PasswordField: View {
     let label: String
     @Binding var text: String
     var isNew = false
+    /// Clavier ouvert dès l'affichage, dans une fenêtre qui ne demande que ce champ.
+    var opensKeyboard = false
 
     @State private var isVisible = false
+    @FocusState private var isFocused: Bool
 
-    init(_ label: String, text: Binding<String>, isNew: Bool = false) {
+    init(_ label: String, text: Binding<String>, isNew: Bool = false, opensKeyboard: Bool = false) {
         self.label = label
         _text = text
         self.isNew = isNew
+        self.opensKeyboard = opensKeyboard
     }
 
     var body: some View {
@@ -18,6 +22,7 @@ struct PasswordField: View {
             Group {
                 if isVisible { TextField(label, text: $text) } else { SecureField(label, text: $text) }
             }
+            .focused($isFocused)
             .textContentType(isNew ? .newPassword : .password)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
@@ -30,17 +35,48 @@ struct PasswordField: View {
             .foregroundStyle(.secondary)
             .accessibilityLabel(isVisible ? "Masquer le mot de passe" : "Afficher le mot de passe")
         }
+        .onAppear { if opensKeyboard { isFocused = true } }
+    }
+}
+
+/// Identifiant, adresse ou autre saisie technique : ni majuscule ni correction automatiques.
+struct PlainField: View {
+    let label: String
+    @Binding var text: String
+    var contentType: UITextContentType?
+    var keyboard = UIKeyboardType.default
+
+    init(
+        _ label: String, text: Binding<String>, contentType: UITextContentType? = nil, keyboard: UIKeyboardType = .default
+    ) {
+        self.label = label
+        _text = text
+        self.contentType = contentType
+        self.keyboard = keyboard
+    }
+
+    var body: some View {
+        TextField(label, text: $text)
+            .textContentType(contentType)
+            .keyboardType(keyboard)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
     }
 }
 
 struct CodeField: View {
     @Binding var code: String
+    var opensKeyboard = false
+
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         TextField("Code à 6 chiffres", text: $code)
             .keyboardType(.numberPad)
             .textContentType(.oneTimeCode)
             .font(.title2.monospacedDigit())
+            .focused($isFocused)
+            .onAppear { if opensKeyboard { isFocused = true } }
             .onChange(of: code) { _, value in
                 let kept = String(value.filter { $0.isASCII && $0.isNumber }.prefix(6))
                 if kept != value { code = kept }

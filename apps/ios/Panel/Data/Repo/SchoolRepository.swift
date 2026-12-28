@@ -42,7 +42,7 @@ final class SchoolRepository {
             return LoadedGrades(raw: live, staleBecause: nil)
         } catch let error as ApiError where !error.isSchoolReauth {
             let stored: StoredGrades = try await guarded { try await api.get("\(base)/grades") }
-            return LoadedGrades(raw: rawFromStored(stored.grades, periods), staleBecause: error)
+            return LoadedGrades(raw: rawFromStored(stored.grades, periods: periods), staleBecause: error)
         }
     }
 
