@@ -31,6 +31,8 @@ export type Bindings = {
   GITHUB_TOKEN?: string;
   /** Secret optionnel : compte de service Firebase (JSON), pour les notifications de l'application Android. */
   FCM_SERVICE_ACCOUNT?: string;
+  /** Secret optionnel : clé d'envoi d'Apple (JSON), pour les notifications de l'application iOS. */
+  APNS_KEY?: string;
   SYNC_BATCH_SIZE?: string;
   LOG_RETENTION_DAYS?: string;
 };

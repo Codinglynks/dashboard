@@ -14,6 +14,7 @@ Tout se règle sur le Worker **`panel-api`**. `panel-web` n'a aucun secret.
 | `GOOGLE_CLIENT_SECRET`    | Non         | Code secret OAuth Google                                                                                |
 | `ED_RELAY_KEY`            | Non         | Clé partagée avec le relais École Directe                                                               |
 | `FCM_SERVICE_ACCOUNT`     | Non         | Notifications de l'application Android ([mise en place](../android.md#notifications-de-panel-firebase)) |
+| `APNS_KEY`                | Non         | Notifications de l'application iOS ([mise en place](../ios.md#notifications-de-panel-apple))            |
 | `GITHUB_TOKEN`            | Non         | Lecture des releases GitHub, pour les patch notes                                                       |
 
 ## Variables

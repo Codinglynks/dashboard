@@ -11,6 +11,15 @@ const serviceAccount = {
   private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
 };
 
+// Clé d'envoi d'Apple fictive, créée de la même façon.
+const apple = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+const apnsKey = {
+  teamId: 'TEAM123456',
+  keyId: 'KEY1234567',
+  topic: 'app.panel.dashboard',
+  privateKey: apple.privateKey.export({ type: 'pkcs8', format: 'pem' }),
+};
+
 export default defineConfig(async () => {
   const migrations = await readD1Migrations(
     fileURLToPath(new URL('./migrations', import.meta.url)),
@@ -33,6 +42,7 @@ export default defineConfig(async () => {
             GITHUB_REPO: 'exemple/panel',
             GITHUB_TOKEN: 'test-github-token',
             FCM_SERVICE_ACCOUNT: JSON.stringify(serviceAccount),
+            APNS_KEY: JSON.stringify(apnsKey),
           },
         },
       }),

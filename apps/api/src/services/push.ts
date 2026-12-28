@@ -20,6 +20,7 @@ import {
 import type { StoredSubscription } from '../db/push';
 import { DEFAULT_SETTINGS } from '../db/settings';
 import type { EdGrade, EdHomework } from '../integrations/ecoledirecte';
+import { apnsKey, apnsToken, sendApns } from '../lib/apns';
 import { decryptJson, encryptJson } from '../lib/crypto';
 import { fcmAccessToken, fcmAccount, sendFcm } from '../lib/fcm';
 import { nowIso, nowSec } from '../lib/http';
@@ -77,13 +78,14 @@ export async function getPushStatus(env: Bindings, userId: string): Promise<Push
     publicKey: (await vapidKeys(env)).publicKey,
     settings: await getPushSettings(env.DB, userId),
     fcm: fcmAccount(env) !== null,
+    apns: apnsKey(env) !== null,
   };
 }
 
 const cut = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 
-/** Envoi vers chaque type d'appareil ; les clés et le jeton ne sont lus que si l'un d'eux en a besoin. */
+/** Envoi vers chaque type d'appareil ; les clés et les jetons ne sont lus que si l'un d'eux en a besoin. */
 async function deliverer(
   env: Bindings,
   devices: { subscription: StoredSubscription }[],
@@ -94,14 +96,24 @@ async function deliverer(
     account && devices.some((d) => 'fid' in d.subscription)
       ? await fcmAccessToken(env, account).catch(() => null)
       : null;
+  const apple = apnsKey(env);
+  const appleToken =
+    apple && devices.some((d) => 'deviceToken' in d.subscription)
+      ? await apnsToken(env, apple).catch(() => null)
+      : null;
   const vapid = devices.some((d) => 'endpoint' in d.subscription) ? await vapidKeys(env) : null;
   return async (subscription, payload) => {
     if ('endpoint' in subscription) {
       return sendWebPush(vapid!, subscription, payload, { ttlSec, subject: subscription.origin });
     }
+    const encrypt = () => encryptPayload(new TextEncoder().encode(payload), subscription.keys);
+    if ('deviceToken' in subscription) {
+      return apple && appleToken
+        ? sendApns(apple, appleToken, subscription, await encrypt(), ttlSec)
+        : 0;
+    }
     if (!account || !token) return 0;
-    const body = await encryptPayload(new TextEncoder().encode(payload), subscription.keys);
-    return sendFcm(account, token, subscription.fid, body, ttlSec);
+    return sendFcm(account, token, subscription.fid, await encrypt(), ttlSec);
   };
 }
 
@@ -131,8 +143,8 @@ export async function sendPush(
     env.DB,
     devices
       .filter(({ subscription }, i) =>
-        // Firebase : un 403 vient de la configuration du serveur, pas de l'appareil (lib/fcm.ts).
-        'fid' in subscription ? statuses[i] === 410 : GONE.includes(statuses[i]!),
+        // Firebase et Apple : un 403 vient de la configuration du serveur, pas de l'appareil (lib/fcm.ts, lib/apns.ts).
+        'endpoint' in subscription ? GONE.includes(statuses[i]!) : statuses[i] === 410,
       )
       .map((d) => d.id),
   );

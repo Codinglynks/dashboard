@@ -445,6 +445,117 @@ describe('application Android (Firebase)', () => {
   });
 });
 
+describe('application iOS (Apple)', () => {
+  const DEVICE = 'a1b2c3d4'.repeat(8);
+  const app = { deviceToken: DEVICE, keys: { p256dh: RFC.p256dh, auth: RFC.auth } };
+
+  /** Faux serveurs d'Apple. */
+  function install(answer: () => Response = () => new Response(null, { status: 200 })) {
+    const sent: { url: URL; body: any; headers: Headers; raw: string }[] = [];
+    const mock = installFetchMock(async (call) => {
+      if (!/^api\.(sandbox\.)?push\.apple\.com$/.test(call.url.hostname)) return undefined;
+      sent.push({
+        url: call.url,
+        body: JSON.parse(call.body),
+        headers: call.headers,
+        raw: call.body,
+      });
+      return answer();
+    });
+    return { sent, restore: mock.restore };
+  }
+
+  it('envoie un contenu que seul l’appareil peut lire', async () => {
+    const apple = install();
+    try {
+      const c = await bootstrapAdmin();
+      expect((await c.get('/api/push')).body.apns).toBe(true);
+      expect((await c.put('/api/push/subscription', app)).status).toBe(200);
+      expect((await c.post('/api/push/test')).status).toBe(200);
+      const [{ url, body, headers, raw }] = apple.sent as [(typeof apple.sent)[0]];
+      expect(url.href).toBe(`https://api.push.apple.com/3/device/${DEVICE}`);
+      expect(headers.get('apns-topic')).toBe('app.panel.dashboard');
+      expect(headers.get('apns-push-type')).toBe('alert');
+      expect(Number(headers.get('apns-expiration'))).toBeGreaterThan(Date.now() / 1000 + 200);
+      expect(body.aps).toEqual({
+        alert: { title: 'Panel', body: 'Nouvelle notification' },
+        sound: 'default',
+        'mutable-content': 1,
+      });
+      expect(Object.keys(body).sort()).toEqual(['aps', 'payload']);
+      expect(raw).not.toContain('activées');
+      const message = JSON.parse(await decrypt(b64UrlToBytes(body.payload)));
+      expect(message.title).toBe('Notifications activées');
+
+      const [head, claims, signature] = headers.get('Authorization')!.slice(7).split('.');
+      const read = (part: string) => JSON.parse(new TextDecoder().decode(b64UrlToBytes(part)));
+      expect(read(head!)).toEqual({ alg: 'ES256', kid: 'KEY1234567' });
+      expect(read(claims!).iss).toBe('TEAM123456');
+      expect(b64UrlToBytes(signature!)).toHaveLength(64);
+    } finally {
+      apple.restore();
+    }
+  });
+
+  it('sert une construction d’essai par les serveurs de test, et réutilise le jeton chiffré', async () => {
+    const apple = install();
+    try {
+      const c = await bootstrapAdmin();
+      await c.put('/api/push/subscription', { ...app, sandbox: true });
+      await c.post('/api/push/test');
+      await c.post('/api/push/test');
+      expect(apple.sent.map((s) => s.url.hostname)).toEqual([
+        'api.sandbox.push.apple.com',
+        'api.sandbox.push.apple.com',
+      ]);
+      const [first, second] = apple.sent.map((s) => s.headers.get('Authorization')!);
+      expect(second).toBe(first);
+      const row = await env.DB.prepare(
+        "SELECT value FROM app_state WHERE key = 'apns_token'",
+      ).first<{ value: string }>();
+      expect(row!.value).not.toContain(first!.slice(7));
+    } finally {
+      apple.restore();
+    }
+  });
+
+  it('oublie un appareil désabonné, mais pas après une erreur de configuration', async () => {
+    let answer = () => json({ reason: 'InvalidProviderToken' }, 403);
+    const apple = install(() => answer());
+    try {
+      const c = await bootstrapAdmin();
+      for (const [reason, status] of [
+        ['Unregistered', 410],
+        ['BadDeviceToken', 400],
+      ] as const) {
+        await c.put('/api/push/subscription', app);
+        answer = () => json({ reason: 'InvalidProviderToken' }, 403);
+        expect((await c.post('/api/push/test')).body.error.code).toBe('push_unavailable');
+        expect(await countDevices()).toBe(1);
+        answer = () => json({ reason }, status);
+        expect((await c.post('/api/push/test')).body.error.code).toBe('push_not_subscribed');
+        expect(await countDevices()).toBe(0);
+      }
+    } finally {
+      apple.restore();
+    }
+  });
+
+  it('refuse un identifiant invalide, et tout abonnement sans clé d’envoi', async () => {
+    const c = await bootstrapAdmin();
+    for (const deviceToken of ['../x', DEVICE.toUpperCase(), 'ab']) {
+      expect((await c.put('/api/push/subscription', { ...app, deviceToken })).status).toBe(400);
+    }
+    for (const APNS_KEY of [undefined, '', '{', '{}', 'null']) {
+      const status = await getPushStatus(
+        { ...env, APNS_KEY } as typeof env,
+        await userIdOf('admin'),
+      );
+      expect(status.apns).toBe(false);
+    }
+  });
+});
+
 describe('nouvelles notes', () => {
   const grade = (id: number, libelleMatiere: string, date = today()) => ({
     id,

@@ -1,12 +1,14 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
+  apnsSubscriptionSchema,
   fcmSubscriptionSchema,
   pushSettingsSchema,
   pushSubscriptionSchema,
   type PushStatus,
 } from '@panel/shared';
 import { deleteSessionSubscription, savePushSettings, saveSubscription } from '../db/push';
+import { apnsKey } from '../lib/apns';
 import { fcmAccount } from '../lib/fcm';
 import { conflict, HttpError, notFound, parseJson } from '../lib/http';
 import { logEvent } from '../lib/logger';
@@ -33,9 +35,15 @@ pushRoutes.patch('/settings', async (c) => {
 pushRoutes.put('/subscription', async (c) => {
   const a = auth(c);
   await enforceRateLimit(c.env.DB, `push:subscribe:${a.userId}`, 60, 600);
-  const subscription = await parseJson(c, z.union([pushSubscriptionSchema, fcmSubscriptionSchema]));
+  const subscription = await parseJson(
+    c,
+    z.union([pushSubscriptionSchema, fcmSubscriptionSchema, apnsSubscriptionSchema]),
+  );
   if ('fid' in subscription && !fcmAccount(c.env)) {
     throw conflict('Les notifications de l’application ne sont pas configurées.', 'fcm_disabled');
+  }
+  if ('deviceToken' in subscription && !apnsKey(c.env)) {
+    throw conflict('Les notifications de l’application ne sont pas configurées.', 'apns_disabled');
   }
   await saveSubscription(c.env, a.userId, a.sessionId, { ...subscription, origin: appOrigin(c) });
   return c.json({ ok: true });

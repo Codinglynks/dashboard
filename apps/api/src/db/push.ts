@@ -3,6 +3,7 @@ import {
   type PushKind,
   type PushSettings,
   type PushSettingsInput,
+  type ApnsSubscriptionInput,
   type FcmSubscriptionInput,
   type PushSubscriptionInput,
 } from '@panel/shared';
@@ -13,8 +14,10 @@ import { nowIso, nowSec } from '../lib/http';
 /** Appareils par compte : au-delà, le plus ancien est oublié (un envoi = une sous-requête). */
 const MAX_DEVICES = 5;
 
-/** Navigateur (Web Push) ou application Android (Firebase). */
-export type StoredSubscription = (PushSubscriptionInput | FcmSubscriptionInput) & {
+/** Navigateur (Web Push), application Android (Firebase) ou application iOS (Apple). */
+type DeviceSubscription = PushSubscriptionInput | FcmSubscriptionInput | ApnsSubscriptionInput;
+
+export type StoredSubscription = DeviceSubscription & {
   /** Origine de l'instance, donnée au service push comme contact. */
   origin: string;
 };
@@ -60,6 +63,12 @@ function ensureSettings(db: D1Database, userId: string): D1PreparedStatement {
     .bind(userId, nowSec());
 }
 
+function deviceAddress(subscription: StoredSubscription): string {
+  if ('fid' in subscription) return `fcm:${subscription.fid}`;
+  if ('deviceToken' in subscription) return `apns:${subscription.deviceToken}`;
+  return subscription.endpoint;
+}
+
 /** Enregistre l'appareil de la session (un seul abonnement par session). Renouvelé à chaque ouverture. */
 export async function saveSubscription(
   env: Bindings,
@@ -68,9 +77,7 @@ export async function saveSubscription(
   subscription: StoredSubscription,
 ): Promise<void> {
   const db = env.DB;
-  const id = await sha256Hex(
-    'fid' in subscription ? `fcm:${subscription.fid}` : subscription.endpoint,
-  );
+  const id = await sha256Hex(deviceAddress(subscription));
   const dataEnc = await encryptJson(env, pushContext(userId), subscription);
   await db.batch([
     ensureSettings(db, userId),

@@ -19,6 +19,7 @@
  *   MOCK_REVISION=google                           # plan de révision : Google Agenda en panne ;
  *                                                  # loading : la réponse ne vient pas
  *   MOCK_FCM=0                                     # Notifications de l'application Android non configurées
+ *   MOCK_APNS=0                                    # Notifications de l'application iOS non configurées
  *   MOCK_PUSH=fail                                 # Notifications : l'essai échoue (service push injoignable)
  *   MOCK_AI=1                                      # IA déjà reliée ; invalid_key, quota ou error : dans cet état
  *   MOCK_ADMIN_TOTP=0                              # admin sans double authentification (écran d'ajout imposé) ;
@@ -2862,6 +2863,7 @@ const pushStatus = () => ({
     'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8',
   settings: pushSettings,
   fcm: process.env.MOCK_FCM !== '0',
+  apns: process.env.MOCK_APNS !== '0',
 });
 route('GET', '/api/push', needUser(pushStatus));
 route(

@@ -16,6 +16,9 @@ GOOGLE_CLIENT_SECRET=
 # Optionnel : compte de service Firebase (JSON sur une ligne), pour l'application Android (docs/android.md)
 # FCM_SERVICE_ACCOUNT=
 
+# Optionnel : clé d'envoi d'Apple (JSON sur une ligne), pour l'application iOS (docs/ios.md)
+# APNS_KEY=
+
 # Optionnel : origine publique. En local : http://localhost:8788 (le Worker web).
 # Si vide, l'origine de la requête est utilisée.
 APP_URL=http://localhost:8788

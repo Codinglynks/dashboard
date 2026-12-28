@@ -32,7 +32,7 @@ en `_ts` sont en secondes ; les autres dates sont en ISO 8601 UTC, sauf quelques
 | `gmail_labels`       | Libellés Gmail                                                                                      |
 | `sync_state`         | Dernière synchronisation, par utilisateur et par source ; devoirs déjà connus                       |
 | `web_handoffs`       | Jetons d'une minute qui ouvrent le site depuis l'application Android, déjà connecté                 |
-| `push_subscriptions` | Appareils abonnés aux notifications, adresse d'envoi ou identifiant Firebase chiffré                |
+| `push_subscriptions` | Appareils abonnés aux notifications, adresse d'envoi ou identifiant de l'application chiffré        |
 | `push_settings`      | Alertes choisies, derniers mails et rappel annoncés                                                 |
 | `announcements`      | Annonces                                                                                            |
 | `announcement_reads` | Lectures des annonces                                                                               |

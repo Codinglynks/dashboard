@@ -60,12 +60,23 @@ export const fcmSubscriptionSchema = z.object({
 });
 export type FcmSubscriptionInput = z.infer<typeof fcmSubscriptionSchema>;
 
+/** Abonnement de l'application iOS : adresse de l'appareil chez Apple, et clés comme celles d'un navigateur. */
+export const apnsSubscriptionSchema = z.object({
+  deviceToken: z.string().regex(/^[0-9a-f]{64,400}$/, 'Identifiant invalide'),
+  /** Construction d'essai : Apple la sert par d'autres serveurs. */
+  sandbox: z.boolean().optional(),
+  keys: pushSubscriptionSchema.shape.keys,
+});
+export type ApnsSubscriptionInput = z.infer<typeof apnsSubscriptionSchema>;
+
 export interface PushStatus {
   /** Clé publique VAPID, à passer à `pushManager.subscribe`. */
   publicKey: string;
   settings: PushSettings;
   /** L'instance peut envoyer des notifications à l'application Android. */
   fcm: boolean;
+  /** L'instance peut envoyer des notifications à l'application iOS. */
+  apns: boolean;
 }
 
 /** Contenu d'une notification, chiffré de bout en bout jusqu'au service worker. */
