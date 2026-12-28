@@ -20,17 +20,14 @@ actor FakePanel: Transport {
     /// Lectures sans réponse enregistrée.
     private(set) var missing: [String] = []
 
-    init(fixtures: Data) throws {
+    /// `changes` : réponses remplacées, par requête (« GET /api/tasks »).
+    init(fixtures: Data, changes: [String: Any] = [:], offline: Bool = false, held: String? = nil) throws {
         let root = try JSONSerialization.jsonObject(with: fixtures) as? [String: Any] ?? [:]
         recordedAt = instantOf(root["recordedAt"] as? String ?? "")
         for (key, value) in root["responses"] as? [String: [String: Any]] ?? [:] {
             recorded[key] = Answer(status: value["status"] as? Int ?? 200, body: Self.data(value["body"]))
         }
-    }
-
-    /// `changes` : réponses remplacées, par requête (« GET /api/tasks »).
-    func configure(changes: [String: Any] = [:], offline: Bool = false, held: String? = nil) {
-        for (key, value) in changes { self.changes[key] = Self.data(value) }
+        self.changes = changes.mapValues { Self.data($0) }
         isOffline = offline
         self.held = held
     }
