@@ -25,8 +25,7 @@ import { useAction } from '../ui';
 import { PrivacyLink } from '../PrivacyLink';
 import type { SettingsSectionId } from '../settings/sections';
 import type { RecapItem } from './recap';
-import { connectGoogle, GOOGLE_LINK_ON_SITE, useReloadOnReturn } from '../native/google';
-import { isNativeApp } from '../native/plugins';
+import { connectGoogle } from '../settings/connectGoogle';
 
 function Callout({ kind, children }: { kind: 'ok' | 'warn' | 'info'; children: ReactNode }) {
   return (
@@ -188,7 +187,6 @@ export function GoogleStep() {
   useEffect(() => {
     void reloadGoogle();
   }, [reloadGoogle]);
-  useReloadOnReturn(reloadGoogle);
   if (!google?.enabled) return null;
   return (
     <div className="panel-onboarding-step">
@@ -224,7 +222,7 @@ export function GoogleStep() {
       })}
       {action.error && <p className="panel-form-error">{action.error}</p>}
       <p className="panel-muted">
-        {isNativeApp() ? GOOGLE_LINK_ON_SITE : 'Vous serez redirigé vers Google, puis ramené ici.'}
+        Vous serez redirigé vers Google, puis ramené ici.
         {google.gmailEnabled && ' L’envoi de mails (optionnel) se règle dans les Paramètres.'}
       </p>
     </div>

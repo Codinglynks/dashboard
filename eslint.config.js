@@ -15,7 +15,6 @@ export default tseslint.config(
       '**/vendor/edp/**',
       // Projet natif : écrit par Gradle et `cap sync`
       'apps/android/android/**',
-      'apps/android/www/**',
     ],
   },
   js.configs.recommended,

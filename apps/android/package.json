@@ -4,17 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "sync": "pnpm --filter @panel/web run build && node scripts/site.mjs && node scripts/offline-page.mjs && cap sync android",
     "test": "vitest run"
   },
-  "dependencies": {
-    "@capacitor/android": "9.2.1",
-    "@capacitor/app": "9.0.3",
-    "@capacitor/core": "9.2.1"
-  },
   "devDependencies": {
-    "@capacitor/cli": "9.2.1",
-    "@fontsource-variable/inter": "5.2.8",
     "@panel/shared": "workspace:*",
     "vitest": "^4.1.0"
   }

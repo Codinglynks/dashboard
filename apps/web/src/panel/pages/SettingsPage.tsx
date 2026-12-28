@@ -5,17 +5,9 @@
 import { useEffect } from 'react';
 import type { ComponentType } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
-import {
-  BackArrow,
-  ClockIcon,
-  DownloadIcon,
-  ExtensionIcon,
-  PadlockIcon,
-  SunIcon,
-} from '../../edp/components';
+import { BackArrow, ClockIcon, ExtensionIcon, PadlockIcon, SunIcon } from '../../edp/components';
 import { BellIcon, KeyboardIcon, SettingsIcon, SlidersIcon } from '../icons';
 import { useIsMobileLayout } from '../mobile/MobileNav';
-import { isNativeApp, PanelUpdate } from '../native/plugins';
 import { PrivacyLink } from '../PrivacyLink';
 import { AccountSection } from '../settings/AccountSection';
 import { AdvancedSection } from '../settings/AdvancedSection';
@@ -63,19 +55,6 @@ function SettingsMenu({ current }: { current?: SettingsSectionId }) {
             </li>
           );
         })}
-        {/* Application Android : écran natif. */}
-        {isNativeApp() && (
-          <li className="folder-button-container">
-            <button
-              type="button"
-              className="folder-button"
-              onClick={() => void PanelUpdate.openScreen()}
-            >
-              <DownloadIcon className="folder-icon-tooltip" />
-              Mise à jour
-            </button>
-          </li>
-        )}
       </ul>
       <div id="diverse-links">
         <Link to="../account">Compte</Link> •{' '}

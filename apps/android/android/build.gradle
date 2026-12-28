@@ -1,21 +1,14 @@
+// AGP apporte sa propre version de Kotlin : celle du catalogue la remplace, avec ses greffons.
 buildscript {
-    repositories {
-        google()
-        mavenCentral()
-    }
     dependencies {
-        classpath 'com.android.tools.build:gradle:9.4.1'
-        // Version du Kotlin intégré à AGP : à changer avec lui.
-        classpath 'org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.2.10'
-        classpath 'com.google.gms:google-services:4.6.0'
+        classpath libs.kotlin.gradle.plugin
     }
 }
 
-apply from: 'variables.gradle'
-
-allprojects {
-    repositories {
-        google()
-        mavenCentral()
-    }
+plugins {
+    alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.kotlin.compose) apply false
+    alias(libs.plugins.kotlin.serialization) apply false
+    alias(libs.plugins.google.services) apply false
+    alias(libs.plugins.roborazzi) apply false
 }
