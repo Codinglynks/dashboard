@@ -54,6 +54,7 @@ apps/web/        Frontend (projet Cloudflare n°2, racine = apps/web) + worker/i
   src/panel/         pages et composants propres au panel (connexion, tâches, agenda, Gmail, réglages, admin)
   scripts/           API factice pour le développement (mock-api.mjs)
 apps/android/    application Android native (Kotlin, Compose, Material 3) et sa publication (docs/android.md)
+apps/ios/        application iOS native (Swift, SwiftUI, Liquid Glass) pour iPhone et iPad (docs/ios.md)
 packages/shared/ schémas zod et types partagés (consommé en TypeScript source, sans étape de build)
 deploy/ed-proxy/ relais École Directe hors Cloudflare : VPS Ubuntu (server.mjs, install.sh, systemd, Caddy) ou Netlify
 ```
@@ -400,6 +401,12 @@ activées appareil par appareil dans **Paramètres → Notifications** :
 `apps/android` est une application native (Kotlin, Jetpack Compose, Material 3 Expressive avec les couleurs du téléphone) qui
 utilise la même API et sait se mettre à jour elle-même (nightly et releases construites par GitHub Actions). Construction, clé de signature, secrets à créer, publication et points à tester :
 [docs/android.md](docs/android.md).
+
+### Application iOS
+
+`apps/ios` est une application native pour iPhone et iPad (Swift, SwiftUI, Liquid Glass, iOS 26 au minimum) qui utilise la même
+API. Elle est compilée et testée par GitHub Actions, mais n'est pas encore publiée. Organisation, vérifications, notifications et
+points à tester : [docs/ios.md](docs/ios.md).
 
 ### Développer sans Cloudflare, Google ni École Directe
 
