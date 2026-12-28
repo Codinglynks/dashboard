@@ -32,9 +32,9 @@ import app.panel.dashboard.domain.capitalized
 import app.panel.dashboard.domain.decodeSchoolHtml
 import app.panel.dashboard.domain.fmtSchoolDateTime
 import app.panel.dashboard.domain.replySubject
+import app.panel.dashboard.ui.components.Appear
 import app.panel.dashboard.ui.components.FileItem
 import app.panel.dashboard.ui.components.ItemGroup
-import app.panel.dashboard.ui.components.LoadingBox
 import app.panel.dashboard.ui.components.LocalContainer
 import app.panel.dashboard.ui.components.LocalIntegrations
 import app.panel.dashboard.ui.components.LocalNotify
@@ -44,6 +44,7 @@ import app.panel.dashboard.ui.components.PanelIcon
 import app.panel.dashboard.ui.components.SchoolErrorBox
 import app.panel.dashboard.ui.components.SchoolText
 import app.panel.dashboard.ui.components.SectionTitle
+import app.panel.dashboard.ui.components.SkeletonMessage
 import app.panel.dashboard.ui.components.rememberLoader
 import app.panel.dashboard.ui.components.rememberQuickAction
 import app.panel.dashboard.ui.navigation.LocalNavigator
@@ -72,7 +73,7 @@ fun SchoolMessageReader(route: SchoolMessageRoute, embedded: Boolean, onClose: (
         when {
             message != null -> MessageBody(message, route.sent)
             error != null -> SchoolErrorBox(error, loader::reload)
-            else -> LoadingBox()
+            else -> SkeletonMessage()
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -80,6 +81,7 @@ fun SchoolMessageReader(route: SchoolMessageRoute, embedded: Boolean, onClose: (
             if (embedded) "" else "Message",
             onBack = onClose.takeIf { !embedded },
             showBar = !embedded,
+            busy = loader.updating,
         ) { padding ->
             PageColumn(padding, spacing = 12.dp) {
                 if (embedded) Spacer(Modifier.height(8.dp))
@@ -88,11 +90,13 @@ fun SchoolMessageReader(route: SchoolMessageRoute, embedded: Boolean, onClose: (
             }
         }
         if (message != null && !readOnly) {
-            ReaderToolbar(
-                // Ni « Envoyés », ni « Brouillons » : l'expéditeur est l'utilisateur.
-                onReply = reply.takeIf { !route.sent },
-                Modifier.align(Alignment.BottomCenter).padding(16.dp),
-            ) { MessageActions(message, route, onClose) }
+            Appear(Modifier.align(Alignment.BottomCenter), rise = 96.dp) {
+                ReaderToolbar(
+                    // Ni « Envoyés », ni « Brouillons » : l'expéditeur est l'utilisateur.
+                    onReply = reply.takeIf { !route.sent },
+                    Modifier.padding(16.dp),
+                ) { MessageActions(message, route, onClose) }
+            }
         }
     }
 }
@@ -108,7 +112,7 @@ private fun MessageBody(message: SchoolMessage, sent: Boolean) {
             Text(fmtSchoolDateTime(message.date), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
         }
     }
-    SchoolText(message.content, Modifier.fillMaxWidth())
+    Appear { SchoolText(message.content, Modifier.fillMaxWidth()) }
     if (message.files.isNotEmpty()) {
         SectionTitle("Pièces jointes")
         ItemGroup(message.files) { file, place -> FileItem(file, place) }

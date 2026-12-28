@@ -37,6 +37,7 @@ fun rememberDownloader(): (path: String, name: String) -> Unit {
     val container = LocalContainer.current
     val context = LocalContext.current
     val snackbar = LocalSnackbar.current
+    val pending = LocalPendingActions.current
     var waiting by remember { mutableStateOf<IncomingFile?>(null) }
 
     suspend fun announce(uri: Uri, type: String) {
@@ -70,13 +71,13 @@ fun rememberDownloader(): (path: String, name: String) -> Unit {
         }
     }
 
-    return remember(container, snackbar) {
+    return remember(container, snackbar, pending) {
         { path, name ->
             container.scope.launch {
                 launch { snackbar.showSnackbar("Téléchargement de $name…") }
                 val target = container.files.temporary()
                 try {
-                    val type = FileNames.cleanType(container.api.download(path, target))
+                    val type = FileNames.cleanType(pending.track { container.api.download(path, target) })
                     val file = IncomingFile(FileNames.clean(name), type, target)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         val uri = withContext(Dispatchers.IO) { container.files.saveToDownloads(file) }

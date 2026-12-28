@@ -1,7 +1,10 @@
 package app.panel.dashboard.ui.grades
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -51,9 +54,9 @@ import app.panel.dashboard.domain.goalSubject
 import app.panel.dashboard.domain.planGoal
 import app.panel.dashboard.domain.streakPhrase
 import app.panel.dashboard.domain.subjectTitle
+import app.panel.dashboard.ui.components.Appear
 import app.panel.dashboard.ui.components.ChoiceGroup
 import app.panel.dashboard.ui.components.ItemGroup
-import app.panel.dashboard.ui.components.LoadingBox
 import app.panel.dashboard.ui.components.LocalContainer
 import app.panel.dashboard.ui.components.LocalGrades
 import app.panel.dashboard.ui.components.LocalIntegrations
@@ -65,10 +68,12 @@ import app.panel.dashboard.ui.components.PagePadding
 import app.panel.dashboard.ui.components.PanelIcon
 import app.panel.dashboard.ui.components.PanelListItem
 import app.panel.dashboard.ui.components.Place
+import app.panel.dashboard.ui.components.RollingText
 import app.panel.dashboard.ui.components.SchoolErrorBox
 import app.panel.dashboard.ui.components.SchoolNotLinked
 import app.panel.dashboard.ui.components.SchoolReauthNotice
 import app.panel.dashboard.ui.components.SectionTitle
+import app.panel.dashboard.ui.components.SkeletonGrades
 import app.panel.dashboard.ui.components.Tag
 import app.panel.dashboard.ui.components.plannerState
 import app.panel.dashboard.ui.components.rememberLoader
@@ -105,6 +110,7 @@ fun GradesScreen() {
             }
         },
         refreshing = loader.refreshing,
+        busy = loader.updating || goals.updating,
         onRefresh = {
             loader.refresh()
             goals.reload()
@@ -142,7 +148,7 @@ fun GradesScreen() {
                         data.staleBecause?.takeIf { !it.isSchoolReauth }?.let {
                             Notice("Dernières notes synchronisées : ${it.userMessage()}")
                         }
-                        Summary(period)
+                        Appear { Summary(period) }
                         ChoiceGroup(View.entries.map { it to it.label }, view, { view = it })
                     }
                 }
@@ -150,18 +156,18 @@ fun GradesScreen() {
                     View.SUBJECTS -> subjects(book, period, goals.data, { simulated = simulated + it }, { id ->
                         simulated = simulated.filter { it.id != id }
                     }) { goals.data = it }
-                    View.GRADES -> item("grades", span = StaggeredGridItemSpan.FullLine) { AllGrades(period) }
+                    View.GRADES -> item("grades", span = StaggeredGridItemSpan.FullLine) { Box(Modifier.animateItem()) { AllGrades(period) } }
                     View.CHARTS -> {
-                        item("history") { AverageHistoryChart(period.history) }
-                        item("averages") { SubjectAveragesChart(period) }
-                        item("strengths") { Strengths(period) }
-                        item("badges") { Badges(book.badges) }
+                        item("history") { Box(Modifier.animateItem()) { AverageHistoryChart(period.history) } }
+                        item("averages") { Box(Modifier.animateItem()) { SubjectAveragesChart(period) } }
+                        item("strengths") { Box(Modifier.animateItem()) { Strengths(period) } }
+                        item("badges") { Box(Modifier.animateItem()) { Badges(book.badges) } }
                     }
                 }
             }
             book != null -> MessageBox(R.drawable.ic_leaderboard, "Aucune note pour le moment", Modifier.padding(padding))
             error != null -> SchoolErrorBox(error, loader::reload, Modifier.padding(padding).padding(PagePadding))
-            else -> LoadingBox(Modifier.padding(padding))
+            else -> SkeletonGrades(Modifier.padding(padding).padding(horizontal = PagePadding, vertical = 8.dp))
         }
     }
 }
@@ -176,7 +182,7 @@ private fun Summary(period: Period) = Surface(
     Column(Modifier.padding(20.dp), Arrangement.spacedBy(8.dp)) {
         Text("Moyenne générale", style = MaterialTheme.typography.titleSmallEmphasized)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.Bottom) {
-            Text(fmtAverage(period.generalAverage), Modifier.weight(1f), style = MaterialTheme.typography.displayLargeEmphasized)
+            RollingText(fmtAverage(period.generalAverage), Modifier.weight(1f), MaterialTheme.typography.displayLargeEmphasized)
             period.classGeneralAverage?.let {
                 Column(Modifier.padding(bottom = 8.dp), horizontalAlignment = Alignment.End) {
                     Text(fmtGrade(it), style = MaterialTheme.typography.headlineSmallEmphasized)
@@ -215,21 +221,23 @@ private fun LazyStaggeredGridScope.subjects(
     onForget: (String) -> Unit,
     onGoals: (List<GradeGoal>) -> Unit,
 ) {
-    period.subjects.values.forEach { subject ->
+    period.subjects.values.forEachIndexed { index, subject ->
         if (subject.isCategory) {
             item("c${subject.key}", span = StaggeredGridItemSpan.FullLine) {
                 SectionTitle(
                     subjectTitle(subject.name) + subject.average?.let { " : ${fmtGrade(it)}" }.orEmpty(),
-                    Modifier.padding(top = 4.dp),
+                    Modifier.animateItem().padding(top = 4.dp),
                 )
             }
         } else {
-            item(subject.key) { SubjectCard(book, period, subject, goals, onSimulate, onForget, onGoals) }
+            item(subject.key) {
+                Appear(Modifier.animateItem(), index) { SubjectCard(book, period, subject, goals, onSimulate, onForget, onGoals) }
+            }
         }
     }
     if (period.headTeacherAppreciation.isNotBlank()) {
         item("head", span = StaggeredGridItemSpan.FullLine) {
-            Column {
+            Column(Modifier.animateItem()) {
                 SectionTitle("Appréciation du professeur principal")
                 Surface(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp), MaterialTheme.colorScheme.card) {
                     Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
@@ -261,11 +269,16 @@ private fun SubjectCard(
     var aiming by remember { mutableStateOf(false) }
     val key = goalKey(period, subject)
     val goal = key?.of(goals)
-    Surface(Modifier.fillMaxWidth(), RoundedCornerShape(24.dp), MaterialTheme.colorScheme.card) {
+    val presence by animateFloatAsState(if (subject.excluded) 0.5f else 1f, label = "matière comptée")
+    Surface(
+        Modifier.fillMaxWidth().animateContentSize(MaterialTheme.motionScheme.defaultEffectsSpec()),
+        RoundedCornerShape(24.dp),
+        MaterialTheme.colorScheme.card,
+    ) {
         Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 8.dp, bottom = 8.dp)) {
-            Row(Modifier.fillMaxWidth().alpha(if (subject.excluded) 0.5f else 1f), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().alpha(presence), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Surface(shape = RoundedCornerShape(16.dp), color = colors.container, contentColor = colors.content) {
-                    Text(
+                    RollingText(
                         fmtAverage(subject.average),
                         Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         style = MaterialTheme.typography.titleLargeEmphasized,
