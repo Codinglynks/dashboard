@@ -172,6 +172,7 @@ git push origin v1.0.0
 
 - **`versionCode`** : numéro d'exécution du workflow, commun aux deux canaux et toujours croissant. Ne pas renommer
   `android.yml` : le compteur repartirait de 1, et le workflow refuserait de publier.
+- **Tests et analyse** : seulement dans les pull requests. Nightly et releases s'en passent, pour être publiées plus vite.
 - **Pull request** : tests et APK d'essai seulement. Aucun secret, aucune publication. Un commentaire donne le lien de
   l'APK (7 jours, connexion à GitHub nécessaire) ; il est mis à jour à chaque construction. GitHub ne permet pas de
   joindre un fichier à un commentaire depuis un workflow. Depuis un fork, pas de commentaire : l'APK est dans les
