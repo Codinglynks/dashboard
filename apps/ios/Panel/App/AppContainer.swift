@@ -25,9 +25,11 @@ final class AppContainer {
         watchesNetwork: Bool = true
     ) {
         let keychain = Keychain(service: "\(name).session")
+        let pushStore = PushStore(service: "\(name).push")
         // Le trousseau survit à la suppression de l'application : une nouvelle installation repart de zéro.
         if !defaults.bool(forKey: "installed") {
             keychain.removeAll()
+            pushStore.clear()
             defaults.set(true, forKey: "installed")
         }
         let cookies = PanelCookies(keychain: keychain)
@@ -36,7 +38,7 @@ final class AppContainer {
         connectivity = Connectivity(watchesNetwork: watchesNetwork)
         api = PanelApi(origin: origin, transport: transport, cookies: cookies, cache: cache, connectivity: connectivity)
         outbox = Outbox(defaults: defaults)
-        push = PushDevice(api: api)
+        push = PushDevice(api: api, defaults: defaults, store: pushStore)
         session = SessionRepository(
             api: api, cache: cache, cookies: cookies, outbox: outbox, preferences: preferences, push: push, files: files
         )

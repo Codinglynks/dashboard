@@ -7,6 +7,16 @@ struct PushMessage: Equatable, Sendable {
     let url: String
     let tag: String?
 
+    static let urlKey = "url"
+    static let tagKey = "tag"
+
+    /// Gardé avec la notification affichée, pour l'ouvrir ou la remplacer.
+    var userInfo: [String: String] {
+        var info = [Self.urlKey: url]
+        info[Self.tagKey] = tag
+        return info
+    }
+
     private struct Source: Decodable {
         let title: String
         let body: String?
