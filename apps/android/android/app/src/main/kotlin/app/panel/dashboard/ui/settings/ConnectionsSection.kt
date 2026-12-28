@@ -149,8 +149,9 @@ private fun SchoolConnection(school: School, status: SchoolStatus, available: Bo
     if (form) {
         PanelSheet({ form = false }, if (status.linked) "Se reconnecter à ${school.label}" else "Rattacher ${school.label}") {
             val done: suspend () -> Unit = {
-                form = false
+                // Fermer d'abord annulerait le rechargement.
                 container.integrations.reloadSchools(user.id)
+                form = false
             }
             if (school == School.PRONOTE) {
                 PronoteForm(done, known = status)

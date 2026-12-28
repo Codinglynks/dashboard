@@ -6,6 +6,7 @@ import app.panel.dashboard.TestData
 import app.panel.dashboard.domain.PanelClock
 import java.net.UnknownHostException
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -21,17 +22,25 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 
 /** Serveur de Panel remplacé par les réponses enregistrées de l'API factice. */
 class FakePanel(changes: Map<String, String> = emptyMap()) : Interceptor {
-    private val changes = changes.mapValues { Json.parseToJsonElement(it.value) }
+    private val changes = ConcurrentHashMap(changes.mapValues { Json.parseToJsonElement(it.value) })
     private val recorded = TestData.fixtures.getValue("responses").jsonObject
     val running = AtomicInteger()
 
     @Volatile
     var offline = false
+
+    /** Durée de chaque réponse, en millisecondes : laisse l'écran changer pendant une requête. */
+    @Volatile
+    var latency = 0L
     val missing = mutableSetOf<String>()
 
     init {
         val now = Instant.parse(TestData.fixtures.getValue("recordedAt").jsonPrimitive.content)
         PanelClock.source = { now }
+    }
+
+    fun answer(request: String, json: String) {
+        changes[request] = Json.parseToJsonElement(json)
     }
 
     fun container() = AppContainer(ApplicationProvider.getApplicationContext(), ORIGIN, this)
@@ -40,6 +49,7 @@ class FakePanel(changes: Map<String, String> = emptyMap()) : Interceptor {
         running.incrementAndGet()
         try {
             if (offline) throw UnknownHostException("hors ligne")
+            Thread.sleep(latency)
             val url = chain.request().url
             val path = url.encodedPath + url.encodedQuery?.let { "?$it" }.orEmpty()
             val key = "${chain.request().method} $path"
@@ -48,7 +58,7 @@ class FakePanel(changes: Map<String, String> = emptyMap()) : Interceptor {
                 // Une écriture sans réponse enregistrée est simplement acceptée.
                 ?: JsonObject(mapOf("ok" to JsonPrimitive(true))).takeIf { chain.request().method != "GET" }
             if (body == null) missing += key
-            val status = if (body == null) 404 else if (key in changes) 200 else answer?.get("status")?.jsonPrimitive?.int ?: 200
+            val status = if (body == null) 404 else if (changes.containsKey(key)) 200 else answer?.get("status")?.jsonPrimitive?.int ?: 200
             return Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(status).message("OK")
                 .body((body ?: JsonObject(emptyMap())).toString().toResponseBody("application/json".toMediaType()))
                 .build()

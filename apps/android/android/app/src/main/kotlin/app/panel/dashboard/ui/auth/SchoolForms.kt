@@ -150,8 +150,8 @@ fun EcoleDirecteForm(
         SchoolQuestionSheet(
             asked,
             onAnswer = { choice ->
-                try {
-                    val result = api.post<LoginResult>(
+                val result = try {
+                    api.post<LoginResult>(
                         mode.answerPath,
                         buildJsonObject {
                             put("challengeId", asked.challengeId)
@@ -160,12 +160,13 @@ fun EcoleDirecteForm(
                             saving()
                         },
                     )
-                    question = null
-                    finish(result)
                 } catch (error: ApiException) {
-                    question = null
                     action.error = "${error.message}. Recommencez la connexion pour obtenir une nouvelle question."
+                    null
                 }
+                question = null
+                // Suite confiée au formulaire : fermer cette fenêtre annule ce qu'elle a lancé.
+                if (result != null) action.run { finish(result) }
             },
             onClose = { question = null },
         )
@@ -181,8 +182,10 @@ fun EcoleDirecteForm(
                     },
                 )
                 totp = null
-                password = ""
-                onDone()
+                action.run {
+                    password = ""
+                    onDone()
+                }
             },
             onClose = { totp = null },
         )
