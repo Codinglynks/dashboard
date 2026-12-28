@@ -45,6 +45,24 @@ Tous les écrans : [`android/captures`](android/captures).
 `AppContainer` crée ces objets à la main (pas d'injection automatique). Un écran les lit par `LocalContainer` et charge ses
 données avec `rememberLoader`.
 
+### Animations
+
+Tout passe par `ui/components/Motion.kt` et `Skeleton.kt` ; aucune durée ni courbe à inventer dans un écran.
+
+| Situation                                | Composant                                                                           |
+| ---------------------------------------- | ----------------------------------------------------------------------------------- |
+| Première lecture d'une liste, d'un texte | `SkeletonList`, `SkeletonText`, `SkeletonMessage`, `SkeletonGrades`                 |
+| Squelette, puis donnée                   | `Arrival` (fondu, la hauteur suit)                                                  |
+| Nouvelle lecture, donnée déjà affichée   | `Page(busy = loader.updating)` : vague sous la barre du haut, après 0,3 s d'attente |
+| Action sans formulaire                   | `rememberQuickAction` : même vague, sans rien ajouter                               |
+| Bouton qui attend                        | `SubmitButton(busy = …)`, ou `BusyLabel` dans un autre bouton                       |
+| Arrivée d'une carte ou d'une ligne       | `Appear` ; `ItemGroup` le fait déjà pour ses lignes                                 |
+| Texte ou nombre qui change               | `RollingText`                                                                       |
+| Changement de page ou d'onglet           | `PageMotion`, réglé une fois dans `SignedInApp`                                     |
+
+Une arrivée ne se joue qu'une fois, pas à chaque retour sur la page. « Supprimer les animations », dans les réglages
+d'Android, les coupe toutes.
+
 ### Session
 
 Les cookies `__Host-session` et `__Host-csrf` sont ceux du site, gardés dans le stockage privé de l'application. Au premier
@@ -102,8 +120,8 @@ ordinateur et dans GitHub Actions, donc un APK d'essai s'installe par-dessus le 
   modèles Kotlin ne savent pas lire fait échouer les tests. À relancer quand l'API change.
 - **Mêmes résultats que le site** : `node apps/android/scripts/golden.mjs` enregistre ce que calcule le TypeScript (moyennes,
   objectifs, révisions…), comparé au portage Kotlin.
-- **Chaque écran** (`ui/Shots.kt`) s'affiche en clair et en sombre avec ces données, dans la JVM (Robolectric). Pour en garder
-  les images :
+- **Chaque écran** (`ui/Shots.kt`) s'affiche en clair et en sombre avec ces données, dans la JVM (Robolectric). Les captures `chargement-*`
+  gardent les réponses en attente pour montrer les squelettes. Pour en garder les images :
 
 ```bash
 ./gradlew :app:recordRoborazziDebug -Pshots='agenda|notes'   # app/build/captures ; sans -Pshots : tous

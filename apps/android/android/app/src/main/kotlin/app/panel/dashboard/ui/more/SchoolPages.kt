@@ -19,19 +19,20 @@ import app.panel.dashboard.data.model.SchoolDocuments
 import app.panel.dashboard.data.model.SchoolLife
 import app.panel.dashboard.data.model.SchoolLifeItem
 import app.panel.dashboard.domain.capitalized
+import app.panel.dashboard.ui.components.Appear
 import app.panel.dashboard.ui.components.FileItem
 import app.panel.dashboard.ui.components.ItemGroup
-import app.panel.dashboard.ui.components.LoadingBox
+import app.panel.dashboard.ui.components.Loader
 import app.panel.dashboard.ui.components.LocalContainer
 import app.panel.dashboard.ui.components.LocalIntegrations
 import app.panel.dashboard.ui.components.MessageBox
-import app.panel.dashboard.ui.components.Loader
 import app.panel.dashboard.ui.components.Page
 import app.panel.dashboard.ui.components.PageColumn
 import app.panel.dashboard.ui.components.SchoolErrorBox
 import app.panel.dashboard.ui.components.SchoolNotLinked
 import app.panel.dashboard.ui.components.SchoolReauthNotice
 import app.panel.dashboard.ui.components.SectionTitle
+import app.panel.dashboard.ui.components.SkeletonList
 import app.panel.dashboard.ui.components.Tag
 import app.panel.dashboard.ui.components.rememberLoader
 import app.panel.dashboard.ui.navigation.LocalNavigator
@@ -47,7 +48,7 @@ private fun <T : Any> SchoolPage(title: String, what: String, load: suspend () -
         return
     }
     val loader: Loader<T> = rememberLoader(title, linked.schoolReady, load = load)
-    Page(title, subtitle = linked.source.label, onBack = navigator::back, refreshing = loader.refreshing, onRefresh = loader::refresh) { padding ->
+    Page(title, subtitle = linked.source.label, onBack = navigator::back, refreshing = loader.refreshing, onRefresh = loader::refresh, busy = loader.updating) { padding ->
         PageColumn(padding, spacing = 12.dp) {
             SchoolReauthNotice()
             val data = loader.data
@@ -55,7 +56,7 @@ private fun <T : Any> SchoolPage(title: String, what: String, load: suspend () -
             when {
                 data != null -> content(data)
                 error != null -> SchoolErrorBox(error, loader::reload)
-                else -> LoadingBox()
+                else -> SkeletonList(rows = 6)
             }
         }
     }
@@ -105,7 +106,9 @@ fun SchoolLifeScreen() {
         groups.filter { it.second.isNotEmpty() }.forEach { (label, items) ->
             Column {
                 SectionTitle(label)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { items.forEach { LifeCard(it) } }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items.forEachIndexed { index, item -> Appear(index = index) { LifeCard(item) } }
+                }
             }
         }
     }

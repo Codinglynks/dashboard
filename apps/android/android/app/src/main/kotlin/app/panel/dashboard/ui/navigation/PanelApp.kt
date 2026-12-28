@@ -28,12 +28,15 @@ import app.panel.dashboard.ui.auth.LoginScreen
 import app.panel.dashboard.ui.auth.PrivacyGate
 import app.panel.dashboard.ui.auth.ReauthDialog
 import app.panel.dashboard.ui.auth.TotpGate
+import app.panel.dashboard.ui.components.Appear
 import app.panel.dashboard.ui.components.LoadingBox
 import app.panel.dashboard.ui.components.LocalContainer
 import app.panel.dashboard.ui.components.LocalNotify
+import app.panel.dashboard.ui.components.LocalPendingActions
 import app.panel.dashboard.ui.components.LocalSnackbar
 import app.panel.dashboard.ui.components.LocalUser
 import app.panel.dashboard.ui.components.MessageBox
+import app.panel.dashboard.ui.components.PendingActions
 import app.panel.dashboard.ui.components.SessionScope
 import app.panel.dashboard.ui.theme.PanelTheme
 import app.panel.dashboard.ui.theme.page
@@ -51,6 +54,7 @@ fun PanelApp(container: AppContainer, request: PageRequest = remember { PageRequ
     val display by container.preferences.display.collectAsStateWithLifecycle()
     val session by container.session.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val pending = remember { PendingActions() }
     val scope = rememberCoroutineScope()
     val notify = remember(snackbar) {
         { message: String ->
@@ -73,6 +77,7 @@ fun PanelApp(container: AppContainer, request: PageRequest = remember { PageRequ
             LocalContainer provides container,
             LocalSnackbar provides snackbar,
             LocalNotify provides notify,
+            LocalPendingActions provides pending,
             LocalContentColor provides MaterialTheme.colorScheme.onSurface,
         ) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.page)) {
@@ -86,12 +91,12 @@ fun PanelApp(container: AppContainer, request: PageRequest = remember { PageRequ
                         "Réessayer",
                         { scope.launch { container.session.refresh() } },
                     )
-                    SessionState.SignedOut -> SessionScope { LoginScreen() }
+                    SessionState.SignedOut -> Appear { SessionScope { LoginScreen() } }
                     is SessionState.SignedIn -> CompositionLocalProvider(LocalUser provides state.user) {
                         key(state.user.id, state.user.privacyAccepted, state.user.totpSetupRequired) {
                             when {
-                                !state.user.privacyAccepted -> SessionScope { PrivacyGate() }
-                                state.user.totpSetupRequired -> SessionScope { TotpGate() }
+                                !state.user.privacyAccepted -> Appear { SessionScope { PrivacyGate() } }
+                                state.user.totpSetupRequired -> Appear { SessionScope { TotpGate() } }
                                 else -> SignedInApp(request)
                             }
                         }

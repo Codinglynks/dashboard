@@ -47,9 +47,9 @@ import app.panel.dashboard.domain.firstAddress
 import app.panel.dashboard.domain.fmtDateTime
 import app.panel.dashboard.domain.moveChange
 import app.panel.dashboard.domain.replySubject
+import app.panel.dashboard.ui.components.Appear
 import app.panel.dashboard.ui.components.ErrorBox
 import app.panel.dashboard.ui.components.ItemGroup
-import app.panel.dashboard.ui.components.LoadingBox
 import app.panel.dashboard.ui.components.LocalContainer
 import app.panel.dashboard.ui.components.LocalIntegrations
 import app.panel.dashboard.ui.components.LocalNotify
@@ -59,6 +59,7 @@ import app.panel.dashboard.ui.components.PanelIcon
 import app.panel.dashboard.ui.components.PanelListItem
 import app.panel.dashboard.ui.components.SectionTitle
 import app.panel.dashboard.ui.components.ShapedIcon
+import app.panel.dashboard.ui.components.SkeletonMessage
 import app.panel.dashboard.ui.components.plannerState
 import app.panel.dashboard.ui.components.rememberDownloader
 import app.panel.dashboard.ui.components.rememberLoader
@@ -114,20 +115,22 @@ fun ThreadReader(route: MailThreadRoute, embedded: Boolean, onClose: () -> Unit)
         }
     }
     Box(Modifier.fillMaxSize()) {
-        Page(if (embedded) "" else "Conversation", onBack = onClose.takeIf { !embedded }, showBar = !embedded) { padding ->
+        Page(if (embedded) "" else "Conversation", onBack = onClose.takeIf { !embedded }, showBar = !embedded, busy = loader.updating) { padding ->
             PageColumn(padding, spacing = 12.dp) {
                 if (embedded) Spacer(Modifier.height(8.dp))
                 when {
                     thread != null -> ThreadBody(thread)
                     error != null -> ErrorBox(error, loader::reload)
-                    else -> LoadingBox()
+                    else -> SkeletonMessage()
                 }
                 Spacer(Modifier.height(72.dp))
             }
         }
         if (thread != null) {
-            ReaderToolbar(reply, Modifier.align(Alignment.BottomCenter).padding(16.dp)) {
-                ThreadActions(thread, route, { asking = MailPermission.MODIFY }, onClose)
+            Appear(Modifier.align(Alignment.BottomCenter), rise = 96.dp) {
+                ReaderToolbar(reply, Modifier.padding(16.dp)) {
+                    ThreadActions(thread, route, { asking = MailPermission.MODIFY }, onClose)
+                }
             }
         }
     }
@@ -141,10 +144,12 @@ private fun ThreadBody(thread: MailThreadDetail) {
     val toggled = remember { mutableStateMapOf<String, Boolean>() }
     val download = rememberDownloader()
     Text(thread.subject?.ifBlank { null } ?: "(sans objet)", style = MaterialTheme.typography.headlineSmallEmphasized)
-    thread.messages.forEach { message ->
+    thread.messages.forEachIndexed { index, message ->
         val open = toggled[message.id] ?: (!several || message === thread.messages.last() || message.unread)
-        MessageCard(message, open, message.date?.let { fmtDateTime(it, zone) }.orEmpty()) {
-            if (several) toggled[message.id] = !open
+        Appear(index = index) {
+            MessageCard(message, open, message.date?.let { fmtDateTime(it, zone) }.orEmpty()) {
+                if (several) toggled[message.id] = !open
+            }
         }
     }
     val files = thread.messages.flatMap { message -> message.attachments.map { message.id to it } }

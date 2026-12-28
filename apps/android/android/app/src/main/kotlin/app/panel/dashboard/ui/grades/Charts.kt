@@ -1,5 +1,6 @@
 package app.panel.dashboard.ui.grades
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
@@ -48,6 +50,7 @@ import app.panel.dashboard.domain.fmtDate
 import app.panel.dashboard.domain.fmtDayShort
 import app.panel.dashboard.domain.fmtGrade
 import app.panel.dashboard.domain.subjectTitle
+import app.panel.dashboard.ui.components.rememberArrival
 import app.panel.dashboard.ui.theme.card
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -55,6 +58,8 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+
+private const val DRAW_MILLIS = 700
 
 /* « Vous » porte la couleur d'accent ; la classe, simple repère, reste neutre. */
 
@@ -102,6 +107,8 @@ fun AverageHistoryChart(history: List<HistoryPoint>) {
     val low = max(0.0, floor(values.min()) - 1)
     val high = min(20.0, ceil(values.max()) + 1)
     val first = points.first().date!!.toEpochDay()
+    // Les courbes se tracent de gauche à droite, une fois.
+    val drawn = rememberArrival(DRAW_MILLIS)
     val span = max(1L, points.last().date!!.toEpochDay() - first)
     ChartCard("Moyenne générale") {
         Text(
@@ -158,13 +165,18 @@ fun AverageHistoryChart(history: List<HistoryPoint>) {
                 }
                 drawPath(path, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
-            line(group) { it.classAverage }
-            line(own) { it.average }
+            val edge = 8.dp.toPx()
+            clipRect(left - edge, 0f, left - edge + (right - left + 2 * edge) * drawn(), size.height) {
+                line(group) { it.classAverage }
+                line(own) { it.average }
+            }
             if (picked != null) drawLine(colors.outline, Offset(x(shown), top), Offset(x(shown), bottom), 1.dp.toPx())
             fun dot(color: Color, value: Double?) {
                 if (value == null) return
-                drawCircle(colors.card, 7.dp.toPx(), Offset(x(shown), y(value)))
-                drawCircle(color, 5.dp.toPx(), Offset(x(shown), y(value)))
+                // Le point apparaît quand la courbe l'atteint.
+                val grown = ((drawn() - 0.8f) / 0.2f).coerceIn(0f, 1f)
+                drawCircle(colors.card, 7.dp.toPx() * grown, Offset(x(shown), y(value)))
+                drawCircle(color, 5.dp.toPx() * grown, Offset(x(shown), y(value)))
             }
             dot(group, shown.classAverage)
             dot(own, shown.average)
@@ -182,8 +194,10 @@ fun SubjectAveragesChart(period: Period) {
     val group = MaterialTheme.colorScheme.onSurfaceVariant
     val surface = MaterialTheme.colorScheme.card
     ChartCard("Moyennes par matière") {
-        subjects.forEach { subject ->
+        subjects.forEachIndexed { index, subject ->
             val average = subject.average!!
+            val grown = rememberArrival(DRAW_MILLIS, index.coerceAtMost(8) * 40)
+            val reached by animateFloatAsState((average / 20).toFloat(), label = "moyenne")
             Column(
                 Modifier.fillMaxWidth().heightIn(min = 40.dp).semantics(mergeDescendants = true) { },
                 Arrangement.spacedBy(6.dp),
@@ -206,7 +220,7 @@ fun SubjectAveragesChart(period: Period) {
                     val thickness = 8.dp.toPx()
                     val top = (size.height - thickness) / 2
                     drawRoundRect(track, Offset(0f, top), Size(size.width, thickness), radius)
-                    drawRoundRect(own, Offset(0f, top), Size(size.width * (average / 20).toFloat(), thickness), radius)
+                    drawRoundRect(own, Offset(0f, top), Size(size.width * reached * grown(), thickness), radius)
                     subject.classAverage?.let {
                         val x = (size.width * (it / 20).toFloat()).roundToInt().toFloat()
                         drawLine(surface, Offset(x, 0f), Offset(x, size.height), 6.dp.toPx())

@@ -5,9 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.InputChip
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,10 +26,10 @@ import app.panel.dashboard.R
 import app.panel.dashboard.data.model.Ok
 import app.panel.dashboard.data.model.Recipient
 import app.panel.dashboard.domain.filterRecipients
+import app.panel.dashboard.ui.components.BusyLabel
 import app.panel.dashboard.ui.components.CheckRow
 import app.panel.dashboard.ui.components.ConfirmDialog
 import app.panel.dashboard.ui.components.FormError
-import app.panel.dashboard.ui.components.LoadingBox
 import app.panel.dashboard.ui.components.LocalContainer
 import app.panel.dashboard.ui.components.LocalNotify
 import app.panel.dashboard.ui.components.Notice
@@ -39,6 +40,7 @@ import app.panel.dashboard.ui.components.PanelIcon
 import app.panel.dashboard.ui.components.PanelSheet
 import app.panel.dashboard.ui.components.SchoolErrorBox
 import app.panel.dashboard.ui.components.SecondaryButton
+import app.panel.dashboard.ui.components.SkeletonText
 import app.panel.dashboard.ui.components.SubmitButton
 import app.panel.dashboard.ui.components.Tone
 import app.panel.dashboard.ui.components.rememberAction
@@ -46,8 +48,6 @@ import app.panel.dashboard.ui.components.rememberLoader
 import app.panel.dashboard.ui.navigation.LocalNavigator
 import app.panel.dashboard.ui.navigation.MailComposeRoute
 import app.panel.dashboard.ui.navigation.SchoolComposeRoute
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -79,7 +79,7 @@ private fun ComposePage(
         onBack = leave,
         actions = {
             Button({ action.run(onSend) }, Modifier.padding(end = 8.dp), enabled = canSend && !action.busy && subject.isNotBlank() && body.isNotBlank()) {
-                if (action.busy) LoadingIndicator(Modifier.size(24.dp)) else Text("Envoyer")
+                BusyLabel("Envoyer", action.busy)
             }
         },
     ) { padding ->
@@ -139,7 +139,7 @@ fun SchoolComposeScreen(route: SchoolComposeRoute) {
         val error = loader.error
         when {
             list == null && error != null -> SchoolErrorBox(error, loader::reload)
-            list == null -> LoadingBox()
+            list == null -> SkeletonText(lines = 2)
             list.isEmpty() -> Notice("Votre établissement ne vous permet d’écrire à personne depuis École Directe.")
             else -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (route.isReply && sender == null) {
