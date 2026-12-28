@@ -1,5 +1,7 @@
 package app.panel.dashboard.ui.components
 
+import androidx.compose.animation.animateBounds
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,9 +17,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,12 +52,32 @@ fun SectionTitle(
     if (action != null) TextButton(onAction) { Text(action) }
 }
 
-/** Groupe de lignes, avec l'écart prévu entre deux éléments. */
+/**
+ * Groupe de lignes, avec l'écart prévu entre deux éléments : elles arrivent l'une après l'autre. Avec [key], celles qui
+ * restent glissent à leur nouvelle place quand une autre s'en va ; à réserver aux listes qui se vident, car ces lignes ne
+ * se voient pas tant que la page elle-même se déplace.
+ */
 @Composable
-fun <T> ItemGroup(items: List<T>, modifier: Modifier = Modifier, row: @Composable (T, Place) -> Unit) =
-    Column(modifier.fillMaxWidth(), Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-        items.forEachIndexed { index, item -> row(item, Place(index, items.size)) }
+fun <T> ItemGroup(items: List<T>, modifier: Modifier = Modifier, key: ((T) -> Any)? = null, row: @Composable (T, Place) -> Unit) {
+    if (key == null) {
+        Column(modifier.fillMaxWidth(), Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+            items.forEachIndexed { index, item -> Appear(index = index) { row(item, Place(index, items.size)) } }
+        }
+        return
     }
+    LookaheadScope {
+        Column(
+            modifier.fillMaxWidth().animateContentSize(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+        ) {
+            items.forEachIndexed { index, item ->
+                key(key(item)) {
+                    Appear(Modifier.animateBounds(this@LookaheadScope), index) { row(item, Place(index, items.size)) }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun PanelListItem(

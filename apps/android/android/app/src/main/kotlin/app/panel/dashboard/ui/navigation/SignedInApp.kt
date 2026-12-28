@@ -1,10 +1,7 @@
 package app.panel.dashboard.ui.navigation
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,15 +21,17 @@ import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -54,6 +53,7 @@ import app.panel.dashboard.data.repo.Integrations
 import app.panel.dashboard.data.repo.quietly
 import app.panel.dashboard.domain.fmtDateTime
 import app.panel.dashboard.ui.agenda.AgendaScreen
+import app.panel.dashboard.ui.components.Appear
 import app.panel.dashboard.ui.components.LoadingBox
 import app.panel.dashboard.ui.components.LocalContainer
 import app.panel.dashboard.ui.components.LocalGrades
@@ -87,6 +87,7 @@ import app.panel.dashboard.ui.startup.StartupHost
 import app.panel.dashboard.ui.tasks.LocalTaskActions
 import app.panel.dashboard.ui.tasks.TaskActionHost
 import app.panel.dashboard.ui.tasks.TaskActions
+import app.panel.dashboard.ui.theme.page
 import java.time.Instant
 import kotlin.reflect.KClass
 import kotlinx.coroutines.launch
@@ -112,10 +113,10 @@ fun SignedInApp(request: PageRequest) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { container.warmUp(user.id) }
     }
     CompositionLocalProvider(LocalIntegrations provides linked) {
-        if (user.onboarding.isPending) return@CompositionLocalProvider SessionScope { WithSnackbar { OnboardingScreen() } }
+        if (user.onboarding.isPending) return@CompositionLocalProvider Appear { SessionScope { WithSnackbar { OnboardingScreen() } } }
         // Autre élève ou autre école : toutes les pages repartent de zéro.
         key(linked.source, linked.school.selectedStudentId) {
-            SessionScope { StartupHost { StudentApp(linked, request) } }
+            Appear { SessionScope { StartupHost { StudentApp(linked, request) } } }
         }
     }
 }
@@ -155,16 +156,16 @@ private fun StudentApp(linked: Integrations, request: PageRequest) {
     ) {
         // Page d'accueil choisie au démarrage : la changer dans les réglages vaut pour la prochaine ouverture.
         val start = remember { homeRoute(user.homePage, linked) }
-        val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+        val motion = PageMotion(tabsFor(linked).map { it.route::class }, MaterialTheme.motionScheme.defaultSpatialSpec())
         AppScaffold(linked, controller, navigator) {
             NavHost(
                 controller,
                 startDestination = start,
                 modifier = Modifier.fillMaxSize(),
-                enterTransition = { slideInHorizontally(slide) { it / 8 } + fadeIn() },
-                exitTransition = { fadeOut() },
-                popEnterTransition = { fadeIn() },
-                popExitTransition = { slideOutHorizontally(slide) { it / 8 } + fadeOut() },
+                enterTransition = { motion.enter(initialState, targetState) },
+                exitTransition = { motion.exit(initialState, targetState) },
+                popEnterTransition = { motion.popEnter(initialState, targetState) },
+                popExitTransition = { motion.popExit(initialState, targetState) },
             ) { pages() }
         }
         TaskActionHost(actions)
@@ -225,7 +226,13 @@ private fun AppScaffold(
     // Dans un message ou un devoir, toute la hauteur va à la lecture.
     val atTop = destination.isAny(TOP_LEVEL)
     LaunchedEffect(atTop) { if (atTop) state.show() else state.hide() }
-    val current = tabs.find { destination?.hasRoute(it.route::class) == true } ?: Tab.MORE
+    // Une page ouverte par-dessus laisse son onglet allumé pendant que la barre s'en va.
+    var lastTab by remember { mutableStateOf(Tab.HOME) }
+    val current = when {
+        destination == null || !atTop -> lastTab
+        else -> tabs.find { destination.hasRoute(it.route::class) } ?: Tab.MORE
+    }
+    SideEffect { lastTab = current }
     val snackbar = LocalSnackbar.current
     NavigationSuiteScaffold(
         navigationItems = {
@@ -236,12 +243,14 @@ private fun AppScaffold(
                         // Deuxième toucher : retour en haut de la pile de l'onglet.
                         if (tab == current && !atTop) navigator.back() else navigator.openTab(tab.route)
                     },
-                    icon = { PanelIcon(if (tab == current) tab.selectedIcon else tab.icon) },
+                    icon = { Crossfade(tab == current, label = "onglet") { PanelIcon(if (it) tab.selectedIcon else tab.icon) } },
                     label = { Text(tab.label) },
                 )
             }
         },
         state = state,
+        // Même fond que les pages : rien ne clignote entre deux.
+        containerColor = MaterialTheme.colorScheme.page,
     ) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {

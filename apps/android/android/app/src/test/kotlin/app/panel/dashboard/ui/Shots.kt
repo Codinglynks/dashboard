@@ -13,6 +13,8 @@ class Shot(
     val offline: Boolean = false,
     /** Hors ligne dès l'ouverture, sans rien d'enregistré. */
     val unreachable: Boolean = false,
+    /** Données de la page encore attendues : silhouettes de chargement. */
+    val loading: Boolean = false,
     /** Couleur dominante du fond d'écran ; `null` : palette d'office d'Android. */
     val wallpaper: Long? = null,
     val fontScale: Float = 1f,
@@ -89,6 +91,12 @@ val SHOTS = listOf(
             "GET /api/ecoledirecte/homework" to """{"days":{},"complete":true}""",
         ),
     ),
+    Shot("chargement-accueil", loading = true),
+    Shot("chargement-cahier", "/app/-/homeworks", loading = true),
+    Shot("chargement-agenda", "/app/-/agenda", loading = true),
+    Shot("chargement-notes", "/app/-/grades", loading = true),
+    Shot("chargement-messagerie", "/app/-/messaging", loading = true),
+    Shot("chargement-tablette", loading = true, screen = TABLET),
     Shot("accueil-vert", wallpaper = 0xFF3E7D4F),
     Shot("accueil-orange", wallpaper = 0xFFC2571A),
     Shot("accueil-rose", wallpaper = 0xFFB0407A),

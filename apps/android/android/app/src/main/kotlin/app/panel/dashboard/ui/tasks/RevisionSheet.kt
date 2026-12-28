@@ -51,7 +51,6 @@ import app.panel.dashboard.domain.zoneOf
 import app.panel.dashboard.ui.components.DateField
 import app.panel.dashboard.ui.components.ErrorBox
 import app.panel.dashboard.ui.components.FormError
-import app.panel.dashboard.ui.components.LoadingBox
 import app.panel.dashboard.ui.components.LocalContainer
 import app.panel.dashboard.ui.components.LocalIntegrations
 import app.panel.dashboard.ui.components.MessageBox
@@ -59,6 +58,7 @@ import app.panel.dashboard.ui.components.Notice
 import app.panel.dashboard.ui.components.PanelField
 import app.panel.dashboard.ui.components.PanelSheet
 import app.panel.dashboard.ui.components.SecondaryButton
+import app.panel.dashboard.ui.components.SkeletonText
 import app.panel.dashboard.ui.components.Stepper
 import app.panel.dashboard.ui.components.SubmitButton
 import app.panel.dashboard.ui.components.TimeField
@@ -139,7 +139,7 @@ fun RevisionSheet(
                     SecondaryButton("Continuer sans Google Agenda", { google = false }, Modifier.fillMaxWidth())
                 }
             }
-            else -> LoadingBox()
+            else -> SkeletonText()
         }
         if (revision != null) {
             SecondaryButton("Supprimer le plan", { onDelete(revision.plan) }, Modifier.fillMaxWidth(), R.drawable.ic_delete)

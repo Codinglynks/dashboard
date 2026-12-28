@@ -7,6 +7,7 @@ import app.panel.dashboard.domain.PanelClock
 import java.net.UnknownHostException
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -34,6 +35,13 @@ class FakePanel(changes: Map<String, String> = emptyMap()) : Interceptor {
     var latency = 0L
     val missing = mutableSetOf<String>()
 
+    /** Requêtes gardées sans réponse jusqu'à [release] : l'écran reste en chargement. */
+    @Volatile
+    var held: Regex? = null
+    private val gate = CountDownLatch(1)
+
+    fun release() = gate.countDown()
+
     init {
         val now = Instant.parse(TestData.fixtures.getValue("recordedAt").jsonPrimitive.content)
         PanelClock.source = { now }
@@ -46,6 +54,7 @@ class FakePanel(changes: Map<String, String> = emptyMap()) : Interceptor {
     fun container() = AppContainer(ApplicationProvider.getApplicationContext(), ORIGIN, this)
 
     override fun intercept(chain: Interceptor.Chain): Response {
+        if (held?.containsMatchIn(chain.request().url.encodedPath) == true) gate.await()
         running.incrementAndGet()
         try {
             if (offline) throw UnknownHostException("hors ligne")

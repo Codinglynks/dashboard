@@ -59,7 +59,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.panel.dashboard.R
@@ -334,12 +333,9 @@ fun Stepper(
     FilledTonalIconButton({ onChange((value - step).coerceIn(range)) }, enabled = value > range.first) {
         PanelIcon(R.drawable.ic_remove, "$label : moins")
     }
-    Text(
-        format(value),
-        style = MaterialTheme.typography.titleMediumEmphasized,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.widthIn(min = 72.dp),
-    )
+    Box(Modifier.widthIn(min = 72.dp), Alignment.Center) {
+        RollingText(format(value), style = MaterialTheme.typography.titleMediumEmphasized)
+    }
     FilledTonalIconButton({ onChange((value + step).coerceIn(range)) }, enabled = value < range.last) {
         PanelIcon(R.drawable.ic_add, "$label : plus")
     }
@@ -381,7 +377,7 @@ fun ConfirmDialog(
                         onClose()
                     }
                 },
-            ) { Text(confirm) }
+            ) { BusyLabel(confirm, action.busy) }
         },
         dismissButton = { TextButton(onClose) { Text("Annuler") } },
     )

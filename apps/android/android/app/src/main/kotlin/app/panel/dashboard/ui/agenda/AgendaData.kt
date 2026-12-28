@@ -2,6 +2,7 @@ package app.panel.dashboard.ui.agenda
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -80,6 +81,9 @@ class AgendaWeek {
     var slotsError by mutableStateOf<String?>(null)
     var travel by mutableStateOf<List<Travel>>(emptyList())
 
+    /** Lectures en cours. */
+    var reading by mutableIntStateOf(0)
+
     /** Cours annulés encore présents dans Google Agenda. */
     var cancelled by mutableStateOf<List<CalendarEvent>>(emptyList())
 }
@@ -133,7 +137,11 @@ class AgendaModel(private val container: AppContainer) : ViewModel() {
     }
 
     private fun once(what: String, monday: LocalDate, read: suspend () -> Unit) {
-        jobs.getOrPut("$what:$monday") { viewModelScope.launch { read() } }
+        jobs.getOrPut("$what:$monday") {
+            val week = weeks.getValue(monday)
+            week.reading++
+            viewModelScope.launch { read() }.also { job -> job.invokeOnCompletion { week.reading-- } }
+        }
     }
 
     private suspend fun attempt(onError: (String?) -> Unit, read: suspend () -> Unit) {
@@ -171,6 +179,9 @@ class AgendaModel(private val container: AppContainer) : ViewModel() {
         }
     }
 }
+
+/** Rien à montrer encore : ni agenda, ni cours. */
+val AgendaWeek?.isAwaited get() = this == null || (reading > 0 && view == null && courses == null)
 
 fun rangeStart(date: LocalDate, zone: ZoneId): String = date.atStartOfDay(zone).toInstant().toString()
 

@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import app.panel.dashboard.R
 import app.panel.dashboard.data.model.LoginResult
 import app.panel.dashboard.data.model.Ok
+import app.panel.dashboard.ui.components.BusyLabel
 import app.panel.dashboard.ui.components.FormError
 import app.panel.dashboard.ui.components.ItemGroup
 import app.panel.dashboard.ui.components.LocalContainer
@@ -104,7 +105,7 @@ private fun StepDialog(
             }
         },
         confirmButton = {
-            TextButton(submit, enabled = ready && !action.busy) { Text(if (action.busy) "Vérification…" else "Valider") }
+            TextButton(submit, enabled = ready && !action.busy) { BusyLabel("Valider", action.busy) }
         },
         dismissButton = { TextButton(onClose) { Text("Annuler") } },
     )

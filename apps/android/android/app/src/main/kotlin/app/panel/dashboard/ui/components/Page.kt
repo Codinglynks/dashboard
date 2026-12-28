@@ -1,5 +1,6 @@
 package app.panel.dashboard.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
@@ -34,11 +36,21 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.panel.dashboard.R
@@ -65,6 +77,8 @@ fun Page(
     floatingAction: @Composable () -> Unit = {},
     refreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
+    /** Lecture en cours derrière un contenu déjà affiché. */
+    busy: Boolean = false,
     header: @Composable ColumnScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -76,19 +90,30 @@ fun Page(
     }
     val background = if (showBar) MaterialTheme.colorScheme.page else Color.Transparent
     val colors = TopAppBarDefaults.topAppBarColors(containerColor = background, scrolledContainerColor = background)
+    val pending = LocalPendingActions.current
+    // Le bouton flottant se réduit en descendant dans la page et se déploie en remontant.
+    var expanded by remember { mutableStateOf(true) }
+    val direction = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (consumed.y < -1f) expanded = false else if (consumed.y > 1f || available.y > 0f) expanded = true
+                return Offset.Zero
+            }
+        }
+    }
     val back: @Composable () -> Unit = { if (onBack != null) BackButton(onBack) }
     Scaffold(
-        modifier = modifier.nestedScroll(behavior.nestedScrollConnection),
+        modifier = modifier.nestedScroll(behavior.nestedScrollConnection).nestedScroll(direction),
         containerColor = background,
         contentWindowInsets = WindowInsets.safeDrawing,
-        floatingActionButton = floatingAction,
+        floatingActionButton = { CompositionLocalProvider(LocalFabExpanded provides expanded, content = floatingAction) },
         topBar = {
             // Fond sous les onglets et filtres de `header`, qui restent en place pendant le défilement.
             if (showBar) Column(Modifier.background(background)) {
                 if (large) {
                     MediumFlexibleTopAppBar(
-                        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        subtitle = subtitle?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                        title = { RollingText(title) },
+                        subtitle = subtitle?.let { { RollingText(it) } },
                         navigationIcon = back,
                         actions = actions,
                         colors = colors,
@@ -98,14 +123,12 @@ fun Page(
                     TopAppBar(
                         title = {
                             Column {
-                                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                RollingText(title)
                                 if (subtitle != null) {
-                                    Text(
+                                    RollingText(
                                         subtitle,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodySmall
+                                            .copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
                                     )
                                 }
                             }
@@ -117,6 +140,7 @@ fun Page(
                     )
                 }
                 header()
+                ActivityBar(busy || pending.any)
             }
         },
     ) { padding ->
@@ -138,6 +162,20 @@ fun Page(
             ) { content(padding) }
         }
     }
+}
+
+private val LocalFabExpanded = compositionLocalOf { true }
+
+/** Action principale d'une page : bouton flottant étendu, réduit à son icône pendant la lecture. */
+@Composable
+fun PageAction(text: String, @DrawableRes icon: Int, description: String, onClick: () -> Unit) = PopIn {
+    ExtendedFloatingActionButton(
+        text = { Text(text) },
+        icon = { PanelIcon(icon) },
+        onClick = onClick,
+        expanded = LocalFabExpanded.current,
+        modifier = Modifier.semantics { contentDescription = description },
+    )
 }
 
 @Composable
