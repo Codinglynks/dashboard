@@ -3,10 +3,7 @@ package app.panel.dashboard.ui.onboarding
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,8 +38,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.panel.dashboard.R
 import app.panel.dashboard.data.model.OnboardingStep
-import app.panel.dashboard.data.repo.Integrations
 import app.panel.dashboard.data.model.School
+import app.panel.dashboard.data.repo.Integrations
 import app.panel.dashboard.domain.OnboardingAction
 import app.panel.dashboard.domain.StepStatus
 import app.panel.dashboard.domain.nextStep
@@ -64,11 +61,13 @@ import app.panel.dashboard.ui.components.LocalIntegrations
 import app.panel.dashboard.ui.components.LocalUser
 import app.panel.dashboard.ui.components.Notice
 import app.panel.dashboard.ui.components.PanelListItem
+import app.panel.dashboard.ui.components.PopIn
 import app.panel.dashboard.ui.components.SectionTitle
 import app.panel.dashboard.ui.components.ShapedIcon
 import app.panel.dashboard.ui.components.Tag
 import app.panel.dashboard.ui.components.Tone
 import app.panel.dashboard.ui.components.rememberQuickAction
+import app.panel.dashboard.ui.components.slideThrough
 import app.panel.dashboard.ui.settings.GoogleFeature
 import app.panel.dashboard.ui.settings.GoogleFeatures
 import app.panel.dashboard.ui.settings.Help
@@ -93,17 +92,15 @@ fun OnboardingScreen() {
     BackHandler(previous != null) { previous?.let { send(OnboardingAction.GoTo(it)) } }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.page).safeDrawingPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 24.dp, end = if (next == null) 24.dp else 8.dp, top = 8.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-            LinearWavyProgressIndicator({ (visible.indexOf(step) + 1f) / visible.size }, Modifier.weight(1f))
+            val progress by animateFloatAsState((visible.indexOf(step) + 1f) / visible.size, MaterialTheme.motionScheme.slowEffectsSpec(), label = "avancement")
+            LinearWavyProgressIndicator({ progress }, Modifier.weight(1f))
             if (next != null) TextButton({ send(OnboardingAction.Dismiss) }) { Text("Quitter") }
         }
         val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
         AnimatedContent(
             step,
             Modifier.weight(1f).fillMaxWidth(),
-            transitionSpec = {
-                val direction = if (targetState > initialState) 1 else -1
-                (slideInHorizontally(slide) { direction * it / 6 } + fadeIn()) togetherWith fadeOut()
-            },
+            transitionSpec = { slideThrough(targetState > initialState, slide) },
             label = "étape",
         ) { shown ->
             Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
@@ -111,7 +108,7 @@ fun OnboardingScreen() {
                     Modifier.widthIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
                     Arrangement.spacedBy(16.dp),
                 ) {
-                    if (shown == OnboardingStep.WELCOME) PanelLogo(Modifier.align(Alignment.CenterHorizontally))
+                    if (shown == OnboardingStep.WELCOME) PopIn(Modifier.align(Alignment.CenterHorizontally)) { PanelLogo() }
                     Text(
                         titleOf(shown, linked),
                         Modifier.semantics { heading() },

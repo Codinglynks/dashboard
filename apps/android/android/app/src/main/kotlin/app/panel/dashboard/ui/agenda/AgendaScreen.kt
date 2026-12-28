@@ -1,5 +1,6 @@
 package app.panel.dashboard.ui.agenda
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,6 +41,7 @@ import app.panel.dashboard.R
 import app.panel.dashboard.domain.AgendaPeriods
 import app.panel.dashboard.domain.capitalized
 import app.panel.dashboard.domain.fmtDayLong
+import app.panel.dashboard.ui.components.Appear
 import app.panel.dashboard.ui.components.ChoiceGroup
 import app.panel.dashboard.ui.components.ItemGroup
 import app.panel.dashboard.ui.components.LocalContainer
@@ -137,6 +139,7 @@ fun AgendaScreen() {
             large = false,
             actions = { IconButton({ layersOpen = true }) { PanelIcon(R.drawable.ic_tune, "Couches affichées") } },
             refreshing = model.refreshing,
+            busy = !model.refreshing && mondays.any { monday -> model.week(monday).let { it != null && it.reading > 0 } },
             onRefresh = { model.refresh(mondays, view, zone) },
             header = {
                 ChoiceGroup(
@@ -162,14 +165,19 @@ fun AgendaScreen() {
                             Spacer(Modifier.width(AxisWidth).height(DayHeaderHeight))
                             HourAxis(scroll, bottom)
                         }
-                        HorizontalPager(pager, Modifier.weight(1f), beyondViewportPageCount = 0) { page ->
-                            val pageDays = periods.of(page)
-                            val blocks = pageBlocks(model, pageDays, view, zone)
-                            Column {
-                                Row(Modifier.fillMaxWidth()) {
-                                    pageDays.forEach { DayHeader(it, it == today, Modifier.weight(1f)) }
+                        key(days) {
+                            Appear(Modifier.weight(1f)) {
+                                HorizontalPager(pager, beyondViewportPageCount = 0) { page ->
+                                    val pageDays = periods.of(page)
+                                    val blocks = pageBlocks(model, pageDays, view, zone)
+                                    val awaited = blocks.isEmpty() && mondaysOf(pageDays).any { model.week(it).isAwaited }
+                                    Column {
+                                        Row(Modifier.fillMaxWidth()) {
+                                            pageDays.forEach { DayHeader(it, it == today, Modifier.weight(1f)) }
+                                        }
+                                        DayColumns(pageDays, blocks, awaited, zone, scroll, bottom) { selected = it }
+                                    }
                                 }
-                                DayColumns(pageDays, blocks, zone, scroll, bottom) { selected = it }
                             }
                         }
                     }
@@ -237,7 +245,7 @@ private fun Notices(
     val linked = LocalIntegrations.current
     val navigator = LocalNavigator.current
     val weeks = mondays.mapNotNull(model::week)
-    Column(Modifier.padding(horizontal = PagePadding), Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.animateContentSize().padding(horizontal = PagePadding), Arrangement.spacedBy(8.dp)) {
         weeks.firstNotNullOfOrNull { it.error }?.let {
             Notice("Agenda : $it", Modifier.padding(top = 8.dp), Tone.ERROR, action = "Réessayer", onAction = onRetry)
         }

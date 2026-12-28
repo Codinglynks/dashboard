@@ -1,6 +1,9 @@
 package app.panel.dashboard.ui.mail
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -142,7 +145,9 @@ fun MailRow(
                     Text(date, style = MaterialTheme.typography.labelMedium, color = if (unread) colors.primary else colors.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (hasFiles) PanelIcon(R.drawable.ic_attach_file, "Pièce jointe", Modifier.size(18.dp))
-                        if (unread) Box(Modifier.size(10.dp).clip(CircleShape).background(colors.primary))
+                        AnimatedVisibility(unread, enter = scaleIn(), exit = scaleOut()) {
+                            Box(Modifier.size(10.dp).clip(CircleShape).background(colors.primary))
+                        }
                     }
                 }
             },

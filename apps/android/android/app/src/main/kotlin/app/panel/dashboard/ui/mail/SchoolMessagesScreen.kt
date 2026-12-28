@@ -1,5 +1,6 @@
 package app.panel.dashboard.ui.mail
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.IconButton
@@ -38,14 +38,15 @@ import app.panel.dashboard.data.model.SchoolMessages
 import app.panel.dashboard.domain.capitalized
 import app.panel.dashboard.domain.fmtSchoolListDate
 import app.panel.dashboard.domain.searchable
+import app.panel.dashboard.ui.components.BusyLabel
 import app.panel.dashboard.ui.components.ConfirmDialog
 import app.panel.dashboard.ui.components.FormError
-import app.panel.dashboard.ui.components.LoadingBox
 import app.panel.dashboard.ui.components.LocalContainer
 import app.panel.dashboard.ui.components.LocalIntegrations
 import app.panel.dashboard.ui.components.LocalNotify
 import app.panel.dashboard.ui.components.MessageBox
 import app.panel.dashboard.ui.components.Page
+import app.panel.dashboard.ui.components.PageAction
 import app.panel.dashboard.ui.components.PagePadding
 import app.panel.dashboard.ui.components.PanelField
 import app.panel.dashboard.ui.components.PanelIcon
@@ -53,6 +54,7 @@ import app.panel.dashboard.ui.components.Place
 import app.panel.dashboard.ui.components.SchoolErrorBox
 import app.panel.dashboard.ui.components.SchoolNotLinked
 import app.panel.dashboard.ui.components.SchoolReauthNotice
+import app.panel.dashboard.ui.components.SkeletonList
 import app.panel.dashboard.ui.components.plannerState
 import app.panel.dashboard.ui.components.rememberAction
 import app.panel.dashboard.ui.components.rememberLoader
@@ -166,18 +168,17 @@ private fun FolderPane(folder: String, onFolder: (String) -> Unit, selected: Lon
         },
         floatingAction = {
             if (!readOnly) {
-                ExtendedFloatingActionButton(
-                    text = { Text("Message") },
-                    icon = { PanelIcon(R.drawable.ic_edit) },
-                    onClick = { navigator.open(SchoolComposeRoute()) },
-                )
+                PageAction("Message", R.drawable.ic_edit, "Nouveau message") { navigator.open(SchoolComposeRoute()) }
             }
         },
         refreshing = loader.refreshing,
+        busy = loader.updating,
         onRefresh = loader::refresh,
         header = {
             FolderChips(folder, folders, if (readOnly) setOf(RECEIVED, SENT) else null, onFolder)
-            if (searching) SearchField(search, { search = it }, Modifier.fillMaxWidth().padding(horizontal = PagePadding))
+            AnimatedVisibility(searching) {
+                SearchField(search, { search = it }, Modifier.fillMaxWidth().padding(horizontal = PagePadding))
+            }
         },
     ) { padding ->
         val query = searchable(search.trim())
@@ -198,7 +199,7 @@ private fun FolderPane(folder: String, onFolder: (String) -> Unit, selected: Lon
             item("reauth") { SchoolReauthNotice(Modifier.padding(bottom = 8.dp)) }
             when {
                 loader.data == null && error != null -> item("error") { SchoolErrorBox(error, loader::reload) }
-                loader.data == null -> item("loading") { LoadingBox() }
+                loader.data == null -> item("loading") { SkeletonList(Modifier.animateItem(), 8) }
                 messages.isEmpty() -> item("empty") {
                     when {
                         query.isNotEmpty() -> MessageBox(R.drawable.ic_search, "Aucun message trouvé")
@@ -323,7 +324,7 @@ private fun FolderNameDialog(folder: MessageFolder?, onClose: () -> Unit, onDone
                 FormError(action.error)
             }
         },
-        confirmButton = { TextButton(save, enabled = name.isNotBlank() && !action.busy) { Text("Enregistrer") } },
+        confirmButton = { TextButton(save, enabled = name.isNotBlank() && !action.busy) { BusyLabel("Enregistrer", action.busy) } },
         dismissButton = { TextButton(onClose) { Text("Annuler") } },
     )
 }

@@ -1,6 +1,7 @@
 package app.panel.dashboard.ui.more
 
 import android.graphics.BitmapFactory
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -40,14 +41,18 @@ fun Avatar(modifier: Modifier = Modifier, size: Dp = 56.dp) {
             .clearAndSetSemantics { },
         Alignment.Center,
     ) {
-        if (photo == null) {
-            Text(
-                initials(user.displayName).ifEmpty { user.displayName.take(1).uppercase() },
-                color = MaterialTheme.colorScheme.onPrimary,
-                style = if (size < 48.dp) MaterialTheme.typography.titleSmallEmphasized else MaterialTheme.typography.titleLargeEmphasized,
-            )
-        } else {
-            Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        Crossfade(photo, label = "photo") { shown ->
+            Box(Modifier.fillMaxSize(), Alignment.Center) {
+                if (shown == null) {
+                    Text(
+                        initials(user.displayName).ifEmpty { user.displayName.take(1).uppercase() },
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = if (size < 48.dp) MaterialTheme.typography.titleSmallEmphasized else MaterialTheme.typography.titleLargeEmphasized,
+                    )
+                } else {
+                    Image(shown, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                }
+            }
         }
     }
 }

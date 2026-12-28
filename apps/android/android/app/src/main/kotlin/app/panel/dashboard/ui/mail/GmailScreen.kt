@@ -1,6 +1,7 @@
 package app.panel.dashboard.ui.mail
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.IconButton
@@ -41,16 +41,17 @@ import app.panel.dashboard.domain.LabelChange
 import app.panel.dashboard.domain.fmtListDate
 import app.panel.dashboard.domain.searchable
 import app.panel.dashboard.ui.components.ErrorBox
-import app.panel.dashboard.ui.components.LoadingBox
 import app.panel.dashboard.ui.components.LocalContainer
 import app.panel.dashboard.ui.components.LocalIntegrations
 import app.panel.dashboard.ui.components.LocalNotify
 import app.panel.dashboard.ui.components.MessageBox
 import app.panel.dashboard.ui.components.Notice
 import app.panel.dashboard.ui.components.Page
+import app.panel.dashboard.ui.components.PageAction
 import app.panel.dashboard.ui.components.PagePadding
 import app.panel.dashboard.ui.components.PanelIcon
 import app.panel.dashboard.ui.components.Place
+import app.panel.dashboard.ui.components.SkeletonList
 import app.panel.dashboard.ui.components.plannerState
 import app.panel.dashboard.ui.components.rememberLoader
 import app.panel.dashboard.ui.components.rememberQuickAction
@@ -186,13 +187,12 @@ private fun ThreadList(label: String, onLabel: (String) -> Unit, selected: Strin
             }) { PanelIcon(R.drawable.ic_search, "Rechercher") }
         },
         floatingAction = {
-            ExtendedFloatingActionButton(
-                text = { Text("Mail") },
-                icon = { PanelIcon(R.drawable.ic_edit) },
-                onClick = { if (google.features.send) navigator.open(MailComposeRoute()) else asking = MailPermission.SEND },
-            )
+            PageAction("Mail", R.drawable.ic_edit, "Nouveau mail") {
+                if (google.features.send) navigator.open(MailComposeRoute()) else asking = MailPermission.SEND
+            }
         },
         refreshing = syncing,
+        busy = loader.updating && !syncing,
         // Relit Google directement, sans passer par le cache du serveur ni celui de l'appareil.
         onRefresh = {
             syncing = true
@@ -206,7 +206,9 @@ private fun ThreadList(label: String, onLabel: (String) -> Unit, selected: Strin
         },
         header = {
             LabelChips(labels, label, onLabel)
-            if (searching) SearchField(search, { search = it }, Modifier.fillMaxWidth().padding(horizontal = PagePadding))
+            AnimatedVisibility(searching) {
+                SearchField(search, { search = it }, Modifier.fillMaxWidth().padding(horizontal = PagePadding))
+            }
         },
     ) { padding ->
         val query = searchable(search.trim())
@@ -229,7 +231,7 @@ private fun ThreadList(label: String, onLabel: (String) -> Unit, selected: Strin
             }
             when {
                 list == null && error != null -> item("error") { ErrorBox(error, loader::reload) }
-                list == null -> item("loading") { LoadingBox() }
+                list == null -> item("loading") { SkeletonList(Modifier.animateItem(), 8) }
                 threads.isEmpty() -> item("empty") {
                     if (query.isEmpty()) {
                         MessageBox(R.drawable.ic_inbox, "Ce dossier est vide")

@@ -1,6 +1,11 @@
 package app.panel.dashboard.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +30,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,10 +72,11 @@ fun ShapedIcon(
     PanelIcon(icon, tint = content, modifier = Modifier.size(size * 0.55f))
 }
 
+/** Attente sans silhouette connue ; une liste ou un texte attendu prend plutôt un [Skeleton]. */
 @Composable
 fun LoadingBox(modifier: Modifier = Modifier) =
     Box(modifier.fillMaxWidth().heightIn(min = 160.dp), Alignment.Center) {
-        LoadingIndicator(Modifier.size(56.dp).semantics { contentDescription = "Chargement" })
+        PopIn { LoadingIndicator(Modifier.size(56.dp).semantics { contentDescription = "Chargement" }) }
     }
 
 /** Page ou section vide, en erreur ou à configurer. */
@@ -78,12 +88,15 @@ fun MessageBox(
     text: String? = null,
     action: String? = null,
     onAction: () -> Unit = {},
-) = Column(
-    modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp),
+) = Appear(modifier) { MessageColumn(icon, title, text, action, onAction) }
+
+@Composable
+private fun MessageColumn(@DrawableRes icon: Int, title: String, text: String?, action: String?, onAction: () -> Unit) = Column(
+    Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp),
     Arrangement.spacedBy(12.dp),
     Alignment.CenterHorizontally,
 ) {
-    ShapedIcon(icon, size = 72.dp)
+    PopIn { ShapedIcon(icon, size = 72.dp) }
     Text(
         title,
         style = MaterialTheme.typography.titleLargeEmphasized,
@@ -120,7 +133,7 @@ fun <T : Any> LoaderContent(loader: Loader<T>, modifier: Modifier = Modifier, co
     when {
         data != null -> content(data)
         error != null -> ErrorBox(error, loader::reload, modifier)
-        else -> LoadingBox(modifier)
+        else -> SkeletonList(modifier)
     }
 }
 
@@ -169,7 +182,12 @@ fun Notice(
 /** Refus d'un formulaire, juste au-dessus de son bouton. */
 @Composable
 fun FormError(message: String?, modifier: Modifier = Modifier) {
-    if (message != null) Notice(message, modifier, Tone.ERROR, icon = R.drawable.ic_error)
+    // Le dernier message reste écrit pendant que l'avertissement se referme.
+    var last by remember { mutableStateOf("") }
+    if (message != null) last = message
+    AnimatedVisibility(message != null, modifier, fadeIn() + expandVertically(), fadeOut() + shrinkVertically(), "refus") {
+        Notice(last, tone = Tone.ERROR, icon = R.drawable.ic_error)
+    }
 }
 
 /** Bouton principal ; l'attente y remplace le texte. */
@@ -191,13 +209,6 @@ fun SubmitButton(
         contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
         colors = if (destructive) ButtonDefaults.buttonColors(colors.error, colors.onError) else ButtonDefaults.buttonColors(),
     ) {
-        if (busy) {
-            LoadingIndicator(
-                Modifier.size(28.dp).semantics { contentDescription = "En cours" },
-                color = LocalContentColor.current,
-            )
-        } else {
-            Text(text, style = MaterialTheme.typography.titleMedium)
-        }
+        BusyLabel(text, busy, MaterialTheme.typography.titleMedium, 28.dp)
     }
 }
