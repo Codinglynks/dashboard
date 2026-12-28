@@ -195,9 +195,12 @@ git push origin v1.0.0
   l'APK (7 jours, connexion à GitHub nécessaire) ; il est mis à jour à chaque construction. GitHub ne permet pas de
   joindre un fichier à un commentaire depuis un workflow. Depuis un fork, pas de commentaire : l'APK est dans les
   artefacts de l'exécution.
-  Rien ne se lance à l'ouverture ni à chaque commit : il faut l'accord d'un mainteneur, à redonner après de nouveaux
-  commits. Soit une review « Approve », soit l'étiquette `build-android` (à retirer puis remettre pour relancer) :
-  GitHub interdit d'approuver sa propre pull request.
+  Rien ne se construit sans l'accord d'un mainteneur, par l'approbation native de GitHub : dans l'exécution en attente
+  (lien « Details » de la pull request), **Review deployments › build-android › Approve and deploy**. On peut approuver
+  sa propre pull request. Chaque nouveau commit redemande l'accord et annule la demande précédente.
+- **Réglage de l'approbation** (une seule fois) : Settings › Environments › **New environment**, nommé `build-android`,
+  puis cocher **Required reviewers**, y ajouter les mainteneurs et enregistrer. Laisser « Prevent self-review » décoché
+  et « Deployment branches and tags » sur « No restriction ». Sans relecteur, le workflow échoue au lieu de construire.
 - **Ordre** : APK dans KV, GitHub Release, puis manifeste. Un téléphone ne voit une version qu'une fois tout publié.
 - **Échec en cours de publication** : relancer le travail, il reprend sur la GitHub Release existante.
 - **Nightly `1.0.1-nightly.*`** : ces toutes premières versions refusent les noms en `+<sha>`. Installer une fois à la
