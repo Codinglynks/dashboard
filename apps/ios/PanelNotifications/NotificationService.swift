@@ -22,10 +22,9 @@ final class NotificationService: UNNotificationServiceExtension {
         // Appelé une seule fois, et plus rien d'autre n'utilise ces deux valeurs.
         nonisolated(unsafe) let show = contentHandler
         nonisolated(unsafe) let result = content
-        let center = UNUserNotificationCenter.current()
-        center.getDeliveredNotifications { delivered in
+        UNUserNotificationCenter.current().getDeliveredNotifications { delivered in
             let replaced = delivered.map(\.request).filter { $0.content.userInfo[PushMessage.tagKey] as? String == tag }
-            center.removeDeliveredNotifications(withIdentifiers: replaced.map(\.identifier))
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: replaced.map(\.identifier))
             show(result)
         }
     }

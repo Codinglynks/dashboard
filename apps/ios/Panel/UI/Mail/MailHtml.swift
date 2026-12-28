@@ -98,7 +98,7 @@ private final class MailPageView: UIView, UIScrollViewDelegate {
         web.scrollView.bounces = false
         web.scrollView.contentInsetAdjustmentBehavior = .never
         observation = web.scrollView.observe(\.contentSize) { [weak self] _, _ in
-            Task { @MainActor in self?.measure() }
+            Task { @MainActor [weak self] in self?.measure() }
         }
         navigation.onFinish = { [weak self] in self?.measure(isLoaded: true) }
         navigation.onCrash = { [weak self] in self?.recover() }

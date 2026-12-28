@@ -19,7 +19,7 @@ struct SessionUser: Decodable, Equatable, Sendable {
     enum Eighteen: Fallback { static let value = 18.0 }
 
     let id: String
-    let displayName: String
+    var displayName: String
     @OrDefault var role: Role = .user
     @OrDefault var onboarding: OnboardingState = OnboardingState()
     @Or<DashboardPage> var homePage: String = "dashboard"

@@ -15,11 +15,10 @@ enum TestLaunch {
         guard let path = environment["PANEL_FIXTURES"], let fixtures = try? Data(contentsOf: URL(filePath: path)) else {
             return nil
         }
-        let changes = environment["PANEL_CHANGES"].flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) }
         let network = environment["PANEL_NETWORK"]
         guard let panel = try? FakePanel(
             fixtures: fixtures,
-            changes: changes as? [String: Any] ?? [:],
+            changes: environment["PANEL_CHANGES"],
             offline: network == "none",
             held: environment["PANEL_HELD"]
         ) else { return nil }

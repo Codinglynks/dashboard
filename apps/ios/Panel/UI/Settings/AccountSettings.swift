@@ -58,9 +58,10 @@ private struct ProfileFields: View {
             VStack(spacing: 12) {
                 Avatar(size: 96)
                 HStack {
-                    PhotosPicker(selection: $picked, matching: .images) {
-                        Text(user.avatarVersion == nil ? "Ajouter une photo" : "Changer la photo")
-                    }
+                    PhotosPicker(
+                        user.avatarVersion == nil ? "Ajouter une photo" : "Changer la photo", selection: $picked,
+                        matching: .images
+                    )
                     if user.avatarVersion != nil { Button("Retirer", role: .destructive, action: removePhoto) }
                 }
                 .buttonStyle(.bordered)

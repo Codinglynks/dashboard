@@ -202,7 +202,8 @@ struct ThreadReader: View {
     private func markUnread(_ thread: MailThreadDetail) {
         guard can(.modify) else { return }
         notifier.run {
-            try await container.api.modifyThread(threadId, LabelChange(add: [gmailUnread]), message: received(thread)?.id)
+            let message = received(thread)?.id
+            try await container.api.modifyThread(threadId, LabelChange(add: [gmailUnread]), message: message)
             edits.setUnread(threadId, true)
             onClose()
         }
