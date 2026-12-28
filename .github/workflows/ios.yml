@@ -74,6 +74,7 @@ jobs:
           compression-level: 0
           retention-days: 1
       - name: Tests
+        timeout-minutes: 12
         run: |
           set -o pipefail
           id="$(xcrun simctl create 'Panel' com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$RUNTIME")"
@@ -111,6 +112,10 @@ jobs:
       run:
         shell: bash
     steps:
+      # Les données d'essai sont lues dans le dépôt.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: produits-ios
@@ -122,8 +127,11 @@ jobs:
           xcrun simctl bootstatus "$id" -b > /dev/null
           xcrun simctl status_bar "$id" override --time 09:41 --batteryState charged --batteryLevel 100 \
             --wifiBars 3 --cellularBars 4
+          # API factice du parcours complet (JourneyTests) ; les captures utilisent des réponses enregistrées.
+          MOCK_LOGGED_IN=0 MOCK_ANNOUNCEMENTS=0 node apps/web/scripts/mock-api.mjs > "$RUNNER_TEMP/api.log" 2>&1 &
           status=0
-          TEST_RUNNER_CAPTURES="$RUNNER_TEMP/captures" xcodebuild test-without-building \
+          TEST_RUNNER_MOCK_API=${{ matrix.name == 'iphone' && '1' || '0' }} \
+            TEST_RUNNER_CAPTURES="$RUNNER_TEMP/captures" xcodebuild test-without-building \
             -xctestrun "$(ls "$RUNNER_TEMP"/produits/*.xctestrun)" -destination "id=$id" \
             -only-testing:PanelUITests -resultBundlePath "$RUNNER_TEMP/captures.xcresult" \
             > "$RUNNER_TEMP/captures.log" 2>&1 || status=$?
@@ -150,6 +158,7 @@ jobs:
           name: journaux-ios-${{ matrix.name }}
           path: |
             ${{ runner.temp }}/captures.log
+            ${{ runner.temp }}/api.log
             ${{ runner.temp }}/captures.xcresult
           if-no-files-found: ignore
           retention-days: 3
