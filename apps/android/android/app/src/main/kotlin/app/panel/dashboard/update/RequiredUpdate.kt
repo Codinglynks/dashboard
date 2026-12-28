@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Version exigée par Panel (Admin), vérifiée sans passer par la page : au lancement, au retour dans l'application, puis
+ * Version exigée par Panel (Admin), vérifiée au lancement, au retour dans l'application, puis
  * régulièrement tant qu'elle est à l'écran.
  */
 object RequiredUpdate {

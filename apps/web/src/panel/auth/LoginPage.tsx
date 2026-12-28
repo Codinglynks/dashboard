@@ -19,8 +19,6 @@ import { PrivacyLink } from '../PrivacyLink';
 import { fedcmSupported, loginWithFedcm } from './googleFedcm';
 import { TotpPopUp } from './TotpPopUp';
 import './auth.css';
-import { GOOGLE_LOGIN_ON_SITE } from '../native/google';
-import { isNativeApp } from '../native/plugins';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Login = VLogin as ComponentType<any>;
@@ -249,16 +247,13 @@ export function LoginPage() {
       ) : (
         <EdLinkForm mode="login" id="login-form" onDone={done} />
       )}
-      {config.googleEnabled && !isNativeApp() && (
+      {config.googleEnabled && (
         <>
           <div className="panel-login-divider">
             <span>ou</span>
           </div>
           <GoogleButton onDone={done} onTotp={setGoogleTotp} onError={setGoogleError} />
         </>
-      )}
-      {config.googleEnabled && isNativeApp() && (
-        <p className="panel-login-consent">{GOOGLE_LOGIN_ON_SITE}</p>
       )}
       <p className="panel-login-consent">
         En vous connectant, vous acceptez la <PrivacyLink>politique de confidentialité</PrivacyLink>

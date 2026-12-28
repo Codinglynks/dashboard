@@ -1,8 +1,7 @@
 /**
  * Versions de Panel : numéro sous le logo (`#version-tag` du header d'EDP) et patch notes, ouvertes d'elles-mêmes à
  * la première visite qui suit une release, ou depuis le menu (`#patch-notes`, comme EDP). Un déploiement sans
- * release est un hotfix : la page se recharge (appRefresh.ts) et rien n'est annoncé. Dans l'application Android, tout
- * suit la version de l'APK (useRelease.ts).
+ * release est un hotfix : la page se recharge (appRefresh.ts) et rien n'est annoncé.
  */
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';

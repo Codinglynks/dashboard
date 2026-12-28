@@ -5,5 +5,4 @@ pnpm-lock.yaml
 coverage
 dist-worker
 apps/web/src/vendor/edp
-apps/android/www
 apps/android/android

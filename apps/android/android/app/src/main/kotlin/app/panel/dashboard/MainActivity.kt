@@ -1,74 +1,51 @@
 package app.panel.dashboard
 
-import android.graphics.Color
+import android.content.Intent
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.webkit.ServiceWorkerClient
-import android.webkit.ServiceWorkerController
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
-import android.webkit.WebView
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import app.panel.dashboard.push.PushPlugin
+import app.panel.dashboard.data.repo.SessionState
+import app.panel.dashboard.push.PushMessagingService
+import app.panel.dashboard.ui.navigation.PageRequest
+import app.panel.dashboard.ui.navigation.PanelApp
 import app.panel.dashboard.update.RequiredUpdate
-import app.panel.dashboard.update.UpdatePlugin
-import com.getcapacitor.Bridge
-import com.getcapacitor.BridgeActivity
-import com.getcapacitor.BridgeWebViewClient
-import com.getcapacitor.WebViewListener
+import app.panel.dashboard.update.UpdateEngine
+import app.panel.dashboard.update.UpdateWorker
 
-class MainActivity : BridgeActivity() {
-    private var pageVisible = false
+class MainActivity : AppCompatActivity() {
+    private val request = PageRequest()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen().setKeepOnScreenCondition { !pageVisible }
-        Handler(Looper.getMainLooper()).postDelayed({ pageVisible = true }, SPLASH_TIMEOUT_MS)
-        registerPlugin(PanelPlugin::class.java)
-        registerPlugin(UpdatePlugin::class.java)
-        registerPlugin(PushPlugin::class.java)
-        bridgeBuilder.addWebViewListener(
-            object : WebViewListener() {
-                override fun onPageCommitVisible(view: WebView, url: String) {
-                    pageVisible = true
-                }
-            },
-        )
-        val site = SiteAssets(this)
-        // Avant tout chargement : `/sw.js` et les requêtes du service worker ne passent pas par la WebView.
-        ServiceWorkerController.getInstance().setServiceWorkerClient(PanelServiceWorkerClient(site))
+        val container = (application as PanelApplication).container
+        // L'écran de démarrage reste jusqu'à la réponse de la session : pas de page de connexion entrevue.
+        installSplashScreen().setKeepOnScreenCondition { container.session.state.value is SessionState.Loading }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) openRequested(intent)
+        setContent { PanelApp(container, request) }
         RequiredUpdate.watch(this) { outdated -> if (outdated) RequiredUpdate.show(this) }
-        // Pas de bridge : aucune WebView sur l'appareil, Capacitor affiche alors son propre message.
-        val bridge = bridge ?: return
-        // Le fond de la fenêtre, au thème de Panel, reste visible tant que la page n'est pas dessinée.
-        bridge.webView.setBackgroundColor(Color.TRANSPARENT)
-        bridge.setWebViewClient(PanelWebViewClient(bridge, site))
-        // Capacitor a déjà demandé la page, avec son propre client : elle viendrait du site en ligne.
-        if (bridge.isMinimumWebViewInstalled) {
-            bridge.webView.stopLoading()
-            bridge.webView.loadUrl(bridge.appUrl)
+        // Une construction locale n'a pas la clé de signature des versions publiées : rien à installer.
+        if (!BuildConfig.DEBUG && System.currentTimeMillis() - UpdateEngine.get(this).state().lastCheck > CHECK_INTERVAL) {
+            UpdateWorker.onLaunch(this)
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openRequested(intent)
+    }
+
+    /** Page d'une alerte, ouverte une seule fois : l'application rouverte depuis les récentes garde le même intent. */
+    private fun openRequested(intent: Intent) {
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        request.url = intent.getStringExtra(PushMessagingService.EXTRA_OPEN_PAGE) ?: return
+        intent.removeExtra(PushMessagingService.EXTRA_OPEN_PAGE)
+    }
+
     private companion object {
-        const val SPLASH_TIMEOUT_MS = 5000L
+        const val CHECK_INTERVAL = 60 * 60_000L
     }
-}
-
-/**
- * Le site vient de l'APK ([SiteAssets]). Capacitor sert aussi les fichiers privés de l'application à la page sous
- * `/_capacitor_…` : ces chemins, inutilisés, sont fermés.
- */
-private class PanelWebViewClient(bridge: Bridge, private val site: SiteAssets) : BridgeWebViewClient(bridge) {
-    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-        if (request.url.path.orEmpty().startsWith("/_capacitor_")) return SiteAssets.missing()
-        return site.respond(request) ?: super.shouldInterceptRequest(view, request)
-    }
-}
-
-private class PanelServiceWorkerClient(private val site: SiteAssets) : ServiceWorkerClient() {
-    override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? = site.respond(request)
 }

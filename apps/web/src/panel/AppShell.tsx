@@ -37,8 +37,6 @@ import { OnboardingGate } from './onboarding/OnboardingGate';
 import { OfflineIndicator } from './offline/OfflineIndicator';
 import { AnnouncementsHost } from './announcements/AnnouncementsHost';
 import { PATCH_NOTES_HASH, PatchNotesHost, VersionTag } from './releases/PatchNotesHost';
-import { isNativeApp } from './native/plugins';
-import { UpdatePrompt } from './native/UpdatePrompt';
 import { useRelease } from './releases/useRelease';
 import { TourProvider } from './onboarding/Tour';
 import { FullPageLoading, useAuthConfig } from './auth/LoginPage';
@@ -231,7 +229,6 @@ function ShellContent() {
       <VersionTag version={version} />
       <AnnouncementsHost>
         <PatchNotesHost release={release} unread={releaseUnread} onSeen={markReleaseSeen} />
-        {isNativeApp() && !releaseUnread && <UpdatePrompt />}
       </AnnouncementsHost>
       {edEnabled && !edp.isLoggedIn && ed?.needsReauth && integrations.school === 'pronote' && (
         <LoginBottomSheet

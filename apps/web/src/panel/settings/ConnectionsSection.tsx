@@ -15,8 +15,7 @@ import { useAction } from '../ui';
 import { AiSection } from './AiSection';
 import { Message } from './SecurityForms';
 import { Status, SubHeading } from './SettingsParts';
-import { connectGoogle, GOOGLE_LINK_ON_SITE, useReloadOnReturn } from '../native/google';
-import { isNativeApp } from '../native/plugins';
+import { connectGoogle } from './connectGoogle';
 
 const GOOGLE_FEATURES: {
   feature: GoogleFeature;
@@ -52,7 +51,6 @@ function GoogleConnections() {
   const { google, reloadGoogle } = useIntegrations();
   const action = useAction();
   const { confirm, confirmPopUp } = useConfirm();
-  useReloadOnReturn(reloadGoogle);
   if (!google) return <p className="panel-muted">Statut Google indisponible.</p>;
   if (!google.enabled) {
     return (
@@ -74,7 +72,6 @@ function GoogleConnections() {
           'Aucun compte Google rattaché. Activer une fonctionnalité le rattache automatiquement.'
         )}
       </p>
-      {isNativeApp() && <p className="panel-muted">{GOOGLE_LINK_ON_SITE}</p>}
       {google.needsReauth && (
         <p className="panel-form-error">
           La connexion a expiré ou a été révoquée côté Google : reconnectez les fonctionnalités.

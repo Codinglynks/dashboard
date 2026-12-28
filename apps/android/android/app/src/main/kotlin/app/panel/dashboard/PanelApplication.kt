@@ -7,9 +7,11 @@ import app.panel.dashboard.update.UpdateEngine
 import app.panel.dashboard.update.UpdateWorker
 
 class PanelApplication : Application() {
+    val container by lazy { AppContainer(this) }
+
     override fun onCreate() {
         super.onCreate()
-        PanelTheme.restore(this)
+        ThemeSetting.restore(this)
         FileSaver.clear(this)
         registerActivityLifecycleCallbacks(Foreground)
         UpdateEngine.get(this).recover()
