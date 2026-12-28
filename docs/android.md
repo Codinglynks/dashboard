@@ -113,7 +113,7 @@ même valeur.
   listent les commits, avec leurs contributeurs, depuis cette release puis depuis la nightly précédente : tous sur GitHub,
   15 par section dans l'app. Le tag de la pre-release reste `nightly`, remplacé à chaque fois ; KV garde les 5 dernières.
   Si `dev` modifie les workflows avant `main`, GitHub refuse de déplacer ce tag : la nightly est publiée quand même, avec
-  un avertissement. Ni tests ni analyse, pour la publier plus vite : ils tournent dans les pull requests et les releases.
+  un avertissement.
 - **Release** : un tag `vX.Y.Z` posé sur `main`, le plus simple étant de publier une release depuis GitHub. Ses notes
   deviennent celles de l'app et l'APK y est ajouté. Pour un tag poussé seul, le workflow crée la release avec le message
   du tag annoté ou, sinon, les commits depuis la release précédente.
@@ -125,6 +125,7 @@ git push origin v1.0.0
 
 - **`versionCode`** : numéro d'exécution du workflow, commun aux deux canaux et toujours croissant. Ne pas renommer
   `android.yml` : le compteur repartirait de 1, et le workflow refuserait de publier.
+- **Tests et analyse** : seulement dans les pull requests. Nightly et releases s'en passent, pour être publiées plus vite.
 - **Pull request** : tests et APK d'essai seulement. Aucun secret, aucune publication. Un commentaire donne le lien de
   l'APK (7 jours, connexion à GitHub nécessaire) ; il est mis à jour à chaque construction. GitHub ne permet pas de
   joindre un fichier à un commentaire depuis un workflow. Depuis un fork, pas de commentaire : l'APK est dans les
