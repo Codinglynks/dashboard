@@ -31,35 +31,40 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      # Démarrés pendant la compilation.
+      # Sans simulateur : la recherche d'un appareil échoue quand la machine est occupée.
+      - name: Compilation
+        id: build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project apps/ios/Panel.xcodeproj -scheme Panel \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/build" \
+            ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO 2>&1 |
+            tee "$RUNNER_TEMP/compilation.log" | xcbeautify --renderer github-actions --quiet || {
+            grep -E '(error|warning): ' "$RUNNER_TEMP/compilation.log" | sort -u
+            exit 1
+          }
       - name: Simulateurs
         run: |
           prepare() {
             local id
             id="$(xcrun simctl create "$1" "$2" "$RUNTIME")"
             echo "$3=$id" >> "$GITHUB_ENV"
-            xcrun simctl boot "$id"
           }
           prepare 'Panel iPhone' com.apple.CoreSimulator.SimDeviceType.iPhone-17 IPHONE
           prepare 'Panel iPad' com.apple.CoreSimulator.SimDeviceType.iPad-Air-11-inch-M4 IPAD
-      - name: Compilation
-        run: |
-          set -o pipefail
-          xcodebuild build-for-testing -project apps/ios/Panel.xcodeproj -scheme Panel \
-            -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/build" 2>&1 |
-            tee "$RUNNER_TEMP/compilation.log" | xcbeautify --renderer github-actions --quiet
       - name: Tests
         run: |
           set -o pipefail
+          xcrun simctl bootstatus "$IPHONE" -b > /dev/null
           xcodebuild test-without-building -project apps/ios/Panel.xcodeproj -scheme Panel \
             -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/build" \
             -only-testing:PanelTests -resultBundlePath "$RUNNER_TEMP/tests.xcresult" 2>&1 |
             tee "$RUNNER_TEMP/tests.log" | xcbeautify --renderer github-actions
       - name: Captures
-        if: success() || failure()
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           captures() {
-            xcrun simctl bootstatus "$2" > /dev/null
+            xcrun simctl bootstatus "$2" -b > /dev/null
             xcrun simctl status_bar "$2" override --time 09:41 --batteryState charged --batteryLevel 100 \
               --wifiBars 3 --cellularBars 4
             TEST_RUNNER_CAPTURES="$RUNNER_TEMP/captures/$1" xcodebuild test-without-building \
@@ -67,15 +72,15 @@ jobs:
               -derivedDataPath "$RUNNER_TEMP/build" -only-testing:PanelUITests \
               -resultBundlePath "$RUNNER_TEMP/captures-$1.xcresult" > "$RUNNER_TEMP/captures-$1.log" 2>&1
           }
-          captures iphone "$IPHONE" & iphone=$!
-          captures ipad "$IPAD" & ipad=$!
+          # L'un après l'autre : deux simulateurs ensemble dépassent la mémoire de la machine.
           status=0
-          wait "$iphone" || status=1
-          wait "$ipad" || status=1
+          captures iphone "$IPHONE" || status=1
+          xcrun simctl shutdown "$IPHONE"
+          captures ipad "$IPAD" || status=1
           grep -hE "error:|Test Case .*(failed|passed)|\*\* TEST" "$RUNNER_TEMP"/captures-*.log || true
           exit "$status"
       - name: Images réduites
-        if: success() || failure()
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           cd "$RUNNER_TEMP"
           [ -d captures ] || exit 0
