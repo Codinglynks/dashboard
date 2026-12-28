@@ -2,15 +2,7 @@ package app.panel.dashboard.ui
 
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.snapshots.Snapshot
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performSemanticsAction
 import app.panel.dashboard.domain.PanelClock
 import app.panel.dashboard.ui.navigation.PageRequest
 import app.panel.dashboard.ui.navigation.PanelApp
@@ -25,7 +17,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner.Parameters
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowLooper
 
 /**
  * Chaque écran affiché avec les données de l'API factice, en clair et en sombre. `./gradlew recordRoborazziDebug` en
@@ -51,39 +42,17 @@ abstract class ScreenshotTest(private val shot: Shot, private val dark: Boolean)
         compose.setContent {
             CompositionLocalProvider(LocalColorOverride provides shot.wallpaper?.let(::wallpaper)) { PanelApp(container, request) }
         }
-        settle()
+        compose.settle(panel)
         shot.page?.let { request.url = it }
-        settle()
-        shot.taps.forEach {
-            // Par l'action d'accessibilité : l'élément peut être plus bas dans la page.
-            val node = find(it)
-            if (SemanticsActions.OnClick in node.fetchSemanticsNode().config) node.performSemanticsAction(SemanticsActions.OnClick) else node.performClick()
-            settle()
-        }
+        compose.settle(panel)
+        shot.taps.forEach { compose.tap(it, panel) }
         if (shot.offline) {
             panel.offline = true
             container.connectivity.report(offline = true, savedAt = PanelClock.millis())
-            settle()
+            compose.settle(panel)
         }
         captureScreenRoboImage("build/captures/${shot.name}-${if (dark) "sombre" else "clair"}.png")
         assertEquals("Requêtes sans réponse enregistrée", emptySet<String>(), panel.missing)
-    }
-
-    private fun find(label: String): SemanticsNodeInteraction =
-        compose.onAllNodes(hasText(label, substring = true) or hasContentDescription(label, substring = true)).onFirst()
-
-    /** Laisse arriver les réponses et finir les animations ; un indicateur de chargement ne s'arrête jamais. */
-    private fun settle() {
-        var quiet = 0
-        repeat(80) {
-            // Compose ne l'annonce plus seul après le premier test : la boucle de messages a changé.
-            Snapshot.sendApplyNotifications()
-            ShadowLooper.idleMainLooper()
-            compose.mainClock.advanceTimeBy(64)
-            if (panel.running.get() == 0) quiet++ else quiet = 0
-            if (quiet > 24) return
-            Thread.sleep(4)
-        }
     }
 }
 

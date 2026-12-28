@@ -131,7 +131,8 @@ private fun PanelLoginForm(onDone: suspend () -> Unit) {
                     },
                 )
                 challenge = null
-                onDone()
+                // Par le formulaire : fermer cette fenêtre annule ce qu'elle a lancé.
+                action.run { onDone() }
             },
             onClose = { challenge = null },
         )
