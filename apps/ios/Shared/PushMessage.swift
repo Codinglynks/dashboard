@@ -1,7 +1,7 @@
 import Foundation
 
 /// Contenu d'une alerte (`PushMessage` de packages/shared/src/push.ts).
-nonisolated struct PushMessage: Equatable, Sendable {
+struct PushMessage: Equatable, Sendable {
     let title: String
     let body: String
     let url: String
