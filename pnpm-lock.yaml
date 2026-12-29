@@ -7,6 +7,7 @@ settings:
 overrides:
   cross-spawn@7: ^7.1.2
   minimatch@11: ^11.0.10
+  node-forge@1: ^1.5.0
   sharp@<0.35.5: ^0.35.5
   undici@7: ^7.30.1
   ws@8: ^8.23.0
@@ -1951,8 +1952,8 @@ packages:
       encoding:
         optional: true
 
-  node-forge@1.4.5:
-    resolution: {integrity: sha512-z5BfO63F15VDXH2JaidFCClCyILPNIKoy1IewBTLXecAmQGNsSGbepQR+jOpam3QXvs94vj1VP6j6i4QtOojmA==}
+  node-forge@1.5.0:
+    resolution: {integrity: sha512-tgu4P1sZf7VLoFb6MYApMTG1R2wEItBN7GFtY180fgwO7ePGH7yIzRK97YsRiRJJZZTwEFOHnz+naCvz8DJgMQ==}
     engines: {node: '>= 6.13.0'}
 
   node-releases@2.0.66:
@@ -4054,7 +4055,7 @@ snapshots:
     dependencies:
       whatwg-url: 5.0.0
 
-  node-forge@1.4.5: {}
+  node-forge@1.5.0: {}
 
   node-releases@2.0.66: {}
 
@@ -4099,7 +4100,7 @@ snapshots:
     dependencies:
       '@literate.ink/utilities': 1.0.0-10641118381.1
       html-entities: 2.6.1
-      node-forge: 1.4.5
+      node-forge: 1.5.0
       pako: 2.2.0
 
   picocolors@1.1.1: {}
