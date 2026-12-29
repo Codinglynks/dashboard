@@ -25,7 +25,7 @@ import {
 const [command, ...args] = process.argv.slice(2);
 const { GITHUB_REF, GITHUB_RUN_NUMBER, GITHUB_OUTPUT, GITHUB_REPOSITORY, GH_TOKEN } = process.env;
 const git = (...params) => execFileSync('git', params, { encoding: 'utf8' }).trim();
-// Pas GITHUB_SHA : pour une nightly planifiée, c'est le dernier commit de main et non celui de dev.
+// Pas GITHUB_SHA : pour une nightly, c'est le dernier commit de main et non celui de dev.
 const sha = git('rev-parse', 'HEAD');
 const lines = (text) => text.split('\n').filter(Boolean);
 const tags = () => lines(git('tag', '--list', 'v*'));
