@@ -34,14 +34,14 @@ const version = () =>
 /** `base`, ou le même commit (contenu et date) dans l'historique construit si celui-ci a été réécrit depuis. */
 function baseInHistory(base) {
   try {
-    git('merge-base', base, GITHUB_SHA);
+    git('merge-base', base, sha);
     return base;
   } catch {
     // Aucun ancêtre commun, ou commit disparu.
   }
   try {
     const wanted = git('log', '-1', '--format=%T %ct', base);
-    const same = lines(git('log', '--format=%T %ct %H', GITHUB_SHA)).find((line) =>
+    const same = lines(git('log', '--format=%T %ct %H', sha)).find((line) =>
       line.startsWith(`${wanted} `),
     );
     return same?.split(' ')[2];
