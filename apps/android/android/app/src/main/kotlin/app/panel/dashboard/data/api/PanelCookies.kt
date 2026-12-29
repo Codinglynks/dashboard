@@ -62,9 +62,9 @@ class PanelCookies(context: Context, private val origin: String) : CookieJar {
         preferences.edit {
             putBoolean(IMPORTED, true)
             for ((name, value) in parseWebViewCookies(saved)) {
-                // La WebView ne donne pas les attributs : ceux que pose l'API. Le serveur garde la vraie date de fin.
-                val expiry = if (name.endsWith("session")) SESSION_SECONDS else CSRF_SECONDS
-                putString(name, "$name=$value; Path=/; Max-Age=$expiry; Secure; HttpOnly; SameSite=Lax".persisted(url))
+                // La WebView ne donne pas les attributs : ceux que pose l'API, le jeton CSRF durant autant que la session.
+                // Le serveur garde la vraie date de fin.
+                putString(name, "$name=$value; Path=/; Max-Age=$SESSION_SECONDS; Secure; HttpOnly; SameSite=Lax".persisted(url))
             }
         }
     }
@@ -72,7 +72,6 @@ class PanelCookies(context: Context, private val origin: String) : CookieJar {
     companion object {
         private const val IMPORTED = "imported"
         private const val SESSION_SECONDS = 14 * 24 * 3600
-        private const val CSRF_SECONDS = 24 * 3600
         private val NAMES = setOf("__Host-session", "__Host-csrf")
 
         fun parseWebViewCookies(header: String): Map<String, String> = header.split(';')

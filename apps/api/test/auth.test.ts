@@ -230,6 +230,25 @@ describe('protection CSRF', () => {
     const res = await admin.post('/api/account/sessions/revoke-others', {}, { csrf: bobToken });
     expect(res.status).toBe(403);
   });
+
+  it('repose le cookie perdu ou différent de celui de la session', async () => {
+    const c = await bootstrapAdmin('admin');
+    const token = await c.refreshCsrf();
+    const name = [...c.cookies.keys()].find((k) => k.endsWith('csrf'))!;
+    for (const path of ['/api/auth/csrf', '/api/auth/session']) {
+      for (const cookie of [null, 'x'.repeat(32)]) {
+        if (cookie) c.cookies.set(name, cookie);
+        else c.cookies.delete(name);
+        const revoke = () => c.post('/api/account/sessions/revoke-others', {}, { csrf: token });
+        expect((await revoke()).body.error.code).toBe('csrf');
+        await c.get(path);
+        expect(c.cookies.get(name)).toBe(token);
+        expect((await revoke()).status).toBe(200);
+      }
+    }
+    // Cookie déjà bon : rien à reposer.
+    expect((await c.raw('GET', '/api/auth/csrf')).headers.getSetCookie()).toEqual([]);
+  });
 });
 
 describe('double authentification TOTP', () => {
