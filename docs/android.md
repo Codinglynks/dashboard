@@ -174,7 +174,10 @@ même valeur.
 
 `.github/workflows/android.yml` :
 
-- **Nightly** : chaque push sur `dev` qui change `apps/android` ou ce workflow. Version `vX.Y.Z+<sha court>`, où X.Y.Z est la dernière release. Ses notes
+- **Nightly** : construite depuis `dev` chaque nuit à 2 h (heure de Paris), seulement si `apps/android` ou ce workflow a
+  changé depuis la précédente. GitHub peut la retarder un peu, et lit l'horaire dans le workflow de `main`.
+  À la demande, même sans changement : Actions › Android › **Run workflow**, en laissant la branche `main` ; c'est
+  toujours `dev` qui est construite. Version `vX.Y.Z+<sha court>`, où X.Y.Z est la dernière release. Ses notes
   listent les commits, avec leurs contributeurs, depuis cette release puis depuis la nightly précédente : tous sur GitHub,
   15 par section dans l'app. Le tag de la pre-release reste `nightly`, remplacé à chaque fois ; KV garde les 5 dernières.
   Si `dev` modifie les workflows avant `main`, GitHub refuse de déplacer ce tag : la nightly est publiée quand même, avec
@@ -213,6 +216,17 @@ L'APK est téléchargeable sans connexion, à la même adresse que le site : il 
 | ----------------------------------------------- | ------------------------------- |
 | `GET /api/app/android/:canal`                   | Manifeste (`release`/`nightly`) |
 | `GET /api/app/android/:canal/<versionCode>.apk` | APK, limité en débit par réseau |
+
+### Analyse de sécurité (CodeQL)
+
+`.github/workflows/codeql.yml` analyse le site, les workflows et l'application. L'application est compilée pour cela à
+chaque push sur `main` et chaque semaine, jamais dans une pull request.
+
+- **Réglage** (une seule fois, avant de fusionner ce workflow) : Settings › Advanced Security › CodeQL analysis, passer
+  de « Default » à « Advanced » ou désactiver la configuration par défaut. Tant qu'elle est active, GitHub refuse les
+  résultats du workflow.
+- **Version de Kotlin** : CodeQL refuse les versions trop récentes (« Kotlin version … is too recent »). L'analyse compile
+  donc avec `CODEQL_KOTLIN`, sans effet sur l'APK. Retirer ce remplacement quand CodeQL accepte la version du catalogue.
 
 ## Installer
 
