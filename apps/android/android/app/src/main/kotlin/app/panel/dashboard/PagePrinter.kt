@@ -40,7 +40,8 @@ class PagePrinter(private val activity: Activity) {
                 return true
             }
 
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = refusedResource()
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
+                if (request.isInline) null else refusedResource()
         }
         webView.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
     }
@@ -59,6 +60,12 @@ fun WebView.lockDown() = settings.run {
     allowContentAccess = false
     setGeolocationEnabled(false)
 }
+
+/**
+ * Contenu déjà dans la page (`data:`), sans réseau. Les WebView récentes demandent aussi ainsi la page donnée à
+ * `loadDataWithBaseURL` : la refuser afficherait une erreur à la place du mail.
+ */
+val WebResourceRequest.isInline get() = url.scheme.equals("data", ignoreCase = true)
 
 /** Réponse vide : rien n'est demandé au réseau. Android refuse un motif avec accent et fermerait l'application. */
 fun refusedResource() = WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
