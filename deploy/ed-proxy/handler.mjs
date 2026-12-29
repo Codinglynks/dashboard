@@ -48,6 +48,13 @@ function json(status, body, headers = {}) {
 /** Chemin sans identifiants numériques, pour des logs sans donnée personnelle. */
 const logPath = (p) => p.replace(/\/\d+(?=\/|$)/g, '/:id');
 
+/** Chemin École Directe reconstruit, segments simples uniquement ; `null` s'il est hors de `/v3/`. */
+function upstreamPath(pathname) {
+  if (!/^\/v3(?:\/[\w.-]+)+$/.test(pathname)) return null;
+  const segments = pathname.split('/').slice(2);
+  return `/v3/${segments.map((segment) => encodeURIComponent(segment)).join('/')}`;
+}
+
 export function createHandler(options = {}) {
   const {
     relayKey,
@@ -98,8 +105,8 @@ export function createHandler(options = {}) {
     if (req.method !== 'GET' && req.method !== 'POST') {
       return json(405, { error: 'method_not_allowed' });
     }
-    const target = new URL(`${url.pathname}${url.search}`, upstreamOrigin);
-    if (!url.pathname.startsWith('/v3/') || target.origin !== upstreamOrigin) {
+    const upstreamPathname = upstreamPath(url.pathname);
+    if (upstreamPathname === null) {
       return json(404, { error: 'not_found' });
     }
 
@@ -119,7 +126,7 @@ export function createHandler(options = {}) {
     }
     let upstreamRes;
     try {
-      upstreamRes = await fetchImpl(target, {
+      upstreamRes = await fetchImpl(`${upstreamOrigin}${upstreamPathname}${url.search}`, {
         method: req.method,
         headers,
         body,

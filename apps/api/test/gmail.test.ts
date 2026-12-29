@@ -368,6 +368,21 @@ describe('Gmail : lecture', () => {
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt; 1 &lt; 2');
   });
 
+  it('images : une entité n’est décodée qu’une fois', async () => {
+    gmail.mails[0]!.html = '<img src="https://cdn.example.org/a.png?q=&amp;quot;">';
+    const c = await connected();
+    const [m] = (await c.get('/api/gmail/threads/t-mail0001')).body.messages;
+    const image = /src="(\/api\/gmail\/image[^"]+)"/.exec(m.html)![1]!;
+    mock.restore();
+    const urls: string[] = [];
+    mock = installFetchMock((call) => {
+      urls.push(call.url.href);
+      return new Response('IMAGE', { headers: { 'Content-Type': 'image/png' } });
+    });
+    expect((await c.raw('GET', image)).status).toBe(200);
+    expect(urls).toEqual(['https://cdn.example.org/a.png?q=&quot;']);
+  });
+
   it('images : relais pour les distantes, pièce jointe pour les intégrées, pixels retirés', async () => {
     gmail.mails[0]!.html =
       '<p>Bonjour</p><img src="https://cdn.example.org/a.png?x=1&amp;y=2" srcset="https://cdn.example.org/b.png 2x">' +
