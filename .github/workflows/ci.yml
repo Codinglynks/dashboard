@@ -1,9 +1,10 @@
 name: CI
 
-# Les autres branches sont vérifiées par leur pull request.
+# Les autres branches sont vérifiées par leur pull request. production l'est aussi ici : la pull request qui reporte ses
+# hotfix dans main est ouverte par un workflow et ne lance donc pas la CI.
 on:
   push:
-    branches: [main, dev]
+    branches: [main, dev, production]
     tags: ['**']
   pull_request:
 

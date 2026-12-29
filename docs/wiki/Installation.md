@@ -24,7 +24,8 @@ Cette page donne l'ordre des étapes. Les commandes et réglages complets sont d
 6. **Premier administrateur** : voir ci-dessous.
 7. **Services facultatifs** : Google et École Directe.
 
-Chaque mise à jour de `main` est ensuite déployée automatiquement, migrations de base comprises.
+Chaque release ou hotfix est ensuite déployé automatiquement, migrations de base comprises
+([README § 3](../../README.md#releases-et-hotfix)).
 
 > Les prévisualisations de branche utilisent l'API et la base **de production**. Ne pas s'en servir pour des essais risqués.
 
