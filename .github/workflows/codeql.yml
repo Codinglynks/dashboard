@@ -1,0 +1,77 @@
+name: CodeQL
+
+# Remplace la configuration par défaut de GitHub, qui ne sait pas construire l'application Android. Les deux ne
+# peuvent pas être actives en même temps : voir docs/android.md.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '23 4 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write # Envoi des alertes.
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, javascript-typescript]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          category: /language:${{ matrix.language }}
+
+  # Kotlin n'est analysé que pendant une vraie compilation. Pas dans les pull requests : rien d'Android ne s'y
+  # construit sans l'accord d'un mainteneur (android.yml).
+  analyze-android:
+    name: Analyze (java-kotlin)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write # Envoi des alertes.
+    env:
+      # Dernière version de Kotlin acceptée par CodeQL, pour cette analyse seulement : l'APK garde celle du catalogue.
+      # À retirer, avec l'étape qui l'utilise, quand CodeQL acceptera la version du catalogue.
+      CODEQL_KOTLIN: 2.4.20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Version de Kotlin acceptée par CodeQL
+        working-directory: apps/android/android
+        run: |
+          sed -i "s/^kotlin = .*/kotlin = \"$CODEQL_KOTLIN\"/" gradle/libs.versions.toml
+          grep -qx "kotlin = \"$CODEQL_KOTLIN\"" gradle/libs.versions.toml
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          languages: java-kotlin
+          build-mode: manual
+      # Sans cache : une compilation reprise du cache ne serait pas vue par CodeQL.
+      - name: Compilation
+        working-directory: apps/android/android
+        run: ./gradlew --no-daemon --no-build-cache --no-configuration-cache :app:compileDebugJavaWithJavac
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          category: /language:java-kotlin
