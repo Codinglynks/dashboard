@@ -71,6 +71,7 @@ describe('handler (serverless)', () => {
     });
     const auth = { 'x-relay-key': KEY };
     assert.equal((await h(req('/v2/x', { headers: auth }), 'a')).status, 404);
+    assert.equal((await h(req('/v3/..%2fadmin', { headers: auth }), 'e')).status, 404);
     assert.equal((await h(req('/v3/x', { method: 'PUT', headers: auth }), 'b')).status, 405);
     const big = { method: 'POST', headers: auth, body: 'x'.repeat(11) };
     assert.equal((await h(req('/v3/x', big), 'c')).status, 413);

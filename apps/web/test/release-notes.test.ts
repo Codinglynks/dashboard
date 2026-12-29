@@ -25,5 +25,9 @@ describe('notes de release', () => {
     ]);
   });
 
+  it('retire les commentaires imbriqués', () => {
+    expect(parseNotes('a<!-<!-- x -->- y -->b')).toEqual([{ type: 'paragraph', text: 'ab' }]);
+  });
+
   it('accepte des notes vides', () => expect(parseNotes('')).toEqual([]));
 });
