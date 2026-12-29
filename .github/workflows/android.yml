@@ -8,7 +8,8 @@ on:
   schedule:
     - cron: '0 2 * * *'
       timezone: 'Europe/Paris'
-  # Nightly de dev à la demande, même sans changement : Actions › Android › Run workflow.
+  # Nightly de dev à la demande, même sans changement : Actions › Android › Run workflow. Le travail « nightly » s'en
+  # sert aussi, pour relancer ce workflow sur dev.
   workflow_dispatch:
   # Pull request : rien ne se construit sans l'accord d'un mainteneur (review approuvée ou étiquette
   # « build-android », car GitHub interdit d'approuver sa propre pull request).
@@ -24,10 +25,44 @@ permissions:
   contents: read
 
 jobs:
+  # Relance ce workflow sur dev au lieu de construire dev ici : du code de dev exécuté sur main pourrait écrire dans le
+  # cache de main, relu par toutes les branches.
+  nightly:
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && github.ref_name != 'dev')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write # Lancement du workflow sur dev.
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: dev
+          fetch-depth: 0
+          persist-credentials: false
+      # La nuit, un changement du site seul ne publie pas de nightly identique à la précédente, dont le titre contient le
+      # commit (v1.2.0+abcdef0).
+      - name: Nightly de dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            title="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/nightly" --jq .name || true)"
+            last="${title##*+}"
+            # Nightly absente ou commit introuvable : on construit.
+            if git cat-file -e "$last^{commit}" 2> /dev/null &&
+              git diff --quiet "$last" HEAD -- apps/android .github/workflows/android.yml; then
+              echo "::notice::Rien de nouveau dans l'application depuis $title : pas de nightly."
+              exit 0
+            fi
+          fi
+          gh workflow run android.yml --repo "$GITHUB_REPOSITORY" --ref dev
+
   accord:
     if: >-
-      github.event_name == 'push' || github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch') ||
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev') ||
       (github.event_name == 'pull_request' && github.event.label.name == 'build-android') ||
       (github.event_name == 'pull_request_review' && github.event.review.state == 'approved' &&
       contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.review.author_association))
@@ -37,17 +72,8 @@ jobs:
       pull-requests: read
     outputs:
       android: ${{ steps.files.outputs.android }}
-      # Commit de dev à construire ; vide hors nightly : celui de l'événement.
-      commit: ${{ steps.files.outputs.commit }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        with:
-          ref: dev
-          fetch-depth: 0
-          persist-credentials: false
-      # « paths » n'existe pas pour les reviews : même filtre que ci-dessus. La nuit, un changement du site seul ne
-      # publie pas de nightly identique à la précédente, dont le titre contient le commit (v1.2.0+abcdef0).
+      # « paths » n'existe pas pour les reviews : même filtre que ci-dessus.
       - name: L'application Android est concernée
         id: files
         env:
@@ -60,18 +86,6 @@ jobs:
               --jq '.[] | .filename, (.previous_filename // empty)')"
             grep -qE '^(apps/android/|\.github/workflows/android\.yml$)' <<< "$files" ||
               android=false
-          elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          elif [ "$GITHUB_EVENT_NAME" = schedule ]; then
-            echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-            title="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/nightly" --jq .name || true)"
-            last="${title##*+}"
-            # Nightly absente ou commit introuvable : on construit.
-            if git cat-file -e "$last^{commit}" 2> /dev/null &&
-              git diff --quiet "$last" HEAD -- apps/android .github/workflows/android.yml; then
-              echo "::notice::Rien de nouveau dans l'application depuis $title : pas de nightly."
-              android=false
-            fi
           fi
           echo "android=$android" >> "$GITHUB_OUTPUT"
 
@@ -88,7 +102,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.accord.outputs.commit }}
           fetch-depth: 0 # Tags et commits : version et notes.
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -186,7 +199,7 @@ jobs:
 
   publish:
     if: ${{ !github.event.pull_request }}
-    needs: [accord, build]
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write # GitHub Release.
@@ -197,7 +210,7 @@ jobs:
       CHANNEL: ${{ needs.build.outputs.channel }}
       VERSION_NAME: ${{ needs.build.outputs.version-name }}
       VERSION_CODE: ${{ needs.build.outputs.version-code }}
-      COMMIT: ${{ needs.accord.outputs.commit || github.sha }}
+      COMMIT: ${{ github.sha }}
       CLOUDFLARE_ACCOUNT_ID: 7f2e07ef6ba87b31f87fbfd8d4d1a6fd # Identifiant, pas un secret.
     defaults:
       run:
@@ -222,7 +235,6 @@ jobs:
           exit "$missing"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.accord.outputs.commit }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7

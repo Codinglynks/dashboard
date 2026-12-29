@@ -12,6 +12,17 @@ object ReleaseNotes {
     private val ITEM = Regex("""^\s*(?:[-*+]|\d+[.)])\s+(.*)$""")
     private val IGNORED = Regex("""^(Full Changelog\s*:.*|[-*_]{3,})$""", RegexOption.IGNORE_CASE)
     private val COMMENT = Regex("""<!--[\s\S]*?-->""")
+    private val TAG = Regex("<[^>]*>")
+
+    /** Retire toutes les occurrences, y compris celles qui n'apparaissent qu'une fois les premières retirées. */
+    private fun String.removeAll(pattern: Regex): String {
+        var result = this
+        do {
+            val previous = result
+            result = result.replace(pattern, "")
+        } while (result != previous)
+        return result
+    }
 
     /** Texte brut : ni lien, ni image, ni mise en forme, ni auteur ajouté par GitHub. */
     private fun plain(markdown: String) = markdown
@@ -19,13 +30,13 @@ object ReleaseNotes {
         .replace(Regex("""\[([^\]]*)]\([^)]*\)"""), "$1")
         .replace(Regex(""" by @\S+ in https?://\S+"""), "")
         .replace(Regex("""\*\*|__|`"""), "")
-        .replace(Regex("<[^>]+>"), "")
+        .removeAll(TAG)
         .trim()
 
     fun parse(markdown: String, whatsNew: String): List<NoteBlock> {
         val blocks = mutableListOf<NoteBlock>()
         var paragraphOpen = false
-        for (line in markdown.replace(COMMENT, "").lines()) {
+        for (line in markdown.removeAll(COMMENT).lines()) {
             val heading = HEADING.find(line)
             val item = ITEM.find(line)
             val text = plain((heading ?: item)?.groupValues?.get(1) ?: line)

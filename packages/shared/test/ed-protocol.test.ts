@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildHomework, formBody, homeworkDays, loginPayload, normalizeGrades } from '../src';
+import {
+  buildHomework,
+  formBody,
+  homeworkDays,
+  loginPayload,
+  normalizeGrades,
+  stripHtml,
+} from '../src';
 
 /** Ce que reçoit École Directe : on décode le corps de formulaire comme le ferait son serveur. */
 function serverSees(identifiant: string, password: string) {
@@ -81,5 +88,17 @@ describe('normalisation des réponses', () => {
       { id: '2', name: 'Écrire', level: null },
       { id: '3', name: 'Lire', level: null },
     ]);
+  });
+});
+
+describe('texte brut des contenus HTML', () => {
+  it('garde les sauts de ligne et décode les entités', () => {
+    expect(
+      stripHtml('<p>L&#39;exercice&nbsp;1<br/>a &lt; b</p><p>&quot;fin&quot; &amp; suite</p>'),
+    ).toBe('L\'exercice 1\na < b\n"fin" & suite');
+  });
+
+  it('ne décode chaque entité qu’une fois', () => {
+    expect(stripHtml('&amp;lt;b&amp;gt; &amp;amp;')).toBe('&lt;b&gt; &amp;');
   });
 });
