@@ -2,7 +2,9 @@ package app.panel.dashboard.ui.grades
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -58,12 +60,24 @@ fun GradeText(grade: Grade, modifier: Modifier = Modifier, style: TextStyle = Ma
     )
 }
 
+/** Note, puis les pastilles de ses compétences ; les pastilles seules si l'évaluation n'est pas notée. */
+@Composable
+fun GradeResult(grade: Grade, style: TextStyle) {
+    if (!grade.skillsOnly) GradeText(grade, style = style)
+    if (grade.skillsOnly || grade.skills.isNotEmpty()) SkillDots(grade.skills)
+}
+
 @Composable
 fun GradeCard(grade: Grade, onClick: () -> Unit) {
     val colors = subjectColors(grade.subjectName)
     Surface(onClick, Modifier.width(168.dp), shape = RoundedCornerShape(24.dp), color = colors.container, contentColor = colors.content) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
-            GradeText(grade, style = MaterialTheme.typography.headlineMediumEmphasized)
+            FlowRow(
+                Modifier.heightIn(min = 36.dp),
+                Arrangement.spacedBy(8.dp),
+                Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) { GradeResult(grade, MaterialTheme.typography.headlineMediumEmphasized) }
             Text(
                 subjectTitle(grade.subjectName),
                 style = MaterialTheme.typography.titleSmallEmphasized,

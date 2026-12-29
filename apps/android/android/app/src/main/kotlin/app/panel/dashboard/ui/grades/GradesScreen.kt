@@ -368,8 +368,8 @@ private fun GradeChip(grade: Grade, onClick: () -> Unit) {
         color = if (grade.isReal) colors.surfaceContainerHighest else colors.tertiaryContainer,
         contentColor = if (grade.isReal) colors.onSurface else colors.onTertiaryContainer,
     ) {
-        Row(Modifier.padding(horizontal = 12.dp).alpha(if (grade.isSignificant) 1f else 0.6f), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-            GradeText(grade, style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).alpha(if (grade.isSignificant) 1f else 0.6f), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+            GradeResult(grade, MaterialTheme.typography.titleMedium)
             if (grade.coef != 1.0) Text("×${fmtGrade(grade.coef)}", style = MaterialTheme.typography.labelSmall)
             grade.badges.firstOrNull()?.let { BadgeIcon(it, 20.dp) }
         }
@@ -388,7 +388,11 @@ private fun AllGrades(period: Period) {
             subjectTitle(grade.subjectName),
             place = place,
             text = listOfNotNull(grade.name, grade.date?.let(::fmtDayShort)).joinToString(" • "),
-            trailing = { GradeText(grade, style = MaterialTheme.typography.titleMediumEmphasized) },
+            trailing = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.End) {
+                    GradeResult(grade, MaterialTheme.typography.titleMediumEmphasized)
+                }
+            },
             onClick = { opened = grade },
         )
     }

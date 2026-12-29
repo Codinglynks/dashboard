@@ -82,6 +82,11 @@ val SHOTS = listOf(
     Shot("planifier", taps = listOf("Réserver la salle", "Planifier")),
     Shot("devoir", "/app/-/homeworks", listOf("Mathématiques")),
     Shot("note", "/app/-/grades", listOf("Mathématiques")),
+    Shot("notes-competences", "/app/-/grades", listOf("1er Trimestre")),
+    Shot("notes-competences-liste", "/app/-/grades", listOf("1er Trimestre", "Notes")),
+    Shot("note-competences", "/app/-/grades", listOf("1er Trimestre", "Communiquer à l’oral")),
+    Shot("note-et-competences", "/app/-/grades", listOf("1er Trimestre", "Notes", "Schématiser")),
+    Shot("notes-competences-tablette", "/app/-/grades", listOf("1er Trimestre"), screen = TABLET),
     Shot("hors-ligne", offline = true),
     Shot("injoignable", unreachable = true),
     Shot(
