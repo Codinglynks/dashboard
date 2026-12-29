@@ -214,6 +214,17 @@ L'APK est téléchargeable sans connexion, à la même adresse que le site : il 
 | `GET /api/app/android/:canal`                   | Manifeste (`release`/`nightly`) |
 | `GET /api/app/android/:canal/<versionCode>.apk` | APK, limité en débit par réseau |
 
+### Analyse de sécurité (CodeQL)
+
+`.github/workflows/codeql.yml` analyse le site, les workflows et l'application. L'application est compilée pour cela à
+chaque push sur `main` et chaque semaine, jamais dans une pull request.
+
+- **Réglage** (une seule fois, avant de fusionner ce workflow) : Settings › Advanced Security › CodeQL analysis, passer
+  de « Default » à « Advanced » ou désactiver la configuration par défaut. Tant qu'elle est active, GitHub refuse les
+  résultats du workflow.
+- **Version de Kotlin** : CodeQL refuse les versions trop récentes (« Kotlin version … is too recent »). L'analyse compile
+  donc avec `CODEQL_KOTLIN`, sans effet sur l'APK. Retirer ce remplacement quand CodeQL accepte la version du catalogue.
+
 ## Installer
 
 1. Sur le téléphone, télécharger l'APK depuis la GitHub Release (dépôt privé : il faut y avoir accès), ou le recevoir
