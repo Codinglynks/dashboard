@@ -174,7 +174,8 @@ même valeur.
 
 `.github/workflows/android.yml` :
 
-- **Nightly** : chaque push sur `dev` qui change `apps/android` ou ce workflow. Version `vX.Y.Z+<sha court>`, où X.Y.Z est la dernière release. Ses notes
+- **Nightly** : construite depuis `dev` chaque nuit à 2 h (heure de Paris), seulement si `apps/android` ou ce workflow a
+  changé depuis la précédente. GitHub peut la retarder un peu, et lit l'horaire dans le workflow de `main`. Version `vX.Y.Z+<sha court>`, où X.Y.Z est la dernière release. Ses notes
   listent les commits, avec leurs contributeurs, depuis cette release puis depuis la nightly précédente : tous sur GitHub,
   15 par section dans l'app. Le tag de la pre-release reste `nightly`, remplacé à chaque fois ; KV garde les 5 dernières.
   Si `dev` modifie les workflows avant `main`, GitHub refuse de déplacer ce tag : la nightly est publiée quand même, avec
