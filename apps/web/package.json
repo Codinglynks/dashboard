@@ -30,7 +30,7 @@
     "@cloudflare/workers-types": "^5.20261223.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.1.0",
-    "@vitejs/plugin-react": "^5.0.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "jsdom": "29.1.1",
     "postcss": "8.5.35",
     "postcss-pxtorem": "6.1.0",
