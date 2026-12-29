@@ -1,6 +1,8 @@
 package app.panel.dashboard.data
 
 import android.app.Application
+import android.content.Context
+import android.webkit.CookieManager
 import androidx.test.core.app.ApplicationProvider
 import app.panel.dashboard.AppContainer
 import app.panel.dashboard.data.api.ApiException
@@ -14,6 +16,7 @@ import app.panel.dashboard.data.model.School
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -121,6 +124,19 @@ class PanelApiTest {
         val header = "__Host-session=s%3D1; autre=x; __Host-csrf=c"
         assertEquals(mapOf("__Host-session" to "s%3D1", "__Host-csrf" to "c"), PanelCookies.parseWebViewCookies(header))
         assertEquals(emptyMap<String, String>(), PanelCookies.parseWebViewCookies(""))
+    }
+
+    @Test
+    fun `le jeton CSRF repris dure autant que la session`() {
+        val origin = "https://panel.test"
+        CookieManager.getInstance().setCookie(origin, "__Host-session=s")
+        CookieManager.getInstance().setCookie(origin, "__Host-csrf=c")
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        context.getSharedPreferences("cookies", Context.MODE_PRIVATE).edit().clear().commit()
+        val saved = PanelCookies(context, origin).loadForRequest(origin.toHttpUrl())
+        assertEquals(setOf("__Host-session", "__Host-csrf"), saved.map { it.name }.toSet())
+        val inThirteenDays = System.currentTimeMillis() + 13L * 24 * 3600 * 1000
+        assertTrue(saved.all { it.expiresAt > inThirteenDays })
     }
 
     @Test

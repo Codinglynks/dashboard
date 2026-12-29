@@ -31,6 +31,7 @@ enum class Badge(val label: String, val description: String) {
 enum class Streak { NONE, KEPT, BROKEN }
 
 data class Skill(val id: String, val name: String, val description: String, val level: Int?) {
+    val title get() = name.ifBlank { description }
     val label get() = level?.let { LEVELS[it - 1] } ?: "Non évaluée"
 
     companion object {
@@ -65,6 +66,9 @@ data class Grade(
     val isReal: Boolean = true,
 ) {
     val label get() = value?.let(::fmtGrade) ?: mark ?: "N/A"
+
+    /** Évaluation sans note : seules ses compétences sont à montrer. */
+    val skillsOnly get() = mark == SKILLS_MARK
 }
 
 data class Subject(
@@ -197,6 +201,7 @@ private fun withCategoryAverages(subjects: Map<String, Subject>) = subjects.mapV
 
 // --- Lecture des réponses de l'école ---
 
+private const val SKILLS_MARK = "Comp"
 private val MARKS = listOf("Abs", "Disp", "NE", "EA")
 
 private fun number(value: String): Double? =
@@ -207,7 +212,7 @@ private fun skillsOf(raw: List<RawSkill>) = raw.map { skill ->
         skill.idElemProg,
         skill.libelleCompetence,
         skill.descriptif,
-        skill.valeur.trim().toIntOrNull()?.takeIf { it in 1..Skill.LEVELS.size },
+        number(skill.valeur)?.toInt()?.takeIf { it in 1..Skill.LEVELS.size },
     )
 }
 
@@ -236,7 +241,7 @@ private fun subjectOf(raw: Discipline, categoryIndex: Int, period: String, exclu
 }
 
 private fun gradeOf(raw: RawGrade, subjectKey: String): Grade {
-    val mark = MARKS.find { it in raw.valeur } ?: if (raw.valeur.isEmpty()) "Comp" else null
+    val mark = MARKS.find { it in raw.valeur } ?: if (raw.valeur.isEmpty()) SKILLS_MARK else null
     return Grade(
         id = raw.id,
         name = raw.devoir,

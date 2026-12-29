@@ -36,7 +36,11 @@ fun GradeSheet(grade: Grade, onForget: (() -> Unit)? = null, onClose: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-        GradeText(grade, Modifier.weight(1f), MaterialTheme.typography.displayMediumEmphasized)
+        if (grade.skillsOnly) {
+            SkillDots(grade.skills, Modifier.weight(1f), 28.dp)
+        } else {
+            GradeText(grade, Modifier.weight(1f), MaterialTheme.typography.displayMediumEmphasized)
+        }
         grade.classAverage?.let { AverageBlock("Classe", fmtGrade(it)) }
     }
     gradePhrase(grade, plannerState().today)?.let {

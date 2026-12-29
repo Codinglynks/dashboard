@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.panel.dashboard.AppContainer
 import app.panel.dashboard.domain.isPlainMail
+import app.panel.dashboard.isInline
 import app.panel.dashboard.lockDown
 import app.panel.dashboard.refusedResource
 import app.panel.dashboard.ui.components.LocalContainer
@@ -84,7 +85,8 @@ private fun page(html: String) = """
 
 /** Seules les images relayées par Panel sont lues ; un lien s'ouvre dans le navigateur. */
 private class MailClient(private val container: AppContainer, private val onCrash: () -> Unit) : WebViewClient() {
-    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+        if (request.isInline) return null
         val url = request.url
         val ours = "${url.scheme}://${url.authority}" == container.origin
         val isImage = url.path == IMAGE_PATH || Regex("^/api/gmail/messages/[^/]+/attachments/[^/]+$").matches(url.path.orEmpty())

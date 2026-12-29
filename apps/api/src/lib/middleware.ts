@@ -3,7 +3,7 @@ import type { AppEnv, AuthContext } from '../types';
 import { readCookie } from './cookies';
 import { randomToken, timingSafeEqual } from './crypto';
 import { forbidden, getIp, unauthorized } from './http';
-import { resolveSession } from './sessions';
+import { resolveSession, SESSION_TTL_SEC } from './sessions';
 import { writeCookie } from './cookies';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -67,11 +67,17 @@ export const csrfProtection: MiddlewareHandler<AppEnv> = async (c, next) => {
   return next();
 };
 
-/** Renvoie le jeton CSRF courant (session ou cookie anonyme), en le créant si besoin. */
+/**
+ * Renvoie le jeton CSRF courant (session ou cookie anonyme), en le créant si besoin. Le cookie est reposé s'il est absent
+ * ou différent de celui de la session : sinon toutes les mutations seraient refusées jusqu'à la prochaine connexion.
+ */
 export function ensureCsrfToken(c: Parameters<MiddlewareHandler<AppEnv>>[0]): string {
   const auth = c.get('auth');
-  if (auth) return auth.csrfToken;
   const existing = readCookie(c, 'csrf');
+  if (auth) {
+    if (existing !== auth.csrfToken) writeCookie(c, 'csrf', auth.csrfToken, SESSION_TTL_SEC);
+    return auth.csrfToken;
+  }
   if (existing && /^[A-Za-z0-9_-]{20,80}$/.test(existing)) return existing;
   const token = randomToken(24);
   writeCookie(c, 'csrf', token, 24 * 3600);

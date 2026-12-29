@@ -1,18 +1,20 @@
 package app.panel.dashboard.ui.grades
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.panel.dashboard.R
@@ -21,6 +23,7 @@ import app.panel.dashboard.domain.Skill
 import app.panel.dashboard.ui.components.PanelListItem
 import app.panel.dashboard.ui.components.Place
 import app.panel.dashboard.ui.components.ShapedIcon
+import app.panel.dashboard.ui.theme.skillColor
 
 @Composable
 fun BadgeIcon(badge: Badge, size: Dp = 40.dp) {
@@ -44,21 +47,31 @@ fun BadgeIcon(badge: Badge, size: Dp = 40.dp) {
     ShapedIcon(icon, shape = shape.toShape(), size = size, container = colors.tertiaryContainer, content = colors.onTertiaryContainer)
 }
 
-/** Niveau d'une compétence, en points et en toutes lettres. */
+/** Pastille d'une compétence : couleur du niveau, ou simple cercle si elle n'est pas évaluée. */
 @Composable
-fun SkillItem(skill: Skill, place: Place) {
-    val colors = MaterialTheme.colorScheme
-    PanelListItem(
-        skill.name.ifBlank { skill.description },
-        place = place,
-        text = skill.label,
-        trailing = {
-            Row(Modifier.semantics { contentDescription = skill.label }, Arrangement.spacedBy(4.dp)) {
-                repeat(4) { index ->
-                    val reached = index < (skill.level ?: 0)
-                    Box(Modifier.size(10.dp).background(if (reached) colors.primary else colors.surfaceContainerHighest, CircleShape))
-                }
-            }
-        },
-    )
+private fun SkillDot(level: Int?, size: Dp) = Box(
+    if (level == null) {
+        Modifier.size(size).border(size / 8, LocalContentColor.current.copy(alpha = 0.6f), CircleShape)
+    } else {
+        Modifier.size(size).background(skillColor(level), CircleShape)
+    },
+)
+
+/** Une pastille par compétence de l'évaluation, comme sur le site. */
+@Composable
+fun SkillDots(skills: List<Skill>, modifier: Modifier = Modifier, size: Dp = 16.dp) {
+    val description = skills.joinToString { "${it.title} : ${it.label}" }.ifEmpty { "Compétences non évaluées" }
+    FlowRow(
+        modifier.clearAndSetSemantics { contentDescription = description },
+        Arrangement.spacedBy(size / 4),
+        Arrangement.spacedBy(size / 4),
+        maxItemsInEachRow = 5,
+    ) {
+        skills.map { it.level }.ifEmpty { listOf(null) }.forEach { SkillDot(it, size) }
+    }
 }
+
+/** Compétence et son niveau, en couleur et en toutes lettres. */
+@Composable
+fun SkillItem(skill: Skill, place: Place) =
+    PanelListItem(skill.title, place = place, text = skill.label, leading = { SkillDot(skill.level, 24.dp) })
