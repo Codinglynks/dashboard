@@ -13,7 +13,7 @@ const serviceAccount = {
 
 export default defineConfig(async () => {
   const migrations = await readD1Migrations(
-    fileURLToPath(new URL('./migrations', import.meta.url)),
+    fileURLToPath(new URL('./migrations', import.meta.url).href),
   );
   return {
     plugins: [
