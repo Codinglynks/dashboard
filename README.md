@@ -127,7 +127,7 @@ déploiement de production par le script `deploy` (voir §3). En manuel :
 
 ## 3. Déploiement par l'intégration Git de Cloudflare (Workers Builds)
 
-Un seul dépôt, une seule branche, **deux projets Cloudflare** (Workers & Pages → _Create_ → _Import a repository_ ;
+Un seul dépôt, une seule branche de production, **deux projets Cloudflare** (Workers & Pages → _Create_ → _Import a repository_ ;
 choisissez ce dépôt). **Créez et déployez l'API en premier** : le Worker `web` référence `panel-api` par Service Binding.
 
 Le nom du Worker saisi dans Cloudflare doit être **identique** au `name` du `wrangler.toml` correspondant.
@@ -138,7 +138,7 @@ Le nom du Worker saisi dans Cloudflare doit être **identique** au `name` du `wr
 | -------------------------------------- | ----------------------------------------------------------------------------------- |
 | Nom du Worker                          | `panel-api`                                                                         |
 | Répertoire racine                      | `apps/api`                                                                          |
-| Branche de production                  | `main`                                                                              |
+| Branche de production                  | `production`                                                                        |
 | Commande de build                      | `pnpm install --frozen-lockfile`                                                    |
 | Commande de déploiement                | `pnpm run deploy` (= `wrangler d1 migrations apply DB --remote && wrangler deploy`) |
 | Commande (branches non-prod)           | `pnpm exec wrangler versions upload`                                                |
@@ -155,7 +155,7 @@ applique les migrations en remote). Les migrations ne sont **jamais** appliquée
 | ---------------------------- | --------------------------------------------------- |
 | Nom du Worker                | `panel-web`                                         |
 | Répertoire racine            | `apps/web`                                          |
-| Branche de production        | `main`                                              |
+| Branche de production        | `production`                                        |
 | Commande de build            | `pnpm install --frozen-lockfile && pnpm run build`  |
 | Commande de déploiement      | `pnpm exec wrangler deploy`                         |
 | Commande (branches non-prod) | `pnpm exec wrangler versions upload`                |
@@ -172,6 +172,27 @@ Taille du bundle API : ≈ 335 Kio (73 Kio gzip), très en dessous des 3 Mo du p
 > Prévisualisations de branche : l'URL de prévisualisation du Worker `web` relaie vers le Worker `api` **de
 > production** (Service Binding) et donc vers la base de production. Aucune URL n'est codée en dur : l'origine est
 > déduite de la requête (ou de `APP_URL` si défini).
+
+### Releases et hotfix
+
+Cloudflare ne déploie que la branche `production`. Fusionner dans `main` ou `dev` ne met rien en ligne.
+
+- **Release** : un tag `vX.Y.Z` posé sur `main` (ou une release publiée depuis GitHub) avance `production` jusqu'à lui
+  (`production.yml`).
+- **Hotfix** : créer une branche depuis `production`, puis une pull request **vers `production`**. Sa fusion déploie le
+  correctif seul et ouvre une pull request de `production` vers `main` (`sync-main.yml`). La fusionner avec un merge
+  commit avant la prochaine release, sinon celle-ci est refusée.
+
+Réglages, une seule fois :
+
+1. Créer la branche : `git push origin origin/main:refs/heads/production`.
+2. GitHub, Settings › Actions › General : cocher **Allow GitHub Actions to create and approve pull requests**.
+3. GitHub, Settings › Rules : pour `production`, interdire la suppression et les force-push. Ne pas y exiger de pull
+   request : le workflow de release ne pourrait plus avancer la branche.
+4. Cloudflare, dans les deux projets, Settings › Builds : branche de production `production`.
+5. Pour ne plus construire non plus les aperçus, y désactiver les builds des autres branches, **après** avoir retiré
+   `Workers Builds: panel-web` des checks obligatoires de `main` : sans aperçu, ce check n'arrive jamais et bloque les
+   pull requests.
 
 ## 4. Bindings, variables et secrets
 

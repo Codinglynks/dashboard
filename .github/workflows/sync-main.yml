@@ -1,0 +1,48 @@
+name: Reporter les hotfix dans main
+
+# Une release avance production avec le jeton de GitHub Actions, qui ne déclenche aucun workflow : seul un hotfix
+# lance celui-ci. main n'accepte que des pull requests, d'où une pull request plutôt qu'un push.
+on:
+  push:
+    branches: [production]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-main
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # Ouvrir la pull request.
+    steps:
+      - name: Ouvrir la pull request de production vers main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ahead="$(gh api "repos/$GH_REPO/compare/main...production" --jq .ahead_by)"
+          if [ "$ahead" -eq 0 ]; then
+            echo "::notice::main contient déjà tout production."
+            exit 0
+          fi
+          # Une pull request déjà ouverte suit la branche : elle contient aussi le nouveau hotfix.
+          url="$(gh pr list --base main --head production --state open --json url --jq '.[0].url // empty')"
+          if [ -n "$url" ]; then
+            echo "::notice::Pull request déjà ouverte : $url"
+            exit 0
+          fi
+          cat > body.md <<'BODY'
+          Reporte dans `main` les hotfix déjà en production. À fusionner avant la prochaine release, qui serait refusée sinon.
+
+          - Fusionner avec un **merge commit**, sans squash ni rebase.
+          - Ne pas supprimer la branche `production`.
+          - En cas de conflit, ne pas utiliser « Resolve conflicts » ici : `main` serait fusionnée dans `production`, donc
+            déployée. Créer une branche depuis `main`, y fusionner `production`, puis ouvrir une pull request vers `main`.
+          BODY
+          gh pr create --base main --head production --title "Reporter les hotfix de production dans main" \
+            --body-file body.md

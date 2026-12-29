@@ -1,0 +1,28 @@
+name: Mise en production
+
+# Cloudflare déploie la branche « production » : elle n'avance qu'avec une release ou un hotfix (README § 3).
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Avancer la branche production.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Le tag vient de main
+        run: |
+          git merge-base --is-ancestor HEAD origin/main ||
+            { echo "::error::Ce tag n'est pas sur main."; exit 1; }
+      # Jamais de --force : il effacerait un hotfix absent de main.
+      - name: Avancer production
+        run: |
+          git push origin HEAD:refs/heads/production ||
+            { echo "::error::Push refusé. Si un hotfix de production n'est pas dans main, fusionner d'abord sa pull request."; exit 1; }
