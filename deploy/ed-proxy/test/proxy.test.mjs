@@ -144,6 +144,8 @@ describe('ed-proxy', () => {
     assert.equal((await call('/v4/login.awp')).status, 404);
     assert.equal((await call('/v3/../admin')).status, 404);
     assert.equal((await call('//evil.example/v3/x')).status, 404);
+    assert.equal((await call('/v3/%2e%2e%2fadmin')).status, 404);
+    assert.equal((await call('/v3//evil.example')).status, 404);
     assert.equal((await call('/v3/x', { method: 'DELETE' })).status, 405);
     assert.equal(up.seen.length, before);
   });

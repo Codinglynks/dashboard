@@ -1,3 +1,5 @@
+import { removeBetween } from '@panel/shared';
+
 /** Notes d'une release GitHub (Markdown) ramenées aux blocs des patch notes d'EDP : titres, listes, paragraphes. */
 export type NoteBlock =
   | { type: 'heading'; text: string }
@@ -6,19 +8,18 @@ export type NoteBlock =
 
 /** Texte brut : ni lien (le dépôt est privé), ni image, ni mise en forme, ni auteur ajouté par GitHub. */
 function plainText(markdown: string): string {
-  return markdown
+  const text = markdown
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/ by @\S+ in https?:\/\/\S+/g, '')
-    .replace(/\*\*|__|`/g, '')
-    .replace(/<[^>]+>/g, '')
-    .trim();
+    .replace(/\*\*|__|`/g, '');
+  return removeBetween(text, '<', '>').trim();
 }
 
 export function parseNotes(markdown: string): NoteBlock[] {
   const blocks: NoteBlock[] = [];
   let paragraphOpen = false;
-  for (const line of markdown.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/)) {
+  for (const line of removeBetween(markdown, '<!--', '-->').split(/\r?\n/)) {
     const heading = /^\s*#{1,6}\s+(.*)$/.exec(line);
     const item = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/.exec(line);
     const text = plainText(heading?.[1] ?? item?.[1] ?? line);

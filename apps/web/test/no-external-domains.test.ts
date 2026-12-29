@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { removeBetween } from '@panel/shared';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -32,10 +33,8 @@ function files(dir: string): string[] {
 
 /** Retire les commentaires /* … *\/ et // … (sans toucher aux « // » des URL dans les chaînes). */
 function stripComments(code: string): string {
-  return code
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[^:"'`\\])\/\/[^\n]*/g, '$1')
-    .replace(/<!--[\s\S]*?-->/g, '');
+  const text = code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"'`\\])\/\/[^\n]*/g, '$1');
+  return removeBetween(text, '<!--', '-->');
 }
 
 function externalUrls(path: string): string[] {

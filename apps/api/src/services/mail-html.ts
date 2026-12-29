@@ -35,8 +35,7 @@ function escapeHtml(s: string): string {
 /** HTMLRewriter renvoie les attributs tels quels, entités comprises. */
 const decodeAttribute = (s: string) =>
   s
-    .replace(/&#0*38;|&#x0*26;|&amp;/gi, '&')
-    .replace(/&quot;/gi, '"')
+    .replace(/&#0*38;|&#x0*26;|&amp;|&quot;/gi, (entity) => (/^&quot;$/i.test(entity) ? '"' : '&'))
     .trim();
 
 /** Pixel de suivi déclaré : image d'un pixel (ou moins) de large ou de haut. */

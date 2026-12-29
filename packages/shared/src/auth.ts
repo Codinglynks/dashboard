@@ -105,7 +105,7 @@ export const AVATAR_MIMES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export type AvatarMime = (typeof AVATAR_MIMES)[number];
 
 const AVATAR_DATA_URL_PATTERN = new RegExp(
-  `^data:(?:${AVATAR_MIMES.join('|').replace(/\//g, '\\/')});base64,[A-Za-z0-9+/]+={0,2}$`,
+  `^data:(?:${AVATAR_MIMES.join('|')});base64,[A-Za-z0-9+/]+={0,2}$`,
 );
 
 export const avatarSchema = z.object({

@@ -8,6 +8,7 @@ export * from './gmail';
 export * from './admin';
 export * from './onboarding';
 export * from './time';
+export * from './text';
 
 export interface ApiErrorBody {
   error: { code: string; message: string; issues?: { path: string; message: string }[] };
