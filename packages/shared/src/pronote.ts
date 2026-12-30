@@ -36,6 +36,8 @@ export const pronoteUrlSchema = z
     }
     // Racine de l'espace : on retire la page (eleve.html, parent.html…) et les paramètres.
     const path = url.pathname.replace(/\/[^/]*\.html$/i, '').replace(/\/+$/, '');
+    // Domaine seul : les espaces hébergés par Index Éducation sont tous sous /pronote.
+    if (!path && url.hostname.endsWith('.index-education.net')) return `${url.origin}/pronote`;
     return `${url.origin}${path}`;
   });
 

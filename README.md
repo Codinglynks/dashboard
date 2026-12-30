@@ -659,8 +659,9 @@ Perez, CC BY 4.0).
 - **Pronote** : seuls les comptes Pronote directs sont pris en charge (pas de connexion par ENT/CAS ni par QR code ; la
   double authentification Pronote renvoie un message explicite). Messagerie en lecture seule (discussions dans la boîte
   de réception, sans dossiers ni archivage), pas de fil d'actualité, de documents ni de synchronisation par le cron.
-  Validé contre des mocks, pas sur un espace réel ; si Pronote refusait les IP de Cloudflare, il faudrait un relais
-  comme pour École Directe.
+  Connexion et lectures validées sur l'espace de démonstration (Pronote 2026.2.9), élève et parent, grâce au correctif
+  `patches/pawnote@1.6.2.patch` ; la reconnexion par jeton ne peut pas y être validée (la démonstration refuse les
+  jetons). Si Pronote refusait les IP de Cloudflare, il faudrait un relais comme pour École Directe.
 - **Envoi de messages École Directe** (`messages.awp?verbe=post` et `messagerie/contacts/*.awp`, dans
   `packages/shared/src/ed-protocol.ts`) : format non documenté, validé contre des mocks, pas sur un compte réel. Un refus
   s'affiche dans la fenêtre d'envoi ; `sendMessagePayload` est alors le seul endroit à corriger. Sans pièce jointe.
