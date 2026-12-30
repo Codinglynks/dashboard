@@ -80,7 +80,11 @@ fun AccountSection() {
             PasswordForm(info, account::reload)
             SectionTitle("Double authentification")
             TotpPanel(info, user.isAdmin, account::reload)
-            SectionTitle("Appareils")
+            if (user.isAdmin && info.totpEnabled) {
+                SectionTitle("Appareils de confiance")
+                TrustedDevicesPanel()
+            }
+            SectionTitle("Appareils connectés")
             OtherSessions()
         }
     }

@@ -47,6 +47,8 @@ API interne, réservée au frontend de Panel : pas de clé d'API, pas de garanti
 | `POST /api/account/reauth`                              | Confirmer le mot de passe avant une action sensible        |
 | `POST /api/account/totp/setup`, `/enable`, `/disable`   | Double authentification                                    |
 | `PATCH /api/account/totp/login`                         | Demander ou non le code à la connexion (admin)             |
+| `GET`, `POST /api/account/trusted-devices`              | Lister, ajouter un appareil de confiance (admin)           |
+| `POST …/trusted-devices/options`, `DELETE …/:id`        | Préparer l'ajout (code TOTP), retirer un appareil          |
 | `POST /api/account/sessions/revoke-others`              | Déconnecter les autres appareils                           |
 | `DELETE /api/account/identities/:id`                    | Détacher une méthode de connexion                          |
 | `POST /api/account/privacy/accept`                      | Accepter la politique de confidentialité                   |
@@ -139,6 +141,8 @@ Pour Pronote, `/timeline`, `/grades` et `/documents` renvoient des listes vides.
 | `GET /api/app/android/:canal`, `…/<versionCode>.apk`            | Mises à jour Android (sans session)                |
 | `GET /api/app/release`, `POST /api/app/release/seen`            | Dernière release et ses commits, marquer comme vue |
 | `POST /api/admin/unlock`                                        | Déverrouiller pour 15 minutes                      |
+| `POST /api/admin/unlock/device/options`, `/unlock/device`       | Déverrouiller avec un appareil de confiance        |
+| `POST /api/admin/lock`                                          | Reverrouiller en quittant l'administration         |
 | `GET`, `POST /api/admin/invitations`, `DELETE …/:id`            | Invitations                                        |
 | `GET /api/admin/users`, `DELETE …/:id`                          | Comptes                                            |
 | `PATCH /api/admin/users/:id/role`                               | Rôle                                               |

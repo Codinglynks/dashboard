@@ -20,6 +20,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -55,6 +57,7 @@ import app.panel.dashboard.domain.fmtDateTime
 import app.panel.dashboard.ui.admin.AdminScreen
 import app.panel.dashboard.ui.admin.AdminSectionScreen
 import app.panel.dashboard.ui.agenda.AgendaScreen
+import app.panel.dashboard.ui.auth.LocalDeviceKey
 import app.panel.dashboard.ui.components.Appear
 import app.panel.dashboard.ui.components.LoadingBox
 import app.panel.dashboard.ui.components.LocalContainer
@@ -171,6 +174,7 @@ private fun StudentApp(linked: Integrations, request: PageRequest) {
             ) { pages() }
         }
         TaskActionHost(actions)
+        AdminVisit(controller)
         LaunchedEffect(request.url) {
             val url = request.url ?: return@LaunchedEffect
             request.url = null
@@ -183,6 +187,20 @@ private fun StudentApp(linked: Integrations, request: PageRequest) {
             planner.syncRevisions()
         }
         onPauseOrDispose { refresh.cancel() }
+    }
+}
+
+/** Panel Admin à l'écran, quelle que soit la rubrique : l'appareil de confiance l'ouvre à l'arrivée et le referme au départ. */
+@Composable
+private fun AdminVisit(controller: NavHostController) {
+    val entry by controller.currentBackStackEntryAsState()
+    val destination = entry?.destination ?: return
+    if (!destination.isAny(listOf(AdminRoute::class, AdminSectionRoute::class))) return
+    val key = LocalDeviceKey.current
+    DisposableEffect(key) { onDispose { key.onLeave() } }
+    LifecycleStartEffect(key) {
+        key.onShow()
+        onStopOrDispose { key.onHide() }
     }
 }
 

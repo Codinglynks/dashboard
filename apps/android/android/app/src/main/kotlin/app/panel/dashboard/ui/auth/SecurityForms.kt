@@ -44,7 +44,7 @@ import kotlinx.serialization.json.put
 /* Mot de passe et double authentification : Paramètres, et étape obligatoire des administrateurs. */
 
 @Composable
-private fun Hint(text: String) = Text(
+fun Hint(text: String) = Text(
     text,
     style = MaterialTheme.typography.bodyMedium,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -137,7 +137,13 @@ private fun TotpActive(account: AccountInfo, isAdmin: Boolean, onDone: () -> Uni
                 password = ""
                 code = ""
                 // Un administrateur doit aussitôt en ajouter une nouvelle : cette étape remplace l'application.
-                if (isAdmin) container.session.updateUser { it.copy(totpSetupRequired = true) } else onDone()
+                if (isAdmin) {
+                    container.session.updateUser {
+                        it.copy(totpSetupRequired = true, adminUnlockSeconds = 0, adminUnlockedByDevice = false, hasTrustedDevice = false)
+                    }
+                } else {
+                    onDone()
+                }
             }
         }
     }
@@ -157,11 +163,11 @@ private fun TotpActive(account: AccountInfo, isAdmin: Boolean, onDone: () -> Uni
                         }
                     }
                 },
-                text = "Le panel Admin demande toujours le code, même si cette option est désactivée.",
+                text = "Le panel Admin demande toujours le code ou un appareil de confiance, même si cette option est désactivée.",
             )
             Hint(
                 "Nouveau téléphone ou nouvelle application ? Confirmez avec votre mot de passe et un code actuel : vous ajouterez " +
-                    "la nouvelle application juste après.",
+                    "la nouvelle application juste après. Vos appareils de confiance seront retirés.",
             )
         }
         PasswordField("Mot de passe", password, { password = it })

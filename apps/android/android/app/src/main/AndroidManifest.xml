@@ -37,6 +37,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Même clé de confiance que sur le site (docs/android.md). -->
+        <meta-data
+            android:name="asset_statements"
+            android:resource="@string/asset_statements" />
+
         <!-- Écran de mise à jour : Paramètres, notification, ou version exigée par Panel. -->
         <activity
             android:name=".update.UpdateActivity"

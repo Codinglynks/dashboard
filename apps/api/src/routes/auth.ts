@@ -105,6 +105,8 @@ authRoutes.get('/session', (c) => {
           privacyAccepted: a.privacyAccepted,
           totpSetupRequired: a.totpSetupRequired,
           adminUnlockSeconds: Math.max(0, (a.adminUnlockedUntil ?? 0) - nowSec()),
+          adminUnlockedByDevice: a.adminUnlockedByDevice,
+          hasTrustedDevice: a.hasTrustedDevice,
         },
       }
     : { authenticated: false, csrfToken };

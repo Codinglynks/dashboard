@@ -22,6 +22,7 @@ import {
 } from '../lib/crypto';
 import { badRequest, conflict } from '../lib/http';
 import { verifyTotp } from '../lib/totp';
+import { removeAllTrustedDevices } from './trusted-devices';
 
 export type LoginMethod = 'password' | 'google' | 'ecoledirecte';
 
@@ -212,6 +213,7 @@ export async function setPassword(
     const next: PasswordData = { hash };
     if (opts.keepTotp && existing.data.totp) next.totp = existing.data.totp;
     await savePasswordData(env, existing.identity, next);
+    if (!opts.keepTotp) await removeAllTrustedDevices(env.DB, userId);
     return;
   }
   if (!username) throw conflict("Un nom d'utilisateur est requis", 'username_required');

@@ -36,6 +36,7 @@ import app.panel.dashboard.ui.components.PanelIcon
 import app.panel.dashboard.ui.components.PanelListItem
 import app.panel.dashboard.ui.components.PanelSheet
 import app.panel.dashboard.ui.components.PasswordField
+import app.panel.dashboard.ui.components.SecondaryButton
 import app.panel.dashboard.ui.components.SubmitButton
 import app.panel.dashboard.ui.components.rememberAction
 import kotlinx.serialization.json.buildJsonObject
@@ -46,9 +47,10 @@ fun TotpDialog(
     onSubmit: suspend (code: String) -> Unit,
     onClose: () -> Unit,
     text: String = "Saisissez le code à 6 chiffres affiché par votre application d’authentification.",
+    onUseDevice: (suspend () -> Unit)? = null,
 ) {
     var code by remember { mutableStateOf("") }
-    StepDialog("Authentification à deux facteurs", text, code.length == 6, { onSubmit(code) }, onClose) { focus, submit ->
+    StepDialog("Authentification à deux facteurs", text, code.length == 6, { onSubmit(code) }, onClose, onUseDevice) { focus, submit ->
         CodeField(code, { code = it }, Modifier.focusRequester(focus), submit)
     }
 }
@@ -88,6 +90,8 @@ private fun StepDialog(
     ready: Boolean,
     onSubmit: suspend () -> Unit,
     onClose: () -> Unit,
+    /** Appareil de confiance, à la place de la saisie. */
+    onUseDevice: (suspend () -> Unit)? = null,
     field: @Composable (FocusRequester, submit: () -> Unit) -> Unit,
 ) {
     val action = rememberAction()
@@ -101,6 +105,15 @@ private fun StepDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 Text(text)
                 field(focus, submit)
+                if (onUseDevice != null) {
+                    SecondaryButton(
+                        "Utiliser cet appareil",
+                        { action.run(onUseDevice) },
+                        Modifier.fillMaxWidth(),
+                        R.drawable.ic_key,
+                        enabled = !action.busy,
+                    )
+                }
                 FormError(action.error)
             }
         },

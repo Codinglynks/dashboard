@@ -63,6 +63,7 @@ try {
   for (const path of [
     '/api/auth/config',
     '/api/account',
+    '/api/account/trusted-devices',
     '/api/settings',
     '/api/google/status',
     '/api/ecoledirecte/status',

@@ -17,6 +17,7 @@ class ContractTest {
         "/api/auth/config" to serializer<AuthConfig>(),
         "/api/auth/invitation/.*" to serializer<InvitationInfo>(),
         "/api/account" to serializer<AccountInfo>(),
+        "/api/account/trusted-devices" to serializer<TrustedDevices>(),
         "/api/settings" to serializer<TimeSettings>(),
         "/api/google/status" to serializer<GoogleStatus>(),
         "/api/(ecoledirecte|pronote)/status" to serializer<SchoolStatus>(),

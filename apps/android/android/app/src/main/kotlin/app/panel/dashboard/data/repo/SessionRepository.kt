@@ -84,8 +84,8 @@ class SessionRepository(
         // Jeton d'une copie enregistrée : peut-être périmé, il sera redemandé.
         api.setCsrf(session.value.csrfToken.takeUnless { session.saved })
         val user = session.value.user?.takeIf { session.value.authenticated }
-            // Copie enregistrée : le délai qu'elle donne est passé.
-            ?.let { if (session.saved) it.copy(adminUnlockSeconds = 0) else it }
+            // Copie enregistrée : le délai qu'elle donne est passé. Appareil de confiance : il est redemandé à chaque ouverture.
+            ?.let { if (session.saved || it.adminUnlockedByDevice) it.copy(adminUnlockSeconds = 0) else it }
         val previous = preferences.lastUser
         if (previous != null && previous != user?.id) forget()
         if (user != null) preferences.lastUser = user.id

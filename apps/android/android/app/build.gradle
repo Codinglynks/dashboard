@@ -109,6 +109,8 @@ dependencies {
     // QR code de Pronote : appareil photo (sans autorisation à demander), ou image choisie.
     implementation libs.code.scanner
     implementation libs.zxing
+    // Clé de confiance de Panel Admin, gardée dans la puce du téléphone (docs/android.md).
+    implementation libs.fido
 
     // Couleurs de Material You calculées comme Android, pour les captures.
     testImplementation libs.material
