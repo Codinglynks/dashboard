@@ -32,6 +32,8 @@ data class SchoolStatus(
     val url: String? = null,
     val kind: String? = null,
     val username: String? = null,
+    /** Pronote rattaché par QR code : la reconnexion en demande un nouveau. */
+    val qr: Boolean = false,
 )
 
 @Serializable
