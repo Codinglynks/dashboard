@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -161,16 +162,19 @@ private fun StudentApp(linked: Integrations, request: PageRequest) {
     ) {
         // Page d'accueil choisie au démarrage : la changer dans les réglages vaut pour la prochaine ouverture.
         val start = remember { homeRoute(user.homePage, linked) }
-        val motion = PageMotion(tabsFor(linked).map { it.route::class }, MaterialTheme.motionScheme.defaultSpatialSpec())
+        val motion = PageMotion(controller, tabsFor(linked).map { it.route::class })
         AppScaffold(linked, controller, navigator) {
             NavHost(
                 controller,
                 startDestination = start,
-                modifier = Modifier.fillMaxSize(),
+                // Sur une tablette, les pages glissent sans passer sur la barre d'onglets, à gauche.
+                modifier = Modifier.fillMaxSize().clipToBounds(),
                 enterTransition = { motion.enter(initialState, targetState) },
                 exitTransition = { motion.exit(initialState, targetState) },
                 popEnterTransition = { motion.popEnter(initialState, targetState) },
                 popExitTransition = { motion.popExit(initialState, targetState) },
+                predictivePopEnterTransition = { motion.gestureEnter(it) },
+                predictivePopExitTransition = { motion.gestureExit(it) },
             ) { pages() }
         }
         TaskActionHost(actions)

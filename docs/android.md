@@ -60,6 +60,9 @@ Tout passe par `ui/components/Motion.kt` et `Skeleton.kt` ; aucune durée ni cou
 | Texte ou nombre qui change               | `RollingText`                                                                       |
 | Changement de page ou d'onglet           | `PageMotion`, réglé une fois dans `SignedInApp`                                     |
 
+Les pages **glissent** côte à côte sur toute la largeur, sans zoom ni fondu, et suivent le doigt pendant le geste de retour.
+Navigation a des animations à part pour ce geste (`predictivePop…`) : sans elles, la page rétrécit dans une boîte.
+
 Une arrivée ne se joue qu'une fois, pas à chaque retour sur la page. « Supprimer les animations », dans les réglages
 d'Android, les coupe toutes.
 

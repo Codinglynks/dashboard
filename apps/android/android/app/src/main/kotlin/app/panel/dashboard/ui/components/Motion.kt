@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.dp
  */
 
 /** Décélération accentuée de Material 3 : ce qui arrive part vite et se pose doucement. */
-private val Arriving = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+val Arriving = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
 private const val APPEAR_MILLIS = 350
 private const val STAGGER_MILLIS = 35
 private const val MAX_STAGGER = 8
