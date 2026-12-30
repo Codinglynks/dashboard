@@ -4,7 +4,7 @@
  * Mêmes endpoints de données que /api/ecoledirecte, au format École Directe : l'interface d'Ecole Directe
  * Plus (cahier de textes, notes, emploi du temps, vie scolaire, messagerie) les affiche sans distinction.
  * Le navigateur n'appelle jamais Pronote et ne choisit jamais l'URL appelée (adresse enregistrée au
- * rattachement). Le mot de passe sert une seule fois : Pronote rend un jeton de reconnexion propre à
+ * rattachement). Le mot de passe, ou le QR code, sert une seule fois : Pronote rend un jeton de reconnexion propre à
  * l'« appareil » Panel, seul conservé (chiffré).
  */
 import { Hono } from 'hono';
@@ -20,7 +20,9 @@ import {
   edMessageIdSchema,
   edStudentSchema,
   homeworkRef,
+  parsePronoteQr,
   pronoteLinkSchema,
+  pronoteQrLinkSchema,
   PRONOTE_HOMEWORK_DAYS,
   type LoginResult,
 } from '@panel/shared';
@@ -35,6 +37,7 @@ import {
   setPronoteAllowedHosts,
   type PronoteAssignment,
   type PronoteLesson,
+  type PronoteLogin,
   type PronoteSession,
 } from '../integrations/pronote';
 import { sha256Hex } from '../lib/crypto';
@@ -119,46 +122,39 @@ pronoteRoutes.use('*', async (c, next) => {
 
 pronoteRoutes.get('/status', async (c) => c.json(await getPronoteStatus(c.env, auth(c).userId)));
 
-/** Rattache le compte Pronote (ou s'y reconnecte) : la connexion est faite par le serveur. */
-pronoteRoutes.post('/link', async (c) => {
-  const a = auth(c);
-  const ip = clientNetwork(c);
-  const input = await parseJson(c, pronoteLinkSchema);
-  if (!pronoteHostAllowed(new URL(input.url).hostname))
-    throw pronoteHttpError(new PronoteError('host_not_allowed'));
-  const idHash = (await sha256Hex(`${input.url}\n${input.identifiant.toLowerCase()}`)).slice(0, 24);
+/** Rattache le compte (ou s'y reconnecte) avec la connexion donnée, et journalise le résultat. */
+async function link(
+  c: Ctx,
+  method: 'pronote' | 'pronote_qr',
+  rateKey: string,
+  login: (deviceUUID: string) => Promise<PronoteLogin>,
+) {
+  const { userId } = auth(c);
   await enforceRateLimit(
     c.env.DB,
-    `login:pronote:ip:${ip}`,
+    `login:pronote:ip:${clientNetwork(c)}`,
     POLICIES.loginIp.limit,
     POLICIES.loginIp.windowSec,
   );
   await enforceRateLimit(
     c.env.DB,
-    `login:pronote:id:${idHash}`,
+    rateKey,
     POLICIES.loginIdentifier.limit,
     POLICIES.loginIdentifier.windowSec,
   );
   // L'appareil est conservé d'une reconnexion à l'autre (Pronote le reconnaît).
-  const previous = await readPronoteData(c.env, a.userId).catch(() => null);
-  const deviceUUID = previous?.credentials.deviceUUID ?? crypto.randomUUID();
+  const previous = await readPronoteData(c.env, userId).catch(() => null);
   try {
-    const login = await getPronoteClient().loginPassword({
-      url: input.url,
-      kind: input.kind,
-      username: input.identifiant,
-      password: input.password,
-      deviceUUID,
-    });
-    await resetRateLimit(c.env.DB, `login:pronote:id:${idHash}`);
-    const result = await storePronoteLogin(c.env, a.userId, login);
-    await clearEdCache(c.env, a.userId, CACHE_PREFIX);
+    const opened = await login(previous?.credentials.deviceUUID ?? crypto.randomUUID());
+    await resetRateLimit(c.env.DB, rateKey);
+    const result = await storePronoteLogin(c.env, userId, opened, method === 'pronote_qr');
+    await clearEdCache(c.env, userId, CACHE_PREFIX);
     logEvent(c, {
       level: 'info',
       category: 'auth',
       event: result === 'linked' ? 'pronote_linked' : 'pronote_relinked',
-      userId: a.userId,
-      method: 'pronote',
+      userId,
+      method,
     });
     return c.json({ status: 'ok' } satisfies LoginResult);
   } catch (err) {
@@ -167,14 +163,50 @@ pronoteRoutes.post('/link', async (c) => {
         level: 'warn',
         category: 'auth',
         event: 'pronote_link_failed',
-        userId: a.userId,
-        method: 'pronote',
+        userId,
+        method,
         detail: { reason: err.code, detail: err.detail },
       });
       throw pronoteHttpError(err);
     }
     throw err;
   }
+}
+
+function checkHost(url: string) {
+  if (!pronoteHostAllowed(new URL(url).hostname))
+    throw pronoteHttpError(new PronoteError('host_not_allowed'));
+}
+
+/** Identifiant et mot de passe Pronote : la connexion est faite par le serveur. */
+pronoteRoutes.post('/link', async (c) => {
+  const input = await parseJson(c, pronoteLinkSchema);
+  checkHost(input.url);
+  const idHash = (await sha256Hex(`${input.url}\n${input.identifiant.toLowerCase()}`)).slice(0, 24);
+  return link(c, 'pronote', `login:pronote:id:${idHash}`, (deviceUUID) =>
+    getPronoteClient().loginPassword({
+      url: input.url,
+      kind: input.kind,
+      username: input.identifiant,
+      password: input.password,
+      deviceUUID,
+    }),
+  );
+});
+
+/** QR code de l'application mobile Pronote : comptes d'ENT compris, sans mot de passe. */
+pronoteRoutes.post('/link/qr', async (c) => {
+  const input = await parseJson(c, pronoteQrLinkSchema);
+  const qr = parsePronoteQr(input.qr);
+  if (!qr)
+    throw badRequest(
+      'Ce QR code n’est pas celui de l’application mobile Pronote (espace élève ou parent).',
+      'pronote_qr_invalid',
+    );
+  checkHost(qr.url);
+  return link(c, 'pronote_qr', `login:pronote:qr:${auth(c).userId}`, (deviceUUID) =>
+    getPronoteClient().loginQr({ ...qr, pin: input.pin, deviceUUID }),
+  );
 });
 
 /** Détache Pronote : le jeton, la session et les réponses en cache sont supprimés. */

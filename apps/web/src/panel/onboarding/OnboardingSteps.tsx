@@ -157,6 +157,7 @@ export function EdStep() {
             url={pronote?.url ?? ''}
             kind={pronote?.kind}
             identifiant={pronote?.username}
+            qr={pronote?.qr}
             onDone={reloadEd}
           />
         )}

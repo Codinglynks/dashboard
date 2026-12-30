@@ -23,6 +23,7 @@ overrides:
 # envoyé en clair (à chiffrer tel quel) et élève (`membre`) attendu dans la signature des requêtes d'un parent.
 # Clé de connexion calculée comme le client officiel : identifiant rendu par Pronote s'il y en a
 # un, accents en UTF-8, mot de passe sans espaces autour.
+# QR code : identifiant déchiffré en UTF-8, mauvais code de vérification signalé comme des identifiants refusés.
 # À retirer quand pawnote sera à jour.
 patchedDependencies:
   pawnote@1.6.2: patches/pawnote@1.6.2.patch

@@ -16,6 +16,8 @@ okhttp = "5.5.1"
 serialization = "1.13.0"
 coroutines = "1.11.0"
 firebaseMessaging = "26.0.3"
+codeScanner = "16.1.0"
+zxing = "3.5.4"
 googleServices = "4.6.0"
 junit = "4.13.2"
 robolectric = "4.18.1"
@@ -44,6 +46,8 @@ serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-jso
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebaseMessaging" }
+code-scanner = { module = "com.google.android.gms:play-services-code-scanner", version.ref = "codeScanner" }
+zxing = { module = "com.google.zxing:core", version.ref = "zxing" }
 junit = { module = "junit:junit", version.ref = "junit" }
 org-json = { module = "org.json:json", version = "20261213" }
 okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver3", version.ref = "okhttp" }

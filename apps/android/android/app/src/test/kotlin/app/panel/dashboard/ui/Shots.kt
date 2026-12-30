@@ -37,6 +37,10 @@ private val UNLINKED = mapOf(
     "GET /api/google/status" to """{"enabled":true,"gmailEnabled":true,"linked":false,"features":{}}""",
 )
 
+private val PRONOTE_ONLY = mapOf(
+    "GET /api/auth/config" to """{"googleEnabled":true,"edServerEnabled":false,"pronoteEnabled":true}""",
+)
+
 val STARTUP_DEFAULTS = mapOf(
     "GET /api/announcements" to """{"unread":[],"urgent":[]}""",
     "GET /api/app/release" to """{"release":null,"unread":false}""",
@@ -55,6 +59,9 @@ val SHOTS = listOf(
     ),
     Shot("assistant-bienvenue", changes = onboarding("welcome")),
     Shot("assistant-ecole", changes = onboarding("ed") + UNLINKED),
+    Shot("assistant-pronote", changes = onboarding("ed") + UNLINKED + PRONOTE_ONLY),
+    Shot("assistant-pronote-qr", taps = listOf("QR code"), changes = onboarding("ed") + UNLINKED + PRONOTE_ONLY),
+    Shot("assistant-pronote-qr-tablette", taps = listOf("QR code"), screen = TABLET, changes = onboarding("ed") + UNLINKED + PRONOTE_ONLY),
     Shot("assistant-google", changes = onboarding("google") + UNLINKED),
     Shot("assistant-preferences", changes = onboarding("preferences")),
     Shot("assistant-apercu", changes = onboarding("tour")),

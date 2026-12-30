@@ -346,6 +346,7 @@ function PronoteConnection() {
             url={pronote.url ?? ''}
             kind={pronote.kind}
             identifiant={pronote.username}
+            qr={pronote.qr}
             onDone={async () => {
               setReconnect(false);
               await reloadEd();

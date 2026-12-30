@@ -112,6 +112,60 @@ describe('Pronote 2026', () => {
     },
   );
 
+  describe('QR code', () => {
+    const hex = (data: ArrayBuffer) =>
+      [...new Uint8Array(data)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    /** Comme Pronote : AES-CBC, clé MD5 du code, vecteur nul. */
+    async function encrypt(text: string, pin: string): Promise<string> {
+      const key = await crypto.subtle.importKey(
+        'raw',
+        await md5(new TextEncoder().encode(pin)),
+        'AES-CBC',
+        false,
+        ['encrypt'],
+      );
+      const iv = new Uint8Array(16);
+      const data = new TextEncoder().encode(text);
+      return hex(await crypto.subtle.encrypt({ name: 'AES-CBC', iv }, key, data));
+    }
+    const link = async (pin: string) =>
+      getPronoteClient().loginQr({
+        url: URL_PRONOTE,
+        kind: 'student',
+        login: await encrypt('Loé.NOM', '1234'),
+        jeton: await encrypt('JETON', '1234'),
+        pin,
+        deviceUUID: 'appareil',
+      });
+
+    it('se connecte avec l’identifiant et le jeton déchiffrés', async () => {
+      const requests = fakePronote(';}', {
+        FonctionParametres: PARAMETRES,
+        Identification: { alea: 'ALEA', modeCompMdp: 0, modeCompLog: 1, challenge: CHALLENGE },
+        Authentification: { Acces: 1 },
+      });
+      await expect(link('1234')).rejects.toMatchObject({ code: 'qr_refused' });
+      expect(requests[1]!.dataSec.data).toMatchObject({
+        identifiant: 'Loé.NOM',
+        demandeConnexionAppliMobile: true,
+        demandeConnexionAppliMobileJeton: true,
+        uuidAppliMobile: 'appareil',
+      });
+      const iv = Uint8Array.from(atob(String(requests[0]!.dataSec.data.Uuid)), (c) =>
+        c.charCodeAt(0),
+      );
+      const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ALEAJETON'));
+      const sent = String(requests[2]!.dataSec.data.challenge);
+      expect(await decrypt(sent, `loé.nom${hex(hash).toUpperCase()}`, iv)).toBe(CHALLENGE);
+    });
+
+    it('refuse un mauvais code sans appeler Pronote', async () => {
+      const requests = fakePronote(';}', {});
+      await expect(link('4321')).rejects.toMatchObject({ code: 'qr_refused' });
+      expect(requests).toHaveLength(0);
+    });
+  });
+
   it.each([
     [7, { N: '46#enfant', G: 4 }],
     [6, undefined],
