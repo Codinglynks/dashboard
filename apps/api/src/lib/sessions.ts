@@ -29,6 +29,8 @@ interface SessionJoinRow extends OnboardingColumns {
   privacy_version: string | null;
   goal_max_grade: number;
   admin_unlocked_until_ts: number | null;
+  admin_unlock_device_id: string | null;
+  has_trusted_device: number;
   authenticated_at_ts: number;
   last_login_ts: number;
   admin_password_enc: string | null;
@@ -106,7 +108,8 @@ export async function resolveSession(c: Context<AppEnv>): Promise<AuthContext | 
             u.display_name, u.role, u.active, u.privacy_version, u.goal_max_grade, ${ONBOARDING_SELECT},
             (SELECT updated_at FROM user_avatars WHERE user_id = u.id) AS avatar_updated_at,
             (SELECT MAX(created_at_ts) FROM sessions WHERE user_id = u.id) AS last_login_ts,
-            s.admin_unlocked_until_ts,
+            s.admin_unlocked_until_ts, s.admin_unlock_device_id,
+            (u.role = 'admin' AND EXISTS (SELECT 1 FROM trusted_devices WHERE user_id = u.id)) AS has_trusted_device,
             COALESCE(s.reauth_at_ts, s.created_at_ts) AS authenticated_at_ts,
             CASE WHEN u.role = 'admin' THEN
               (SELECT data_enc FROM identities WHERE user_id = u.id AND provider = 'password')
@@ -129,6 +132,7 @@ export async function resolveSession(c: Context<AppEnv>): Promise<AuthContext | 
       ]).then(() => undefined),
     );
   }
+  const adminUnlocked = row.role === 'admin' && (row.admin_unlocked_until_ts ?? 0) > now;
   return {
     userId: row.user_id,
     displayName: row.display_name,
@@ -141,10 +145,9 @@ export async function resolveSession(c: Context<AppEnv>): Promise<AuthContext | 
     privacyAccepted: row.privacy_version === PRIVACY_POLICY_VERSION,
     totpSetupRequired:
       row.role === 'admin' && !(await hasTotp(c.env, row.user_id, row.admin_password_enc)),
-    adminUnlockedUntil:
-      row.role === 'admin' && (row.admin_unlocked_until_ts ?? 0) > now
-        ? row.admin_unlocked_until_ts
-        : null,
+    adminUnlockedUntil: adminUnlocked ? row.admin_unlocked_until_ts : null,
+    adminUnlockedByDevice: adminUnlocked && row.admin_unlock_device_id !== null,
+    hasTrustedDevice: row.has_trusted_device === 1,
     authenticatedAt: row.authenticated_at_ts,
     sessionId: row.id,
     csrfToken: row.csrf_token,
@@ -174,18 +177,48 @@ export async function extendRecentAuth(
     .run();
 }
 
-/** Déverrouille le panel Admin pour cette session uniquement. */
+/** Déverrouille le panel Admin pour cette session uniquement, après un code TOTP. */
 export async function unlockAdmin(db: D1Database, sessionId: string): Promise<void> {
   await db
-    .prepare('UPDATE sessions SET admin_unlocked_until_ts = ? WHERE id = ?')
+    .prepare(
+      'UPDATE sessions SET admin_unlocked_until_ts = ?, admin_unlock_device_id = NULL WHERE id = ?',
+    )
     .bind(nowSec() + ADMIN_UNLOCK_SEC, sessionId)
+    .run();
+}
+
+/** Même chose avec un appareil de confiance ; faux s'il vient d'être retiré. */
+export async function unlockAdminWithDevice(
+  db: D1Database,
+  sessionId: string,
+  deviceId: string,
+): Promise<boolean> {
+  const res = await db
+    .prepare(
+      `UPDATE sessions SET admin_unlocked_until_ts = ?, admin_unlock_device_id = ?
+        WHERE id = ? AND EXISTS (SELECT 1 FROM trusted_devices WHERE id = ?)`,
+    )
+    .bind(nowSec() + ADMIN_UNLOCK_SEC, deviceId, sessionId, deviceId)
+    .run();
+  return res.meta.changes === 1;
+}
+
+/** Reverrouille le panel Admin de cette session, quand on le quitte. */
+export async function lockAdminSession(db: D1Database, sessionId: string): Promise<void> {
+  await db
+    .prepare(
+      'UPDATE sessions SET admin_unlocked_until_ts = NULL, admin_unlock_device_id = NULL WHERE id = ?',
+    )
+    .bind(sessionId)
     .run();
 }
 
 /** Reverrouille le panel Admin sur toutes les sessions du compte. */
 export async function lockAdmin(db: D1Database, userId: string): Promise<void> {
   await db
-    .prepare('UPDATE sessions SET admin_unlocked_until_ts = NULL WHERE user_id = ?')
+    .prepare(
+      'UPDATE sessions SET admin_unlocked_until_ts = NULL, admin_unlock_device_id = NULL WHERE user_id = ?',
+    )
     .bind(userId)
     .run();
 }

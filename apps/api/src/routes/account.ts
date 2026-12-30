@@ -9,8 +9,12 @@ import {
   totpDisableSchema,
   totpEnableSchema,
   totpLoginSettingSchema,
+  trustedDeviceCreateSchema,
+  trustedDeviceOptionsSchema,
   type AccountInfo,
   type IdentityInfo,
+  type TrustedDeviceCreated,
+  type TrustedDevicesResponse,
 } from '@panel/shared';
 import { getUser, listIdentities, type IdentityRow } from '../db/users';
 import { verifyPassword } from '../lib/crypto';
@@ -25,7 +29,7 @@ import {
 } from '../lib/http';
 import { decodeAvatar } from '../services/avatar';
 import { logEvent } from '../lib/logger';
-import { auth, requireAuth } from '../lib/middleware';
+import { auth, requireAdmin, requireAuth } from '../lib/middleware';
 import { assertPasswordAllowed } from '../lib/password-policy';
 import { enforceRateLimit, POLICIES } from '../lib/ratelimit';
 import { requireRecentAuth } from '../lib/recent-auth';
@@ -38,6 +42,15 @@ import {
   setPassword,
 } from '../services/accounts';
 import { revokeResetLinks } from '../services/invitations';
+import {
+  addTrustedDevice,
+  assertRoomForDevice,
+  creationOptions,
+  DeviceError,
+  listTrustedDevices,
+  removeAllTrustedDevices,
+  removeTrustedDevice,
+} from '../services/trusted-devices';
 import { unlinkIdentity } from '../services/unlink';
 import type { AppEnv } from '../types';
 
@@ -248,6 +261,7 @@ accountRoutes.post('/totp/disable', async (c) => {
     throw badRequest('Code invalide', 'invalid_totp');
   }
   await savePasswordData(c.env, pw.identity, { hash: pw.data.hash });
+  await removeAllTrustedDevices(c.env.DB, a.userId);
   await lockAdmin(c.env.DB, a.userId);
   logEvent(c, { level: 'info', category: 'auth', event: 'totp_disabled', userId: a.userId });
   return c.json({ ok: true });
@@ -281,6 +295,84 @@ accountRoutes.patch('/totp/login', async (c) => {
     category: 'auth',
     event: required ? 'totp_login_required' : 'totp_login_skipped',
     userId: a.userId,
+  });
+  return c.json({ ok: true });
+});
+
+// --- Appareils de confiance du panel Admin -------------------------------------------------
+
+accountRoutes.use('/trusted-devices/*', requireAdmin);
+
+accountRoutes.get('/trusted-devices', async (c) =>
+  c.json({
+    devices: await listTrustedDevices(c.env.DB, auth(c).userId),
+  } satisfies TrustedDevicesResponse),
+);
+
+/** Première étape de l'ajout : un code TOTP valide, contre un défi à signer par le nouvel appareil. */
+accountRoutes.post('/trusted-devices/options', async (c) => {
+  const a = auth(c);
+  await enforceRateLimit(
+    c.env.DB,
+    `mfa:user:${a.userId}`,
+    POLICIES.mfa.limit,
+    POLICIES.mfa.windowSec,
+  );
+  const { code } = await parseJson(c, trustedDeviceOptionsSchema);
+  await assertRoomForDevice(c.env.DB, a.userId);
+  await consumeTotp(c.env, a.userId, code);
+  return c.json(
+    await creationOptions(c, {
+      id: a.userId,
+      displayName: a.displayName,
+      sessionId: a.sessionId,
+    }),
+  );
+});
+
+accountRoutes.post('/trusted-devices', async (c) => {
+  const a = auth(c);
+  const { name, credential } = await parseJson(c, trustedDeviceCreateSchema);
+  try {
+    const device = await addTrustedDevice(
+      c,
+      { id: a.userId, sessionId: a.sessionId },
+      name,
+      credential,
+    );
+    logEvent(c, {
+      level: 'info',
+      category: 'auth',
+      event: 'trusted_device_added',
+      userId: a.userId,
+      detail: { device: device.id },
+    });
+    return c.json({ device } satisfies TrustedDeviceCreated, 201);
+  } catch (err) {
+    if (err instanceof DeviceError) {
+      logEvent(c, {
+        level: 'warn',
+        category: 'auth',
+        event: 'trusted_device_refused',
+        userId: a.userId,
+        detail: { reason: err.reason },
+      });
+    }
+    throw err;
+  }
+});
+
+accountRoutes.delete('/trusted-devices/:id', async (c) => {
+  const a = auth(c);
+  await requireRecentAuth(c);
+  const id = c.req.param('id');
+  if (!(await removeTrustedDevice(c.env.DB, a.userId, id))) throw notFound('Appareil introuvable');
+  logEvent(c, {
+    level: 'info',
+    category: 'auth',
+    event: 'trusted_device_removed',
+    userId: a.userId,
+    detail: { device: id },
   });
   return c.json({ ok: true });
 });
