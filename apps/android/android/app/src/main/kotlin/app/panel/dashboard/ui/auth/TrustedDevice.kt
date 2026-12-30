@@ -228,7 +228,7 @@ class DeviceKey(private val container: AppContainer) {
         val result = answer.await()?.takeIf { it.resultCode == Activity.RESULT_OK } ?: throw cancelled()
         val bytes = result.data?.getByteArrayExtra(Fido.FIDO2_KEY_CREDENTIAL_EXTRA) ?: throw unusable()
         val key = PublicKeyCredential.deserializeFromBytes(bytes)
-        (key.response as? AuthenticatorErrorResponse)?.let { throw refused(it.errorCode) }
+        (key.response as? AuthenticatorErrorResponse)?.let { throw refused(it) }
         return key
     }
 
@@ -253,21 +253,31 @@ fun rememberDeviceKey(container: AppContainer): DeviceKey {
 
 private fun cancelled() = ApiException(0, "device_cancelled", "Demande annulée ou expirée.")
 
-private fun unusable() = ApiException(0, "device", "Cet appareil ne permet pas d’utiliser une clé de confiance.")
+/** [reason] : ce qu'Android a répondu, affiché pour savoir quoi corriger. */
+private fun unusable(reason: String? = null) =
+    ApiException(0, "device", "Cet appareil ne permet pas d’utiliser une clé de confiance.${detail(reason)}")
 
-private fun refused(code: ErrorCode) = when (code) {
+private fun detail(reason: String?) = if (reason.isNullOrBlank()) "" else " Réponse d’Android : $reason"
+
+private fun refused(error: AuthenticatorErrorResponse) = when (error.errorCode) {
     ErrorCode.NOT_ALLOWED_ERR, ErrorCode.ABORT_ERR, ErrorCode.TIMEOUT_ERR -> cancelled()
     ErrorCode.INVALID_STATE_ERR -> ApiException(0, "device_known", "Cet appareil est déjà un appareil de confiance.")
     // Android n'a pas pu vérifier que l'application appartient à Panel (assetlinks.json, docs/android.md).
     ErrorCode.SECURITY_ERR ->
-        ApiException(0, "device_app", "Cette version de l’application n’est pas autorisée à utiliser une clé de confiance.")
-    else -> unusable()
+        ApiException(
+            0,
+            "device_app",
+            "Cette version de l’application n’est pas autorisée à utiliser une clé de confiance.${detail(error.reason)}",
+        )
+    else -> unusable(error.reason)
 }
+
+private val AuthenticatorErrorResponse.reason get() = listOfNotNull(errorCode.name, errorMessage).joinToString(", ")
 
 private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { waiting ->
     addOnSuccessListener { waiting.resume(it) }
     addOnCanceledListener { waiting.resumeWithException(cancelled()) }
-    addOnFailureListener { waiting.resumeWithException(unusable().apply { initCause(it) }) }
+    addOnFailureListener { waiting.resumeWithException(unusable(it.message).apply { initCause(it) }) }
 }
 
 /**

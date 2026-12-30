@@ -354,10 +354,11 @@ l'application passe à l'arrière-plan (`AdminVisit`).
   elle-même gérer la clé et la demande d'empreinte. Ici, une seule clé vaut pour Chrome et pour l'application.
 - **Pourquoi pas Credential Manager** : ses clés d'accès (_passkeys_) vont dans un gestionnaire de mots de passe et se
   synchronisent.
-- **Lien entre l'application et le site** : `apps/web/public/.well-known/assetlinks.json` contient l'empreinte SHA-256 du certificat
-  qui signe l'APK publié. La même valeur est dans `packages/shared/src/trusted-devices.ts` (`ANDROID_CERT_SHA256`) : l'API refuse
-  toute autre application. **Si la clé de signature change, modifier les deux.** Si l'adresse du site change, modifier aussi
-  `asset_statements` (`res/values/strings.xml`) ; les appareils devront être ajoutés de nouveau.
+- **Lien entre l'application et le site** : `apps/web/public/.well-known/assetlinks.json` contient l'empreinte SHA-256 du
+  certificat qui signe l'APK publié, avec les deux relations que Google demande (`handle_all_urls` et `get_login_creds`). La
+  même valeur est dans `packages/shared/src/trusted-devices.ts` (`ANDROID_CERT_SHA256`) : l'API refuse toute autre application.
+  **Si la clé de signature change, modifier les deux.** Si l'adresse du site change, modifier aussi `asset_statements`
+  (`res/values/strings.xml`) ; les appareils devront être ajoutés de nouveau.
 - **APK d'essai** : jamais autorisé. Sa clé est publique : n'importe qui pourrait signer une application qui se ferait passer pour
   Panel.
 - **Ordre de publication** : migration, API et site d'abord, APK ensuite.
