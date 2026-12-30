@@ -12,9 +12,15 @@ onlyBuiltDependencies:
 # Chaque ligne reste dans la même version majeure ; à retirer quand le parent est à jour.
 overrides:
   cross-spawn@7: ^7.1.2
-  minimatch@11: ^11.0.10
+  minimatch@11: ^11.0.25
   node-forge@1: ^1.5.0
   sharp@<0.35.5: ^0.35.5
   undici@7: ^7.30.1
   ws@8: ^8.23.0
   zod@4: ^4.6.6
+
+# pawnote 1.6.2 ne sait plus se connecter à Pronote 2026 : fin de l'appel `Start({…});` de la page, défi de connexion
+# envoyé en clair (à chiffrer tel quel) et élève (`membre`) attendu dans la signature des requêtes d'un parent.
+# À retirer quand pawnote sera à jour.
+patchedDependencies:
+  pawnote@1.6.2: patches/pawnote@1.6.2.patch
