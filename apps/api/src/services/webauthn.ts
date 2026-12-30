@@ -46,6 +46,8 @@ const ORIGIN_GENERATED = 0;
 const AUTH_TYPES = 1 | 2;
 /** Validité d'une empreinte ou d'un code, en secondes, au-delà de laquelle la puce refuse de signer (10 observé). */
 const AUTH_TIMEOUT_MAX = 30;
+/** Âge maximum des correctifs de sécurité à l'ajout, en mois : celui que Google retient pour un appareil sûr. */
+const PATCH_AGE_MAX = 12;
 
 // Racines de Google fournies par la bibliothèque, réécrites dans sa forme de comparaison : trois sur quatre commencent par un
 // saut de ligne, et n'étaient donc jamais reconnues (tous les téléphones récents étaient refusés).
@@ -62,6 +64,9 @@ export class DeviceRefused extends Error {
     super(reason);
   }
 }
+
+/** Téléphone sûr par ailleurs, mais sans correctif de sécurité récent : une mise à jour suffit. */
+export class DeviceOutdated extends DeviceRefused {}
 
 /** Liste de révocation injoignable : rien n'est accepté sans elle. */
 export class RevocationUnavailable extends Error {}
@@ -111,7 +116,7 @@ export async function verifyDeviceRegistration(
   const chain = decodeAttestationObject(info.attestationObject).get('attStmt').get('x5c');
   requireThat(chain !== undefined && chain.length > 1, 'no_certificate');
   const certificates = chain.map((der) => AsnParser.parse(der, Certificate));
-  assertHardwareKey(certificates);
+  assertRecentPatches(assertHardwareKey(certificates));
   await assertNotRevoked(certificates);
   return {
     credentialId: info.credential.id,
@@ -162,7 +167,7 @@ function assertNotSynced(info: { credentialDeviceType: string; credentialBackedU
  * Description de la clé, signée par la puce : créée dedans, non exportable, inutilisable sans empreinte ou code récent, sur
  * un téléphone au démarrage vérifié, par les services Google Play (qui affichent la demande et posent le drapeau « vérifié »).
  */
-function assertHardwareKey(certificates: Certificate[]): void {
+function assertHardwareKey(certificates: Certificate[]): NonStandardKeyDescription['teeEnforced'] {
   const descriptions = certificates.map((certificate) =>
     certificate.tbsCertificate.extensions?.find((e) => e.extnID === id_ce_keyDescription),
   );
@@ -211,6 +216,22 @@ function assertHardwareKey(certificates: Certificate[]): void {
       app.signatureDigests.every((digest) => GMS_CERTIFICATES.has(toHex(octets(digest)))),
     'unknown_application',
   );
+  return hardware;
+}
+
+/** Correctifs du système et, si la puce les indique, ceux du fabricant : dates `AAAAMM` ou `AAAAMMJJ` qu'elle a signées. */
+function assertRecentPatches(hardware: NonStandardKeyDescription['teeEnforced']): void {
+  const now = new Date();
+  const oldest = now.getUTCFullYear() * 12 + now.getUTCMonth() - PATCH_AGE_MAX;
+  const check = (name: 'osPatchLevel' | 'vendorPatchLevel', level: number) => {
+    const month = Number(String(level).slice(0, 6));
+    if (Math.floor(month / 100) * 12 + (month % 100) - 1 < oldest) {
+      throw new DeviceOutdated(`${name}_${level}`);
+    }
+  };
+  check('osPatchLevel', hardware.findProperty('osPatchLevel') ?? 0);
+  const vendor = hardware.findProperty('vendorPatchLevel');
+  if (vendor !== undefined) check('vendorPatchLevel', vendor);
 }
 
 /** Certificats retirés par Google (clé extraite d'un téléphone, puce compromise). */

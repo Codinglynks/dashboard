@@ -18,7 +18,13 @@ import {
   secureAdmin,
   userIdOf,
 } from './helpers';
-import { FakePhone, trustTestAuthority, type KeyTraits, type SignTraits } from './authenticator';
+import {
+  FakePhone,
+  patchLevel,
+  trustTestAuthority,
+  type KeyTraits,
+  type SignTraits,
+} from './authenticator';
 import { installFetchMock, json } from './mocks';
 import pixels from './pixel-attestations.json';
 
@@ -172,6 +178,32 @@ describe('ajout d’un appareil de confiance', () => {
     ).first<{ detail: string }>();
     expect(JSON.parse(log!.detail).reason).toMatch(reason);
     expect((await admin.get(DEVICES)).body.devices).toEqual([]);
+  });
+
+  it.each([
+    ['du système trop anciens', { osPatchLevel: patchLevel(13) }, /^osPatchLevel_\d{6}$/],
+    [
+      'du fabricant trop anciens',
+      { vendorPatchLevel: patchLevel(13) * 100 + 5 },
+      /^vendorPatchLevel_\d{8}$/,
+    ],
+    ['du système inconnus', { osPatchLevel: undefined }, /^osPatchLevel_0$/],
+  ])('refuse des correctifs %s, et invite à mettre à jour', async (_, hardware, reason) => {
+    const admin = await lockedAdmin();
+    const res = await add(admin, new FakePhone(), { hardware });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('device_outdated');
+    expect(res.body.error.message).toMatch(/mettez Android à jour/);
+    const log = await env.DB.prepare(
+      "SELECT detail FROM logs WHERE event = 'trusted_device_refused'",
+    ).first<{ detail: string }>();
+    expect(JSON.parse(log!.detail).reason).toMatch(reason);
+    expect((await admin.get(DEVICES)).body.devices).toEqual([]);
+  });
+
+  it('accepte des correctifs d’un an, et un téléphone qui n’indique pas ceux du fabricant', async () => {
+    const hardware = { osPatchLevel: patchLevel(12), vendorPatchLevel: undefined };
+    expect((await add(await lockedAdmin(), new FakePhone(), { hardware })).status).toBe(201);
   });
 
   it('refuse une racine inconnue', async () => {

@@ -26,6 +26,8 @@ Un appareil de confiance perdu se retire dans **Paramètres › Compte et sécur
 
 - **À l'ajout** : seul un Android récent, non modifié, avec un écran verrouillé et les services Google Play est accepté. Sur les
   autres, utiliser le code.
+- **« Les correctifs de sécurité de cet appareil datent de plus d'un an »** : installer les mises à jour d'Android, puis réessayer. Si
+  le fabricant n'en propose plus, utiliser le code.
 - **Dans l'application, « Cette version de l'application n'est pas autorisée »** : l'APK d'essai ne peut pas s'en servir. Pour
   l'application publiée, voir [la clé de confiance](../android.md#clé-de-confiance-de-panel-admin).
 - **« La vérification de l'appareil auprès de Google a échoué »** : la liste des preuves révoquées ne répond pas. Réessayer plus

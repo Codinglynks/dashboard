@@ -27,6 +27,13 @@ const GMS_DIGEST = 'f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60
 const KEY_DESCRIPTION = '1.3.6.1.4.1.11129.2.1.17';
 const encoder = new TextEncoder();
 
+/** Mois du correctif, `AAAAMM`, il y a `age` mois. */
+export function patchLevel(age: number): number {
+  const now = new Date();
+  const months = now.getUTCFullYear() * 12 + now.getUTCMonth() - age;
+  return Math.floor(months / 12) * 100 + (months % 12) + 1;
+}
+
 const concat = (...parts: Uint8Array[]) => {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let offset = 0;
@@ -226,6 +233,8 @@ export class FakePhone {
         userAuthType: 3,
         authTimeout: 10,
         origin: 0,
+        osPatchLevel: patchLevel(1),
+        vendorPatchLevel: patchLevel(1) * 100 + 5,
         rootOfTrust: new RootOfTrust({
           verifiedBootKey: octets(new Uint8Array(32)),
           deviceLocked: true,

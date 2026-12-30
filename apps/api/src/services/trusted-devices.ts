@@ -146,7 +146,7 @@ export async function addTrustedDevice(
   name: string,
   credential: DeviceRegistration,
 ): Promise<TrustedDevice> {
-  const { DeviceRefused, RevocationUnavailable, verifyDeviceRegistration } =
+  const { DeviceOutdated, DeviceRefused, RevocationUnavailable, verifyDeviceRegistration } =
     await import('./webauthn');
   let key: Awaited<ReturnType<typeof verifyDeviceRegistration>>;
   try {
@@ -160,6 +160,13 @@ export async function addTrustedDevice(
         503,
         'attestation_unavailable',
         'La vérification de l’appareil auprès de Google a échoué. Réessayez dans un instant, avec un nouveau code.',
+      );
+    }
+    if (err instanceof DeviceOutdated) {
+      throw new DeviceError(
+        'device_outdated',
+        'Les correctifs de sécurité de cet appareil datent de plus d’un an : mettez Android à jour, puis réessayez.',
+        err.reason,
       );
     }
     if (!(err instanceof DeviceRefused)) throw err;

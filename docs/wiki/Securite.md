@@ -38,9 +38,10 @@ n'enregistre qu'une **clé publique** : la clé privée ne sort pas de la puce d
 
 - **Rien n'est cru sur parole** : à l'ajout, Android fournit une preuve signée par Google (attestation matérielle). L'API vérifie
   que la clé a été créée dans la puce, qu'elle exige l'empreinte ou le code à chaque usage, qu'elle n'est ni synchronisée ni
-  exportable, que le téléphone n'a pas été modifié et que la preuve n'est pas révoquée par Google.
-- **Refusés** : iPhone, ordinateurs, gestionnaires de mots de passe, Android modifié (chargeur de démarrage déverrouillé) ou sans
-  puce sécurisée. Ils gardent le code de double authentification.
+  exportable, que le téléphone n'a pas été modifié, que ses correctifs de sécurité ont un an au plus et que la preuve n'est pas
+  révoquée par Google. Cette preuve n'est demandée qu'à l'ajout.
+- **Refusés** : iPhone, ordinateurs, gestionnaires de mots de passe, Android modifié (chargeur de démarrage déverrouillé), sans
+  correctif récent ou sans puce sécurisée. Ils gardent le code de double authentification.
 - **Ajout** : un code de double authentification valide est exigé. **Retrait** : immédiat, avec le mot de passe si la connexion
   date de plus de 15 minutes.
 - **Ouverture** : chaque demande est à usage unique, liée à la session et valable 3 minutes. L'administration se referme dès
