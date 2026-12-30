@@ -30,7 +30,7 @@ interface FakeState {
   /** Jeton attendu à la prochaine reconnexion (renouvelé à chaque connexion, comme Pronote). */
   token: string;
   tokenCounter: number;
-  logins: { kind: 'password' | 'token'; credentials?: PronoteCredentials }[];
+  logins: { kind: 'password' | 'qr' | 'token'; credentials?: PronoteCredentials }[];
   done: Record<string, boolean>;
   refuseToken: boolean;
   doubleAuth: boolean;
@@ -163,6 +163,11 @@ const fakeClient: PronoteClient = {
     if (input.password !== state.password) throw new PronoteError('bad_credentials');
     if (state.doubleAuth) throw new PronoteError('double_auth');
     return nextLogin(input.username, input.deviceUUID);
+  },
+  async loginQr(input) {
+    state.logins.push({ kind: 'qr' });
+    if (input.pin !== '1234') throw new PronoteError('qr_refused');
+    return nextLogin('camille.dupont', input.deviceUUID);
   },
   async loginToken(credentials) {
     state.logins.push({ kind: 'token', credentials });
@@ -354,6 +359,38 @@ describe('rattachement', () => {
     }>();
     expect(row?.data_enc).not.toContain('secret');
     expect(row?.data_enc).not.toContain('jeton');
+  });
+
+  it('rattache le compte par QR code, et le reste après une reconnexion par jeton', async () => {
+    const admin = await bootstrapAdmin('admin');
+    const hex = '0123456789abcdef'.repeat(2);
+    const qr = JSON.stringify({
+      avecPageConnexion: false,
+      jeton: hex,
+      login: hex,
+      url: `${URL_PRONOTE}/mobile.eleve.html`,
+    });
+    const link = (body: object) => admin.post('/api/pronote/link/qr', body);
+
+    expect((await link({ qr, pin: '12' })).status).toBe(400);
+    const autre = await link({ qr: 'https://exemple.fr', pin: '1234' });
+    expect(autre.body.error.code).toBe('pronote_qr_invalid');
+    const ailleurs = await link({
+      qr: qr.replace('index-education.net', 'exemple.fr'),
+      pin: '1234',
+    });
+    expect(ailleurs.body.error.code).toBe('pronote_host_not_allowed');
+    expect(state.logins).toHaveLength(0);
+    const faux = await link({ qr, pin: '9999' });
+    expect(faux.status).toBe(400);
+    expect(faux.body.error.code).toBe('pronote_qr_refused');
+
+    expect((await link({ qr, pin: '1234' })).status).toBe(200);
+    expect((await admin.get('/api/pronote/status')).body).toMatchObject({ linked: true, qr: true });
+    await expireSession();
+    expect((await admin.get('/api/pronote/homework')).status).toBe(200);
+    expect(state.logins.at(-1)?.kind).toBe('token');
+    expect((await admin.get('/api/pronote/status')).body.qr).toBe(true);
   });
 
   it('refuse une adresse non https et des identifiants invalides', async () => {

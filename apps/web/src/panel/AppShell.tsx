@@ -240,6 +240,7 @@ function ShellContent() {
             url={integrations.pronote?.url ?? ''}
             kind={integrations.pronote?.kind}
             identifiant={integrations.pronote?.username}
+            qr={integrations.pronote?.qr}
             onDone={async () => {
               await integrations.reloadEd();
               edp.setIsLoggedIn(true);

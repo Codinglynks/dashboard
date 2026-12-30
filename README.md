@@ -463,7 +463,7 @@ l'assistant du compte `demo` : redémarrer l'API factice avant `e2e-flows.mjs`.
 
 Pronote est une **seconde source scolaire, facultative** : École Directe reste la source par défaut. Chaque utilisateur
 peut rattacher son espace Pronote dans **Paramètres → Connexions → Pronote** (adresse de l'espace, identifiant, mot de
-passe, profil Élève ou Parent). Les écrans d'EDP (Cahier de textes, Notes, Emploi du temps, Vie scolaire, Messagerie)
+passe, profil Élève ou Parent ; ou QR code de l'application mobile). Les écrans d'EDP (Cahier de textes, Notes, Emploi du temps, Vie scolaire, Messagerie)
 affichent alors les données Pronote, converties côté API au format d'École Directe
 (`apps/api/src/services/pronote-adapter.ts`). Si École Directe et Pronote sont rattachés tous les deux, École Directe
 est affiché.
@@ -473,6 +473,9 @@ est affiché.
 - **Le mot de passe n'est jamais enregistré** : seul le jeton de reconnexion délivré par Pronote (équivalent de
   l'application mobile) est stocké, chiffré (table `pronote_accounts`, migration `0016`). Il change à chaque connexion ;
   s'il est refusé, l'app demande de se reconnecter.
+- **Comptes d'ENT** (monlycée.net, etc.) : ils n'ont pas de mot de passe Pronote. Ils se rattachent avec le **QR code** de
+  l'application mobile, affiché dans Pronote, et le code à 4 chiffres choisi en le générant. L'image est lue dans le
+  navigateur ou sur le téléphone ; seul son texte est envoyé (`POST /api/pronote/link/qr`), et il n'est jamais enregistré.
 - Les appels d'un même compte sont sérialisés (les sessions Pronote sont séquentielles) et la session est réutilisée
   quelques minutes ; les lectures passent par le même cache que celles d'École Directe.
 - **Adresses acceptées** : le serveur ne contacte que les espaces hébergés par Index Éducation
@@ -656,12 +659,12 @@ Perez, CC BY 4.0).
 
 ## Limites connues
 
-- **Pronote** : seuls les comptes Pronote directs sont pris en charge (pas de connexion par ENT/CAS ni par QR code ; la
-  double authentification Pronote renvoie un message explicite). Messagerie en lecture seule (discussions dans la boîte
+- **Pronote** : connexion par identifiants Pronote ou par QR code (pas de connexion directe par ENT/CAS ; la double
+  authentification Pronote renvoie un message explicite). Messagerie en lecture seule (discussions dans la boîte
   de réception, sans dossiers ni archivage), pas de fil d'actualité, de documents ni de synchronisation par le cron.
   Connexion et lectures validées sur l'espace de démonstration (Pronote 2026.2.9), élève et parent, grâce au correctif
-  `patches/pawnote@1.6.2.patch` ; la reconnexion par jeton ne peut pas y être validée (la démonstration refuse les
-  jetons). Si Pronote refusait les IP de Cloudflare, il faudrait un relais comme pour École Directe.
+  `patches/pawnote@1.6.2.patch` ; le QR code et la reconnexion par jeton ne peuvent pas y être validés (la démonstration
+  les refuse). Si Pronote refusait les IP de Cloudflare, il faudrait un relais comme pour École Directe.
 - **Envoi de messages École Directe** (`messages.awp?verbe=post` et `messagerie/contacts/*.awp`, dans
   `packages/shared/src/ed-protocol.ts`) : format non documenté, validé contre des mocks, pas sur un compte réel. Un refus
   s'affiche dans la fenêtre d'envoi ; `sendMessagePayload` est alors le seul endroit à corriger. Sans pièce jointe.

@@ -136,6 +136,7 @@
     "url": null,
     "kind": null,
     "username": null,
+    "qr": false,
     "displayName": null,
     "students": [],
     "selectedStudentId": null,

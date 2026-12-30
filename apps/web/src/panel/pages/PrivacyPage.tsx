@@ -103,14 +103,15 @@ export function PrivacyPage() {
           <li>
             <strong>Pronote</strong> : uniquement si vous rattachez votre espace Pronote, ce qui est
             facultatif. Votre mot de passe Pronote est transmis à Pronote au moment du rattachement
-            et <strong>n&apos;est jamais enregistré</strong>. Panel conserve, chiffrés,
-            l&apos;adresse de votre espace, votre identifiant Pronote, le nom des élèves du compte
-            et le jeton de reconnexion délivré par Pronote, renouvelé à chaque connexion. Vos
-            devoirs, notes, emploi du temps, vie scolaire et messages sont lus auprès de Pronote
-            quand vous les consultez ; les dernières réponses sont gardées en cache, chiffrées,
-            pendant 7 jours au plus. Vos objectifs de moyenne sont enregistrés, chiffrés. Une
-            évaluation sans devoir cochée « Effectué » est retenue dans Panel, sans être envoyée à
-            Pronote. Tout est supprimé quand vous détachez Pronote.
+            et <strong>n&apos;est jamais enregistré</strong> ; le QR code de l&apos;application
+            mobile Pronote, si vous l&apos;utilisez à la place, ne l&apos;est pas non plus. Panel
+            conserve, chiffrés, l&apos;adresse de votre espace, votre identifiant Pronote, le nom
+            des élèves du compte et le jeton de reconnexion délivré par Pronote, renouvelé à chaque
+            connexion. Vos devoirs, notes, emploi du temps, vie scolaire et messages sont lus auprès
+            de Pronote quand vous les consultez ; les dernières réponses sont gardées en cache,
+            chiffrées, pendant 7 jours au plus. Vos objectifs de moyenne sont enregistrés, chiffrés.
+            Une évaluation sans devoir cochée « Effectué » est retenue dans Panel, sans être envoyée
+            à Pronote. Tout est supprimé quand vous détachez Pronote.
           </li>
           <li>
             <strong>Google</strong> : si vous le connectez, votre adresse e-mail et votre

@@ -29,6 +29,8 @@ export interface PronoteAccountData {
   students: PronoteStudent[];
   selectedStudentId: number | null;
   needsReauth?: boolean;
+  /** Rattaché par QR code. */
+  qr?: boolean;
   lastOkAt?: string;
 }
 
@@ -178,6 +180,7 @@ export async function storePronoteLogin(
   env: Bindings,
   userId: string,
   login: PronoteLogin,
+  qr = false,
 ): Promise<'linked' | 'relinked'> {
   const subject = await pronoteSubject(login.credentials.url, login.credentials.username);
   const owner = await env.DB.prepare('SELECT user_id FROM pronote_accounts WHERE subject = ?')
@@ -188,7 +191,7 @@ export async function storePronoteLogin(
   if (existing && existing.subject !== subject) throw accountMismatch();
   if (!existing) {
     const now = new Date().toISOString();
-    const data = buildPronoteData(login, null);
+    const data = { ...buildPronoteData(login, null), qr };
     // Ligne déjà créée par un rattachement concurrent : revalidée sous le verrou ci-dessous. Compte déjà
     // pris par un autre utilisateur entre-temps (index unique sur `subject`) : 409.
     try {
@@ -214,7 +217,7 @@ export async function storePronoteLogin(
           () => null,
         )
       : null;
-    await saveData(env, lease, buildPronoteData(login, previous));
+    await saveData(env, lease, { ...buildPronoteData(login, previous), qr });
     await saveSession(env, lease, login.session);
   });
   return existing ? 'relinked' : 'linked';
@@ -253,6 +256,7 @@ export async function getPronoteStatus(env: Bindings, userId: string): Promise<P
       url: null,
       kind: null,
       username: null,
+      qr: false,
       displayName: null,
       students: [],
       selectedStudentId: null,
@@ -268,6 +272,7 @@ export async function getPronoteStatus(env: Bindings, userId: string): Promise<P
     url: data.credentials.url,
     kind: data.credentials.kind,
     username: data.credentials.username,
+    qr: data.qr === true,
     displayName: data.displayName,
     students: data.students.map(({ id, name, className }) => ({ id, name, className })),
     selectedStudentId: data.selectedStudentId,
@@ -286,6 +291,12 @@ export function pronoteHttpError(err: PronoteError): HttpError {
   switch (err.code) {
     case 'bad_credentials':
       return new HttpError(401, 'invalid_credentials', 'Identifiants Pronote invalides');
+    case 'qr_refused':
+      return new HttpError(
+        400,
+        'pronote_qr_refused',
+        'Pronote refuse ce QR code : vérifiez le code à 4 chiffres, ou générez un nouveau QR code (il n’est valable que quelques minutes).',
+      );
     case 'double_auth':
       return new HttpError(
         409,

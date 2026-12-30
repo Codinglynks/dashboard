@@ -49,10 +49,57 @@ export const pronoteLinkSchema = z.object({
 });
 export type PronoteLinkInput = z.input<typeof pronoteLinkSchema>;
 
+/** Rattachement par le QR code de l'application mobile Pronote, seul moyen pour un compte d'ENT. */
+export const pronoteQrLinkSchema = z.object({
+  /** Texte du QR code, tel que lu (`parsePronoteQr`). */
+  qr: z.string().min(1).max(4000),
+  /** Code à 4 chiffres choisi dans Pronote : il déchiffre le QR code. */
+  pin: z.string().regex(/^\d{4}$/, 'Le code de vérification a 4 chiffres'),
+});
+export type PronoteQrLinkInput = z.input<typeof pronoteQrLinkSchema>;
+
+export interface PronoteQr {
+  /** Racine de l'espace. */
+  url: string;
+  kind: PronoteAccountKind;
+  /** Identifiant et jeton, chiffrés par le code de vérification. */
+  login: string;
+  jeton: string;
+}
+
+const qrContentSchema = z.object({
+  url: z.string().max(300),
+  login: z.string().regex(/^([0-9a-f]{32})+$/i),
+  jeton: z.string().regex(/^([0-9a-f]{32})+$/i),
+});
+
+/** Contenu d'un QR code de Pronote ; `null` pour tout autre QR code, ou un espace ni élève ni parent. */
+export function parsePronoteQr(text: string): PronoteQr | null {
+  let content: unknown;
+  try {
+    content = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const qr = qrContentSchema.safeParse(content);
+  if (!qr.success) return null;
+  const url = pronoteUrlSchema.safeParse(qr.data.url);
+  const page = /\/(?:mobile\.)?(eleve|parent)\.html(?:[?#]|$)/i.exec(qr.data.url)?.[1];
+  if (!url.success || !page) return null;
+  return {
+    url: url.data,
+    kind: page.toLowerCase() === 'parent' ? 'parent' : 'student',
+    login: qr.data.login,
+    jeton: qr.data.jeton,
+  };
+}
+
 /** Statut Pronote : même forme que celui d'École Directe, plus l'adresse de l'espace. */
 export interface PronoteStatus extends EdStatus {
   url: string | null;
   /** Type de compte et identifiant rattachés : la reconnexion les reprend (seul le mot de passe est redemandé). */
   kind: PronoteAccountKind | null;
   username: string | null;
+  /** Rattaché par QR code : la reconnexion en demande un nouveau. */
+  qr: boolean;
 }
