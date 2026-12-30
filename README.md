@@ -294,11 +294,17 @@ Ils le lancent depuis les Paramètres, ou un administrateur le leur relance.
 - **Panel Admin** : les rubriques restent cachées jusqu'à la saisie d'un code, qui les ouvre toutes pendant
   **15 minutes**, pour cette session seulement. Les **invitations** restent accessibles sans code, sauf pour inviter un
   administrateur. Un code ne sert qu'une fois : après une connexion avec code, attendez le suivant.
+- **Appareils de confiance** (Paramètres → « Compte et sécurité ») : un téléphone ou une tablette Android ajouté avec un
+  code ouvre le panel Admin avec son empreinte ou son code de déverrouillage, sur le site (Chrome) et dans
+  l'application. C'est redemandé à chaque ouverture. Le code TOTP reste utilisable partout, et c'est le seul moyen sur
+  iPhone et ordinateur (voir [Sécurité](docs/wiki/Securite.md#appareils-de-confiance)).
 - **À la connexion** : le code est demandé avec toutes les méthodes. Un admin peut désactiver cette demande (Paramètres →
-  « Double authentification (TOTP) » → « Demander le code à la connexion ») ; le panel Admin le demande toujours.
-- **Changer de téléphone** : Paramètres → « Changer d'application » (mot de passe et code actuel).
+  « Double authentification (TOTP) » → « Demander le code à la connexion ») ; le panel Admin demande toujours le code ou un appareil de confiance.
+- **Changer de téléphone** : Paramètres → « Changer d'application » (mot de passe et code actuel). Les appareils de
+  confiance sont alors retirés.
 
-_Dépannage_ (téléphone perdu) : un autre admin crée un lien de mot de passe (Admin → Comptes), ce qui efface le TOTP.
+_Dépannage_ (téléphone perdu) : un autre admin crée un lien de mot de passe (Admin → Comptes), ce qui efface le TOTP et les
+appareils de confiance.
 Pour un **admin seul**, créez ce lien directement en base, depuis `apps/api` (remplacez `IDENTIFIANT` par le nom
 d'utilisateur, en minuscules) :
 
@@ -622,6 +628,9 @@ aussi l'IP de votre VPS (essayez un autre hébergeur/une IP résidentielle).
   fait par l'API : toute route `/api/admin/*` est verrouillée par défaut, sauf le déverrouillage et les invitations (un
   test énumère les routes). Un code ne sert qu'une fois. Un admin ne peut pas détacher son mot de passe, dont dépend le
   TOTP. Les déverrouillages vont au journal d'audit, les échecs dans les logs.
+- **Appareils de confiance** : WebAuthn, avec une clé créée dans la puce du téléphone. L'API n'en accepte une que si Android
+  prouve où elle est (attestation matérielle signée par Google), donc jamais une clé synchronisée ou enregistrée dans un
+  gestionnaire de mots de passe.
 - **Actions sensibles** : rattacher ou détacher une méthode de connexion, activer le TOTP demandent une connexion de moins de
   15 minutes, ou la confirmation du mot de passe (`POST /api/account/reauth`).
 - **Rate limiting** (D1) sur toutes les routes de connexion : par réseau (IPv4 ou /64 IPv6), par identifiant depuis ce

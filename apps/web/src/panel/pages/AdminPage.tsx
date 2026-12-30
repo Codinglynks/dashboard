@@ -131,7 +131,7 @@ function LinkPopUp({
 }
 
 /** Remplace les fenêtres protégées tant que le code n'est pas validé. */
-function LockedWindow({ onUnlock }: { onUnlock: () => void }) {
+function LockedWindow({ trusted, onUnlock }: { trusted: boolean; onUnlock: () => void }) {
   return (
     <Window className="panel-window" growthFactor={2}>
       <WindowHeader>
@@ -139,12 +139,13 @@ function LockedWindow({ onUnlock }: { onUnlock: () => void }) {
       </WindowHeader>
       <PanelWindowBody>
         <PanelNotice
-          title="Validez votre code"
+          title={trusted ? 'Validez avec cet appareil' : 'Validez votre code'}
           icon={<PadlockIcon className="panel-lock-icon" />}
-          action={<Button onClick={onUnlock}>Saisir le code</Button>}
+          action={<Button onClick={onUnlock}>{trusted ? 'Ouvrir' : 'Saisir le code'}</Button>}
         >
-          Le code de votre application d’authentification ouvre toute l’administration pendant 15
-          minutes.
+          {trusted
+            ? 'L’empreinte ou le code de votre téléphone ouvre toute l’administration, jusqu’à ce que vous quittiez cette page.'
+            : 'Le code de votre application d’authentification ouvre toute l’administration pendant 15 minutes.'}
         </PanelNotice>
       </PanelWindowBody>
     </Window>
@@ -153,9 +154,11 @@ function LockedWindow({ onUnlock }: { onUnlock: () => void }) {
 
 function UsersTab({
   unlocked,
+  trusted,
   requestUnlock,
 }: {
   unlocked: boolean;
+  trusted: boolean;
   requestUnlock: () => Promise<boolean>;
 }) {
   const { user: me } = useIntegrations();
@@ -465,7 +468,7 @@ function UsersTab({
               </PanelWindowBody>
             </Window>
           ) : (
-            <LockedWindow onUnlock={() => void requestUnlock()} />
+            <LockedWindow trusted={trusted} onUnlock={() => void requestUnlock()} />
           )}
         </WindowsLayout>
       </WindowsContainer>
@@ -847,7 +850,7 @@ function SyncTab() {
 
 export function AdminPage() {
   const [tab, setTab] = useState<Tab>('users');
-  const { unlocked, requestUnlock, unlockPopUp } = useAdminUnlock();
+  const { unlocked, trusted, requestUnlock, unlockPopUp } = useAdminUnlock();
   return (
     <div id="admin" className="panel-page">
       <div className="panel-admin-tabs">
@@ -864,12 +867,12 @@ export function AdminPage() {
         />
       </div>
       {tab === 'users' ? (
-        <UsersTab unlocked={unlocked} requestUnlock={requestUnlock} />
+        <UsersTab unlocked={unlocked} trusted={trusted} requestUnlock={requestUnlock} />
       ) : (
         <WindowsContainer key={String(unlocked)} name={unlocked ? `admin-${tab}` : 'admin-locked'}>
           {!unlocked ? (
             <WindowsLayout direction="row" ultimateContainer={true}>
-              <LockedWindow onUnlock={() => void requestUnlock()} />
+              <LockedWindow trusted={trusted} onUnlock={() => void requestUnlock()} />
             </WindowsLayout>
           ) : tab === 'announcements' ? (
             <AnnouncementsTab />

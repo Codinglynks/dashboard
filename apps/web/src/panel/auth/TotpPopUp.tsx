@@ -11,22 +11,25 @@ function LoginStepPopUp({
   explanation,
   input,
   onSubmit,
+  onUseDevice,
   onClose,
 }: {
   title: string;
   explanation: string;
   input: InputHTMLAttributes<HTMLInputElement> & { textType: 'text' | 'password' };
   onSubmit: (value: string) => Promise<void>;
+  onUseDevice?: () => Promise<void>;
   onClose: () => void;
 }) {
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const submit = async () => {
+  const run = async (action: () => Promise<void>) => {
     setBusy(true);
+    setError('');
     try {
-      await onSubmit(value);
+      await action();
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
@@ -44,7 +47,7 @@ function LoginStepPopUp({
           // Rendue par un portail : l'envoi remonterait au formulaire qui a ouvert la fenêtre.
           e.stopPropagation();
           if (busy) return;
-          void submit();
+          void run(() => onSubmit(value));
         }}
       >
         <TextInput
@@ -56,6 +59,16 @@ function LoginStepPopUp({
           autoFocus
           {...input}
         />
+        {onUseDevice && (
+          <Button
+            className="totp-login-device"
+            onClick={() => {
+              if (!busy) void run(onUseDevice);
+            }}
+          >
+            Utiliser cet appareil
+          </Button>
+        )}
         {error && <p className="A2F-error-message">{error}</p>}
         <div className="A2F-buttons">
           <Button className="cancel-A2F" onClick={onClose}>
@@ -74,10 +87,13 @@ function LoginStepPopUp({
 export function TotpCodePopUp({
   explanation = "Saisissez le code à 6 chiffres affiché par votre application d'authentification.",
   onSubmit,
+  onUseDevice,
   onClose,
 }: {
   explanation?: string;
   onSubmit: (code: string) => Promise<void>;
+  /** Appareil de confiance : l'empreinte ou le code du téléphone, à la place du code TOTP. */
+  onUseDevice?: () => Promise<void>;
   onClose: () => void;
 }) {
   return (
@@ -93,6 +109,7 @@ export function TotpCodePopUp({
         maxLength: 6,
       }}
       onSubmit={(code) => onSubmit(code.trim())}
+      onUseDevice={onUseDevice}
       onClose={onClose}
     />
   );

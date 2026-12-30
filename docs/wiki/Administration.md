@@ -17,6 +17,10 @@ Les rubriques restent ensuite verrouillées jusqu'à la saisie d'un code, qui le
 cours. Seules les invitations de simples utilisateurs restent accessibles sans code. Un code ne sert qu'une fois : juste
 après une connexion avec code, attendre le suivant.
 
+Sur un **appareil de confiance** (à ajouter dans **Paramètres › Compte et sécurité**), l'empreinte ou le code de déverrouillage
+du téléphone remplace le code à 6 chiffres. Il est redemandé à chaque ouverture : l'administration se referme dès qu'on la
+quitte, qu'on change d'application ou au bout de 15 minutes. Si la demande est annulée, la fenêtre du code prend le relais.
+
 ## Comptes
 
 ### Inviter

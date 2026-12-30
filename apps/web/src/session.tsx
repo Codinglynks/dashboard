@@ -56,7 +56,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     onAccessRefused((code) => {
       if (code === 'privacy_not_accepted') updateUser({ privacyAccepted: false });
       else if (code === 'totp_setup_required') updateUser({ totpSetupRequired: true });
-      else updateUser({ adminUnlockSeconds: 0 });
+      else updateUser({ adminUnlockSeconds: 0, adminUnlockedByDevice: false });
     });
     return () => onAccessRefused(null);
   }, [updateUser]);
