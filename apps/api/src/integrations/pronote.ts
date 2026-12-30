@@ -9,10 +9,12 @@
  * Une session Pronote est séquentielle (chaque requête porte un numéro d'ordre) : l'appelant garantit
  * qu'une seule requête est en cours par compte (verrou de services/pronote.ts).
  */
+import type { PronoteQr } from '@panel/shared';
 import * as pronote from 'pawnote';
 
 export type PronoteErrorCode =
   | 'bad_credentials'
+  | 'qr_refused'
   | 'double_auth'
   | 'account_disabled'
   | 'access_denied'
@@ -265,6 +267,8 @@ export interface PronoteClient {
     password: string;
     deviceUUID: string;
   }): Promise<PronoteLogin>;
+  /** QR code de l'application mobile, déchiffré par le code de vérification. */
+  loginQr(input: PronoteQr & { pin: string; deviceUUID: string }): Promise<PronoteLogin>;
   loginToken(credentials: PronoteCredentials): Promise<PronoteLogin>;
   restore(saved: SavedSession): pronote.SessionHandle;
   save(session: pronote.SessionHandle): SavedSession;
@@ -322,6 +326,23 @@ export const pawnoteClient: PronoteClient = {
         deviceUUID: input.deviceUUID,
       });
       return loginResult(session, refresh, input.kind, input.deviceUUID);
+    });
+  },
+  async loginQr(input) {
+    const session = pronote.createSessionHandle(pronoteFetcher);
+    return call(async () => {
+      const page = input.kind === 'parent' ? 'mobile.parent.html' : 'mobile.eleve.html';
+      const refresh = await pronote.loginQrCode(session, {
+        qr: { url: `${input.url}/${page}`, login: input.login, jeton: input.jeton },
+        pin: input.pin,
+        deviceUUID: input.deviceUUID,
+      });
+      return loginResult(session, refresh, input.kind, input.deviceUUID);
+    }).catch((err: unknown) => {
+      // Code de vérification faux ou QR code périmé (10 minutes) : Pronote ne les distingue pas.
+      if (err instanceof PronoteError && err.code === 'bad_credentials')
+        throw new PronoteError('qr_refused');
+      throw err;
     });
   },
   async loginToken(c) {

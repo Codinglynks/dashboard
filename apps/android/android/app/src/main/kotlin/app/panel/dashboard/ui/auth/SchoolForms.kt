@@ -1,7 +1,11 @@
 package app.panel.dashboard.ui.auth
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -15,6 +19,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -27,9 +33,12 @@ import app.panel.dashboard.ui.components.CheckRow
 import app.panel.dashboard.ui.components.ChoiceGroup
 import app.panel.dashboard.ui.components.FormError
 import app.panel.dashboard.ui.components.LocalContainer
+import app.panel.dashboard.ui.components.Notice
 import app.panel.dashboard.ui.components.PanelField
 import app.panel.dashboard.ui.components.PasswordField
+import app.panel.dashboard.ui.components.SecondaryButton
 import app.panel.dashboard.ui.components.SubmitButton
+import app.panel.dashboard.ui.components.Tone
 import app.panel.dashboard.ui.components.rememberAction
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
@@ -211,9 +220,87 @@ private fun SavePasswordWarning(onConfirm: () -> Unit, onClose: () -> Unit) = Al
     dismissButton = { TextButton(onClose) { Text("Annuler") } },
 )
 
-/** Rattachement ou reconnexion de Pronote. Le mot de passe sert une fois : Pronote rend un jeton propre à Panel. */
+/** Rattachement ou reconnexion de Pronote. Un compte d'ENT n'a pas de mot de passe Pronote : il passe par le QR code. */
 @Composable
 fun PronoteForm(onDone: suspend () -> Unit, modifier: Modifier = Modifier, known: SchoolStatus? = null) {
+    var byQr by rememberSaveable { mutableStateOf(known?.qr == true) }
+    Column(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+        ChoiceGroup(listOf(false to "Identifiants", true to "QR code"), byQr, { byQr = it })
+        if (byQr) PronoteQrForm(onDone) else PronotePasswordForm(onDone, known)
+    }
+}
+
+private const val PIN_LENGTH = 4
+
+/** QR code de l'application mobile Pronote, à usage unique, et code choisi en le générant. */
+@Composable
+private fun PronoteQrForm(onDone: suspend () -> Unit) {
+    val api = LocalContainer.current.api
+    val context = LocalContext.current
+    val action = rememberAction()
+    var qr by remember { mutableStateOf<String?>(null) }
+    var pin by remember { mutableStateOf("") }
+    val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
+        if (uri != null) action.run { qr = readQr(context, uri) }
+    }
+    val ready = qr != null && pin.length == PIN_LENGTH
+    val submit = {
+        if (ready) {
+            action.run {
+                api.post<Ok>(
+                    "/api/pronote/link/qr",
+                    buildJsonObject {
+                        put("qr", qr)
+                        put("pin", pin)
+                    },
+                )
+                qr = null
+                pin = ""
+                onDone()
+            }
+        }
+    }
+    Text(
+        "Dans Pronote, ouvert dans un navigateur, touchez l’icône QR code près de votre nom et choisissez un code à 4 chiffres. " +
+            "Scannez ensuite le QR code, ou choisissez sa capture d’écran s’il est sur ce téléphone.",
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(4.dp)) {
+        SecondaryButton(
+            "Scanner le QR code",
+            { action.run { scanQr(context)?.let { qr = it } } },
+            icon = R.drawable.ic_qr_code_scanner,
+            enabled = !action.busy,
+        )
+        SecondaryButton(
+            "Choisir une image",
+            { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+            icon = R.drawable.ic_attach_file,
+            enabled = !action.busy,
+        )
+    }
+    if (qr != null) Notice("QR code lu. Il reste le code à 4 chiffres.", tone = Tone.INFO, icon = R.drawable.ic_check_circle)
+    PanelField(
+        "Code à 4 chiffres",
+        pin,
+        { value -> pin = value.filter { it in '0'..'9' }.take(PIN_LENGTH) },
+        icon = R.drawable.ic_key,
+        keyboard = KeyboardType.NumberPassword,
+        ime = ImeAction.Done,
+        onDone = submit,
+    )
+    Text(
+        "Le QR code n’est valable que quelques minutes et ne sert qu’une fois. Il est transmis à Pronote uniquement, jamais enregistré.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    FormError(action.error)
+    SubmitButton("Rattacher Pronote", submit, Modifier.fillMaxWidth(), action.busy, ready)
+}
+
+/** Le mot de passe sert une fois : Pronote rend un jeton propre à Panel. */
+@Composable
+private fun PronotePasswordForm(onDone: suspend () -> Unit, known: SchoolStatus?) {
     val api = LocalContainer.current.api
     val action = rememberAction()
     var url by rememberSaveable { mutableStateOf(known?.url.orEmpty()) }
@@ -238,32 +325,30 @@ fun PronoteForm(onDone: suspend () -> Unit, modifier: Modifier = Modifier, known
             }
         }
     }
-    Column(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-        ChoiceGroup(listOf("student" to "Élève", "parent" to "Parent"), kind, { kind = it })
-        PanelField(
-            "Adresse de l’espace Pronote",
-            url,
-            { url = it },
-            icon = R.drawable.ic_link,
-            keyboard = KeyboardType.Uri,
-            capitalization = KeyboardCapitalization.None,
-        )
-        PanelField(
-            "Identifiant Pronote",
-            username,
-            { username = it },
-            icon = R.drawable.ic_person,
-            capitalization = KeyboardCapitalization.None,
-            autofill = ContentType.Username,
-        )
-        PasswordField("Mot de passe Pronote", password, { password = it }, onDone = submit)
-        Text(
-            "Transmis à Pronote uniquement, jamais enregistré. L’adresse est celle de la page de connexion de votre espace " +
-                "(identifiants Pronote, pas ceux de l’ENT).",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        FormError(action.error)
-        SubmitButton("Rattacher Pronote", submit, Modifier.fillMaxWidth(), action.busy, ready)
-    }
+    ChoiceGroup(listOf("student" to "Élève", "parent" to "Parent"), kind, { kind = it })
+    PanelField(
+        "Adresse de l’espace Pronote",
+        url,
+        { url = it },
+        icon = R.drawable.ic_link,
+        keyboard = KeyboardType.Uri,
+        capitalization = KeyboardCapitalization.None,
+    )
+    PanelField(
+        "Identifiant Pronote",
+        username,
+        { username = it },
+        icon = R.drawable.ic_person,
+        capitalization = KeyboardCapitalization.None,
+        autofill = ContentType.Username,
+    )
+    PasswordField("Mot de passe Pronote", password, { password = it }, onDone = submit)
+    Text(
+        "Transmis à Pronote uniquement, jamais enregistré. L’adresse est celle de la page de connexion de votre espace. " +
+            "Vous passez par un ENT ? Choisissez « QR code ».",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    FormError(action.error)
+    SubmitButton("Rattacher Pronote", submit, Modifier.fillMaxWidth(), action.busy, ready)
 }

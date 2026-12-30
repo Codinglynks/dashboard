@@ -106,6 +106,9 @@ dependencies {
     implementation libs.serialization.json
     implementation libs.coroutines.android
     implementation libs.firebase.messaging
+    // QR code de Pronote : appareil photo (sans autorisation à demander), ou image choisie.
+    implementation libs.code.scanner
+    implementation libs.zxing
 
     // Couleurs de Material You calculées comme Android, pour les captures.
     testImplementation libs.material
