@@ -29,8 +29,11 @@ data class SessionUser(
     val lastLoginAt: String? = null,
     val privacyAccepted: Boolean = true,
     val totpSetupRequired: Boolean = false,
+    /** Temps restant avant que Panel Admin ne se reverrouille ; 0 : un code est demandé. */
+    val adminUnlockSeconds: Long = 0,
 ) {
     val isAdmin get() = role == Role.ADMIN
+    val adminUnlocked get() = adminUnlockSeconds > 0
 }
 
 @Serializable

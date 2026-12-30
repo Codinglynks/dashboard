@@ -78,6 +78,23 @@ class PanelApiTest {
     }
 
     @Test
+    fun `Panel Admin verrouille - code redemande puis requete renvoyee`() = runBlocking {
+        api.setCsrf("a")
+        var asked = 0
+        api.onAdminCodeRequired = { ++asked == 1 }
+        answer(403, error("admin_locked"))
+        answer(200, """{"ok":true}""")
+        api.post<Ok>("/api/admin/refresh")
+        assertEquals(1, asked)
+        assertEquals(2, server.requestCount)
+        // Code non donné : le refus reste, sans autre essai.
+        answer(403, error("admin_locked"))
+        val refused = assertThrows(ApiException::class.java) { runBlocking { api.post<Ok>("/api/admin/refresh") } }
+        assertEquals("admin_locked", refused.code)
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test
     fun `serveur en panne - la copie enregistree est servie`() = runBlocking {
         answer(200, """{"tasks":[{"id":"a","title":"Tâche"}]}""")
         assertFalse(api.read<TasksResponse>("/api/tasks").saved)
@@ -144,7 +161,7 @@ class PanelApiTest {
         val never = listOf(
             "/api/auth/csrf", "/api/app/release", "/api/gmail/threads/abc", "/api/gmail/messages/a/attachments/1",
             "/api/ecoledirecte/files/PJ/1?name=a", "/api/ai/settings", "/api/revision/availability?examDate=2027-01-01",
-            "/api/push", "/api/auth/invitation/x",
+            "/api/push", "/api/auth/invitation/x", "/api/admin/users", "/api/admin/logs?limit=50",
         )
         never.forEach { assertFalse(it, OfflinePolicy.isStorable(it)) }
         listOf("/api/tasks", "/api/gmail/threads?label=INBOX", "/api/auth/session", "/api/ecoledirecte/notes")

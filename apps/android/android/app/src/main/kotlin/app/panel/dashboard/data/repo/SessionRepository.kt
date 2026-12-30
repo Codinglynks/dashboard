@@ -13,9 +13,14 @@ import app.panel.dashboard.data.model.SessionUser
 import app.panel.dashboard.data.offline.Outbox
 import app.panel.dashboard.data.offline.ResponseCache
 import app.panel.dashboard.push.PushDevice
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -43,11 +48,21 @@ class SessionRepository(
     val user get() = (current.value as? SessionState.SignedIn)?.user
 
     init {
+        // Panel Admin se reverrouille de lui-même à la fin du délai ; l'API refuse de toute façon ensuite.
+        scope.launch {
+            state.map { (it as? SessionState.SignedIn)?.user?.adminUnlockSeconds ?: 0 }.distinctUntilChanged().collectLatest { left ->
+                if (left > 0) {
+                    delay(left.seconds)
+                    updateUser { it.copy(adminUnlockSeconds = 0) }
+                }
+            }
+        }
         scope.launch {
             api.accessRefusals.collect { refusal ->
                 when (refusal) {
                     AccessRefusal.PRIVACY -> updateUser { it.copy(privacyAccepted = false) }
                     AccessRefusal.TOTP_SETUP -> updateUser { it.copy(totpSetupRequired = true) }
+                    AccessRefusal.ADMIN_LOCKED -> updateUser { it.copy(adminUnlockSeconds = 0) }
                     // Déconnecté ailleurs, ou session expirée : les données de l'appareil sont effacées.
                     AccessRefusal.SIGNED_OUT -> if (user != null) {
                         forget()
@@ -69,6 +84,8 @@ class SessionRepository(
         // Jeton d'une copie enregistrée : peut-être périmé, il sera redemandé.
         api.setCsrf(session.value.csrfToken.takeUnless { session.saved })
         val user = session.value.user?.takeIf { session.value.authenticated }
+            // Copie enregistrée : le délai qu'elle donne est passé.
+            ?.let { if (session.saved) it.copy(adminUnlockSeconds = 0) else it }
         val previous = preferences.lastUser
         if (previous != null && previous != user?.id) forget()
         if (user != null) preferences.lastUser = user.id
