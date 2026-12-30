@@ -48,7 +48,7 @@ val PanelJson = Json {
 }
 
 /** Refus de l'API qui changent l'écran affiché, et non une simple erreur. */
-enum class AccessRefusal { SIGNED_OUT, PRIVACY, TOTP_SETUP }
+enum class AccessRefusal { SIGNED_OUT, PRIVACY, TOTP_SETUP, ADMIN_LOCKED }
 
 /** Donnée lue, et si elle vient de la copie enregistrée sur l'appareil. */
 class Read<T>(val value: T, val saved: Boolean)
@@ -69,6 +69,9 @@ class PanelApi(
 
     /** Redemande le mot de passe quand l'API l'exige ; vrai : la requête est renvoyée. */
     var onPasswordRequired: suspend () -> Boolean = { false }
+
+    /** Demande le code qui ouvre Panel Admin ; vrai : la requête est renvoyée. */
+    var onAdminCodeRequired: suspend () -> Boolean = { false }
 
     private val refusals = MutableSharedFlow<AccessRefusal>(extraBufferCapacity = 8)
     val accessRefusals = refusals.asSharedFlow()
@@ -123,7 +126,12 @@ class PanelApi(
         try {
             return decode(type, sendWithCsrf(method, path, text))
         } catch (error: ApiException) {
-            if (error.code != "password_confirmation_required" || !onPasswordRequired()) throw error
+            val confirmed = when (error.code) {
+                "password_confirmation_required" -> onPasswordRequired()
+                "admin_locked" -> onAdminCodeRequired()
+                else -> false
+            }
+            if (!confirmed) throw error
             return decode(type, sendWithCsrf(method, path, text))
         }
     }
@@ -183,6 +191,7 @@ class PanelApi(
                 AccessRefusal.SIGNED_OUT
             error.status == 403 && error.code == "privacy_not_accepted" -> AccessRefusal.PRIVACY
             error.status == 403 && error.code == "totp_setup_required" -> AccessRefusal.TOTP_SETUP
+            error.status == 403 && error.code == "admin_locked" -> AccessRefusal.ADMIN_LOCKED
             else -> return
         }
         refusals.tryEmit(refusal)

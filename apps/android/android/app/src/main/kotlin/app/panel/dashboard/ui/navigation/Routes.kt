@@ -51,6 +51,10 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object PatchNotesRoute
 
+@Serializable data object AdminRoute
+
+@Serializable data class AdminSectionRoute(val section: String)
+
 /** Onglets : mêmes règles que la barre du site sur mobile (apps/web/src/panel/mobile/navigation.ts). */
 enum class Tab(val label: String, val route: Any, @DrawableRes val icon: Int, @DrawableRes val selectedIcon: Int) {
     HOME("Accueil", HomeRoute, R.drawable.ic_home, R.drawable.ic_home_filled),
@@ -95,6 +99,7 @@ fun routeOf(url: String): Any? {
         "account" -> SettingsSectionRoute("compte")
         "more" -> MoreRoute
         "settings" -> parts.getOrNull(3)?.let(::SettingsSectionRoute) ?: SettingsRoute
+        "admin" -> parts.getOrNull(3)?.let(::AdminSectionRoute) ?: AdminRoute
         else -> null
     }
 }

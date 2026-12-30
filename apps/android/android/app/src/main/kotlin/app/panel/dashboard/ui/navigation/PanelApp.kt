@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.panel.dashboard.AppContainer
 import app.panel.dashboard.R
 import app.panel.dashboard.data.repo.SessionState
+import app.panel.dashboard.ui.admin.AdminCodeDialog
 import app.panel.dashboard.ui.auth.LoginScreen
 import app.panel.dashboard.ui.auth.PrivacyGate
 import app.panel.dashboard.ui.auth.ReauthDialog
@@ -105,18 +106,19 @@ fun PanelApp(container: AppContainer, request: PageRequest = remember { PageRequ
                 if (session !is SessionState.SignedIn) {
                     SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
                 }
-                PasswordPrompt(container)
+                Prompt({ container.api.onPasswordRequired = it }) { ReauthDialog(it) }
+                Prompt({ container.api.onAdminCodeRequired = it }) { AdminCodeDialog(it) }
             }
         }
     }
 }
 
-/** L'API redemande le mot de passe avant une action sensible, puis l'action reprend. */
+/** L'API demande une confirmation (mot de passe, code) avant une action, puis l'action reprend. */
 @Composable
-private fun PasswordPrompt(container: AppContainer) {
+private fun Prompt(register: (suspend () -> Boolean) -> Unit, dialog: @Composable (onResult: (Boolean) -> Unit) -> Unit) {
     var request by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
-    DisposableEffect(container) {
-        container.api.onPasswordRequired = {
+    DisposableEffect(LocalContainer.current) {
+        register {
             CompletableDeferred<Boolean>().also {
                 request?.complete(false)
                 request = it
@@ -124,11 +126,11 @@ private fun PasswordPrompt(container: AppContainer) {
         }
         onDispose {
             request?.complete(false)
-            container.api.onPasswordRequired = { false }
+            register { false }
         }
     }
     request?.let { pending ->
-        ReauthDialog {
+        dialog {
             pending.complete(it)
             request = null
         }

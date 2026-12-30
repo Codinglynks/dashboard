@@ -52,6 +52,8 @@ import app.panel.dashboard.data.offline.warmUp
 import app.panel.dashboard.data.repo.Integrations
 import app.panel.dashboard.data.repo.quietly
 import app.panel.dashboard.domain.fmtDateTime
+import app.panel.dashboard.ui.admin.AdminScreen
+import app.panel.dashboard.ui.admin.AdminSectionScreen
 import app.panel.dashboard.ui.agenda.AgendaScreen
 import app.panel.dashboard.ui.components.Appear
 import app.panel.dashboard.ui.components.LoadingBox
@@ -206,6 +208,8 @@ private fun NavGraphBuilder.pages() {
     composable<SettingsRoute> { SettingsScreen() }
     composable<SettingsSectionRoute> { SettingsSectionScreen(it.toRoute()) }
     composable<PatchNotesRoute> { PatchNotesScreen() }
+    composable<AdminRoute> { AdminScreen() }
+    composable<AdminSectionRoute> { AdminSectionScreen(it.toRoute()) }
 }
 
 private val TOP_LEVEL: List<KClass<out Any>> = Tab.entries.map { it.route::class } + MessagesRoute::class
