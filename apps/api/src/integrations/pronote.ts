@@ -127,8 +127,8 @@ export function toPronoteError(err: unknown): PronoteError {
   if (err instanceof pronote.SuspendedIPError) return new PronoteError('suspended_ip');
   if (err instanceof pronote.RateLimitedError) return new PronoteError('rate_limited');
   if (err instanceof pronote.SessionExpiredError) return new PronoteError('session_expired');
-  if (err instanceof pronote.PageUnavailableError || err instanceof pronote.BusyPageError)
-    return new PronoteError('unavailable');
+  if (err instanceof pronote.PageUnavailableError) return new PronoteError('unavailable', 'page');
+  if (err instanceof pronote.BusyPageError) return new PronoteError('unavailable', 'busy');
   return new PronoteError('unexpected', err instanceof Error ? err.name : undefined);
 }
 
