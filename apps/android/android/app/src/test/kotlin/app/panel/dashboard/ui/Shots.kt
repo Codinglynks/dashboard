@@ -76,6 +76,14 @@ val SHOTS = listOf(
     Shot("connexions", "/app/-/settings/connexions"),
     Shot("temps-libre", "/app/-/settings/temps-libre"),
     Shot("compte", "/app/-/settings/securite"),
+    Shot(
+        "compte-appareils", "/app/-/settings/securite", listOf("Retirer Pixel 9"),
+        changes = mapOf(
+            "GET /api/account/trusted-devices" to """{"devices":[
+                {"id":"d-1","name":"Pixel 9","createdAt":"2026-12-28T18:05:00Z","lastUsedAt":"2026-12-29T07:40:00Z"},
+                {"id":"d-2","name":"SM-X810","createdAt":"2026-12-29T09:12:00Z","lastUsedAt":null}]}""",
+        ),
+    ),
     Shot("a-propos", "/app/-/settings/a-propos"),
     Shot(
         "nouveautes", "/app/-/more", listOf("Nouveautés"),

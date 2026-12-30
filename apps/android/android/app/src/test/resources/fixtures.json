@@ -71,6 +71,12 @@
     "hasPassword": true
    }
   },
+  "GET /api/account/trusted-devices": {
+   "status": 200,
+   "body": {
+    "devices": []
+   }
+  },
   "GET /api/settings": {
    "status": 200,
    "body": {

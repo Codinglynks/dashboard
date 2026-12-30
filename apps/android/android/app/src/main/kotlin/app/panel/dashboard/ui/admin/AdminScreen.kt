@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -44,6 +45,7 @@ import app.panel.dashboard.data.model.AdminLink
 import app.panel.dashboard.data.model.AdminUnlock
 import app.panel.dashboard.data.model.Role
 import app.panel.dashboard.domain.fmtDateTime
+import app.panel.dashboard.ui.auth.LocalDeviceKey
 import app.panel.dashboard.ui.auth.TotpDialog
 import app.panel.dashboard.ui.components.ItemGroup
 import app.panel.dashboard.ui.components.Loader
@@ -147,17 +149,20 @@ private fun AdminMenu(selected: AdminSection?, onOpen: (AdminSection) -> Unit) {
 private fun UnlockNotice() {
     val api = LocalContainer.current.api
     val scope = rememberCoroutineScope()
+    val trusted = LocalDeviceKey.current.deviceId != null
     Notice(
-        UNLOCK_TEXT,
+        if (trusted) DEVICE_TEXT else UNLOCK_TEXT,
         tone = Tone.INFO,
         title = "Accès protégé",
         icon = R.drawable.ic_lock,
-        action = "Saisir le code",
+        action = if (trusted) "Ouvrir" else "Saisir le code",
         onAction = { scope.launch { api.onAdminCodeRequired() } },
     )
 }
 
 private const val UNLOCK_TEXT = "Le code de votre application d’authentification ouvre toute l’administration pendant 15 minutes."
+private const val DEVICE_TEXT =
+    "L’empreinte ou le code de votre téléphone ouvre toute l’administration, jusqu’à ce que vous quittiez cette page."
 
 /** Contenu réservé : remplacé par la demande du code tant que Panel Admin est verrouillé. */
 @Composable
@@ -165,12 +170,13 @@ fun AdminGate(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     if (LocalUser.current.adminUnlocked) return content()
     val api = LocalContainer.current.api
     val scope = rememberCoroutineScope()
+    val trusted = LocalDeviceKey.current.deviceId != null
     MessageBox(
         R.drawable.ic_lock,
-        "Validez votre code",
+        if (trusted) "Validez avec cet appareil" else "Validez votre code",
         modifier,
-        UNLOCK_TEXT,
-        "Saisir le code",
+        if (trusted) DEVICE_TEXT else UNLOCK_TEXT,
+        if (trusted) "Ouvrir" else "Saisir le code",
         { scope.launch { api.onAdminCodeRequired() } },
     )
 }
@@ -188,14 +194,25 @@ fun <T> rememberAdminLoader(vararg keys: Any?, load: suspend () -> T): Loader<T>
 @Composable
 fun AdminCodeDialog(onResult: (unlocked: Boolean) -> Unit) {
     val container = LocalContainer.current
+    val key = LocalDeviceKey.current
+    val hasDevice = container.session.user?.hasTrustedDevice == true
+    val available by produceState(false, key, hasDevice) { value = hasDevice && key.isAvailable() }
     TotpDialog(
         { code ->
             val unlock = container.api.post<AdminUnlock>("/api/admin/unlock", buildJsonObject { put("code", code) })
-            container.session.updateUser { it.copy(adminUnlockSeconds = unlock.adminUnlockSeconds) }
+            container.session.updateUser { it.copy(adminUnlockSeconds = unlock.adminUnlockSeconds, adminUnlockedByDevice = false) }
             onResult(true)
         },
         { onResult(false) },
         "$UNLOCK_TEXT Un code ne sert qu’une fois : juste après une connexion, attendez le suivant.",
+        onUseDevice = if (available) {
+            {
+                key.unlock()
+                onResult(true)
+            }
+        } else {
+            null
+        },
     )
 }
 

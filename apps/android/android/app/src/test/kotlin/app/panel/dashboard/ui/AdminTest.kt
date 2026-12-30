@@ -46,6 +46,19 @@ class AdminTest {
         assertTrue(compose.shows("Sam Bernard"))
     }
 
+    /** Application fermée sans quitter Panel Admin : ce qu'un appareil de confiance avait ouvert est redemandé. */
+    @Test
+    fun deviceUnlockDoesNotSurviveRestart() {
+        panel.answer(
+            "GET /api/auth/session",
+            """{"authenticated":true,"csrfToken":"t","user":{"id":"u-admin","displayName":"Alex Martin","role":"admin",
+                "adminUnlockSeconds":600,"adminUnlockedByDevice":true}}""",
+        )
+        open("/app/-/admin/comptes")
+        assertTrue(compose.shows("Validez votre code"))
+        assertFalse(compose.shows("Sam Bernard"))
+    }
+
     @Test
     fun cancelledCodeKeepsTheSectionClosed() {
         open("/app/-/admin")

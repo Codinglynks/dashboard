@@ -17,6 +17,8 @@ object OfflinePolicy {
         "^/api/ai(/|$)",
         "^/api/revision/availability$",
         "^/api/push$",
+        // Un appareil retiré ne doit pas réapparaître depuis une copie.
+        "^/api/account/trusted-devices$",
         "^/api/admin/",
         "^/api/auth/invitation/",
         // Photo de profil : lue comme une image, pas comme une donnée.

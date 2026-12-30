@@ -162,6 +162,7 @@ class PanelApiTest {
             "/api/auth/csrf", "/api/app/release", "/api/gmail/threads/abc", "/api/gmail/messages/a/attachments/1",
             "/api/ecoledirecte/files/PJ/1?name=a", "/api/ai/settings", "/api/revision/availability?examDate=2027-01-01",
             "/api/push", "/api/auth/invitation/x", "/api/admin/users", "/api/admin/logs?limit=50",
+            "/api/account/trusted-devices",
         )
         never.forEach { assertFalse(it, OfflinePolicy.isStorable(it)) }
         listOf("/api/tasks", "/api/gmail/threads?label=INBOX", "/api/auth/session", "/api/ecoledirecte/notes")

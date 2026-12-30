@@ -337,9 +337,30 @@ sur le site ([wiki](wiki/Administration.md)).
 
 - **Verrou** : un code ouvre les rubriques 15 minutes, sauf les invitations, toujours accessibles. Si le délai expire pendant
   une saisie, le code est redemandé puis l'action reprend, sans perdre le formulaire (`PanelApi.onAdminCodeRequired`).
+- **Appareil de confiance** : l'empreinte ou le code du téléphone remplace le code à 6 chiffres, à chaque ouverture
+  ([ci-dessous](#clé-de-confiance-de-panel-admin)).
 - **Rien n'est gardé sur l'appareil** (`OfflinePolicy`) : l'administration demande une connexion.
 - **Maintenance** réunit la version Android nécessaire, le rechargement du site et la politique de confidentialité.
 - Les APK plus anciens ouvrent l'administration du site par `/from-app?to=admin` : ne pas retirer cette adresse.
+
+### Clé de confiance de Panel Admin
+
+`ui/auth/TrustedDevice.kt` demande aux **services Google Play** (API FIDO2) de créer la clé dans la puce du téléphone, puis de
+signer chaque ouverture. L'application ne voit jamais la clé. Ce que l'API vérifie est décrit dans le
+[wiki](wiki/Securite.md#appareils-de-confiance). Administration s'ouvre à l'arrivée et se referme au départ, ou quand
+l'application passe à l'arrière-plan (`AdminVisit`).
+
+- **Pourquoi pas une clé Android Keystore créée par l'application** : elle ne servirait pas sur le site, et l'application devrait
+  elle-même gérer la clé et la demande d'empreinte. Ici, une seule clé vaut pour Chrome et pour l'application.
+- **Pourquoi pas Credential Manager** : ses clés d'accès (_passkeys_) vont dans un gestionnaire de mots de passe et se
+  synchronisent.
+- **Lien entre l'application et le site** : `apps/web/public/.well-known/assetlinks.json` contient l'empreinte SHA-256 du certificat
+  qui signe l'APK publié. La même valeur est dans `packages/shared/src/trusted-devices.ts` (`ANDROID_CERT_SHA256`) : l'API refuse
+  toute autre application. **Si la clé de signature change, modifier les deux.** Si l'adresse du site change, modifier aussi
+  `asset_statements` (`res/values/strings.xml`) ; les appareils devront être ajoutés de nouveau.
+- **APK d'essai** : jamais autorisé. Sa clé est publique : n'importe qui pourrait signer une application qui se ferait passer pour
+  Panel.
+- **Ordre de publication** : migration, API et site d'abord, APK ensuite.
 
 ## Permissions
 
@@ -374,6 +395,11 @@ Rien de ce qui suit n'a été essayé sur un appareil :
 - [ ] Mode avion : données consultables, devoir coché puis envoyé au retour du réseau.
 - [ ] Google : « Connecter » ouvre le navigateur déjà connecté au bon compte ; l'état est à jour au retour.
 - [ ] Administration : code, reverrouillage après 15 minutes, lien d'invitation copié et partagé, annonce publiée.
+- [ ] Appareil de confiance, avec l'APK publié : ajout (code puis empreinte), ouverture d'Administration avec l'empreinte puis avec le
+      code du téléphone, demande annulée (la fenêtre du code s'ouvre), nouvelle demande après avoir quitté Administration ou changé
+      d'application, retrait. Un appareil ajouté dans Chrome doit marcher dans l'application, et l'inverse.
+- [ ] Appareil de confiance sur un Samsung et un Xiaomi : l'ajout est accepté. Rien ne s'ajoute à Google Password Manager ni à
+      Samsung Pass.
 - [ ] Alertes : activation, essai, réception app ouverte, en arrière-plan et fermée, téléphone en veille.
 - [ ] Alerte touchée : la bonne page s'ouvre, app ouverte ou fermée. Plus rien n'arrive après la déconnexion.
 - [ ] Écran de mise à jour : depuis les Paramètres, la fenêtre et une notification (app ouverte ou fermée), puis retour.
