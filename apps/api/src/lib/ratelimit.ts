@@ -61,6 +61,8 @@ export const POLICIES = {
   /** Par identifiant, tous réseaux confondus : essais répartis sur beaucoup d'adresses. */
   loginAccount: { limit: 100, windowSec: 600 },
   mfa: { limit: 10, windowSec: 600 },
+  /** Ouvertures du panel Admin avec un appareil de confiance : une signature ne se devine pas. */
+  adminDevice: { limit: 60, windowSec: 600 },
   bootstrap: { limit: 5, windowSec: 900 },
   register: { limit: 10, windowSec: 900 },
   oauthStart: { limit: 30, windowSec: 600 },

@@ -8,6 +8,8 @@ import {
   announcementQuerySchema,
   announcementUpdateSchema,
   compareAndroidVersions,
+  deviceUnlockOptionsSchema,
+  deviceUnlockSchema,
   IDLE_ONBOARDING,
   inviteSchema,
   ONBOARDING_STATUSES,
@@ -20,6 +22,7 @@ import {
   type AdminInvitation,
   type AdminUser,
   type AuditEntryDto,
+  type DeviceUnlockResponse,
   type LinkResponse,
   type LogEntryDto,
   type Provider,
@@ -43,7 +46,12 @@ import { logEvent } from '../lib/logger';
 import { assertAdminUnlocked, auth, requireAdmin } from '../lib/middleware';
 import { appOrigin } from '../lib/origin';
 import { enforceRateLimit, POLICIES } from '../lib/ratelimit';
-import { revokeUserSessions, unlockAdmin } from '../lib/sessions';
+import {
+  lockAdminSession,
+  revokeUserSessions,
+  unlockAdmin,
+  unlockAdminWithDevice,
+} from '../lib/sessions';
 import { consumeTotp } from '../services/accounts';
 import { readAndroidManifest, readAndroidMinimum, writeAndroidMinimum } from '../services/android';
 import {
@@ -57,6 +65,12 @@ import {
   revokeInvitationsByStatement,
   revokeResetLinks,
 } from '../services/invitations';
+import {
+  DeviceError,
+  removeAllTrustedDevices,
+  unlockOptions,
+  verifyUnlock,
+} from '../services/trusted-devices';
 import { revokeGoogleAccess, unlinkIdentity } from '../services/unlink';
 import type { AppEnv } from '../types';
 
@@ -68,14 +82,19 @@ import type { AppEnv } from '../types';
 export const adminRoutes = new Hono<AppEnv>();
 adminRoutes.use('*', requireAdmin);
 
-/** Accessibles sans code : le déverrouillage lui-même et les invitations (sauf inviter un administrateur). */
-const OPEN_PATH = /^\/api\/admin\/(unlock|invitations(\/[^/]+)?)$/;
+/** Accessibles sans code : le verrou lui-même et les invitations (sauf inviter un administrateur). */
+const OPEN_PATH = /^\/api\/admin\/(unlock(\/device(\/options)?)?|lock|invitations(\/[^/]+)?)$/;
 adminRoutes.use('*', async (c, next) => {
   if (!OPEN_PATH.test(c.req.path)) assertAdminUnlocked(c);
   return next();
 });
 
 type Ctx = Context<AppEnv>;
+
+function limitDeviceUnlocks(c: Ctx): Promise<void> {
+  const { limit, windowSec } = POLICIES.adminDevice;
+  return enforceRateLimit(c.env.DB, `admin:device:${auth(c).userId}`, limit, windowSec);
+}
 
 async function audit(
   c: Ctx,
@@ -131,6 +150,56 @@ adminRoutes.post('/unlock', async (c) => {
   await unlockAdmin(c.env.DB, a.sessionId);
   await audit(c, 'admin_unlocked', null);
   return c.json({ ok: true, adminUnlockSeconds: ADMIN_UNLOCK_SEC });
+});
+
+/** Même ouverture avec un appareil de confiance : défi à signer, après l'empreinte ou le code de l'appareil. */
+adminRoutes.post('/unlock/device/options', async (c) => {
+  const a = auth(c);
+  await limitDeviceUnlocks(c);
+  const { deviceId } = await parseJson(c, deviceUnlockOptionsSchema);
+  return c.json(await unlockOptions(c, { id: a.userId, sessionId: a.sessionId }, deviceId));
+});
+
+adminRoutes.post('/unlock/device', async (c) => {
+  const a = auth(c);
+  await limitDeviceUnlocks(c);
+  const { credential } = await parseJson(c, deviceUnlockSchema);
+  let deviceId: string;
+  try {
+    deviceId = await verifyUnlock(c, { id: a.userId, sessionId: a.sessionId }, credential);
+  } catch (err) {
+    logEvent(c, {
+      level: 'warn',
+      category: 'admin',
+      event: 'admin_unlock_failed',
+      userId: a.userId,
+      detail: {
+        method: 'device',
+        reason:
+          err instanceof DeviceError
+            ? err.reason
+            : err instanceof HttpError
+              ? err.code
+              : 'internal_error',
+      },
+    });
+    throw err;
+  }
+  if (!(await unlockAdminWithDevice(c.env.DB, a.sessionId, deviceId))) {
+    throw notFound('Cet appareil n’est plus un appareil de confiance.', 'device_not_trusted');
+  }
+  await audit(c, 'admin_unlocked', null, { device: deviceId });
+  return c.json({
+    ok: true,
+    adminUnlockSeconds: ADMIN_UNLOCK_SEC,
+    deviceId,
+  } satisfies DeviceUnlockResponse);
+});
+
+/** Reverrouille cette session : appelé en quittant le panel Admin ouvert avec un appareil de confiance. */
+adminRoutes.post('/lock', async (c) => {
+  await lockAdminSession(c.env.DB, auth(c).sessionId);
+  return c.json({ ok: true });
 });
 
 // --- Rechargement des clients ----------------------------------------------------------------
@@ -302,6 +371,7 @@ adminRoutes.patch('/users/:id/role', async (c) => {
   await revokeInvitationsByStatement(c.env.DB, user.id).run();
   // Une session ouverte avant le changement ne doit pas hériter des nouveaux droits.
   await revokeUserSessions(c.env.DB, user.id);
+  await removeAllTrustedDevices(c.env.DB, user.id);
   await audit(c, 'role_changed', user.id, { from: user.role, to: role });
   return c.json({ ok: true });
 });

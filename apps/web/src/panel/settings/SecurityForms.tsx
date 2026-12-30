@@ -118,7 +118,8 @@ function TotpLoginSetting({ account, onDone }: { account: AccountInfo; onDone: (
         }}
       />
       <p className="panel-muted">
-        Le panel Admin demande toujours le code, même si cette case est décochée.
+        Le panel Admin demande toujours le code ou un appareil de confiance, même si cette case est
+        décochée.
       </p>
       <Message error={action.error} />
       {asking && (
@@ -162,7 +163,12 @@ export function TotpPanel({ account, onDone }: { account: AccountInfo; onDone: (
             setPassword('');
             setCode('');
             // Un administrateur doit aussitôt en ajouter une nouvelle : l'écran d'ajout remplace l'application.
-            if (isAdmin) updateUser({ totpSetupRequired: true, adminUnlockSeconds: 0 });
+            if (isAdmin)
+              updateUser({
+                totpSetupRequired: true,
+                adminUnlockSeconds: 0,
+                hasTrustedDevice: false,
+              });
             else onDone();
           });
         }}
@@ -170,7 +176,8 @@ export function TotpPanel({ account, onDone }: { account: AccountInfo; onDone: (
         {isAdmin ? (
           <p className="panel-muted">
             Nouveau téléphone ou nouvelle application&nbsp;? Confirmez avec votre mot de passe et un
-            code actuel : vous ajouterez la nouvelle application juste après.
+            code actuel : vous ajouterez la nouvelle application juste après. Vos appareils de
+            confiance seront retirés.
           </p>
         ) : (
           <p className="panel-form-ok">La double authentification (TOTP) est active.</p>

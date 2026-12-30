@@ -25,10 +25,30 @@
 | Connexion, par identifiant, tous réseaux confondus | 100 en 10 minutes |
 | Confirmation du mot de passe                       | 10 en 15 minutes  |
 | Code de double authentification                    | 10 en 10 minutes  |
+| Appareil de confiance                              | 60 en 10 minutes  |
 | Code du premier administrateur                     | 5 en 15 minutes   |
 | Création de compte                                 | 10 en 15 minutes  |
 
 Un réseau est une adresse IPv4 ou un préfixe IPv6 /64. Une requête de plus de 1 Mo est refusée.
+
+## Appareils de confiance
+
+Un administrateur peut ouvrir l'administration avec l'empreinte ou le code de déverrouillage de son téléphone (WebAuthn). Panel
+n'enregistre qu'une **clé publique** : la clé privée ne sort pas de la puce du téléphone.
+
+- **Rien n'est cru sur parole** : à l'ajout, Android fournit une preuve signée par Google (attestation matérielle). L'API vérifie
+  que la clé a été créée dans la puce, qu'elle exige l'empreinte ou le code à chaque usage, qu'elle n'est ni synchronisée ni
+  exportable, que le téléphone n'a pas été modifié et que la preuve n'est pas révoquée par Google.
+- **Refusés** : iPhone, ordinateurs, gestionnaires de mots de passe, Android modifié (chargeur de démarrage déverrouillé) ou sans
+  puce sécurisée. Ils gardent le code de double authentification.
+- **Ajout** : un code de double authentification valide est exigé. **Retrait** : immédiat, avec le mot de passe si la connexion
+  date de plus de 15 minutes.
+- **Ouverture** : chaque demande est à usage unique, liée à la session et valable 3 minutes. L'administration se referme dès
+  qu'on la quitte, et au plus tard après 15 minutes.
+- Tous les appareils sont retirés si la double authentification est changée ou réinitialisée, ou si le rôle change.
+- Les ouvertures figurent dans l'audit, les ajouts, retraits et refus dans les journaux.
+
+Code : `apps/api/src/services/webauthn.ts` et `trusted-devices.ts`.
 
 ## Données
 
@@ -37,6 +57,7 @@ Un réseau est une adresse IPv4 ou un préfixe IPv6 /64. Une requête de plus de
 | Jetons Google, École Directe, Pronote | Chiffrés (AES-256-GCM)                                                 |
 | Clé API de l'IA reliée                | Chiffrée. Jamais renvoyée au navigateur.                               |
 | Secret de double authentification     | Chiffré                                                                |
+| Appareils de confiance                | Nom, dates et clé publique. La clé privée reste dans le téléphone.     |
 | Notes et réponses scolaires en cache  | Chiffrées                                                              |
 | Mot de passe École Directe            | Non enregistré, sauf choix explicite. Alors chiffré.                   |
 | Mot de passe Pronote                  | Jamais enregistré                                                      |

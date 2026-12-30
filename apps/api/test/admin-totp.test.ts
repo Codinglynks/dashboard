@@ -143,7 +143,10 @@ describe('verrou du panel Admin', () => {
       'DELETE /api/admin/invitations/:id',
       'GET /api/admin/invitations',
       'POST /api/admin/invitations',
+      'POST /api/admin/lock',
       'POST /api/admin/unlock',
+      'POST /api/admin/unlock/device',
+      'POST /api/admin/unlock/device/options',
     ]);
   });
 

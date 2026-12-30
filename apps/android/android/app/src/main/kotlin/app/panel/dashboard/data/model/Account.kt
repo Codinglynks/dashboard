@@ -31,6 +31,9 @@ data class SessionUser(
     val totpSetupRequired: Boolean = false,
     /** Temps restant avant que Panel Admin ne se reverrouille ; 0 : un code est demandé. */
     val adminUnlockSeconds: Long = 0,
+    /** Ouvert par un appareil de confiance : se referme dès que Panel Admin est quitté. */
+    val adminUnlockedByDevice: Boolean = false,
+    val hasTrustedDevice: Boolean = false,
 ) {
     val isAdmin get() = role == Role.ADMIN
     val adminUnlocked get() = adminUnlockSeconds > 0

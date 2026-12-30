@@ -16,6 +16,10 @@ export interface AuthContext {
   totpSetupRequired: boolean;
   /** Fin du déverrouillage du panel Admin (secondes epoch), ou null. */
   adminUnlockedUntil: number | null;
+  /** Déverrouillé par un appareil de confiance : seulement le temps de cette ouverture. */
+  adminUnlockedByDevice: boolean;
+  /** Compte admin avec au moins un appareil de confiance. */
+  hasTrustedDevice: boolean;
   /** Dernière connexion ou confirmation du mot de passe dans cette session (secondes epoch). */
   authenticatedAt: number;
   sessionId: string;

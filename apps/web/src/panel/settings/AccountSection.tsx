@@ -13,6 +13,7 @@ import { PanelError, PanelLoading, useAction, useLoad } from '../ui';
 import { AVATAR_ACCEPT, avatarUrl, fileToAvatarDataUrl } from './avatar';
 import { Message, PasswordForm, TotpPanel } from './SecurityForms';
 import { SubHeading } from './SettingsParts';
+import { TrustedDevices } from './TrustedDevices';
 
 /** Photo de profil stockée par l'API ; sans photo, les initiales du nom s'affichent. */
 function ProfilePhotoForm({ account, onChange }: { account: AccountInfo; onChange: () => void }) {
@@ -258,6 +259,12 @@ export function AccountSection() {
       <PasswordForm account={account} onDone={reload} />
       <SubHeading>Double authentification (TOTP)</SubHeading>
       <TotpPanel account={account} onDone={reload} />
+      {account.user.role === 'admin' && account.totpEnabled && (
+        <>
+          <SubHeading>Appareils de confiance</SubHeading>
+          <TrustedDevices />
+        </>
+      )}
       <SubHeading>Appareils connectés</SubHeading>
       <OtherDevices />
       <SubHeading>Données personnelles</SubHeading>
