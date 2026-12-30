@@ -11,6 +11,11 @@ données dans les écrans natifs d'EDP sans les modifier.
 - **Source active** : École Directe si rattaché, sinon Pronote (`AppShell.tsx`).
 - **Identifiants** : `loginCredentials` puis `loginToken` (pawnote) ; seul le jeton est chiffré en base, jamais le mot de
   passe. Un verrou par utilisateur (`lock_until`) sérialise les appels ; la session est réutilisée 3 min.
+- **QR code** : seul moyen pour un compte d'ENT, sans mot de passe Pronote. `POST /api/pronote/link/qr` reçoit le texte du QR
+  code et le code à 4 chiffres ; `parsePronoteQr` (`packages/shared`) le contrôle, `loginQrCode` (pawnote) l'échange contre le
+  même jeton que la connexion par mot de passe. Un code faux ou un QR code périmé donne `pronote_qr_refused`. `status.qr`
+  indique ce mode, que le formulaire reprend à la reconnexion. Site : image lue par `jsqr`, chargé à la demande
+  (`BarcodeDetector` manque à Safari et Firefox). Android : appareil photo des services Google Play, ou image (`zxing`).
 - **Verrou (bail)** : `withLock` (`services/pronote.ts`) prend le verrou pour 45 s et le renouvelle toutes les 15 s tant
   que l'appel dure. Chaque écriture (`saveData`, `saveSession`) vérifie `lock_until` : un appel qui a perdu son bail
   n'écrase plus le jeton d'un autre (`pronote_lease_lost`). Le rattachement et le choix de l'élève passent aussi par
@@ -79,12 +84,14 @@ données dans les écrans natifs d'EDP sans les modifier.
 - Messagerie Pronote (lecture seule) : classe `messaging-read-only` sur la racine (les listes de dossiers d'EDP
   s'affichent dans un portail), qui masque « Créer un dossier », les actions du lecteur sauf « Imprimer » et « Marquer
   comme non lu ». Rien n'est retiré de la messagerie École Directe.
+- QR code : `SegmentedControl` « Identifiants / QR code » en tête du formulaire, `Button` qui ouvre le choix d'image (comme
+  la photo de profil), code dans un `TextInput`. Avec l'API factice, le code est `1234`.
 - Vérifié avec l'API factice : clair et sombre, 1440, 768, 390 et 375 px, sans débordement (`MOCK_PRONOTE_KIND=parent`
   pour la reconnexion d'un compte parent).
 
 ## Limites
 
-Comptes Pronote directs uniquement (pas d'ENT/CAS, pas de QR code, pas de double authentification), messagerie en
+Identifiants Pronote ou QR code (pas de connexion directe à un ENT/CAS, pas de double authentification), messagerie en
 lecture seule, pas de fil d'actualité, de documents ni de synchronisation cron. Non testé sur un espace réel : la
 portée des identifiants Pronote (session ou durable) reste à confirmer ; les identifiants exposés n'en dépendent plus.
 Le signalement des évaluations (`lesson.test`) reste aussi à confirmer sur un espace réel.

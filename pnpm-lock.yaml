@@ -15,7 +15,7 @@ overrides:
 
 patchedDependencies:
   pawnote@1.6.2:
-    hash: 4efc201637dd26701de73bb294a9ef472ef35720e280e67d40ad83e0a0532e50
+    hash: 1c5b7c311f8318c5b486d3a8067e9262218770543b4eec4332b4a82110e5b259
     path: patches/pawnote@1.6.2.patch
 
 importers:
@@ -63,7 +63,7 @@ importers:
         version: 4.13.28
       pawnote:
         specifier: 1.6.2
-        version: 1.6.2(patch_hash=4efc201637dd26701de73bb294a9ef472ef35720e280e67d40ad83e0a0532e50)
+        version: 1.6.2(patch_hash=1c5b7c311f8318c5b486d3a8067e9262218770543b4eec4332b4a82110e5b259)
       zod:
         specifier: ^4.6.6
         version: 4.6.7
@@ -110,6 +110,9 @@ importers:
       dompurify:
         specifier: 3.5.2
         version: 3.5.2
+      jsqr:
+        specifier: 1.4.0
+        version: 1.4.0
       react:
         specifier: ^19.1.0
         version: 19.3.1
@@ -1715,6 +1718,9 @@ packages:
     resolution: {integrity: sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg==}
     engines: {node: '>=6'}
     hasBin: true
+
+  jsqr@1.4.0:
+    resolution: {integrity: sha512-dxLob7q65Xg2DvstYkRpkYtmKm2sPJ9oFhrhmudT1dZvNFFTlroai3AWSpLey/w5vMcLBXRgOJsbXpdN9HzU/A==}
 
   keyv@4.5.4:
     resolution: {integrity: sha512-oxVHkHR/EJf2CNXnWxRLW6mg7JyCCUcG0DtEGmL2ctUo1PNTin1PUil+r/+4r5MpVgC/fn1kjsx7mjSujKqIpw==}
@@ -3664,6 +3670,8 @@ snapshots:
 
   json5@2.2.3: {}
 
+  jsqr@1.4.0: {}
+
   keyv@4.5.4:
     dependencies:
       json-buffer: 3.0.1
@@ -3832,7 +3840,7 @@ snapshots:
 
   pathe@2.0.3: {}
 
-  pawnote@1.6.2(patch_hash=4efc201637dd26701de73bb294a9ef472ef35720e280e67d40ad83e0a0532e50):
+  pawnote@1.6.2(patch_hash=1c5b7c311f8318c5b486d3a8067e9262218770543b4eec4332b4a82110e5b259):
     dependencies:
       '@literate.ink/utilities': 1.0.0-10641118381.1
       html-entities: 2.6.1

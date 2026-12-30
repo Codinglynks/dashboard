@@ -3388,6 +3388,7 @@ function pronoteStatus() {
     url: p.linked ? 'https://0000000a.index-education.net/pronote' : null,
     kind: p.linked ? (p.kind ?? 'student') : null,
     username: p.linked ? (p.username ?? 'camille.martin') : null,
+    qr: p.linked && p.qr === true,
     displayName: p.linked ? 'MARTIN Camille' : null,
     students: p.linked ? [students[0]] : [],
     selectedStudentId: p.linked ? 1201 : null,
@@ -3434,6 +3435,24 @@ route(
     current.pronote.needsReauth = false;
     current.pronote.kind = body.kind === 'parent' ? 'parent' : 'student';
     current.pronote.username = String(body.identifiant);
+    current.pronote.qr = false;
+    return { status: 'ok' };
+  }),
+);
+// QR code de l'application mobile : le code 1234 est accepté, tout autre est refusé.
+route(
+  'POST',
+  '/api/pronote/link/qr',
+  pronoteGuard(async ({ body, res }) => {
+    await new Promise((r) => setTimeout(r, 600));
+    if (body.pin !== '1234')
+      return err(
+        res,
+        400,
+        'pronote_qr_refused',
+        'Pronote refuse ce QR code : vérifiez le code à 4 chiffres, ou générez un nouveau QR code (il n’est valable que quelques minutes).',
+      );
+    Object.assign(current.pronote, { linked: true, needsReauth: false, qr: true });
     return { status: 'ok' };
   }),
 );
@@ -3458,6 +3477,7 @@ createServer(async (req, res) => {
   const pronoteOwn = [
     '/api/pronote/status',
     '/api/pronote/link',
+    '/api/pronote/link/qr',
     '/api/pronote',
     '/api/pronote/student',
   ];
