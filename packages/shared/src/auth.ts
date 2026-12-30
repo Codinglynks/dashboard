@@ -136,6 +136,10 @@ export interface SessionUser {
   totpSetupRequired: boolean;
   /** Secondes restantes avant le verrouillage du panel Admin (0 = verrouillé). */
   adminUnlockSeconds: number;
+  /** Déverrouillé par un appareil de confiance : à reverrouiller en quittant le panel Admin. */
+  adminUnlockedByDevice: boolean;
+  /** Un appareil de confiance peut ouvrir le panel Admin à la place du code. */
+  hasTrustedDevice: boolean;
 }
 
 /** Identité d'un compte sans les préférences de session (page Compte). */

@@ -78,7 +78,9 @@ export function PrivacyPage() {
           <li>
             <strong>Compte Panel</strong> : nom d&apos;utilisateur, nom affiché, mot de passe
             (conservé uniquement sous forme de hash), secret de double authentification s&apos;il
-            est activé, photo de profil si vous en ajoutez une.
+            est activé, photo de profil si vous en ajoutez une. Pour les administrateurs, nom et clé
+            publique de leurs appareils de confiance : votre empreinte et le code de votre téléphone
+            ne sont jamais transmis.
           </li>
           <li>
             <strong>Tâches et réglages</strong> : vos tâches (titre, description, échéance, durée

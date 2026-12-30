@@ -27,6 +27,7 @@ export async function cleanup(env: Bindings): Promise<void> {
     env.DB.prepare('DELETE FROM login_challenges WHERE expires_at_ts < ?').bind(now),
     env.DB.prepare('DELETE FROM oauth_states WHERE expires_at_ts < ?').bind(now),
     env.DB.prepare('DELETE FROM web_handoffs WHERE expires_at_ts < ?').bind(now),
+    env.DB.prepare('DELETE FROM trusted_device_challenges WHERE expires_at_ts < ?').bind(now),
     env.DB.prepare('DELETE FROM bootstrap_codes WHERE expires_at_ts < ?').bind(now - 86400),
     env.DB.prepare('DELETE FROM invitations WHERE expires_at_ts < ? ').bind(now - 30 * 86400),
     env.DB.prepare('DELETE FROM ed_cache WHERE fetched_at < ?').bind(

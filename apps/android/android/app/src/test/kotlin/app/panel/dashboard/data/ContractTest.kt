@@ -17,6 +17,7 @@ class ContractTest {
         "/api/auth/config" to serializer<AuthConfig>(),
         "/api/auth/invitation/.*" to serializer<InvitationInfo>(),
         "/api/account" to serializer<AccountInfo>(),
+        "/api/account/trusted-devices" to serializer<TrustedDevices>(),
         "/api/settings" to serializer<TimeSettings>(),
         "/api/google/status" to serializer<GoogleStatus>(),
         "/api/(ecoledirecte|pronote)/status" to serializer<SchoolStatus>(),
@@ -48,6 +49,14 @@ class ContractTest {
         "/api/ecoledirecte/messages/\\d+.*" to serializer<SchoolMessage>(),
         "/api/gmail/threads\\?.*" to serializer<Mailbox>(),
         "/api/gmail/threads/.*" to serializer<MailThreadDetail>(),
+        "POST /api/admin/unlock" to serializer<AdminUnlock>(),
+        "/api/admin/users" to serializer<AdminUsers>(),
+        "/api/admin/invitations" to serializer<AdminInvitations>(),
+        "/api/admin/announcements" to serializer<AdminAnnouncements>(),
+        "/api/admin/logs.*" to serializer<LogPage>(),
+        "/api/admin/audit.*" to serializer<AuditLog>(),
+        "/api/admin/sync-status" to serializer<SyncStatuses>(),
+        "/api/admin/android-minimum" to serializer<AndroidMinimum>(),
     ).map { (path, model) -> Regex(path) to model }
 
     @Test

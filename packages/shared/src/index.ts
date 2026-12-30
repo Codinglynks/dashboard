@@ -24,3 +24,4 @@ export * from './revision';
 export * from './revision-planner';
 export * from './android';
 export * from './releases';
+export * from './trusted-devices';

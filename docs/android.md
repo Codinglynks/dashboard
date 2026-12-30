@@ -174,8 +174,10 @@ même valeur.
 
 `.github/workflows/android.yml` :
 
-- **Nightly** : construite depuis `dev` chaque nuit à 2 h (heure de Paris), seulement si `apps/android` ou ce workflow a
-  changé depuis la précédente. GitHub peut la retarder un peu, et lit l'horaire dans le workflow de `main`.
+- **Nightly** : construite depuis `dev` chaque nuit, seulement si `apps/android` ou ce workflow a changé depuis la
+  précédente. GitHub retarde souvent les exécutions planifiées, parfois de plusieurs heures : il y a donc un essai par
+  heure, de 0 h 23 à 5 h 23 (heure de Paris), et le premier qui aboutit suffit pour la nuit. GitHub lit cet horaire dans le
+  workflow de `main` : un changement sur `dev` ne compte qu'une fois fusionné.
   À la demande, même sans changement : Actions › Android › **Run workflow**, en laissant la branche `main` ; c'est
   toujours `dev` qui est construite. Le workflow de `main` ne construit rien : il se relance sur `dev`, pour que le code
   de `dev` n'ait jamais accès au cache de `main` (d'où deux exécutions par nightly). Version `vX.Y.Z+<sha court>`, où X.Y.Z est la dernière release. Ses notes
@@ -277,7 +279,7 @@ Il s'ouvre depuis Paramètres › Mise à jour, la pop-up ou une notification, m
 
 ### Version nécessaire
 
-Admin › Synchronisations › « Application Android » : numéro `X.Y.Z` en dessous duquel l'app **n'affiche plus que l'écran de
+Panel Admin (Synchronisations sur le site, Maintenance dans l'app) › « Application Android » : numéro `X.Y.Z` en dessous duquel l'app **n'affiche plus que l'écran de
 mise à jour**, sans retour possible à Panel. Le téléchargement y commence tout seul.
 
 - L'API refuse une version qui n'est pas encore publiée en release : personne n'est bloqué sans rien à installer.
@@ -292,7 +294,7 @@ Google refuse ses pages dans une application. « Connecter » (Agenda, Gmail) ou
 **déjà connecté au même compte**, sur Paramètres › Connexions. L'app relit l'état de Google à son retour. Se connecter à
 Panel **avec** Google n'est pas proposé dans l'app.
 
-- L'app demande un jeton (`POST /api/auth/web-handoff`) et ouvre `/from-app#<jeton>` (`?to=admin` pour Panel Admin). Il est aléatoire, haché en base,
+- L'app demande un jeton (`POST /api/auth/web-handoff`) et ouvre `/from-app#<jeton>`. Il est aléatoire, haché en base,
   valable une minute, utilisable une fois, et ne marche plus si l'app s'est déconnectée. Dans le fragment, il n'est pas
   envoyé avec l'adresse.
 - La session du navigateur garde l'ancienneté de la connexion de l'app : rattacher un nouveau compte Google peut encore
@@ -328,6 +330,38 @@ Sans ces étapes, tout le reste fonctionne : l'app n'active simplement pas ces n
    `panel-api` › Settings › Variables and Secrets, type **Secret**), puis supprimer le fichier. **Jamais dans le dépôt.**
 5. Publier une nightly, l'installer, puis Paramètres › Notifications › « Activer les notifications sur cet appareil ».
 
+## Panel Admin
+
+Plus › Administration, pour les administrateurs seulement (`ui/admin`). Mêmes routes, mêmes règles et mêmes confirmations que
+sur le site ([wiki](wiki/Administration.md)).
+
+- **Verrou** : un code ouvre les rubriques 15 minutes, sauf les invitations, toujours accessibles. Si le délai expire pendant
+  une saisie, le code est redemandé puis l'action reprend, sans perdre le formulaire (`PanelApi.onAdminCodeRequired`).
+- **Appareil de confiance** : l'empreinte ou le code du téléphone remplace le code à 6 chiffres, à chaque ouverture
+  ([ci-dessous](#clé-de-confiance-de-panel-admin)).
+- **Rien n'est gardé sur l'appareil** (`OfflinePolicy`) : l'administration demande une connexion.
+- **Maintenance** réunit la version Android nécessaire, le rechargement du site et la politique de confidentialité.
+- Les APK plus anciens ouvrent l'administration du site par `/from-app?to=admin` : ne pas retirer cette adresse.
+
+### Clé de confiance de Panel Admin
+
+`ui/auth/TrustedDevice.kt` demande aux **services Google Play** (API FIDO2) de créer la clé dans la puce du téléphone, puis de
+signer chaque ouverture. L'application ne voit jamais la clé. Ce que l'API vérifie est décrit dans le
+[wiki](wiki/Securite.md#appareils-de-confiance). Administration s'ouvre à l'arrivée et se referme au départ, ou quand
+l'application passe à l'arrière-plan (`AdminVisit`).
+
+- **Pourquoi pas une clé Android Keystore créée par l'application** : elle ne servirait pas sur le site, et l'application devrait
+  elle-même gérer la clé et la demande d'empreinte. Ici, une seule clé vaut pour Chrome et pour l'application.
+- **Pourquoi pas Credential Manager** : ses clés d'accès (_passkeys_) vont dans un gestionnaire de mots de passe et se
+  synchronisent.
+- **Lien entre l'application et le site** : `apps/web/public/.well-known/assetlinks.json` contient l'empreinte SHA-256 du certificat
+  qui signe l'APK publié. La même valeur est dans `packages/shared/src/trusted-devices.ts` (`ANDROID_CERT_SHA256`) : l'API refuse
+  toute autre application. **Si la clé de signature change, modifier les deux.** Si l'adresse du site change, modifier aussi
+  `asset_statements` (`res/values/strings.xml`) ; les appareils devront être ajoutés de nouveau.
+- **APK d'essai** : jamais autorisé. Sa clé est publique : n'importe qui pourrait signer une application qui se ferait passer pour
+  Panel.
+- **Ordre de publication** : migration, API et site d'abord, APK ensuite.
+
 ## Permissions
 
 | Permission                            | Raison                                                       |
@@ -342,8 +376,7 @@ une mise à jour app fermée ; Firebase, la permission de recevoir ses messages.
 
 ## Différences avec le site
 
-- **Panel Admin** et la création du premier compte (`/setup`) restent sur le site. L'entrée « Administration » de l'onglet Plus
-  l'ouvre dans le navigateur, déjà connecté.
+- La création du premier compte (`/setup`) reste sur le site.
 - **Se connecter à Panel avec Google** n'est pas proposé ; relier Google passe par le navigateur.
 - Pas de raccourcis clavier, d'effets saisonniers, de filtres d'affichage, ni d'agencement ou de densité des fenêtres d'EDP : la
   taille du texte, le contraste et les animations suivent les réglages d'Android.
@@ -360,7 +393,13 @@ Rien de ce qui suit n'a été essayé sur un appareil :
 - [ ] Clavier dans une page, une fenêtre et une feuille du bas ; geste de retour prédictif ; TalkBack.
 - [ ] Agenda : glisser une tâche, changer de semaine d'un geste, créneaux proposés.
 - [ ] Mode avion : données consultables, devoir coché puis envoyé au retour du réseau.
-- [ ] Google : « Connecter » ouvre le navigateur déjà connecté au bon compte ; l'état est à jour au retour. Administration de même.
+- [ ] Google : « Connecter » ouvre le navigateur déjà connecté au bon compte ; l'état est à jour au retour.
+- [ ] Administration : code, reverrouillage après 15 minutes, lien d'invitation copié et partagé, annonce publiée.
+- [ ] Appareil de confiance, avec l'APK publié : ajout (code puis empreinte), ouverture d'Administration avec l'empreinte puis avec le
+      code du téléphone, demande annulée (la fenêtre du code s'ouvre), nouvelle demande après avoir quitté Administration ou changé
+      d'application, retrait. Un appareil ajouté dans Chrome doit marcher dans l'application, et l'inverse.
+- [ ] Appareil de confiance sur un Samsung et un Xiaomi : l'ajout est accepté. Rien ne s'ajoute à Google Password Manager ni à
+      Samsung Pass.
 - [ ] Alertes : activation, essai, réception app ouverte, en arrière-plan et fermée, téléphone en veille.
 - [ ] Alerte touchée : la bonne page s'ouvre, app ouverte ou fermée. Plus rien n'arrive après la déconnexion.
 - [ ] Écran de mise à jour : depuis les Paramètres, la fenêtre et une notification (app ouverte ou fermée), puis retour.

@@ -83,6 +83,11 @@ class Preferences(context: Context) {
 
     fun setLastSchool(user: String, school: String) = store.edit { putString("school:$user", school) }
 
+    /** Identifiant (non secret) de cet appareil parmi les appareils de confiance du compte. */
+    fun trustedDevice(user: String): String? = store.getString("trustedDevice:$user", null)
+
+    fun setTrustedDevice(user: String, id: String?) = store.edit { putString("trustedDevice:$user", id) }
+
     /** « Plus tard » sur une mise à jour : pas reproposée avant ce moment. */
     var updatePromptAfter: Long
         get() = store.getLong("updatePromptAfter", 0)

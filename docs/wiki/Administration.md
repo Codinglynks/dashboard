@@ -5,6 +5,9 @@
 La page **Administration** est réservée aux administrateurs. Elle ne donne **jamais** accès aux tâches, mails, agendas ou
 notes des utilisateurs.
 
+L'[application Android](../android.md#panel-admin) propose les mêmes actions, dans **Plus › Administration**. Les invitations y ont
+leur rubrique ; la version Android, le rechargement et la politique de confidentialité sont dans **Maintenance**.
+
 ## Déverrouillage
 
 La double authentification est obligatoire pour un administrateur : tant qu'elle manque, l'application est remplacée par
@@ -13,6 +16,10 @@ l'écran qui permet de l'ajouter.
 Les rubriques restent ensuite verrouillées jusqu'à la saisie d'un code, qui les ouvre pour **15 minutes**, dans la session en
 cours. Seules les invitations de simples utilisateurs restent accessibles sans code. Un code ne sert qu'une fois : juste
 après une connexion avec code, attendre le suivant.
+
+Sur un **appareil de confiance** (à ajouter dans **Paramètres › Compte et sécurité**), l'empreinte ou le code de déverrouillage
+du téléphone remplace le code à 6 chiffres. Il est redemandé à chaque ouverture : l'administration se referme dès qu'on la
+quitte, qu'on change d'application ou au bout de 15 minutes. Si la demande est annulée, la fenêtre du code prend le relais.
 
 ## Comptes
 

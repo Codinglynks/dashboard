@@ -148,6 +148,11 @@
   margin: var(--edp-pad-section) 0;
 }
 
+.A2F-login.totp-login #totp-login-form .totp-login-device {
+  display: block;
+  margin: 0 auto var(--edp-pad-section);
+}
+
 /* Double authentification imposée aux administrateurs : boutons pleine largeur, comme ceux de la connexion. */
 .login-box .panel-totp-setup {
   display: flex;

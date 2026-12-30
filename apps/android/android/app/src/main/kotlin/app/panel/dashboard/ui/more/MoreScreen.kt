@@ -32,10 +32,10 @@ import app.panel.dashboard.ui.components.PanelIcon
 import app.panel.dashboard.ui.components.PanelListItem
 import app.panel.dashboard.ui.components.SectionTitle
 import app.panel.dashboard.ui.components.ShapedIcon
-import app.panel.dashboard.ui.components.openSignedIn
 import app.panel.dashboard.ui.components.openWeb
 import app.panel.dashboard.ui.components.privacyUrl
 import app.panel.dashboard.ui.components.rememberQuickAction
+import app.panel.dashboard.ui.navigation.AdminRoute
 import app.panel.dashboard.ui.navigation.DocumentsRoute
 import app.panel.dashboard.ui.navigation.GmailRoute
 import app.panel.dashboard.ui.navigation.LocalNavigator
@@ -102,8 +102,8 @@ fun MoreScreen() {
                     add(Entry("Paramètres", R.drawable.ic_settings) { navigator.open(SettingsRoute) })
                     if (user.isAdmin) {
                         add(
-                            Entry("Administration", R.drawable.ic_admin_panel_settings, "Dans le navigateur", external = true) {
-                                run { context.openSignedIn(container, "admin") }
+                            Entry("Administration", R.drawable.ic_admin_panel_settings, "Comptes, annonces, journaux") {
+                                navigator.open(AdminRoute)
                             },
                         )
                     }

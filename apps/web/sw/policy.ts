@@ -44,6 +44,8 @@ const NEVER_CACHED: RegExp[] = [
   /^\/api\/revision\/availability$/,
   // Notifications : clé du serveur et alertes choisies, lues en direct.
   /^\/api\/push$/,
+  // Appareils de confiance : un appareil retiré ne doit pas réapparaître depuis une copie.
+  /^\/api\/account\/trusted-devices$/,
   // Administration : comptes, adresses IP et journaux.
   /^\/api\/admin\//,
   // Connexion Google (redirections OAuth) et liens d'invitation.

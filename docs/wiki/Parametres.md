@@ -89,6 +89,10 @@ Ces règles servent au calcul des créneaux libres : fuseau horaire, début et f
 - **Double authentification (TOTP)** : un code à 6 chiffres, avec une application comme Aegis, 1Password ou Google
   Authenticator. Elle demande un mot de passe Panel et est obligatoire pour les administrateurs. Il n'y a pas de codes de
   secours : en cas de perte du téléphone, voir [Dépannage](Depannage.md#téléphone-perdu-double-authentification).
+- **Appareils de confiance** (administrateurs) : les téléphones et tablettes Android qui ouvrent l'administration avec leur
+  empreinte ou leur code de déverrouillage. L'ajout demande un code de double authentification et se fait depuis l'appareil
+  lui-même, dans Chrome ou dans l'application : les deux partagent la même clé. Chaque appareil peut être retiré, depuis
+  n'importe où. 10 au plus.
 
 ## Raccourcis clavier
 

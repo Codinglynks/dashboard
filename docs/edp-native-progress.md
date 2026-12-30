@@ -208,6 +208,17 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
   et sans mot de passe, erreur), panel verrouillé et ouvert, fenêtre du code (connexion, Admin avec erreur, réglage),
   Paramètres ; aucun débordement.
 
+## Appareils de confiance des admins (2026-12-30)
+
+- **Modèles EDP** : `A2FLogin` (fenêtre du code, avec « Utiliser cet appareil » sous le champ), `Window` (« Accès protégé »),
+  `Settings` et `Account` (liste). Composants : `Button`, `TextInput`, `Window`, `PopUp` (via `PanelModal` et `useConfirm`),
+  `PadlockIcon` ; la liste reprend les cartes des méthodes de connexion (`.panel-identities`).
+- **Code** : `panel/auth/trustedDevice.ts` (WebAuthn), `panel/auth/useAdminUnlock.tsx` (verrou),
+  `panel/settings/TrustedDevices.tsx` (Paramètres). `vendor/edp` n'a pas changé.
+- **Vérifié à l'écran** (API factice, authentificateur virtuel de Chromium) : ajout, code refusé, ouverture à l'arrivée, départ,
+  passage à l'arrière-plan, demande annulée, retrait ; 1440, 768, 390 et 375 px, thèmes clair et sombre. Non vérifié : vrai
+  téléphone.
+
 ## Phrases d'encouragement (2026-12-23)
 
 - **Modèles EDP** : phrases tirées au hasard de `UpcomingAssignments`, `.no-homework-placeholder` (Cahier de textes),

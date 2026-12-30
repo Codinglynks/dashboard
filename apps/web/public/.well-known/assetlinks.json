@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.get_login_creds"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.panel.dashboard",
+      "sha256_cert_fingerprints": [
+        "86:F4:86:6D:55:D9:21:DB:27:EC:42:5A:9B:DE:E8:FF:0D:83:68:06:1D:59:51:5F:E0:6F:34:64:79:CE:B9:81"
+      ]
+    }
+  }
+]

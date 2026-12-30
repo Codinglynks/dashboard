@@ -72,6 +72,7 @@ describe('service worker : stratégie par requête', () => {
       '/api/revision/availability?examDate=2027-01-12&google=1',
       '/api/admin/users',
       '/api/admin/logs?limit=50',
+      '/api/account/trusted-devices',
     ]) {
       expect(strategyFor('GET', url(path), 'cors', ORIGIN)).toBe('network');
     }

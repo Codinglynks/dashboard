@@ -63,6 +63,7 @@ try {
   for (const path of [
     '/api/auth/config',
     '/api/account',
+    '/api/account/trusted-devices',
     '/api/settings',
     '/api/google/status',
     '/api/ecoledirecte/status',
@@ -116,6 +117,18 @@ try {
     await record(`/api/ecoledirecte/messages/${message.id}?mode=destinataire`);
   const { list } = responses['GET /api/gmail/threads?label=INBOX'].body;
   for (const thread of list.threads.slice(0, 4)) await record(`/api/gmail/threads/${thread.id}`);
+
+  await record('/api/admin/unlock', { method: 'POST', body: { code: '123456' } });
+  for (const path of [
+    'users',
+    'invitations',
+    'announcements',
+    'logs?limit=50',
+    'audit?limit=100',
+    'sync-status',
+    'android-minimum',
+  ])
+    await record(`/api/admin/${path}`);
 } finally {
   server.kill();
 }

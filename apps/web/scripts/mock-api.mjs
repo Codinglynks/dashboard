@@ -196,6 +196,8 @@ const newUserState = (over = {}) => ({
   totpLogin: true,
   hasPassword: true,
   adminUnlockedUntil: 0,
+  adminUnlockedByDevice: false,
+  trustedDevices: [],
   onboarding: { ...IDLE_ONBOARDING },
   homePage: 'dashboard',
   goalMaxGrade: 18,
@@ -1431,6 +1433,8 @@ route('GET', '/api/auth/session', ({ user }) =>
           privacyAccepted: userStates[user.id]?.privacyAccepted ?? true,
           totpSetupRequired: needsTotp(user),
           adminUnlockSeconds: unlockSeconds(),
+          adminUnlockedByDevice: unlockSeconds() > 0 && current.adminUnlockedByDevice,
+          hasTrustedDevice: user.role === 'admin' && current.trustedDevices.length > 0,
         },
       }
     : { authenticated: false, csrfToken: 'mock-csrf' },
@@ -1689,7 +1693,10 @@ route(
 route(
   'POST',
   '/api/account/totp/disable',
-  needUser(() => ((current.totp = false), (current.adminUnlockedUntil = 0), { ok: true })),
+  needUser(() => {
+    Object.assign(current, { totp: false, adminUnlockedUntil: 0, trustedDevices: [] });
+    return { ok: true };
+  }),
 );
 route(
   'PATCH',
@@ -3029,8 +3036,109 @@ route(
   adminOpen(({ body, res }) => {
     if (body.code !== '123456') return err(res, 400, 'invalid_totp', 'Code invalide');
     current.adminUnlockedUntil = Date.now() + 15 * 60_000;
+    current.adminUnlockedByDevice = false;
     return { ok: true, adminUnlockSeconds: 15 * 60 };
   }),
+);
+
+// Appareils de confiance : les clés ne sont pas vérifiées ici (apps/api/src/services/webauthn.ts le fait).
+const challenge = () => Buffer.from(randomUUID()).toString('base64url');
+const deviceDto = ({ id, name, createdAt, lastUsedAt }) => ({ id, name, createdAt, lastUsedAt });
+route(
+  'GET',
+  '/api/account/trusted-devices',
+  adminOpen(() => ({ devices: current.trustedDevices.map(deviceDto) })),
+);
+route(
+  'POST',
+  '/api/account/trusted-devices/options',
+  adminOpen(({ user, body, req, res }) => {
+    if (body.code !== '123456') return err(res, 400, 'invalid_totp', 'Code invalide');
+    return {
+      rp: { id: new URL(`http://${req.headers.host}`).hostname, name: 'Panel' },
+      user: {
+        id: Buffer.from(user.id).toString('base64url'),
+        name: user.displayName,
+        displayName: user.displayName,
+      },
+      challenge: challenge(),
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+      timeout: 120_000,
+      excludeCredentials: current.trustedDevices.map((d) => ({
+        type: 'public-key',
+        id: d.credentialId,
+      })),
+      authenticatorSelection: {
+        authenticatorAttachment: 'platform',
+        residentKey: 'discouraged',
+        requireResidentKey: false,
+        userVerification: 'required',
+      },
+      attestation: 'direct',
+      attestationFormats: ['android-key'],
+    };
+  }),
+);
+route(
+  'POST',
+  '/api/account/trusted-devices',
+  adminOpen(({ body }) => {
+    const device = {
+      id: randomUUID(),
+      name: body.name,
+      createdAt: nowIso(),
+      lastUsedAt: null,
+      credentialId: body.credential.id,
+    };
+    current.trustedDevices.push(device);
+    return { device: deviceDto(device) };
+  }),
+);
+route(
+  'DELETE',
+  /^\/api\/account\/trusted-devices\/([^/]+)$/,
+  adminOpen(({ match }) => {
+    current.trustedDevices = current.trustedDevices.filter((d) => d.id !== match[1]);
+    return { ok: true };
+  }),
+);
+const notTrusted = (res) =>
+  err(res, 404, 'device_not_trusted', 'Cet appareil n’est pas un appareil de confiance.');
+route(
+  'POST',
+  '/api/admin/unlock/device/options',
+  adminOpen(({ body, req, res }) => {
+    const devices = current.trustedDevices.filter((d) => !body.deviceId || d.id === body.deviceId);
+    if (devices.length === 0) return notTrusted(res);
+    return {
+      rpId: new URL(`http://${req.headers.host}`).hostname,
+      challenge: challenge(),
+      timeout: 120_000,
+      allowCredentials: devices.map((d) => ({
+        type: 'public-key',
+        id: d.credentialId,
+        transports: ['internal'],
+      })),
+      userVerification: 'required',
+    };
+  }),
+);
+route(
+  'POST',
+  '/api/admin/unlock/device',
+  adminOpen(({ body, res }) => {
+    const device = current.trustedDevices.find((d) => d.credentialId === body.credential.id);
+    if (!device) return notTrusted(res);
+    device.lastUsedAt = nowIso();
+    current.adminUnlockedUntil = Date.now() + 15 * 60_000;
+    current.adminUnlockedByDevice = true;
+    return { ok: true, adminUnlockSeconds: 15 * 60, deviceId: device.id };
+  }),
+);
+route(
+  'POST',
+  '/api/admin/lock',
+  adminOpen(() => ((current.adminUnlockedUntil = 0), { ok: true })),
 );
 route(
   'GET',

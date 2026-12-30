@@ -11,7 +11,7 @@
  * mail → tâche, Gmail (libellés, conversation, synchronisation, mails à répondre, réponse, archivage, corbeille), tâches dans le cahier de texte (création, effectuée, modification, suppression, tâche liée),
  * plan de révision d'un contrôle (réglages, validation, séance cochée, déplacée, supprimée, plan supprimé, ajout
  * partiel à Google Agenda, changements faits dans Google Agenda, contrôle déplacé puis annulé),
- * assistant IA (clé, analyse, suppression), devoir → planification → agenda, cours annulé supprimé de Google Agenda, administration, déconnexion ; assistant de première connexion (parcours complet,
+ * assistant IA (clé, analyse, suppression), devoir → planification → agenda, cours annulé supprimé de Google Agenda, administration (code et appareil de confiance), déconnexion ; assistant de première connexion (parcours complet,
  * tout passé, reprise après rechargement, relance depuis les Paramètres, mini-tour, compte existant, réinitialisation
  * par un administrateur) ; émulation mobile tactile 390×844 DPR 3 (barre du bas, feuille « Plus », tirer pour
  * rafraîchir, glisser pour marquer fait puis annuler, réglage des gestes) ; signale toute requête externe.
@@ -20,7 +20,7 @@
 import { createRequire } from 'node:module';
 
 // require (et non import) : Playwright peut être installé hors du dépôt (NODE_PATH), ignoré par les imports ESM.
-const { chromium } = createRequire(import.meta.url)('playwright');
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
 const BASE = process.env.E2E_BASE ?? 'http://localhost:5173';
 const SETTINGS_PAGES = [
@@ -888,6 +888,43 @@ const loginWith = async (page, user) => {
     // Sans code : seules les invitations sont affichées.
     if (await page.locator('.window-header h2:text-is("Comptes")').count())
       throw new Error('comptes affichés sans code');
+  });
+
+  // Avant le code TOTP : l'API factice garde un seul état d'ouverture pour toutes les sessions.
+  await step('admin : appareil de confiance (ajout, ouverture, départ, retrait)', async () => {
+    const ctx = await browser.newContext({ ...devices['Pixel 7'], colorScheme: 'dark' });
+    const phone = await ctx.newPage();
+    const cdp = await ctx.newCDPSession(phone);
+    await cdp.send('WebAuthn.enable');
+    await cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: {
+        protocol: 'ctap2',
+        transport: 'internal',
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    });
+    await loginWith(phone, 'demo');
+    await phone.waitForURL(/\/app\/0\/dashboard/, { timeout: 8000 });
+    await phone.goto(BASE + '/app/0/settings/securite');
+    await phone.getByRole('button', { name: 'Faire confiance à cet appareil' }).click();
+    await phone.fill('#totp-login-form input', '123456');
+    await phone.click('#totp-login-form button[type=submit]');
+    const device = phone.locator('.panel-identity:has-text("(cet appareil)")');
+    await device.waitFor({ timeout: 8000 });
+    // Ouverture sans code, et de nouveau à chaque visite.
+    for (let visit = 0; visit < 2; visit++) {
+      const unlocked = phone.waitForResponse((r) => r.url().endsWith('/api/admin/unlock/device'));
+      await phone.goto(BASE + '/app/0/admin');
+      await unlocked;
+      await phone.locator('.panel-task:has(h4:text-is("Sam Bernard"))').waitFor({ timeout: 8000 });
+    }
+    await phone.goto(BASE + '/app/0/settings/securite');
+    await device.getByRole('button', { name: 'Retirer' }).click();
+    await phone.getByRole('button', { name: 'Retirer' }).last().click();
+    await device.waitFor({ state: 'detached', timeout: 8000 });
+    await ctx.close();
   });
 
   await step('admin : le code TOTP ouvre toutes les rubriques', async () => {
