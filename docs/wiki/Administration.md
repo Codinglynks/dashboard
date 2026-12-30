@@ -5,6 +5,9 @@
 La page **Administration** est réservée aux administrateurs. Elle ne donne **jamais** accès aux tâches, mails, agendas ou
 notes des utilisateurs.
 
+L'[application Android](../android.md#panel-admin) propose les mêmes actions, dans **Plus › Administration**. Les invitations y ont
+leur rubrique ; la version Android, le rechargement et la politique de confidentialité sont dans **Maintenance**.
+
 ## Déverrouillage
 
 La double authentification est obligatoire pour un administrateur : tant qu'elle manque, l'application est remplacée par

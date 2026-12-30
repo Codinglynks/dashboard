@@ -25,6 +25,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 class FakePanel(changes: Map<String, String> = emptyMap()) : Interceptor {
     private val changes = ConcurrentHashMap(changes.mapValues { Json.parseToJsonElement(it.value) })
     private val recorded = TestData.fixtures.getValue("responses").jsonObject
+    private val refusals = ConcurrentHashMap<String, Pair<Int, String>>()
     val running = AtomicInteger()
 
     @Volatile
@@ -51,6 +52,11 @@ class FakePanel(changes: Map<String, String> = emptyMap()) : Interceptor {
         changes[request] = Json.parseToJsonElement(json)
     }
 
+    /** Refuse la prochaine requête [request], une seule fois. */
+    fun refuse(request: String, status: Int, code: String) {
+        refusals[request] = status to code
+    }
+
     fun container() = AppContainer(ApplicationProvider.getApplicationContext(), ORIGIN, this)
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -62,6 +68,11 @@ class FakePanel(changes: Map<String, String> = emptyMap()) : Interceptor {
             val url = chain.request().url
             val path = url.encodedPath + url.encodedQuery?.let { "?$it" }.orEmpty()
             val key = "${chain.request().method} $path"
+            refusals.remove(key)?.let { (status, code) ->
+                return Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(status).message("Refus")
+                    .body("""{"error":{"code":"$code","message":"Refusé"}}""".toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
             val answer = recorded[key]?.jsonObject ?: closest(key)
             val body = changes[key] ?: changes["${chain.request().method} ${url.encodedPath}"] ?: answer?.get("body")
                 // Une écriture sans réponse enregistrée est simplement acceptée.

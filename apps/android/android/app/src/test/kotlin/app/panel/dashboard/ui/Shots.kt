@@ -46,6 +46,8 @@ val STARTUP_DEFAULTS = mapOf(
     "GET /api/app/release" to """{"release":null,"unread":false}""",
 )
 
+private val ADMIN = mapOf(SESSION to signedIn(""""adminUnlockSeconds":900"""))
+
 val SHOTS = listOf(
     Shot("connexion", changes = mapOf(SESSION to """{"authenticated":false,"csrfToken":"t"}""")),
     Shot("connexion-ed", taps = listOf("École Directe"), changes = mapOf(SESSION to """{"authenticated":false,"csrfToken":"t"}""")),
@@ -136,4 +138,28 @@ val SHOTS = listOf(
     Shot("accueil-tablette", screen = TABLET),
     Shot("cahier-tablette", "/app/-/homeworks", screen = TABLET),
     Shot("notes-tablette", "/app/-/grades", screen = TABLET),
+    Shot("admin-verrouille", "/app/-/admin"),
+    Shot("admin-code", "/app/-/admin", listOf("Saisir le code")),
+    Shot("admin", "/app/-/admin", changes = ADMIN),
+    Shot("admin-invitations", "/app/-/admin/invitations"),
+    Shot("admin-inviter", "/app/-/admin/invitations", listOf("Inviter quelqu’un", "Administrateur")),
+    Shot(
+        "admin-lien", "/app/-/admin/invitations", listOf("Inviter quelqu’un", "Créer le lien"),
+        changes = mapOf("POST /api/admin/invitations" to """{"url":"https://panel.test/invite/demo-3f9a1c72","expiresAt":"2027-01-02T10:00:00Z"}"""),
+    ),
+    Shot("admin-comptes", "/app/-/admin/comptes", changes = ADMIN),
+    Shot("admin-comptes-verrouille", "/app/-/admin/comptes"),
+    Shot("admin-compte", "/app/-/admin/comptes", listOf("Sam Bernard"), changes = ADMIN),
+    Shot("admin-compte-supprimer", "/app/-/admin/comptes", listOf("Sam Bernard", "Supprimer définitivement"), changes = ADMIN),
+    Shot("admin-annonces", "/app/-/admin/annonces", changes = ADMIN),
+    Shot("admin-annonce", "/app/-/admin/annonces", listOf("Maintenance ce soir"), changes = ADMIN),
+    Shot("admin-annonce-nouvelle", "/app/-/admin/annonces", listOf("Nouvelle annonce"), changes = ADMIN),
+    Shot("admin-journaux", "/app/-/admin/journaux", changes = ADMIN),
+    Shot("admin-journal", "/app/-/admin/journaux", listOf("unhandled_error"), changes = ADMIN),
+    Shot("admin-journaux-filtres", "/app/-/admin/journaux", listOf("Filtrer"), changes = ADMIN),
+    Shot("admin-audit", "/app/-/admin/audit", changes = ADMIN),
+    Shot("admin-synchronisations", "/app/-/admin/synchronisations", changes = ADMIN),
+    Shot("admin-maintenance", "/app/-/admin/maintenance", changes = ADMIN),
+    Shot("admin-tablette", "/app/-/admin", listOf("Comptes"), screen = TABLET, changes = ADMIN),
+    Shot("admin-comptes-grande-police", "/app/-/admin/comptes", changes = ADMIN, fontScale = 1.6f),
 )

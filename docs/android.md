@@ -279,7 +279,7 @@ Il s'ouvre depuis Paramètres › Mise à jour, la pop-up ou une notification, m
 
 ### Version nécessaire
 
-Admin › Synchronisations › « Application Android » : numéro `X.Y.Z` en dessous duquel l'app **n'affiche plus que l'écran de
+Panel Admin (Synchronisations sur le site, Maintenance dans l'app) › « Application Android » : numéro `X.Y.Z` en dessous duquel l'app **n'affiche plus que l'écran de
 mise à jour**, sans retour possible à Panel. Le téléchargement y commence tout seul.
 
 - L'API refuse une version qui n'est pas encore publiée en release : personne n'est bloqué sans rien à installer.
@@ -294,7 +294,7 @@ Google refuse ses pages dans une application. « Connecter » (Agenda, Gmail) ou
 **déjà connecté au même compte**, sur Paramètres › Connexions. L'app relit l'état de Google à son retour. Se connecter à
 Panel **avec** Google n'est pas proposé dans l'app.
 
-- L'app demande un jeton (`POST /api/auth/web-handoff`) et ouvre `/from-app#<jeton>` (`?to=admin` pour Panel Admin). Il est aléatoire, haché en base,
+- L'app demande un jeton (`POST /api/auth/web-handoff`) et ouvre `/from-app#<jeton>`. Il est aléatoire, haché en base,
   valable une minute, utilisable une fois, et ne marche plus si l'app s'est déconnectée. Dans le fragment, il n'est pas
   envoyé avec l'adresse.
 - La session du navigateur garde l'ancienneté de la connexion de l'app : rattacher un nouveau compte Google peut encore
@@ -330,6 +330,17 @@ Sans ces étapes, tout le reste fonctionne : l'app n'active simplement pas ces n
    `panel-api` › Settings › Variables and Secrets, type **Secret**), puis supprimer le fichier. **Jamais dans le dépôt.**
 5. Publier une nightly, l'installer, puis Paramètres › Notifications › « Activer les notifications sur cet appareil ».
 
+## Panel Admin
+
+Plus › Administration, pour les administrateurs seulement (`ui/admin`). Mêmes routes, mêmes règles et mêmes confirmations que
+sur le site ([wiki](wiki/Administration.md)).
+
+- **Verrou** : un code ouvre les rubriques 15 minutes, sauf les invitations, toujours accessibles. Si le délai expire pendant
+  une saisie, le code est redemandé puis l'action reprend, sans perdre le formulaire (`PanelApi.onAdminCodeRequired`).
+- **Rien n'est gardé sur l'appareil** (`OfflinePolicy`) : l'administration demande une connexion.
+- **Maintenance** réunit la version Android nécessaire, le rechargement du site et la politique de confidentialité.
+- Les APK plus anciens ouvrent l'administration du site par `/from-app?to=admin` : ne pas retirer cette adresse.
+
 ## Permissions
 
 | Permission                            | Raison                                                       |
@@ -344,8 +355,7 @@ une mise à jour app fermée ; Firebase, la permission de recevoir ses messages.
 
 ## Différences avec le site
 
-- **Panel Admin** et la création du premier compte (`/setup`) restent sur le site. L'entrée « Administration » de l'onglet Plus
-  l'ouvre dans le navigateur, déjà connecté.
+- La création du premier compte (`/setup`) reste sur le site.
 - **Se connecter à Panel avec Google** n'est pas proposé ; relier Google passe par le navigateur.
 - Pas de raccourcis clavier, d'effets saisonniers, de filtres d'affichage, ni d'agencement ou de densité des fenêtres d'EDP : la
   taille du texte, le contraste et les animations suivent les réglages d'Android.
@@ -362,7 +372,8 @@ Rien de ce qui suit n'a été essayé sur un appareil :
 - [ ] Clavier dans une page, une fenêtre et une feuille du bas ; geste de retour prédictif ; TalkBack.
 - [ ] Agenda : glisser une tâche, changer de semaine d'un geste, créneaux proposés.
 - [ ] Mode avion : données consultables, devoir coché puis envoyé au retour du réseau.
-- [ ] Google : « Connecter » ouvre le navigateur déjà connecté au bon compte ; l'état est à jour au retour. Administration de même.
+- [ ] Google : « Connecter » ouvre le navigateur déjà connecté au bon compte ; l'état est à jour au retour.
+- [ ] Administration : code, reverrouillage après 15 minutes, lien d'invitation copié et partagé, annonce publiée.
 - [ ] Alertes : activation, essai, réception app ouverte, en arrière-plan et fermée, téléphone en veille.
 - [ ] Alerte touchée : la bonne page s'ouvre, app ouverte ou fermée. Plus rien n'arrive après la déconnexion.
 - [ ] Écran de mise à jour : depuis les Paramètres, la fenêtre et une notification (app ouverte ou fermée), puis retour.

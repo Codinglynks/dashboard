@@ -44,10 +44,10 @@ fun privacyUrl(container: AppContainer) = "${container.origin}/privacy"
 
 /**
  * Site ouvert dans le navigateur, déjà connecté au même compte. Google refuse ses pages dans une application : son
- * rattachement passe par là, comme Panel Admin. Le jeton, à usage unique, reste dans le fragment de l'adresse, qui n'est
- * jamais envoyé avec la requête.
+ * rattachement passe par là. Le jeton, à usage unique, reste dans le fragment de l'adresse, qui n'est jamais envoyé avec
+ * la requête.
  */
-suspend fun Context.openSignedIn(container: AppContainer, to: String? = null) {
+suspend fun Context.openSignedIn(container: AppContainer) {
     val token = container.api.post<HandoffToken>("/api/auth/web-handoff").token
-    openExternally("${container.origin}/from-app${if (to == null) "" else "?to=$to"}#$token".toUri())
+    openExternally("${container.origin}/from-app#$token".toUri())
 }
