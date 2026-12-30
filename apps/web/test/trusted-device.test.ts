@@ -7,10 +7,21 @@ describe('appareil de confiance', () => {
   it('assetlinks.json n’autorise que l’application publiée', () => {
     const links = JSON.parse(
       readFileSync(new URL('../public/.well-known/assetlinks.json', import.meta.url), 'utf8'),
-    ) as { target: { package_name: string; sha256_cert_fingerprints: string[] } }[];
-    expect(links).toHaveLength(1);
-    expect(links[0]?.target.package_name).toBe(ANDROID_PACKAGE);
-    expect(links[0]?.target.sha256_cert_fingerprints).toEqual([
+    ) as {
+      relation: string[];
+      target: { package_name?: string; sha256_cert_fingerprints?: string[] };
+    }[];
+    // Google demande encore les deux relations pour partager une clé entre un site et une application.
+    for (const { relation } of links) {
+      expect(relation).toEqual([
+        'delegate_permission/common.handle_all_urls',
+        'delegate_permission/common.get_login_creds',
+      ]);
+    }
+    const apps = links.filter(({ target }) => target.package_name);
+    expect(apps).toHaveLength(1);
+    expect(apps[0]?.target.package_name).toBe(ANDROID_PACKAGE);
+    expect(apps[0]?.target.sha256_cert_fingerprints).toEqual([
       ANDROID_CERT_SHA256.toUpperCase().match(/../g)?.join(':'),
     ]);
   });
