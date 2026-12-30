@@ -15,7 +15,7 @@ overrides:
 
 patchedDependencies:
   pawnote@1.6.2:
-    hash: b0c5626a48cf9b3b17ef63e7f60a04b9130b93201fe6a2846669bab549e506df
+    hash: 4efc201637dd26701de73bb294a9ef472ef35720e280e67d40ad83e0a0532e50
     path: patches/pawnote@1.6.2.patch
 
 importers:
@@ -63,7 +63,7 @@ importers:
         version: 4.13.28
       pawnote:
         specifier: 1.6.2
-        version: 1.6.2(patch_hash=b0c5626a48cf9b3b17ef63e7f60a04b9130b93201fe6a2846669bab549e506df)
+        version: 1.6.2(patch_hash=4efc201637dd26701de73bb294a9ef472ef35720e280e67d40ad83e0a0532e50)
       zod:
         specifier: ^4.6.6
         version: 4.6.7
@@ -3832,7 +3832,7 @@ snapshots:
 
   pathe@2.0.3: {}
 
-  pawnote@1.6.2(patch_hash=b0c5626a48cf9b3b17ef63e7f60a04b9130b93201fe6a2846669bab549e506df):
+  pawnote@1.6.2(patch_hash=4efc201637dd26701de73bb294a9ef472ef35720e280e67d40ad83e0a0532e50):
     dependencies:
       '@literate.ink/utilities': 1.0.0-10641118381.1
       html-entities: 2.6.1

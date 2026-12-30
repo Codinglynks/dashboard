@@ -10,7 +10,7 @@ const URL_PRONOTE = 'https://0000000a.index-education.net/pronote';
 const CHALLENGE = '62FE367DCFEF799C5EDE5C9E042885D8';
 
 const page = (end: string) => `<script>window.addEventListener("load", () => {
-try{Start ({"h":5784030,"d":true,"a":6}${end} catch (e) {IE.sendLogFailStart (5784030, e)}});</script>
+try{Start ({"h":5784030,"d":true,"a":6})${end} catch (e) {IE.sendLogFailStart (5784030, e)}});</script>
 <a href="#">PRONOTE 2026.2.9 gestion de vie scolaire</a>`;
 
 const date = { _T: 7, V: '31/08/2026' };
@@ -66,20 +66,33 @@ async function decrypt(hex: string, key: string, iv: Uint8Array<ArrayBuffer>): P
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Pronote 2026', () => {
-  it.each([')}', ');}'])(
-    'lit la page de connexion terminée par « %s » et chiffre le défi',
-    async (end) => {
+  it.each([
+    // Fin de page, identifiant et mot de passe saisis, modes « sans casse » de l'espace, clé attendue.
+    ['}', 'Eleve', 'Secret', 1, 0, 'eleve', 'Secret'],
+    [';}', 'Eleve', 'Secret', 0, 1, 'Eleve', 'secret'],
+    [';}', 'Loé', ' Été ', 1, 0, 'loé', 'Été'],
+    // Identifiant rendu par Pronote, différent de la saisie.
+    [';}', 'l.nom', 'Secret', 1, 0, 'lnom', 'Secret', 'LNOM'],
+  ] as const)(
+    'connexion : page terminée par « %s », identifiant « %s », mot de passe « %s »',
+    async (end, username, password, modeCompLog, modeCompMdp, login, secret, rendu?: string) => {
       const requests = fakePronote(end, {
         FonctionParametres: PARAMETRES,
-        Identification: { alea: 'ALEA', modeCompMdp: 0, modeCompLog: 1, challenge: CHALLENGE },
+        Identification: {
+          alea: 'ALEA',
+          modeCompMdp,
+          modeCompLog,
+          login: rendu,
+          challenge: CHALLENGE,
+        },
         Authentification: { Acces: 1 },
       });
       await expect(
         getPronoteClient().loginPassword({
           url: URL_PRONOTE,
           kind: 'student',
-          username: 'Eleve',
-          password: 'Secret',
+          username,
+          password,
           deviceUUID: 'appareil',
         }),
       ).rejects.toMatchObject({ code: 'bad_credentials' });
@@ -92,10 +105,10 @@ describe('Pronote 2026', () => {
       const iv = Uint8Array.from(atob(String(requests[0]!.dataSec.data.Uuid)), (c) =>
         c.charCodeAt(0),
       );
-      const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ALEASecret'));
+      const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`ALEA${secret}`));
       const hex = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
       const sent = String(requests[2]!.dataSec.data.challenge);
-      expect(await decrypt(sent, `eleve${hex.toUpperCase()}`, iv)).toBe(CHALLENGE);
+      expect(await decrypt(sent, `${login}${hex.toUpperCase()}`, iv)).toBe(CHALLENGE);
     },
   );
 
