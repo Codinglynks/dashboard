@@ -6,6 +6,7 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -54,7 +55,11 @@ import androidx.compose.ui.unit.dp
  */
 
 /** Décélération accentuée de Material 3 : ce qui arrive part vite et se pose doucement. */
-val Arriving = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+private val Arriving = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+private val Leaving = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+
+/** Courbe accentuée de Material 3, `fast_out_extra_slow_in` d'Android : les deux précédentes, jointes à 1/6 du temps et 40 % du trajet. */
+val Emphasized = Easing { if (it < 1 / 6f) 0.4f * Leaving.transform(it * 6) else 0.4f + 0.6f * Arriving.transform((it * 6 - 1) / 5) }
 private const val APPEAR_MILLIS = 350
 private const val STAGGER_MILLIS = 35
 private const val MAX_STAGGER = 8
