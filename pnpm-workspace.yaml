@@ -12,6 +12,7 @@ onlyBuiltDependencies:
 # Chaque ligne reste dans la même version majeure ; à retirer quand le parent est à jour.
 overrides:
   cross-spawn@7: ^7.1.2
+  js-yaml@4: ^4.3.3
   minimatch@11: ^11.0.25
   node-forge@1: ^1.5.0
   sharp@<0.35.5: ^0.35.5
