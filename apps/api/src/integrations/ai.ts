@@ -2,7 +2,7 @@
  * IA reliée par l'utilisateur avec sa propre clé (Claude, OpenAI, Gemini, Mistral). Hôtes fixes ; ni la clé,
  * ni les mails, ni les réponses n'apparaissent dans les erreurs ou les journaux.
  */
-import type { AiProvider } from '@panel/shared';
+import type { AiKeyedProvider } from '@panel/shared';
 
 const TIMEOUT_MS = 25_000;
 /** Raisonnement compris : la réponse elle-même tient en quelques dizaines de jetons par mail. */
@@ -17,7 +17,7 @@ export class AiError extends Error {
 }
 
 export interface AiAuth {
-  provider: AiProvider;
+  provider: AiKeyedProvider;
   apiKey: string;
 }
 
@@ -81,7 +81,7 @@ const chatText = (data: unknown) => {
   return choice?.finish_reason === 'stop' ? (choice.message?.content ?? null) : null;
 };
 
-const APIS: Record<AiProvider, Api> = {
+const APIS: Record<AiKeyedProvider, Api> = {
   anthropic: {
     base: 'https://api.anthropic.com/v1',
     headers: (key) => ({ 'x-api-key': key, 'anthropic-version': '2026-10-21' }),
@@ -246,7 +246,7 @@ export async function listAiModels(auth: AiAuth): Promise<AiModel[]> {
 }
 
 /** Modèle économique le plus récent, sinon le premier de la liste. */
-export function defaultModel(provider: AiProvider, models: AiModel[]): string | null {
+export function defaultModel(provider: AiKeyedProvider, models: AiModel[]): string | null {
   const version = (id: string) => (id.match(/\d+/g) ?? []).map(Number);
   const newest = models
     .filter((m) => APIS[provider].preferred.test(m.id))

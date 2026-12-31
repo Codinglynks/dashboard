@@ -146,7 +146,7 @@ const challenges = new Map();
 
 // --- État propre à chaque utilisateur (liaisons, TOTP, assistant de première connexion) ----------------
 /** Même valeur que `PRIVACY_POLICY_VERSION` (packages/shared/src/privacy.ts). */
-const PRIVACY_POLICY_VERSION = '2026-12-22.2';
+const PRIVACY_POLICY_VERSION = '2026-12-31.1';
 
 const IDLE_ONBOARDING = {
   status: 'idle',
@@ -1205,7 +1205,10 @@ const mailbox = (label) => ({
     lastSyncAt: nowIso(),
     lastStatus: 'ok',
     lastError: null,
-    analysisPending: label === 'INBOX' && ai?.status === 'ok' && !analyzed,
+    analysisPending: label === 'INBOX' && ai?.status === 'ok' && ai.provider !== 'ovh' && !analyzed,
+    ...(label === 'INBOX' && ai?.status === 'ok' && ai.provider === 'ovh' && !analyzed
+      ? { keylessPending: true }
+      : {}),
   },
 });
 const unreadMails = () =>
@@ -2397,14 +2400,13 @@ route(
     const exam = new Date(`${query.get('examDate')}T00:00:00`);
     const from = new Date(Math.max(Date.now(), addDays(exam, -14)));
     const planId = query.get('planId');
-    if (exam <= from)
-      return { timezone: TZ, slots: [], busy: [], coursesIssue: null, aiLinked: Boolean(ai) };
+    if (exam <= from) return { timezone: TZ, slots: [], busy: [], coursesIssue: null, ...aiInfo() };
     return {
       timezone: TZ,
       slots: freeSlots(from, exam, planId).filter((s) => Date.parse(s.start) < exam),
       busy: revisionBusy(at(from, 0), exam, planId, google),
       coursesIssue: issue,
-      aiLinked: Boolean(ai),
+      ...aiInfo(),
     };
   }),
 );
@@ -2418,7 +2420,7 @@ route(
   'POST',
   '/api/revision/objectives',
   needUser(async ({ body, res }) => {
-    if (!ai) return err(res, 404, 'ai_not_linked', 'Aucune IA reliée');
+    if (!ai || ai.provider === 'ovh') return err(res, 404, 'ai_not_linked', 'Aucune IA reliée');
     await new Promise((r) => setTimeout(r, 600));
     if (ai.status === 'invalid_key')
       return err(res, 400, 'ai_invalid_key', 'Cette clé API est refusée par le fournisseur.');
@@ -2430,6 +2432,9 @@ route(
     };
   }),
 );
+/** Avec l'IA sans clé, c'est le navigateur qui demande les objectifs. */
+const aiInfo = () =>
+  ai?.provider === 'ovh' ? { aiLinked: false, aiKeyless: true } : { aiLinked: Boolean(ai) };
 /** Séances prises par un cours ou un événement : `issues` comme l'API, sinon `null`. */
 function busySession(res, sessions, examDate, planId, google) {
   const issues = sessions.flatMap((s, i) => {
@@ -2855,12 +2860,36 @@ route(
     return mailbox('INBOX');
   }),
 );
+// IA sans clé : le navigateur appelle OVHcloud lui-même, l'API ne fait que préparer la requête et garder l'avis.
+route(
+  'POST',
+  '/api/gmail/replies/keyless',
+  gmailGuard(() => ({
+    mails: (analyzed ? [] : mails.slice(0, 2)).map((m) => ({
+      id: m.id,
+      messages: [
+        { role: 'system', content: 'Réponds en JSON.' },
+        { role: 'user', content: JSON.stringify({ subject: m.subject }) },
+      ],
+    })),
+  })),
+);
+route(
+  'POST',
+  '/api/gmail/replies/keyless/answers',
+  gmailGuard(({ body }) => {
+    if (body.error) ai = { ...ai, status: body.error === 'quota' ? 'quota' : 'error' };
+    else analyzed = true;
+    return mailbox('INBOX');
+  }),
+);
 /** Modèles de démonstration de chaque fournisseur ; une clé contenant « refus » est refusée. */
 const AI_MODELS = {
   anthropic: ['claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6'],
   openai: ['gpt-5.6-luna', 'gpt-5.6-terra'],
   gemini: ['gemini-3.5-flash-lite', 'gemini-3.5-flash'],
   mistral: ['mistral-small-latest', 'mistral-large-latest'],
+  ovh: ['Qwen3.8-27B'],
 };
 // Notifications push : l'abonnement est accepté, rien n'est envoyé. Clé publique inventée (point P-256 valide).
 const pushSettings = { grades: true, homework: true, mails: true, reminder: true };

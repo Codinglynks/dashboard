@@ -15,6 +15,7 @@ import app.panel.dashboard.data.model.AiModels
 import app.panel.dashboard.data.model.AiSettings
 import app.panel.dashboard.data.model.AiSettingsResponse
 import app.panel.dashboard.data.model.Ok
+import app.panel.dashboard.domain.KEYLESS_PROVIDER
 import app.panel.dashboard.ui.components.ConfirmDialog
 import app.panel.dashboard.ui.components.DropdownField
 import app.panel.dashboard.ui.components.FormError
@@ -40,10 +41,11 @@ import kotlinx.serialization.json.put
 private enum class AiProvider(
     val id: String,
     val label: String,
-    val keyUrl: String,
+    /** `null` : sans clé. */
+    val keyUrl: String?,
     val privacyUrl: String,
     val free: String,
-    val paid: String,
+    val paid: String?,
     val retention: String,
 ) {
     ANTHROPIC(
@@ -72,7 +74,17 @@ private enum class AiProvider(
         "avec l’offre Scale, pas d’entraînement sur vos données par défaut.",
         "30 jours, pour détecter les abus.",
     ),
+    OVH(
+        KEYLESS_PROVIDER, "OVHcloud (gratuit)", null,
+        "https://contract.eu.ovhapis.com/1.0/pdf/Conditions_particulieres_OVH_Stack-fr.pdf",
+        "pas d’entraînement sur vos données, ni par OVHcloud, ni par les éditeurs des modèles. Les modèles sont hébergés dans l’Union " +
+            "européenne.",
+        null,
+        "ni vos mails ni les réponses ne sont conservés ; l’adresse IP et la date de chaque requête le sont au moins un an.",
+    ),
     ;
+
+    val keyless get() = keyUrl == null
 
     companion object {
         fun of(id: String?) = entries.find { it.id == id }
@@ -80,6 +92,9 @@ private enum class AiProvider(
 }
 
 private const val TERMS_CHECKED = "décembre 2026"
+
+private const val KEYLESS_QUOTA =
+    "La limite de l’IA gratuite est atteinte. L’analyse reprendra automatiquement dès que possible."
 
 private fun statusError(status: String) = when (status) {
     "invalid_key" -> "Le fournisseur refuse cette clé : enregistrez-en une nouvelle."
@@ -96,8 +111,9 @@ fun AiConnection() {
     val settings = rememberLoader("ai") { container.api.get<AiSettingsResponse>("/api/ai") }
     SectionTitle("Assistant IA")
     Help(
-        "Facultatif. Reliez une IA avec votre propre clé API pour repérer les mails qui attendent une réponse et proposer un objectif à " +
-            "chaque séance de révision. Sans IA, Panel se base sur les destinataires, les réponses déjà envoyées et les mots-clés.",
+        "Facultatif. Reliez une IA, avec votre propre clé API ou gratuitement avec OVHcloud, pour repérer les mails qui attendent une " +
+            "réponse et proposer un objectif à chaque séance de révision. Sans IA, Panel se base sur les " +
+            "destinataires, les réponses déjà envoyées et les mots-clés.",
     )
     if (!linked.google.features.gmail) Help("Pour l’analyse de vos mails, connectez d’abord Gmail (lecture).")
     LoaderContent(settings) { AiForm(it.settings, settings) }
@@ -122,14 +138,27 @@ private fun AiForm(saved: AiSettings?, loader: Loader<AiSettingsResponse>) {
     })
     Help(
         "L’expéditeur, l’objet et le début de vos mails sont transmis à ${provider.label}, ainsi que l’énoncé d’un contrôle quand vous " +
-            "demandez des objectifs de révision.\n\n• Offre gratuite : ${provider.free}\n• Offre payante : ${provider.paid}\n" +
+            "demandez des objectifs de révision." +
+            (if (provider.keyless) " L’application les envoie directement, sans clé ni compte." else "") +
+            "\n\n• Offre gratuite : ${provider.free}\n" + provider.paid?.let { "• Offre payante : $it\n" }.orEmpty() +
             "• Conservation : ${provider.retention}\n\nVérifié en $TERMS_CHECKED, ces conditions peuvent changer.",
     )
     SecondaryButton("Conditions du fournisseur", { context.openWeb(provider.privacyUrl) }, icon = R.drawable.ic_open_in_new)
 
-    current?.let { statusError(it.status) }?.let { Notice(it) }
+    if (provider.keyless) {
+        Help(
+            "OVHcloud limite cet accès à deux requêtes par minute et à 1000 caractères par requête. Seul le début de chaque mail est lu, et " +
+                "l’analyse avance mail par mail tant que Gmail est ouvert dans Panel.",
+        )
+    }
+    current?.let { if (provider.keyless && it.status == "quota") KEYLESS_QUOTA else statusError(it.status) }?.let { Notice(it) }
     if (saved != null && current == null) {
-        Help("${AiProvider.of(saved.provider)?.label ?: saved.provider} est relié : enregistrer une clé le remplace.")
+        val replace = if (provider.keyless) "activer cette IA" else "enregistrer une clé"
+        Help("${AiProvider.of(saved.provider)?.label ?: saved.provider} est relié : $replace le remplace.")
+    }
+    if (provider.keyless) {
+        KeylessForm(current != null, loader) { choice = null }
+        return
     }
     if (current != null && current.status != "invalid_key") AiModelField(current, loader)
     if (current == null || replacing || current.status == "invalid_key") {
@@ -153,7 +182,7 @@ private fun AiForm(saved: AiSettings?, loader: Loader<AiSettingsResponse>) {
         PasswordField("Clé API", key, { key = it }, isNew = true, onDone = submit)
         FormError(action.error)
         SubmitButton("Enregistrer la clé", submit, Modifier.fillMaxWidth(), action.busy, key.isNotBlank())
-        SecondaryButton("Créer une clé", { context.openWeb(provider.keyUrl) }, icon = R.drawable.ic_open_in_new)
+        SecondaryButton("Créer une clé", { provider.keyUrl?.let { context.openWeb(it) } }, icon = R.drawable.ic_open_in_new)
         Help("L’usage est facturé sur votre compte chez le fournisseur.")
     } else {
         SecondaryButton("Remplacer la clé", { replacing = true }, icon = R.drawable.ic_key)
@@ -168,6 +197,44 @@ private fun AiForm(saved: AiSettings?, loader: Loader<AiSettingsResponse>) {
                 container.api.delete<Ok>("/api/ai")
                 loader.data = AiSettingsResponse()
                 replacing = false
+            },
+            { removing = false },
+        )
+    }
+}
+
+/** IA sans clé : rien à saisir, l'analyse se fait dans l'application. */
+@Composable
+private fun KeylessForm(active: Boolean, loader: Loader<AiSettingsResponse>, onSaved: () -> Unit) {
+    val container = LocalContainer.current
+    val notify = LocalNotify.current
+    val action = rememberAction()
+    var removing by remember { mutableStateOf(false) }
+    if (active) {
+        SecondaryButton("Désactiver et supprimer les analyses", { removing = true }, icon = R.drawable.ic_delete)
+    } else {
+        FormError(action.error)
+        SubmitButton(
+            "Activer",
+            {
+                action.run {
+                    loader.data = container.api.put<AiSettingsResponse>("/api/ai", buildJsonObject { put("provider", KEYLESS_PROVIDER) })
+                    onSaved()
+                    notify("IA activée. Vos mails seront analysés à l’ouverture de Gmail.")
+                }
+            },
+            Modifier.fillMaxWidth(),
+            action.busy,
+        )
+    }
+    if (removing) {
+        ConfirmDialog(
+            "Désactiver l’IA ?",
+            "Les analyses de vos mails seront supprimées aussi.",
+            "Désactiver",
+            {
+                container.api.delete<Ok>("/api/ai")
+                loader.data = AiSettingsResponse()
             },
             { removing = false },
         )

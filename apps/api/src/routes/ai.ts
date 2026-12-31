@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
 import {
+  AI_KEYLESS_MODEL,
+  AI_KEYLESS_PROVIDER,
   aiConnectSchema,
   aiModelSchema,
   type AiModelsResponse,
@@ -39,14 +41,21 @@ aiRoutes.get('/', async (c) => {
   return c.json(body);
 });
 
-/** Relie une IA : la clé est vérifiée en lisant la liste des modèles (gratuit), puis enregistrée chiffrée. */
+/**
+ * Relie une IA : la clé est vérifiée en lisant la liste des modèles (gratuit), puis enregistrée chiffrée. L'IA sans
+ * clé n'est pas contactée : seul le navigateur l'appelle.
+ */
 aiRoutes.put('/', async (c) => {
   const a = auth(c);
   await enforceRateLimit(c.env.DB, `ai:connect:${a.userId}`, 10, 600);
   const access = await parseJson(c, aiConnectSchema);
-  const model = defaultModel(access.provider, await modelsOf(access));
-  if (!model) throw badRequest('Aucun modèle utilisable avec cette clé.', 'ai_no_model');
-  await saveAiSettings(c.env, a.userId, { ...access, model });
+  if (access.provider === AI_KEYLESS_PROVIDER) {
+    await saveAiSettings(c.env, a.userId, { ...access, apiKey: '', model: AI_KEYLESS_MODEL });
+  } else {
+    const model = defaultModel(access.provider, await modelsOf(access));
+    if (!model) throw badRequest('Aucun modèle utilisable avec cette clé.', 'ai_no_model');
+    await saveAiSettings(c.env, a.userId, { ...access, model });
+  }
   logEvent(c, {
     level: 'info',
     category: 'auth',
