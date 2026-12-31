@@ -356,64 +356,78 @@ describe('IA sans clé, appelée par le navigateur', () => {
     await inbox(c);
     return c;
   };
-  const next = async (c: Client) => (await c.post('/api/gmail/replies/keyless')).body.mail;
-  const reply = async (c: Client, body: object) =>
-    (await c.post('/api/gmail/replies/keyless/answer', body)).body.list;
+  const next = async (c: Client) => (await c.post('/api/gmail/replies/keyless')).body.mails;
+  const reply = async (c: Client, answers: object[], error?: string) =>
+    (await c.post('/api/gmail/replies/keyless/answers', { answers, error })).body.list;
   const no = { needsReply: false, minutes: 0, dueDate: '' };
 
-  it('un mail à la fois, sans aucun appel de l’API au fournisseur', async () => {
+  it('mails préparés et avis enregistrés en deux requêtes, sans appel de l’API au fournisseur', async () => {
     const c = await keyless();
     expect(await inbox(c)).toMatchObject({ analysisPending: false, keylessPending: true });
-    const first = await next(c);
-    expect(first.id).toBe('maili');
-    expect(JSON.parse(first.messages[1].content)).toMatchObject({
+    const mails = await next(c);
+    expect(mails.map((m: any) => m.id)).toEqual(['maili', 'mailq']);
+    expect(JSON.parse(mails[0].messages[1].content)).toMatchObject({
       from: 'Auteur maili',
       subject: 'Objet maili',
       text: 'Le cours est en salle 12.',
     });
-    // Réservé : une autre page ouverte n'analyse pas le même mail.
-    expect(await next(c)).toBeNull();
+    // Réservés : une autre page ouverte n'analyse pas les mêmes mails.
+    expect(await next(c)).toEqual([]);
     expect((await inbox(c)).keylessPending).toBeUndefined();
-    const list = await reply(c, {
-      id: 'maili',
-      answer: { needsReply: true, minutes: 9999, dueDate: '2026-02-31' },
-    });
+    const list = await reply(c, [
+      { id: 'maili', answer: { needsReply: true, minutes: 9999, dueDate: '2026-02-31' } },
+      { id: 'mailq', answer: no },
+    ]);
     expect(list.threads[0]).toMatchObject({
       id: 't-maili',
       reply: { source: 'ai', minutes: 240, dueDate: null },
     });
-    expect(list.keylessPending).toBe(true);
-    expect((await next(c)).id).toBe('mailq');
-    expect((await reply(c, { id: 'mailq', answer: no })).keylessPending).toBeUndefined();
+    expect(list.threads.filter((t: any) => t.reply)).toHaveLength(1);
+    expect(list.keylessPending).toBeUndefined();
     expect(mock.calls.some((call) => call.url.hostname.includes('ovh'))).toBe(false);
+  });
+
+  it('quatre mails par groupe ; ceux restés sans avis sont proposés de nouveau', async () => {
+    gmail.mails = Array.from({ length: 6 }, (_, i) =>
+      mail(`mailz${i}`, 'Texte', { date: now - i * 1000 }),
+    );
+    const c = await keyless();
+    expect(await next(c)).toHaveLength(4);
+    expect((await reply(c, [{ id: 'mailz0', answer: no }])).keylessPending).toBe(true);
+    expect((await next(c)).map((m: any) => m.id)).toEqual(['mailz1', 'mailz2', 'mailz3', 'mailz4']);
   });
 
   it('requête dans la limite d’OVHcloud, même avec un long mail à échapper', async () => {
     gmail.mails = [mail('maillong', '"é"\n'.repeat(2000), { subject: 'x'.repeat(500) })];
     const c = await keyless();
-    const { messages } = await next(c);
+    const [{ messages }] = await next(c);
     const size = messages.reduce((n: number, m: any) => n + m.content.length, 0);
     expect(size).toBeLessThanOrEqual(970);
     expect(size).toBeGreaterThan(900);
     expect(JSON.parse(messages[1].content).text).toMatch(/^"é"/);
   });
 
-  it('réponse illisible : règles gardées, mail suivant', async () => {
+  it('réponse illisible : règles gardées, mail non renvoyé', async () => {
     const c = await keyless();
-    const { id } = await next(c);
-    const list = await reply(c, { id, answer: { needsReply: 'oui' } });
-    expect(list.keylessPending).toBe(true);
-    expect((await next(c)).id).not.toBe(id);
+    await next(c);
+    const list = await reply(c, [{ id: 'mailq' }, { id: 'maili', answer: { needsReply: 'oui' } }]);
+    expect(list.keylessPending).toBeUndefined();
+    expect(list.threads[0]).toMatchObject({ id: 't-mailq', reply: { source: 'rules' } });
+    expect(await next(c)).toEqual([]);
   });
 
-  it.each(['quota', 'unavailable'])('%s : analyse en pause', async (error) => {
+  it.each([
+    ['quota', 'quota'],
+    ['unavailable', 'error'],
+  ])('%s : avis déjà obtenus gardés, analyse en pause', async (error, status) => {
     const c = await keyless();
-    const { id } = await next(c);
-    expect((await reply(c, { id, error })).keylessPending).toBeUndefined();
-    expect((await c.get('/api/ai')).body.settings.status).toBe(
-      error === 'quota' ? 'quota' : 'error',
-    );
-    expect(await next(c)).toBeNull();
+    await next(c);
+    const yes = { ...no, needsReply: true, minutes: 5 };
+    const list = await reply(c, [{ id: 'maili', answer: yes }], error);
+    expect(list.threads.find((t: any) => t.id === 't-maili').reply.source).toBe('ai');
+    expect(list.keylessPending).toBeUndefined();
+    expect((await c.get('/api/ai')).body.settings.status).toBe(status);
+    expect(await next(c)).toEqual([]);
   });
 
   it('ni le cron ni l’analyse par l’API ne la touchent, et inversement', async () => {
@@ -423,14 +437,14 @@ describe('IA sans clé, appelée par le navigateur', () => {
     expect(aiCalls()).toHaveLength(0);
     expect((await c.get('/api/ai/models')).status).toBe(404);
     await c.put('/api/ai', { provider: 'openai', apiKey: KEY });
-    expect(await next(c)).toBeNull();
-    const list = await reply(c, { id: 'maili', answer: { ...no, needsReply: true, minutes: 5 } });
+    expect(await next(c)).toEqual([]);
+    const list = await reply(c, [{ id: 'maili', answer: { ...no, needsReply: true } }]);
     expect(list.threads.every((t: any) => t.reply?.source !== 'ai')).toBe(true);
   });
 
   it('un avis ne s’enregistre que sur ses propres mails', async () => {
     const c = await keyless();
-    await reply(c, { id: 'inconnu', answer: { ...no, needsReply: true } });
+    await reply(c, [{ id: 'inconnu', answer: { ...no, needsReply: true } }]);
     const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM gmail_replies').first<any>();
     expect(row.n).toBe(0);
   });

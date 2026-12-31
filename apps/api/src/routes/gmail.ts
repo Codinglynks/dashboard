@@ -1,12 +1,12 @@
 import { Hono, type Context } from 'hono';
 import {
   GMAIL_TRASH,
-  keylessAnswerSchema,
+  keylessAnswersSchema,
   modifyThreadSchema,
   replyNeededSchema,
   sendMailSchema,
   syncMailSchema,
-  type KeylessMailResponse,
+  type KeylessMailsResponse,
   type MailboxResponse,
   type MailMessage,
   type MailThreadDetail,
@@ -41,7 +41,7 @@ import {
   syncGmailDirect,
   visibleIn,
 } from '../services/gmail-sync';
-import { analyzeMails, nextKeylessMail, saveKeylessAnswer } from '../services/mail-analysis';
+import { analyzeMails, nextKeylessMails, saveKeylessAnswers } from '../services/mail-analysis';
 import { fetchMailImage, RASTER_IMAGE, renderMailHtml } from '../services/mail-html';
 import type { AppEnv } from '../types';
 
@@ -175,19 +175,19 @@ gmailRoutes.post('/replies/analyze', async (c) => {
   return c.json(await readMailbox(c.env.DB, a.userId, 'INBOX'));
 });
 
-/** IA sans clé : requête que le navigateur enverra lui-même pour le mail suivant. */
+/** IA sans clé : requêtes que le navigateur enverra lui-même pour les mails suivants. */
 gmailRoutes.post('/replies/keyless', async (c) => {
   const a = auth(c);
   await enforceRateLimit(c.env.DB, `gmail:keyless:${a.userId}`, 40, 600);
-  const body: KeylessMailResponse = { mail: await nextKeylessMail(c.env, a.userId) };
+  const body: KeylessMailsResponse = { mails: await nextKeylessMails(c.env, a.userId) };
   return c.json(body);
 });
 
-/** IA sans clé : avis obtenu par le navigateur, vérifié avant d'être enregistré. */
-gmailRoutes.post('/replies/keyless/answer', async (c) => {
+/** IA sans clé : avis obtenus par le navigateur, vérifiés avant d'être enregistrés. */
+gmailRoutes.post('/replies/keyless/answers', async (c) => {
   const a = auth(c);
-  await enforceRateLimit(c.env.DB, `gmail:keyless-answer:${a.userId}`, 40, 600);
-  await saveKeylessAnswer(c.env, a.userId, await parseJson(c, keylessAnswerSchema));
+  await enforceRateLimit(c.env.DB, `gmail:keyless-answers:${a.userId}`, 40, 600);
+  await saveKeylessAnswers(c.env, a.userId, await parseJson(c, keylessAnswersSchema));
   return c.json(await readMailbox(c.env.DB, a.userId, 'INBOX'));
 });
 

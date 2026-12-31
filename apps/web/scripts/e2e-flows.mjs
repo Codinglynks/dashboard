@@ -493,7 +493,7 @@ const loginWith = async (page, user) => {
       await page.waitForSelector('text=IA désactivée.', { timeout: 5000 });
     };
     const analyze = async () => {
-      const saved = page.waitForResponse('**/api/gmail/replies/keyless/answer');
+      const saved = page.waitForResponse('**/api/gmail/replies/keyless/answers');
       await page.goto(BASE + '/app/0/gmail');
       await saved;
     };
@@ -510,7 +510,7 @@ const loginWith = async (page, user) => {
       const { authorization, cookie, referer } = await request.allHeaders();
       if (authorization || cookie || referer) throw new Error('clé, cookie ou référent transmis');
     }
-    if (sent.length !== 2) throw new Error(`deux appels attendus, ${sent.length} reçus`);
+    if (sent.length !== 3) throw new Error(`trois appels attendus, ${sent.length} reçus`);
     await disable();
     await page.goto(BASE + '/app/0/gmail');
   });

@@ -3,7 +3,14 @@
  * Le début du mail est lu dans Gmail, transmis au fournisseur choisi, et n'est jamais stocké ni journalisé. Avec
  * l'IA sans clé, c'est le navigateur qui la contacte : l'API lui prépare la requête, puis vérifie la réponse.
  */
-import { AI_KEYLESS_PROVIDER, keylessMessages, type AiMessage } from '@panel/shared';
+import {
+  AI_KEYLESS_PROVIDER,
+  KEYLESS_BATCH,
+  keylessMessages,
+  type AiMessage,
+  type KeylessAnswers,
+  type KeylessMailsResponse,
+} from '@panel/shared';
 import { z } from 'zod';
 import type { Bindings } from '../env';
 import { claimAnalysis, finishAnalysis, getAiAccess, getAiSettings } from '../db/ai';
@@ -19,9 +26,11 @@ import { stripQuoted } from './mail-replies';
 
 const MAILS_PER_RUN = 5;
 const MAX_MAIL_CHARS = 2000;
-/** Plus long que le délai maximal des appels d'une analyse, par l'API ou par le navigateur. */
+/** Plus long que le délai maximal des appels d'une analyse. */
 const LOCK_MS = 60_000;
 const RETRY_AFTER_MS = 3600_000;
+/** Temps laissé au navigateur pour un groupe de mails, à deux requêtes par minute. */
+const KEYLESS_LOCK_MS = 300_000;
 /** L'accès sans clé est limité par minute et par adresse IP, parfois partagée par toute une école. */
 const KEYLESS_QUOTA_MS = 300_000;
 
@@ -204,62 +213,66 @@ const logFailure = (env: Bindings, userId: string, reason: string) =>
     detail: { reason },
   });
 
-/** Réserve le mail suivant et prépare la requête que le navigateur enverra à l'IA sans clé. */
-export async function nextKeylessMail(
+/** Réserve les mails suivants et prépare les requêtes que le navigateur enverra à l'IA sans clé. */
+export async function nextKeylessMails(
   env: Bindings,
   userId: string,
-): Promise<{ id: string; messages: AiMessage[] } | null> {
-  if (!(await claimAnalysis(env.DB, userId, 'browser', LOCK_MS))) return null;
+): Promise<KeylessMailsResponse['mails']> {
+  if (!(await claimAnalysis(env.DB, userId, 'browser', KEYLESS_LOCK_MS))) return [];
   try {
     const { timezone } = await getSettings(env.DB, userId);
-    for (const { id } of (await mailsToAnalyze(env.DB, userId)).slice(0, MAILS_PER_RUN)) {
-      const mail = await withGoogle(env, userId, 'gmail', (token) => getMessageFull(token, id));
-      if (!mail) {
-        await saveVerdicts(env.DB, userId, [noVerdict(id)]);
-        continue;
-      }
-      const head = {
-        from: (mail.fromName ?? mail.fromAddr ?? '').slice(0, 60),
-        subject: (mail.subject ?? '').slice(0, 120),
-        date: mailDate(mail.dateTs, timezone),
-      };
-      return {
-        id,
-        messages: keylessMessages(KEYLESS_SYSTEM, (text) => ({ ...head, text }), mailText(mail)),
-      };
-    }
-    await finishAnalysis(env.DB, userId, null);
-    return null;
+    const ids = (await mailsToAnalyze(env.DB, userId)).slice(0, KEYLESS_BATCH).map((m) => m.id);
+    const found = ids.length
+      ? await withGoogle(env, userId, 'gmail', (token) =>
+          Promise.all(ids.map((id) => getMessageFull(token, id))),
+        )
+      : [];
+    const gone = ids.filter((_, i) => !found[i]);
+    if (gone.length) await saveVerdicts(env.DB, userId, gone.map(noVerdict));
+    const mails = ids.flatMap((id, i) => {
+      const mail = found[i];
+      return mail ? [{ id, messages: keylessRequest(mail, timezone) }] : [];
+    });
+    if (mails.length === 0) await finishAnalysis(env.DB, userId, null);
+    return mails;
   } catch (err) {
     await finishAnalysis(env.DB, userId, null, RETRY_AFTER_MS);
     await logFailure(env, userId, err instanceof Error ? err.name : 'unknown');
-    return null;
+    return [];
   }
 }
 
-/** Enregistre l'avis obtenu par le navigateur, ou met l'analyse en pause si l'IA n'a pas répondu. */
-export async function saveKeylessAnswer(
+function keylessRequest(mail: MailFull, timezone: string): AiMessage[] {
+  const head = {
+    from: (mail.fromName ?? mail.fromAddr ?? '').slice(0, 60),
+    subject: (mail.subject ?? '').slice(0, 120),
+    date: mailDate(mail.dateTs, timezone),
+  };
+  return keylessMessages(KEYLESS_SYSTEM, (text) => ({ ...head, text }), mailText(mail));
+}
+
+/** Enregistre les avis obtenus par le navigateur, et met l'analyse en pause si l'IA n'a pas répondu. */
+export async function saveKeylessAnswers(
   env: Bindings,
   userId: string,
-  { id, answer, error }: { id: string; answer?: unknown; error?: 'quota' | 'unavailable' },
+  { answers, error }: KeylessAnswers,
 ): Promise<void> {
   if ((await getAiSettings(env.DB, userId))?.provider !== AI_KEYLESS_PROVIDER) return;
-  if (error) {
-    const quota = error === 'quota';
-    const pause = quota ? KEYLESS_QUOTA_MS : RETRY_AFTER_MS;
-    await finishAnalysis(env.DB, userId, quota ? 'quota' : 'error', pause);
-    await logFailure(env, userId, error);
-    return;
-  }
-  const mail = (await mailsToAnalyze(env.DB, userId)).find((m) => m.id === id);
-  if (mail) {
-    const { timezone } = await getSettings(env.DB, userId);
+  const { timezone } = await getSettings(env.DB, userId);
+  const dates = new Map((await mailsToAnalyze(env.DB, userId)).map((m) => [m.id, m.dateTs]));
+  let unreadable = false;
+  const verdicts = answers.flatMap(({ id, answer }) => {
+    const dateTs = dates.get(id);
+    if (dateTs === undefined) return [];
     const parsed = answerSchema.safeParse(answer);
-    const verdict = parsed.success
-      ? toVerdict(id, parsed.data, mailDate(mail.dateTs, timezone))
-      : noVerdict(id);
-    await saveVerdicts(env.DB, userId, [verdict]);
-    if (!parsed.success) await logFailure(env, userId, 'bad_output');
-  }
-  await finishAnalysis(env.DB, userId, 'ok');
+    unreadable ||= !parsed.success;
+    return [
+      parsed.success ? toVerdict(id, parsed.data, mailDate(dateTs, timezone)) : noVerdict(id),
+    ];
+  });
+  if (verdicts.length) await saveVerdicts(env.DB, userId, verdicts);
+  if (error === 'quota') await finishAnalysis(env.DB, userId, 'quota', KEYLESS_QUOTA_MS);
+  else if (error) await finishAnalysis(env.DB, userId, 'error', RETRY_AFTER_MS);
+  else await finishAnalysis(env.DB, userId, 'ok');
+  if (error || unreadable) await logFailure(env, userId, error ?? 'bad_output');
 }

@@ -73,7 +73,7 @@ Avec une IA reliée (facultatif), l'expéditeur, l'objet et le début des mails 
 l'utilisateur. Le mail est traité comme une donnée non fiable : l'IA n'a aucun outil, et sa réponse se limite à trois valeurs
 vérifiées (réponse attendue, minutes, date).
 
-Avec l'IA gratuite d'OVHcloud, c'est le **navigateur** qui envoie ces données, sans clé, cookie ni référent : l'accès est limité
+Avec l'IA gratuite d'OVHcloud, c'est le **navigateur** (ou l'application Android) qui envoie ces données, sans clé, cookie ni référent : l'accès est limité
 par adresse IP et ne peut pas passer par l'API, commune à tous les comptes. OVHcloud voit donc l'adresse IP de l'utilisateur.
 L'API prépare la requête, puis vérifie la réponse comme celle des autres IA. Le contrat d'OVHcloud (Public Cloud, annexe
 « AI Endpoints ») exclut l'entraînement sur les données et leur conservation ; les journaux d'appels, adresse IP comprise, sont

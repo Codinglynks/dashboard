@@ -1,6 +1,8 @@
 import { AI_KEYLESS_MODEL } from '@panel/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from '../src/api';
 import { askKeyless, keylessTurn } from '../src/panel/ai/keyless';
+import { analyzeNextMails } from '../src/panel/mail/keylessAnalysis';
 import { proposeKeyless } from '../src/panel/revision/objectives';
 
 /** IA sans clé d'OVHcloud, appelée par le navigateur. Le réseau est simulé. */
@@ -56,6 +58,50 @@ describe('IA sans clé', () => {
     expect(turn).toBe(false);
     await vi.advanceTimersByTimeAsync(4_000);
     expect(turn).toBe(true);
+  });
+});
+
+describe('mails analysés par le navigateur', () => {
+  const mails = ['a', 'b', 'c', 'd'].map((id) => ({ id, messages: [] }));
+  let post: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    post = vi
+      .spyOn(api, 'post')
+      .mockImplementation(async (path: unknown) =>
+        String(path).endsWith('/keyless') ? { mails } : { list: {} },
+      );
+  });
+  afterEach(() => vi.restoreAllMocks());
+  const saved = () =>
+    post.mock.calls.filter(([path]: unknown[]) => String(path).endsWith('/answers'));
+
+  it('deux requêtes à l’API pour quatre mails', async () => {
+    const done = analyzeNextMails(new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(70_000);
+    await done;
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(post).toHaveBeenCalledTimes(2);
+    const answer = { ok: true };
+    expect(saved()[0]![1]).toEqual({ answers: mails.map(({ id }) => ({ id, answer })) });
+  });
+
+  it('page quittée : les avis déjà obtenus sont enregistrés', async () => {
+    const leave = new AbortController();
+    const done = analyzeNextMails(leave.signal);
+    await vi.advanceTimersByTimeAsync(1_000);
+    leave.abort();
+    await done;
+    const { answers } = saved()[0]![1] as { answers: { id: string }[] };
+    expect(answers.map((a) => a.id)).toEqual(['a', 'b']);
+  });
+
+  it('limite atteinte : arrêt, sans insister', async () => {
+    fetchMock
+      .mockImplementationOnce(async () => reply('illisible'))
+      .mockImplementationOnce(async () => new Response('', { status: 429 }));
+    await analyzeNextMails(new AbortController().signal);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(saved()[0]![1]).toEqual({ answers: [{ id: 'a' }], error: 'quota' });
   });
 });
 

@@ -3,7 +3,7 @@ import { z } from 'zod';
 /** IA que l'utilisateur peut relier avec sa propre clé API (Paramètres › Connexions). */
 export const AI_KEYED_PROVIDERS = ['anthropic', 'openai', 'gemini', 'mistral'] as const;
 export type AiKeyedProvider = (typeof AI_KEYED_PROVIDERS)[number];
-/** IA gratuite, sans clé ni compte : c'est le navigateur de l'utilisateur qui l'appelle, jamais l'API. */
+/** IA gratuite, sans clé ni compte : c'est le navigateur ou l'application Android qui l'appelle, jamais l'API. */
 export const AI_KEYLESS_PROVIDER = 'ovh';
 export const AI_PROVIDERS = [...AI_KEYED_PROVIDERS, AI_KEYLESS_PROVIDER] as const;
 export type AiProvider = (typeof AI_PROVIDERS)[number];
@@ -133,14 +133,22 @@ export function keylessMessages(
   ];
 }
 
-/** Mail suivant à analyser par le navigateur ; null : rien à analyser, ou analyse en pause. */
-export interface KeylessMailResponse {
-  mail: { id: string; messages: AiMessage[] } | null;
+/** Mails suivants à analyser par le navigateur ou l'application ; vide : aucun, ou analyse en pause. */
+export interface KeylessMailsResponse {
+  mails: { id: string; messages: AiMessage[] }[];
 }
 
-/** Avis de l'IA sans clé sur un mail, ou échec de l'appel. `answer` est vérifié par l'API. */
-export const keylessAnswerSchema = z.object({
-  id: z.string().min(1).max(64),
-  answer: z.unknown().optional(),
+/** Mails préparés par requête : l'API n'est appelée que deux fois par groupe. */
+export const KEYLESS_BATCH = 4;
+
+/**
+ * Avis de l'IA sans clé, vérifiés par l'API ; sans `answer`, la réponse était illisible. `error` : l'analyse s'est
+ * arrêtée là. Un mail absent sera proposé de nouveau.
+ */
+export const keylessAnswersSchema = z.object({
+  answers: z
+    .array(z.object({ id: z.string().min(1).max(64), answer: z.unknown().optional() }))
+    .max(KEYLESS_BATCH),
   error: z.enum(['quota', 'unavailable']).optional(),
 });
+export type KeylessAnswers = z.infer<typeof keylessAnswersSchema>;

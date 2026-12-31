@@ -29,7 +29,7 @@ import { ComposePopUp, PermissionPopUp, type Draft, type MailPermission } from '
 import { FolderList } from './FolderList';
 import { AppContext, GmailEdpContext } from './GmailEdpContext';
 import { ThreadReader } from './ThreadReader';
-import { analyzeNextMail } from './keylessAnalysis';
+import { analyzeNextMails } from './keylessAnalysis';
 import { useNotify } from './useNotify';
 
 const NO_THREADS: MailThread[] = [];
@@ -168,12 +168,12 @@ export function GmailView({
       .catch(() => undefined);
   }, [analysisPending, data, setData]);
 
-  // IA sans clé : le navigateur analyse les mails un par un, au rythme permis par OVHcloud.
+  // IA sans clé : le navigateur analyse les mails lui-même, au rythme permis par OVHcloud.
   const keylessPending = Boolean(list?.keylessPending);
   useEffect(() => {
     if (!keylessPending) return;
     const leave = new AbortController();
-    void analyzeNextMail(leave.signal)
+    void analyzeNextMails(leave.signal)
       .then((next) => {
         if (next) setData((old) => (!old || old.list.label === next.list.label ? next : old));
       })

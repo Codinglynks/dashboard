@@ -226,10 +226,10 @@ export function PrivacyPage() {
             objectifs de révision, la matière, l&apos;énoncé du contrôle, la durée des séances et le
             nombre de jours restants lui sont aussi envoyés. Il les traite selon sa propre politique
             de confidentialité. Si vous choisissez l&apos;IA gratuite d&apos;OVHcloud, ces données
-            lui sont envoyées directement par votre navigateur : OVHcloud reçoit donc votre adresse
-            IP, qu&apos;il conserve au moins un an avec la date de chaque requête. Selon son
-            contrat, il ne conserve ni les textes envoyés ni les réponses, et ne s&apos;en sert pas
-            pour entraîner des modèles.
+            lui sont envoyées directement par votre navigateur ou par l&apos;application Android :
+            OVHcloud reçoit donc votre adresse IP, qu&apos;il conserve au moins un an avec la date
+            de chaque requête. Selon son contrat, il ne conserve ni les textes envoyés ni les
+            réponses, et ne s&apos;en sert pas pour entraîner des modèles.
           </li>
           <li>
             <strong>Le service de notifications de votre navigateur</strong> (Google pour Chrome et

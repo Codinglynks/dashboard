@@ -2865,20 +2865,18 @@ route(
   'POST',
   '/api/gmail/replies/keyless',
   gmailGuard(() => ({
-    mail: analyzed
-      ? null
-      : {
-          id: mails[0].id,
-          messages: [
-            { role: 'system', content: 'Réponds en JSON.' },
-            { role: 'user', content: JSON.stringify({ subject: mails[0].subject }) },
-          ],
-        },
+    mails: (analyzed ? [] : mails.slice(0, 2)).map((m) => ({
+      id: m.id,
+      messages: [
+        { role: 'system', content: 'Réponds en JSON.' },
+        { role: 'user', content: JSON.stringify({ subject: m.subject }) },
+      ],
+    })),
   })),
 );
 route(
   'POST',
-  '/api/gmail/replies/keyless/answer',
+  '/api/gmail/replies/keyless/answers',
   gmailGuard(({ body }) => {
     if (body.error) ai = { ...ai, status: body.error === 'quota' ? 'quota' : 'error' };
     else analyzed = true;
