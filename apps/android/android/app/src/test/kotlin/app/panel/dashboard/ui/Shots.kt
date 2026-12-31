@@ -8,6 +8,8 @@ class Shot(
     val name: String,
     val page: String? = null,
     val taps: List<String> = emptyList(),
+    /** Texte à amener à l'écran avant la capture. */
+    val scrollTo: String? = null,
     val screen: String = PHONE,
     val changes: Map<String, String> = emptyMap(),
     val offline: Boolean = false,
@@ -46,6 +48,9 @@ val STARTUP_DEFAULTS = mapOf(
     "GET /api/app/release" to """{"release":null,"unread":false}""",
 )
 
+private fun keylessAi(status: String) =
+    mapOf("GET /api/ai" to """{"settings":{"provider":"ovh","model":"Qwen3.8-27B","status":"$status"}}""")
+
 private val ADMIN = mapOf(SESSION to signedIn(""""adminUnlockSeconds":900"""))
 
 val SHOTS = listOf(
@@ -74,6 +79,16 @@ val SHOTS = listOf(
     Shot("general", "/app/-/settings/general"),
     Shot("notifications", "/app/-/settings/notifications"),
     Shot("connexions", "/app/-/settings/connexions"),
+    Shot(
+        "assistant-ia", "/app/-/settings/connexions", listOf("Claude (Anthropic)", "OVHcloud (gratuit)"), scrollTo = "Activer",
+        changes = mapOf("GET /api/ai" to """{"settings":null}"""),
+    ),
+    Shot("assistant-ia-active", "/app/-/settings/connexions", scrollTo = "Désactiver et supprimer", changes = keylessAi("ok")),
+    Shot("assistant-ia-limite", "/app/-/settings/connexions", scrollTo = "Désactiver et supprimer", changes = keylessAi("quota")),
+    Shot(
+        "assistant-ia-tablette", "/app/-/settings/connexions", scrollTo = "Désactiver et supprimer", screen = TABLET,
+        changes = keylessAi("ok"),
+    ),
     Shot("temps-libre", "/app/-/settings/temps-libre"),
     Shot("compte", "/app/-/settings/securite"),
     Shot(

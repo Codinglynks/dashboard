@@ -177,6 +177,10 @@ data class AiSettings(val provider: String, val model: String, val status: Strin
 @Serializable
 data class AiSettingsResponse(val settings: AiSettings? = null)
 
+/** Message envoyé à l'IA sans clé. */
+@Serializable
+data class AiMessage(val role: String, val content: String)
+
 @Serializable
 data class AiModel(val id: String, val name: String)
 

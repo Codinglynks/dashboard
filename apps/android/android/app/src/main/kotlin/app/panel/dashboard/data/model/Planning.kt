@@ -120,6 +120,8 @@ data class RevisionAvailability(
     val busy: List<BusyTime> = emptyList(),
     val coursesIssue: CoursesIssue? = null,
     val aiLinked: Boolean = false,
+    /** L'IA sans clé est choisie : c'est l'application qui lui demande les objectifs. */
+    val aiKeyless: Boolean = false,
 )
 
 /** Pourquoi les cours manquent (ou datent) dans des créneaux libres. */

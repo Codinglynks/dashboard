@@ -1,9 +1,14 @@
 /**
- * Paramètres › Connexions › Assistant IA : l'utilisateur relie une IA avec sa propre clé API pour l'analyse
- * des mails à répondre. La clé est enregistrée chiffrée par l'API et n'est jamais renvoyée.
+ * Paramètres › Connexions › Assistant IA : l'utilisateur relie une IA avec sa propre clé API, ou choisit l'IA sans clé,
+ * pour l'analyse des mails à répondre. La clé est enregistrée chiffrée par l'API et n'est jamais renvoyée.
  */
 import { useState } from 'react';
-import { AI_PROVIDER_INFO, AI_PROVIDERS, AI_TERMS_CHECKED } from '@panel/shared';
+import {
+  AI_KEYLESS_PROVIDER,
+  AI_PROVIDER_INFO,
+  AI_PROVIDERS,
+  AI_TERMS_CHECKED,
+} from '@panel/shared';
 import type { AiModelsResponse, AiProvider, AiSettings, AiSettingsResponse } from '@panel/shared';
 import { api } from '../../api';
 import { Button, DropDownMenu, TextInput } from '../../edp/components';
@@ -12,6 +17,8 @@ import { useConfirm } from '../ConfirmPopUp';
 import { PanelError, PanelLoading, useAction, useLoad } from '../ui';
 import { Message } from './SecurityForms';
 
+const KEYLESS_QUOTA =
+  'La limite de l’IA gratuite est atteinte. L’analyse reprendra automatiquement dès que possible.';
 const STATUS_ERRORS: Partial<Record<AiSettings['status'], string>> = {
   invalid_key: 'Le fournisseur refuse cette clé : enregistrez-en une nouvelle.',
   quota:
@@ -26,16 +33,20 @@ function ProviderPrivacy({ provider }: { provider: AiProvider }) {
     <div className="setting panel-setting-column panel-ai-privacy" id="panel-ai-privacy">
       <p>
         L’expéditeur, l’objet et le début de vos mails sont transmis à {info.name}, ainsi que
-        l’énoncé d’un contrôle quand vous demandez des objectifs de révision. Usage de vos données
-        selon l’offre de votre clé&nbsp;:
+        l’énoncé d’un contrôle quand vous demandez des objectifs de révision.{' '}
+        {info.paid
+          ? 'Usage de vos données selon l’offre de votre clé\u00a0:'
+          : 'Votre navigateur les envoie directement, sans clé ni compte. Usage de vos données\u00a0:'}
       </p>
       <ul>
         <li>
           <strong>Gratuit</strong>&nbsp;: {info.free}
         </li>
-        <li>
-          <strong>Payant</strong>&nbsp;: {info.paid}
-        </li>
+        {info.paid && (
+          <li>
+            <strong>Payant</strong>&nbsp;: {info.paid}
+          </li>
+        )}
         <li>
           <strong>Conservation</strong>&nbsp;: {info.retention}
         </li>
@@ -138,7 +149,7 @@ function KeyForm({
         Créez une clé sur{' '}
         <a
           className="panel-link"
-          href={AI_PROVIDER_INFO[provider].keyUrl}
+          href={AI_PROVIDER_INFO[provider].keyUrl ?? undefined}
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -146,6 +157,31 @@ function KeyForm({
         </a>
         . L’usage est facturé sur votre compte chez lui.
       </p>
+    </>
+  );
+}
+
+/** IA sans clé : rien à saisir, l'analyse se fait dans le navigateur. */
+function KeylessForm({ onSaved }: { onSaved: (settings: AiSettings | null) => void }) {
+  const action = useAction();
+  return (
+    <>
+      <div className="setting">
+        <span>Utiliser cette IA</span>
+        <Button
+          state={action.busy ? 'submitting' : ''}
+          disabled={action.busy}
+          onClick={() =>
+            void action.run(async () => {
+              const provider = AI_KEYLESS_PROVIDER;
+              onSaved((await api.put<AiSettingsResponse>('/api/ai', { provider })).settings);
+            })
+          }
+        >
+          Activer
+        </Button>
+      </div>
+      <Message error={action.error} />
     </>
   );
 }
@@ -166,15 +202,16 @@ export function AiSection() {
   const { settings } = loaded.data;
   const provider = choice ?? settings?.provider ?? AI_PROVIDERS[0];
   const linked = settings?.provider === provider ? settings : null;
+  const keyless = provider === AI_KEYLESS_PROVIDER;
   const setSettings = (next: AiSettings | null) => loaded.setData({ settings: next });
 
   return (
     <>
       <p className="panel-muted">
-        Facultatif. Reliez une IA avec votre propre clé API pour repérer les mails qui attendent une
-        réponse, le temps nécessaire et la date limite, et pour proposer un objectif à chaque séance
-        de révision. Sans IA, Panel se base sur les destinataires, les réponses déjà envoyées et les
-        mots-clés.
+        Facultatif. Reliez une IA, avec votre propre clé API ou gratuitement avec OVHcloud, pour
+        repérer les mails qui attendent une réponse, le temps nécessaire et la date limite, et pour
+        proposer un objectif à chaque séance de révision. Sans IA, Panel se base sur les
+        destinataires, les réponses déjà envoyées et les mots-clés.
       </p>
       {!google?.features.gmail && (
         <p className="panel-muted">
@@ -196,7 +233,26 @@ export function AiSection() {
         />
       </div>
       <ProviderPrivacy provider={provider} />
-      {linked && (
+      {keyless && (
+        <p className="panel-muted">
+          OVHcloud limite cet accès à deux requêtes par minute et à 1000 caractères par requête.
+          Seul le début de chaque mail est lu, et l’analyse avance mail par mail tant que Gmail est
+          ouvert dans Panel.
+        </p>
+      )}
+      {linked && keyless && (
+        <>
+          <div className="setting">
+            <span>
+              État <span className="panel-status ok">Activée</span>
+            </span>
+          </div>
+          <Message
+            error={linked.status === 'quota' ? KEYLESS_QUOTA : STATUS_ERRORS[linked.status]}
+          />
+        </>
+      )}
+      {linked && !keyless && (
         <>
           <div className="setting">
             <span>
@@ -214,10 +270,20 @@ export function AiSection() {
       )}
       {settings && !linked && (
         <p className="panel-muted">
-          {AI_PROVIDER_INFO[settings.provider].name} est relié : enregistrer une clé le remplace.
+          {AI_PROVIDER_INFO[settings.provider].name} est relié :{' '}
+          {keyless ? 'activer cette IA' : 'enregistrer une clé'} le remplace.
         </p>
       )}
-      {(!linked || replacing) && (
+      {keyless && !linked && (
+        <KeylessForm
+          onSaved={(next) => {
+            setSettings(next);
+            setChoice(null);
+            setOk('IA activée. Vos mails seront analysés à l’ouverture de Gmail.');
+          }}
+        />
+      )}
+      {!keyless && (!linked || replacing) && (
         <KeyForm
           key={provider}
           provider={provider}
@@ -229,21 +295,23 @@ export function AiSection() {
           }}
         />
       )}
-      {linked && linked.status !== 'invalid_key' && (
+      {linked && !keyless && linked.status !== 'invalid_key' && (
         <ModelSetting key={linked.provider} settings={linked} onChange={setSettings} />
       )}
       {linked && (
         <div className="setting">
-          <span>Supprimer la clé et les analyses</span>
+          <span>{keyless ? 'Désactiver et supprimer' : 'Supprimer la clé et'} les analyses</span>
           <Button
             className="panel-danger-button"
             disabled={action.busy}
             onClick={async () => {
               if (
-                !(await confirm('Supprimer la clé API et les analyses de vos mails ?', {
-                  confirmLabel: 'Supprimer',
-                  danger: true,
-                }))
+                !(await confirm(
+                  keyless
+                    ? 'Désactiver l’IA et supprimer les analyses de vos mails ?'
+                    : 'Supprimer la clé API et les analyses de vos mails ?',
+                  { confirmLabel: keyless ? 'Désactiver' : 'Supprimer', danger: true },
+                ))
               ) {
                 return;
               }
@@ -251,11 +319,11 @@ export function AiSection() {
                 await api.del('/api/ai');
                 setSettings(null);
                 setReplacing(false);
-                setOk('Clé supprimée.');
+                setOk(keyless ? 'IA désactivée.' : 'Clé supprimée.');
               });
             }}
           >
-            Supprimer
+            {keyless ? 'Désactiver' : 'Supprimer'}
           </Button>
         </div>
       )}

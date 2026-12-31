@@ -167,6 +167,11 @@ private fun ThreadList(label: String, onLabel: (String) -> Unit, selected: Strin
                 val next = api.post<Mailbox>("/api/gmail/replies/analyze")
                 if (next.list.label == label) loader.data = next
             }
+            // IA sans clé : l'application analyse les mails elle-même, au rythme permis par OVHcloud.
+            if (it.list.keylessPending) quietly {
+                val next = container.keyless.analyzeNext()
+                if (next?.list?.label == label) loader.data = next
+            }
         }
     }
     LaunchedEffect(edits.stale) {

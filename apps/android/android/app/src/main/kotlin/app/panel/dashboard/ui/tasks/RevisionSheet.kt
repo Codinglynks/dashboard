@@ -244,7 +244,7 @@ private fun RevisionForm(
             },
         )
     }
-    if (availability.aiLinked && !isOver && open.isNotEmpty()) {
+    if ((availability.aiLinked || availability.aiKeyless) && !isOver && open.isNotEmpty()) {
         SecondaryButton(
             if (objectives.busy) "Recherche d’objectifs…" else "Proposer des objectifs",
             {
@@ -252,7 +252,12 @@ private fun RevisionForm(
                     val statement = plainText(
                         container.planner.loadDay(exam.date).find { it.ref == exam.ref }?.content.orEmpty(),
                     ).take(MAX_STATEMENT)
-                    val found = container.planner.objectives(exam, statement, open)
+                    val found = if (availability.aiKeyless) {
+                        val sessions = open.map { daysBetween(it.date, exam.date).coerceAtLeast(0) to it.minutes }
+                        container.keyless.objectives(exam.subject, statement, sessions)
+                    } else {
+                        container.planner.objectives(exam, statement, open)
+                    }
                     // Les séances ont pu changer pendant la réponse : chaque objectif va à la sienne.
                     val byKey = open.map { it.key }.zip(found).toMap()
                     planned = planned.copy(rows = planned.rows.map { it.copy(objective = byKey[it.key] ?: it.objective) })
@@ -263,7 +268,11 @@ private fun RevisionForm(
             enabled = !objectives.busy && !action.busy,
         )
         Text(
-            "L’énoncé du contrôle est transmis à votre IA.",
+            if (availability.aiKeyless) {
+                "Le début de l’énoncé du contrôle est transmis à OVHcloud."
+            } else {
+                "L’énoncé du contrôle est transmis à votre IA."
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

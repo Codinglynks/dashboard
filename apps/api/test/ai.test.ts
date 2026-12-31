@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { AiProvider } from '@panel/shared';
+import { AI_KEYLESS_MODEL, type AiKeyedProvider } from '@panel/shared';
 import { runScheduled } from '../src/cron';
 import { CRON_AI } from '../src/services/cron-sync';
 import { mailText } from '../src/services/mail-analysis';
@@ -48,13 +48,13 @@ interface Verdict {
   dueDate: string;
 }
 
-const HOSTS: Record<AiProvider, string> = {
+const HOSTS: Record<AiKeyedProvider, string> = {
   anthropic: 'https://api.anthropic.com',
   openai: 'https://api.openai.com',
   gemini: 'https://generativelanguage.googleapis.com',
   mistral: 'https://api.mistral.ai',
 };
-const MODELS: Record<AiProvider, unknown> = {
+const MODELS: Record<AiKeyedProvider, unknown> = {
   anthropic: {
     data: [{ id: 'claude-opus-5-6' }, { id: 'claude-haiku-4-5' }, { id: 'claude-haiku-5-5' }],
   },
@@ -72,7 +72,7 @@ const MODELS: Record<AiProvider, unknown> = {
     })),
   },
 };
-const DEFAULTS: Record<AiProvider, string> = {
+const DEFAULTS: Record<AiKeyedProvider, string> = {
   anthropic: 'claude-haiku-5-5',
   openai: 'gpt-5.6-luna',
   gemini: 'gemini-3.5-flash-lite',
@@ -86,7 +86,9 @@ let answer: (input: { index: number; from: string; text: string }[]) => Verdict[
 let failure: (() => Response) | null;
 
 const aiHandler: MockHandler = (call) => {
-  const provider = (Object.keys(HOSTS) as AiProvider[]).find((p) => HOSTS[p] === call.url.origin);
+  const provider = (Object.keys(HOSTS) as AiKeyedProvider[]).find(
+    (p) => HOSTS[p] === call.url.origin,
+  );
   if (!provider) return undefined;
   if (failure) return failure();
   if (call.url.pathname.endsWith('/models')) return Response.json(MODELS[provider]);
@@ -118,7 +120,7 @@ beforeEach(async () => {
 });
 afterEach(() => mock.restore());
 
-async function connected(provider: AiProvider | null = null): Promise<Client> {
+async function connected(provider: AiKeyedProvider | null = null): Promise<Client> {
   const c = await bootstrapAdmin('admin');
   await connectGoogle(c, 'gmail');
   if (provider) expect((await c.put('/api/ai', { provider, apiKey: KEY })).status).toBe(200);
@@ -176,35 +178,38 @@ describe('mails à répondre sans IA', () => {
 });
 
 describe('IA reliée', () => {
-  it.each(Object.keys(HOSTS) as AiProvider[])('%s : clé vérifiée, analyse, avis', async (p) => {
-    const c = await connected(p);
-    expect((await c.get('/api/ai')).body.settings).toEqual({
-      provider: p,
-      model: DEFAULTS[p],
-      status: 'ok',
-    });
-    answer = (mails) =>
-      mails.map((m) => ({
-        index: m.index,
-        needsReply: m.from.includes('maili'),
-        minutes: 5,
-        dueDate: '',
-      }));
-    expect((await inbox(c)).analysisPending).toBe(true);
-    const list = await analyze(c);
-    // L'avis de l'IA remplace les règles ; la lettre d'information ne lui est jamais transmise.
-    expect(list.threads[0]).toMatchObject({
-      id: 't-maili',
-      reply: { source: 'ai', minutes: 5, dueDate: null },
-    });
-    expect(list.threads.filter((t: any) => t.reply)).toHaveLength(1);
-    expect(list.analysisPending).toBe(false);
-    expect(aiCalls()).toHaveLength(1);
-    expect(aiCalls()[0]!.body).not.toContain('mailn');
-    // Un mail n'est analysé qu'une fois.
-    await analyze(c);
-    expect(aiCalls()).toHaveLength(1);
-  });
+  it.each(Object.keys(HOSTS) as AiKeyedProvider[])(
+    '%s : clé vérifiée, analyse, avis',
+    async (p) => {
+      const c = await connected(p);
+      expect((await c.get('/api/ai')).body.settings).toEqual({
+        provider: p,
+        model: DEFAULTS[p],
+        status: 'ok',
+      });
+      answer = (mails) =>
+        mails.map((m) => ({
+          index: m.index,
+          needsReply: m.from.includes('maili'),
+          minutes: 5,
+          dueDate: '',
+        }));
+      expect((await inbox(c)).analysisPending).toBe(true);
+      const list = await analyze(c);
+      // L'avis de l'IA remplace les règles ; la lettre d'information ne lui est jamais transmise.
+      expect(list.threads[0]).toMatchObject({
+        id: 't-maili',
+        reply: { source: 'ai', minutes: 5, dueDate: null },
+      });
+      expect(list.threads.filter((t: any) => t.reply)).toHaveLength(1);
+      expect(list.analysisPending).toBe(false);
+      expect(aiCalls()).toHaveLength(1);
+      expect(aiCalls()[0]!.body).not.toContain('mailn');
+      // Un mail n'est analysé qu'une fois.
+      await analyze(c);
+      expect(aiCalls()).toHaveLength(1);
+    },
+  );
 
   it('trie par date limite, borne les valeurs et ignore les dates impossibles', async () => {
     gmail.mails = ['a', 'b', 'c'].map((x, i) =>
@@ -340,6 +345,113 @@ describe('IA reliée', () => {
       .bind(await userIdOf('admin'))
       .all();
     expect(results).toHaveLength(2);
+  });
+});
+
+describe('IA sans clé, appelée par le navigateur', () => {
+  const keyless = async () => {
+    const c = await connected();
+    const res = await c.put('/api/ai', { provider: 'ovh' });
+    expect(res.body.settings).toEqual({ provider: 'ovh', model: AI_KEYLESS_MODEL, status: 'ok' });
+    await inbox(c);
+    return c;
+  };
+  const next = async (c: Client) => (await c.post('/api/gmail/replies/keyless')).body.mails;
+  const reply = async (c: Client, answers: object[], error?: string) =>
+    (await c.post('/api/gmail/replies/keyless/answers', { answers, error })).body.list;
+  const no = { needsReply: false, minutes: 0, dueDate: '' };
+
+  it('mails préparés et avis enregistrés en deux requêtes, sans appel de l’API au fournisseur', async () => {
+    const c = await keyless();
+    expect(await inbox(c)).toMatchObject({ analysisPending: false, keylessPending: true });
+    const mails = await next(c);
+    expect(mails.map((m: any) => m.id)).toEqual(['maili', 'mailq']);
+    expect(JSON.parse(mails[0].messages[1].content)).toMatchObject({
+      from: 'Auteur maili',
+      subject: 'Objet maili',
+      text: 'Le cours est en salle 12.',
+    });
+    // Réservés : une autre page ouverte n'analyse pas les mêmes mails.
+    expect(await next(c)).toEqual([]);
+    expect((await inbox(c)).keylessPending).toBeUndefined();
+    const list = await reply(c, [
+      { id: 'maili', answer: { needsReply: true, minutes: 9999, dueDate: '2026-02-31' } },
+      { id: 'mailq', answer: no },
+    ]);
+    expect(list.threads[0]).toMatchObject({
+      id: 't-maili',
+      reply: { source: 'ai', minutes: 240, dueDate: null },
+    });
+    expect(list.threads.filter((t: any) => t.reply)).toHaveLength(1);
+    expect(list.keylessPending).toBeUndefined();
+    expect(mock.calls.some((call) => call.url.hostname.includes('ovh'))).toBe(false);
+  });
+
+  it('quatre mails par groupe ; ceux restés sans avis sont proposés de nouveau', async () => {
+    gmail.mails = Array.from({ length: 6 }, (_, i) =>
+      mail(`mailz${i}`, 'Texte', { date: now - i * 1000 }),
+    );
+    const c = await keyless();
+    expect(await next(c)).toHaveLength(4);
+    expect((await reply(c, [{ id: 'mailz0', answer: no }])).keylessPending).toBe(true);
+    expect((await next(c)).map((m: any) => m.id)).toEqual(['mailz1', 'mailz2', 'mailz3', 'mailz4']);
+  });
+
+  it('requête dans la limite d’OVHcloud, même avec un long mail à échapper', async () => {
+    gmail.mails = [mail('maillong', '"é"\n'.repeat(2000), { subject: 'x'.repeat(500) })];
+    const c = await keyless();
+    const [{ messages }] = await next(c);
+    const size = messages.reduce((n: number, m: any) => n + m.content.length, 0);
+    expect(size).toBeLessThanOrEqual(970);
+    expect(size).toBeGreaterThan(900);
+    expect(JSON.parse(messages[1].content).text).toMatch(/^"é"/);
+  });
+
+  it('réponse illisible : règles gardées, mail non renvoyé', async () => {
+    const c = await keyless();
+    await next(c);
+    const list = await reply(c, [{ id: 'mailq' }, { id: 'maili', answer: { needsReply: 'oui' } }]);
+    expect(list.keylessPending).toBeUndefined();
+    expect(list.threads[0]).toMatchObject({ id: 't-mailq', reply: { source: 'rules' } });
+    expect(await next(c)).toEqual([]);
+  });
+
+  it.each([
+    ['quota', 'quota'],
+    ['unavailable', 'error'],
+  ])('%s : avis déjà obtenus gardés, analyse en pause', async (error, status) => {
+    const c = await keyless();
+    await next(c);
+    const yes = { ...no, needsReply: true, minutes: 5 };
+    const list = await reply(c, [{ id: 'maili', answer: yes }], error);
+    expect(list.threads.find((t: any) => t.id === 't-maili').reply.source).toBe('ai');
+    expect(list.keylessPending).toBeUndefined();
+    expect((await c.get('/api/ai')).body.settings.status).toBe(status);
+    expect(await next(c)).toEqual([]);
+  });
+
+  it('ni le cron ni l’analyse par l’API ne la touchent, et inversement', async () => {
+    const c = await keyless();
+    await runScheduled({ cron: CRON_AI, scheduledTime: now } as ScheduledController, env);
+    await analyze(c);
+    expect(aiCalls()).toHaveLength(0);
+    expect((await c.get('/api/ai/models')).status).toBe(404);
+    await c.put('/api/ai', { provider: 'openai', apiKey: KEY });
+    expect(await next(c)).toEqual([]);
+    const list = await reply(c, [{ id: 'maili', answer: { ...no, needsReply: true } }]);
+    expect(list.threads.every((t: any) => t.reply?.source !== 'ai')).toBe(true);
+  });
+
+  it('un avis ne s’enregistre que sur ses propres mails', async () => {
+    const c = await keyless();
+    await reply(c, [{ id: 'inconnu', answer: { ...no, needsReply: true } }]);
+    const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM gmail_replies').first<any>();
+    expect(row.n).toBe(0);
+  });
+
+  it('les autres fournisseurs exigent toujours une clé', async () => {
+    const c = await connected();
+    expect((await c.put('/api/ai', { provider: 'openai' })).status).toBe(400);
   });
 });
 
