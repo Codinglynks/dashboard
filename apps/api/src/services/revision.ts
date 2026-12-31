@@ -4,6 +4,7 @@
  * revision-planner.ts).
  */
 import {
+  AI_KEYLESS_PROVIDER,
   REVISION_WINDOW_DAYS,
   revisionSessionProblem,
   type BusyTime,
@@ -157,8 +158,10 @@ export async function getAvailability(
   const tz = settings.timezone;
   const from = Math.max(Date.now(), startOfLocalDay(addDays(examDate, -REVISION_WINDOW_DAYS), tz));
   const to = startOfLocalDay(examDate, tz);
-  const aiLinked = (await getAiSettings(env.DB, userId)) !== null;
-  if (to <= from) return { timezone: tz, slots: [], busy: [], coursesIssue: null, aiLinked };
+  const ai = await getAiSettings(env.DB, userId);
+  const keyless = ai?.provider === AI_KEYLESS_PROVIDER;
+  const aiInfo = { aiLinked: ai !== null && !keyless, ...(keyless ? { aiKeyless: true } : {}) };
+  if (to <= from) return { timezone: tz, slots: [], busy: [], coursesIssue: null, ...aiInfo };
   const own = planId ? await listSessions(env.DB, userId, planId) : [];
   const { busy, trips, coursesIssue } = await readBusy(request, {
     from,
@@ -173,7 +176,7 @@ export async function getAvailability(
     slots: computeFreeSlots({ from, to, busy: [...busy, ...trips], rules: settings }).map(toSlot),
     busy: busy.map((b) => ({ ...toSlot(b), kind: b.kind, label: b.label })),
     coursesIssue,
-    aiLinked,
+    ...aiInfo,
   };
 }
 

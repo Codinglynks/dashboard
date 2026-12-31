@@ -7,6 +7,7 @@ import app.panel.dashboard.domain.PanelClock
 import java.net.UnknownHostException
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.serialization.json.Json
@@ -20,6 +21,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 
 /** Serveur de Panel remplacé par les réponses enregistrées de l'API factice. */
 class FakePanel(changes: Map<String, String> = emptyMap()) : Interceptor {
@@ -35,6 +37,9 @@ class FakePanel(changes: Map<String, String> = emptyMap()) : Interceptor {
     @Volatile
     var latency = 0L
     val missing = mutableSetOf<String>()
+
+    /** Écritures reçues, avec leur contenu. */
+    val writes = CopyOnWriteArrayList<Pair<String, String>>()
 
     /** Requêtes gardées sans réponse jusqu'à [release] : l'écran reste en chargement. */
     @Volatile
@@ -68,6 +73,7 @@ class FakePanel(changes: Map<String, String> = emptyMap()) : Interceptor {
             val url = chain.request().url
             val path = url.encodedPath + url.encodedQuery?.let { "?$it" }.orEmpty()
             val key = "${chain.request().method} $path"
+            chain.request().body?.let { writes += key to Buffer().also(it::writeTo).readUtf8() }
             refusals.remove(key)?.let { (status, code) ->
                 return Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(status).message("Refus")
                     .body("""{"error":{"code":"$code","message":"Refusé"}}""".toResponseBody("application/json".toMediaType()))

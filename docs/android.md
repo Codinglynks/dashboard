@@ -60,6 +60,11 @@ Tout passe par `ui/components/Motion.kt` et `Skeleton.kt` ; aucune durée ni cou
 | Texte ou nombre qui change               | `RollingText`                                                                       |
 | Changement de page ou d'onglet           | `PageMotion`, réglé une fois dans `SignedInApp`                                     |
 
+Les pages **glissent** avec les valeurs d'Android pour ses propres écrans (`activity_open_enter.xml` et les trois autres, dans
+`data/res/anim` du SDK) : 96 dp, 450 ms, fondu très court. Navigation a des animations à part pour le geste de retour
+(`predictivePop…`) : sans elles, la page rétrécit dans une boîte. Pendant ce geste, la page s'efface sur les premiers 35 %, puis la
+précédente apparaît.
+
 Une arrivée ne se joue qu'une fois, pas à chaque retour sur la page. « Supprimer les animations », dans les réglages
 d'Android, les coupe toutes.
 
@@ -80,6 +85,13 @@ retour du réseau. Une barre en bas de l'écran indique la date des données et 
 Un mail simple s'affiche en texte natif. Un mail avec sa propre mise en page (tableaux, images, styles) reste dans une **WebView
 verrouillée** : ni JavaScript, ni réseau, ni accès aux fichiers ; les images passent par l'API. Compose ne sait pas afficher un
 mail HTML. C'est la seule WebView de l'application.
+
+### IA gratuite et sans clé
+
+Avec l'IA d'OVHcloud, c'est le **téléphone** qui contacte OVHcloud (`data/api/KeylessAi.kt`), comme le navigateur sur le site :
+sans clé ni cookie de Panel, à deux requêtes par minute. Pour les mails, l'API prépare les requêtes et vérifie les réponses par groupes de quatre ; les
+objectifs de révision sont demandés avec les mêmes consignes que le site (`domain/Keyless.kt`, comparé par `golden.mjs`). Un APK
+plus ancien ne connaît pas cette IA : il n'analyse pas les mails et ne propose pas d'objectifs quand elle est choisie.
 
 ### L'API et l'APK évoluent séparément
 

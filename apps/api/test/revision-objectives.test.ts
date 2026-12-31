@@ -99,6 +99,15 @@ describe('objectifs proposés par l’IA', () => {
     expect((await availability()).body.aiLinked).toBe(true);
   });
 
+  it('IA sans clé : laissée au navigateur', async () => {
+    const c = await bootstrapAdmin('admin');
+    await c.put('/api/ai', { provider: 'ovh' });
+    const { body } = await c.get(`/api/revision/availability?examDate=${EXAM.examDate}`);
+    expect(body).toMatchObject({ aiLinked: false, aiKeyless: true });
+    expect((await ask(c)).body.error.code).toBe('ai_not_linked');
+    expect(asked()).toHaveLength(0);
+  });
+
   it('un objectif par séance ; l’énoncé est transmis comme une donnée, sans être gardé', async () => {
     const c = await account();
     const res = await ask(c);

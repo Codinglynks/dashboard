@@ -53,6 +53,14 @@ Facultatif, et affiché seulement si Gmail est disponible sur l'instance. Reliez
 [Notes et messagerie](Notes-messagerie)). Elle peut aussi proposer un objectif à chaque séance d'un
 [plan de révision](Cahier-de-texte-taches), quand vous le demandez. L'usage est facturé sur votre compte chez le fournisseur.
 
+**OVHcloud** fait exception : gratuit, sans clé ni compte. C'est votre navigateur, ou l'application Android, qui le contacte.
+
+- Deux requêtes par minute et par adresse IP (partagées si plusieurs personnes utilisent le même réseau), 1000 caractères par
+  requête : seul le début du mail ou de l'énoncé est lu.
+- Les mails sont analysés un par un, seulement quand Gmail est ouvert dans Panel.
+
+Pour toutes les IA :
+
 - Sous le menu, l'usage de vos données par le fournisseur choisi, en offre gratuite et payante. À lire avant
   d'enregistrer une clé.
 - **Modèle** : le modèle le plus économique est choisi par défaut.

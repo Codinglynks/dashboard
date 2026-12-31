@@ -25,6 +25,7 @@ await build({
       export { calcAverage } from './apps/web/src/vendor/edp/utils/gradesTools.js';
       export { planGoal } from './apps/web/src/edp/grade-goals.ts';
       export { proposeRevision, revisionTargets } from './packages/shared/src/revision-planner.ts';
+      export { keylessObjectives, readKeylessObjectives } from './packages/shared/src/revision.ts';
     `,
     resolveDir: root,
   },
@@ -254,9 +255,35 @@ for (let days = 0; days <= 20; days++)
   for (let count = 0; count <= 8; count++)
     targets.push({ days, count, expected: logic.revisionTargets(days, count) });
 
+// --- Objectifs demandés à l'IA sans clé : même requête, même lecture de la réponse ---
+
+const STATEMENTS = [
+  '',
+  'Contrôle sur le chapitre « Mouvement et interactions ».',
+  'Réviser "tout" le chapitre\n\tet les exercices 12 à 18.\n'.repeat(35),
+  '"\\'.repeat(1000),
+  'é'.repeat(2000),
+];
+const keyless = STATEMENTS.map((statement, i) => {
+  const input = {
+    subject: i === 2 ? 'HISTOIRE-GEOGRAPHIE '.repeat(5) : 'PHYSIQUE-CHIMIE',
+    statement,
+    sessions: Array.from({ length: i + 1 }, (_, n) => ({ daysBefore: 9 - n, minutes: 45 })),
+  };
+  return { ...input, expected: logic.keylessObjectives(input) };
+});
+const keylessAnswers = [
+  null,
+  {},
+  { objectives: 'texte' },
+  { objectives: [] },
+  { objectives: ['', '  ', 3] },
+  { objectives: ['  Apprendre\n le   cours. ', null, 'x'.repeat(400), 'en trop'] },
+].map((answer) => ({ answer, expected: logic.readKeylessObjectives(answer, 3) }));
+
 writeFileSync(
   join(resources, 'golden.json'),
-  `${JSON.stringify({ grades, goals, revisions, targets })}\n`,
+  `${JSON.stringify({ grades, goals, revisions, targets, keyless, keylessAnswers })}\n`,
 );
 console.log(
   `golden.json : ${grades.length} relevés, ${goals.length} objectifs, ${revisions.length} plans`,

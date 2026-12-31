@@ -17,7 +17,7 @@ export function PrivacyPage() {
       </Link>
       <main className="privacy-box">
         <h1>Politique de confidentialité</h1>
-        <p className="privacy-updated">Dernière mise à jour : 23 décembre 2026</p>
+        <p className="privacy-updated">Dernière mise à jour : 31 décembre 2026</p>
 
         <p>
           Panel est un tableau de bord personnel qui regroupe vos tâches, votre agenda Google, vos
@@ -136,7 +136,8 @@ export function PrivacyPage() {
             temps estimé, date limite). Le texte des mails n&apos;est pas enregistré. La clé et les
             analyses sont effacées quand vous supprimez la clé dans les paramètres. Les objectifs
             proposés pour vos séances de révision sont enregistrés seulement si vous validez le
-            plan.
+            plan. Avec l&apos;IA gratuite d&apos;OVHcloud, il n&apos;y a pas de clé : seuls votre
+            choix et ces analyses sont enregistrés.
           </li>
           <li>
             <strong>Notifications</strong> (facultatif) : si vous les activez sur un appareil,
@@ -224,7 +225,11 @@ export function PrivacyPage() {
             lui sont envoyés pour savoir s&apos;ils attendent une réponse. Si vous demandez des
             objectifs de révision, la matière, l&apos;énoncé du contrôle, la durée des séances et le
             nombre de jours restants lui sont aussi envoyés. Il les traite selon sa propre politique
-            de confidentialité.
+            de confidentialité. Si vous choisissez l&apos;IA gratuite d&apos;OVHcloud, ces données
+            lui sont envoyées directement par votre navigateur ou par l&apos;application Android :
+            OVHcloud reçoit donc votre adresse IP, qu&apos;il conserve au moins un an avec la date
+            de chaque requête. Selon son contrat, il ne conserve ni les textes envoyés ni les
+            réponses, et ne s&apos;en sert pas pour entraîner des modèles.
           </li>
           <li>
             <strong>Le service de notifications de votre navigateur</strong> (Google pour Chrome et

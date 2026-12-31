@@ -3,7 +3,7 @@
  * L'énoncé du contrôle est transmis au fournisseur choisi, et n'est jamais stocké ni journalisé. L'IA ne choisit ni
  * le nombre de séances, ni leurs horaires.
  */
-import { REVISION_OBJECTIVE_MAX, type RevisionObjectivesInput } from '@panel/shared';
+import { cleanObjective, type RevisionObjectivesInput } from '@panel/shared';
 import { z } from 'zod';
 import { finishAnalysis, getAiAccess } from '../db/ai';
 import type { Bindings } from '../env';
@@ -42,8 +42,6 @@ const outputSchema = z.object({
   objectives: z.array(z.object({ index: z.number().int(), objective: z.string() })),
 });
 
-const clean = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, REVISION_OBJECTIVE_MAX);
-
 /** Un objectif par séance, dans le même ordre ; `null` pour une séance que l'IA a oubliée. */
 export async function proposeObjectives(
   env: Bindings,
@@ -65,8 +63,8 @@ export async function proposeObjectives(
       }),
     );
     const found = answer.success ? answer.data.objectives : [];
-    const objectives = sessions.map(
-      (_, index) => clean(found.find((o) => o.index === index)?.objective ?? '') || null,
+    const objectives = sessions.map((_, index) =>
+      cleanObjective(found.find((o) => o.index === index)?.objective),
     );
     if (objectives.every((o) => o === null)) throw new AiError('bad_output');
     return objectives;
