@@ -81,6 +81,13 @@ Un mail simple s'affiche en texte natif. Un mail avec sa propre mise en page (ta
 verrouillée** : ni JavaScript, ni réseau, ni accès aux fichiers ; les images passent par l'API. Compose ne sait pas afficher un
 mail HTML. C'est la seule WebView de l'application.
 
+### IA gratuite et sans clé
+
+Avec l'IA d'OVHcloud, c'est le **téléphone** qui contacte OVHcloud (`data/api/KeylessAi.kt`), comme le navigateur sur le site :
+sans clé ni cookie de Panel, à deux requêtes par minute. Pour les mails, l'API prépare les requêtes et vérifie les réponses par groupes de quatre ; les
+objectifs de révision sont demandés avec les mêmes consignes que le site (`domain/Keyless.kt`, comparé par `golden.mjs`). Un APK
+plus ancien ne connaît pas cette IA : il n'analyse pas les mails et ne propose pas d'objectifs quand elle est choisie.
+
 ### L'API et l'APK évoluent séparément
 
 L'API doit rester compatible avec les APK encore utilisés, ou exiger une version plus récente

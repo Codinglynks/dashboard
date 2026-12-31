@@ -44,7 +44,16 @@ data class MailThreads(
     val lastStatus: String? = null,
     val lastError: String? = null,
     val analysisPending: Boolean = false,
+    /** Des mails attendent l'IA sans clé, appelée par l'application. */
+    val keylessPending: Boolean = false,
 )
+
+/** Mails suivants à analyser avec l'IA sans clé ; vide : aucun, ou analyse en pause. */
+@Serializable
+class KeylessMails(val mails: List<KeylessMail> = emptyList())
+
+@Serializable
+class KeylessMail(val id: String, val messages: List<AiMessage>)
 
 @Serializable
 data class Mailbox(val labels: List<MailLabel> = emptyList(), val list: MailThreads)

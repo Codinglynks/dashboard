@@ -2,12 +2,14 @@ package app.panel.dashboard
 
 import android.content.Context
 import app.panel.dashboard.data.Preferences
+import app.panel.dashboard.data.api.KeylessAi
 import app.panel.dashboard.data.api.PanelApi
 import app.panel.dashboard.data.api.PanelCookies
 import app.panel.dashboard.data.offline.Connectivity
 import app.panel.dashboard.data.offline.Outbox
 import app.panel.dashboard.data.offline.ResponseCache
 import app.panel.dashboard.data.repo.IntegrationsRepository
+import app.panel.dashboard.data.repo.KeylessRepository
 import app.panel.dashboard.data.repo.PlannerRepository
 import app.panel.dashboard.data.repo.SchoolRepository
 import app.panel.dashboard.data.repo.SessionRepository
@@ -47,5 +49,6 @@ class AppContainer(
     val session = SessionRepository(api, cache, cookies, outbox, preferences, push, scope)
     val integrations = IntegrationsRepository(api, preferences)
     val school = SchoolRepository(api, integrations)
+    val keyless = KeylessRepository(api, KeylessAi(http), scope)
     val planner = PlannerRepository(api, school, integrations, outbox, connectivity, scope)
 }

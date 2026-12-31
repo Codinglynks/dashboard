@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import org.robolectric.shadows.ShadowLooper
@@ -33,6 +34,11 @@ fun ComposeContentTestRule.tap(label: String, panel: FakePanel) {
     // Par l'action d'accessibilité : l'élément peut être plus bas dans la page.
     val node = onAllNodes(hasText(label, substring = true) or hasContentDescription(label, substring = true)).onFirst()
     if (SemanticsActions.OnClick in node.fetchSemanticsNode().config) node.performSemanticsAction(SemanticsActions.OnClick) else node.performClick()
+    settle(panel)
+}
+
+fun ComposeContentTestRule.scrollTo(label: String, panel: FakePanel) {
+    onAllNodes(hasText(label, substring = true)).onFirst().performScrollTo()
     settle(panel)
 }
 
