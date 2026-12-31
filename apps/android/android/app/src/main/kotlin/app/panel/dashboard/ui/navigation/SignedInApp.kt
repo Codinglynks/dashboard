@@ -3,6 +3,7 @@ package app.panel.dashboard.ui.navigation
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -40,6 +42,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
@@ -161,16 +164,19 @@ private fun StudentApp(linked: Integrations, request: PageRequest) {
     ) {
         // Page d'accueil choisie au démarrage : la changer dans les réglages vaut pour la prochaine ouverture.
         val start = remember { homeRoute(user.homePage, linked) }
-        val motion = PageMotion(tabsFor(linked).map { it.route::class }, MaterialTheme.motionScheme.defaultSpatialSpec())
+        val shift = with(LocalDensity.current) { PageShift.roundToPx() }
+        val motion = PageMotion(controller, tabsFor(linked).map { it.route::class }, shift)
         AppScaffold(linked, controller, navigator) {
             NavHost(
                 controller,
                 startDestination = start,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().overflowSides(),
                 enterTransition = { motion.enter(initialState, targetState) },
                 exitTransition = { motion.exit(initialState, targetState) },
                 popEnterTransition = { motion.popEnter(initialState, targetState) },
                 popExitTransition = { motion.popExit(initialState, targetState) },
+                predictivePopEnterTransition = { motion.gestureEnter(initialState, targetState) },
+                predictivePopExitTransition = { motion.gestureExit(initialState, targetState) },
             ) { pages() }
         }
         TaskActionHost(actions)
@@ -204,30 +210,35 @@ private fun AdminVisit(controller: NavHostController) {
     }
 }
 
+private inline fun <reified T : Any> NavGraphBuilder.page(noinline content: @Composable (NavBackStackEntry) -> Unit) =
+    composable<T> {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.page).padding(horizontal = PageShift)) { content(it) }
+    }
+
 private fun NavGraphBuilder.pages() {
-    composable<HomeRoute> { HomeScreen() }
-    composable<NotebookRoute> { NotebookScreen() }
-    composable<AgendaRoute> { AgendaScreen() }
-    composable<GradesRoute> { GradesScreen() }
-    composable<HomeworkRoute> { HomeworkScreen(it.toRoute()) }
-    composable<MessagesRoute> { SchoolMessagesScreen() }
-    composable<SchoolMessageRoute> { SchoolMessageScreen(it.toRoute()) }
-    composable<SchoolComposeRoute> { SchoolComposeScreen(it.toRoute()) }
-    composable<GmailRoute> {
+    page<HomeRoute> { HomeScreen() }
+    page<NotebookRoute> { NotebookScreen() }
+    page<AgendaRoute> { AgendaScreen() }
+    page<GradesRoute> { GradesScreen() }
+    page<HomeworkRoute> { HomeworkScreen(it.toRoute()) }
+    page<MessagesRoute> { SchoolMessagesScreen() }
+    page<SchoolMessageRoute> { SchoolMessageScreen(it.toRoute()) }
+    page<SchoolComposeRoute> { SchoolComposeScreen(it.toRoute()) }
+    page<GmailRoute> {
         // Avec une école, Gmail s'ouvre depuis « Plus » ; sans elle, il a son onglet.
         val navigator = LocalNavigator.current
         GmailScreen(onBack = navigator::back.takeIf { LocalIntegrations.current.school.linked })
     }
-    composable<MailThreadRoute> { MailThreadScreen(it.toRoute()) }
-    composable<MailComposeRoute> { MailComposeScreen(it.toRoute()) }
-    composable<MoreRoute> { MoreScreen() }
-    composable<SchoolLifeRoute> { SchoolLifeScreen() }
-    composable<DocumentsRoute> { DocumentsScreen() }
-    composable<SettingsRoute> { SettingsScreen() }
-    composable<SettingsSectionRoute> { SettingsSectionScreen(it.toRoute()) }
-    composable<PatchNotesRoute> { PatchNotesScreen() }
-    composable<AdminRoute> { AdminScreen() }
-    composable<AdminSectionRoute> { AdminSectionScreen(it.toRoute()) }
+    page<MailThreadRoute> { MailThreadScreen(it.toRoute()) }
+    page<MailComposeRoute> { MailComposeScreen(it.toRoute()) }
+    page<MoreRoute> { MoreScreen() }
+    page<SchoolLifeRoute> { SchoolLifeScreen() }
+    page<DocumentsRoute> { DocumentsScreen() }
+    page<SettingsRoute> { SettingsScreen() }
+    page<SettingsSectionRoute> { SettingsSectionScreen(it.toRoute()) }
+    page<PatchNotesRoute> { PatchNotesScreen() }
+    page<AdminRoute> { AdminScreen() }
+    page<AdminSectionRoute> { AdminSectionScreen(it.toRoute()) }
 }
 
 private val TOP_LEVEL: List<KClass<out Any>> = Tab.entries.map { it.route::class } + MessagesRoute::class
