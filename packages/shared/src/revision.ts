@@ -7,6 +7,12 @@ export const REVISION_SESSIONS_MAX = 6;
 export const REVISION_MINUTES = { min: 15, max: 180, default: 45 };
 /** Objectif d'une séance, gardé dans la description de sa tâche. */
 export const REVISION_OBJECTIVE_MAX = 300;
+/** Objectif proposé par une IA : une seule ligne, tronquée ; `null` s'il est vide ou absent. */
+export const cleanObjective = (text: unknown): string | null =>
+  (typeof text === 'string' ? text : '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, REVISION_OBJECTIVE_MAX) || null;
 /** Début de l'énoncé du contrôle transmis à l'IA reliée. */
 export const REVISION_STATEMENT_MAX = 2000;
 /** Les séances proposées ne commencent pas plus tôt avant le contrôle. */
@@ -112,6 +118,8 @@ export interface RevisionAvailability {
   coursesIssue: CoursesIssue | null;
   /** Une IA est reliée dans les paramètres : elle peut proposer des objectifs. */
   aiLinked: boolean;
+  /** L'IA sans clé est choisie : c'est le navigateur qui lui demande les objectifs. */
+  aiKeyless?: boolean;
 }
 
 /** Séance supprimée dans Panel, mais encore dans Google Agenda. */

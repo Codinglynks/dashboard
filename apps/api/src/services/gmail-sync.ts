@@ -25,7 +25,7 @@ import {
 } from '../integrations/google/gmail';
 import { GoogleAccessError } from '../integrations/google/tokens';
 import { writeLog } from '../lib/logger';
-import { canAnalyze } from '../db/ai';
+import { analysisBy } from '../db/ai';
 import {
   isExcluded,
   needsReply,
@@ -605,16 +605,18 @@ export async function readThreads(
     .filter((t): t is MailThread => t !== null)
     .sort(byReply);
   const state = await getSyncState(db, userId, 'gmail');
+  const pending =
+    label === 'INBOX' && pendingAnalysis(cache, replies).length > 0
+      ? await analysisBy(db, userId)
+      : null;
   return {
     label,
     threads,
     lastSyncAt: state?.last_sync_at ?? null,
     lastStatus: state?.last_status ?? null,
     lastError: state?.last_error ?? null,
-    analysisPending:
-      label === 'INBOX' &&
-      (await canAnalyze(db, userId)) &&
-      pendingAnalysis(cache, replies).length > 0,
+    analysisPending: pending === 'api',
+    ...(pending === 'browser' ? { keylessPending: true } : {}),
   };
 }
 

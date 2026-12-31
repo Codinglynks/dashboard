@@ -67,6 +67,8 @@ export interface MailThreadsResponse {
   lastError: string | null;
   /** Des mails attendent l'analyse de l'IA (`POST /api/gmail/replies/analyze`). */
   analysisPending: boolean;
+  /** Des mails attendent l'IA sans clé, appelée par le navigateur (`POST /api/gmail/replies/keyless`). */
+  keylessPending?: boolean;
 }
 
 /** Libellés et conversations du dossier ouvert (affichage de la page et synchronisation). */

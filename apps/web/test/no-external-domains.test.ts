@@ -23,6 +23,9 @@ const CONNECTIVITY_CHECK = new Set(['https://connectivitycheck.gstatic.com/gener
 /** Connexion Google par FedCM (src/panel/auth/googleFedcm.ts) : appel du navigateur, au clic sur le bouton. */
 const FEDCM_CONFIG = new Set(['https://accounts.google.com/gsi/fedcm/config/active.json']);
 
+/** IA sans clé (src/panel/ai/keyless.ts) : seulement si l'utilisateur l'a activée, sans cookie ni référent. */
+const KEYLESS_AI = new Set(['https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions']);
+
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -45,7 +48,8 @@ function externalUrls(path: string): string[] {
     .filter((u) => !NAMESPACES.some((re) => re.test(u)))
     .filter((u) => !CREDIT_LINKS.has(u.replace(/[.,;]+$/, '')))
     .filter((u) => !CONNECTIVITY_CHECK.has(u.replace(/[.,;]+$/, '')))
-    .filter((u) => !FEDCM_CONFIG.has(u.replace(/[.,;]+$/, '')));
+    .filter((u) => !FEDCM_CONFIG.has(u.replace(/[.,;]+$/, '')))
+    .filter((u) => !KEYLESS_AI.has(u.replace(/[.,;]+$/, '')));
 }
 
 describe('aucun domaine externe dans le frontend', () => {
@@ -65,6 +69,12 @@ describe('aucun domaine externe dans le frontend', () => {
         /<a href=\{EDP_REPOSITORY\} target="_blank" rel="noopener noreferrer">/,
       );
     }
+  });
+
+  it('la CSP autorise l’IA sans clé, et rien d’autre chez OVHcloud', () => {
+    const headers = readFileSync(join(ROOT, 'public/_headers'), 'utf8');
+    const hosts = [...KEYLESS_AI].map((url) => new URL(url).origin);
+    expect(headers.match(/https:\/\/[^\s;]*ovh[^\s;]*/g)).toEqual(hosts);
   });
 
   it('le test détecte bien une URL externe', () => {

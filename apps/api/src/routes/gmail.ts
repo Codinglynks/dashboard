@@ -1,10 +1,12 @@
 import { Hono, type Context } from 'hono';
 import {
   GMAIL_TRASH,
+  keylessAnswerSchema,
   modifyThreadSchema,
   replyNeededSchema,
   sendMailSchema,
   syncMailSchema,
+  type KeylessMailResponse,
   type MailboxResponse,
   type MailMessage,
   type MailThreadDetail,
@@ -39,7 +41,7 @@ import {
   syncGmailDirect,
   visibleIn,
 } from '../services/gmail-sync';
-import { analyzeMails } from '../services/mail-analysis';
+import { analyzeMails, nextKeylessMail, saveKeylessAnswer } from '../services/mail-analysis';
 import { fetchMailImage, RASTER_IMAGE, renderMailHtml } from '../services/mail-html';
 import type { AppEnv } from '../types';
 
@@ -170,6 +172,22 @@ gmailRoutes.post('/replies/analyze', async (c) => {
   const a = auth(c);
   await enforceRateLimit(c.env.DB, `gmail:analyze:${a.userId}`, 30, 600);
   await analyzeMails(c.env, a.userId);
+  return c.json(await readMailbox(c.env.DB, a.userId, 'INBOX'));
+});
+
+/** IA sans clé : requête que le navigateur enverra lui-même pour le mail suivant. */
+gmailRoutes.post('/replies/keyless', async (c) => {
+  const a = auth(c);
+  await enforceRateLimit(c.env.DB, `gmail:keyless:${a.userId}`, 40, 600);
+  const body: KeylessMailResponse = { mail: await nextKeylessMail(c.env, a.userId) };
+  return c.json(body);
+});
+
+/** IA sans clé : avis obtenu par le navigateur, vérifié avant d'être enregistré. */
+gmailRoutes.post('/replies/keyless/answer', async (c) => {
+  const a = auth(c);
+  await enforceRateLimit(c.env.DB, `gmail:keyless-answer:${a.userId}`, 40, 600);
+  await saveKeylessAnswer(c.env, a.userId, await parseJson(c, keylessAnswerSchema));
   return c.json(await readMailbox(c.env.DB, a.userId, 'INBOX'));
 });
 

@@ -189,6 +189,19 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
 - **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375, thèmes clair et sombre ; IA reliée, clé refusée,
   quota épuisé. Non vérifié : appels réels aux fournisseurs, vrai compte Gmail, appareil réel.
 
+### IA gratuite et sans clé d'OVHcloud (2026-12-31)
+
+- **Modèle EDP** : lignes `.setting` des Paramètres, comme les autres IA ; ni nouveau composant, ni CSS. « Activer » remplace le
+  champ de clé.
+- **Appel par le navigateur** (`panel/ai/keyless.ts`) : la limite est par adresse IP, l'API la partagerait entre tous.
+- **Limites mesurées sans clé** : 2 requêtes par minute, 1000 caractères par requête (format de réponse compris), 500 jetons
+  de réponse (raisonnement compris, donc désactivé). Seul `Qwen3.8-27B` les accorde ; les autres modèles essayés n'acceptent
+  qu'une requête par an, contrairement à la documentation d'OVHcloud. À revérifier si l'analyse s'arrête.
+- **Scaleway** : pas d'accès sans clé (401), donc absent.
+- **Vérifié à l'écran** (API factice, Playwright) : Paramètres à 1440, 768, 390 et 375, clair et sombre ; Gmail et plan de
+  révision à 390, avec de vrais appels à OVHcloud sous la CSP de production. Non vérifié : vrai compte Gmail, appareil réel.
+- **Application Android** : pas encore proposée.
+
 ## Double authentification des admins et verrou du panel (2026-12-22)
 
 - **Modèles EDP** : `A2FLogin` (fenêtre du code), `Login` (écran d'ajout imposé), `Window` (« Accès protégé »),

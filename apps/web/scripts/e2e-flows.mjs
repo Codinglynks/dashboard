@@ -11,7 +11,7 @@
  * mail → tâche, Gmail (libellés, conversation, synchronisation, mails à répondre, réponse, archivage, corbeille), tâches dans le cahier de texte (création, effectuée, modification, suppression, tâche liée),
  * plan de révision d'un contrôle (réglages, validation, séance cochée, déplacée, supprimée, plan supprimé, ajout
  * partiel à Google Agenda, changements faits dans Google Agenda, contrôle déplacé puis annulé),
- * assistant IA (clé, analyse, suppression), devoir → planification → agenda, cours annulé supprimé de Google Agenda, administration (code et appareil de confiance), déconnexion ; assistant de première connexion (parcours complet,
+ * assistant IA (clé, analyse, suppression, IA sans clé), devoir → planification → agenda, cours annulé supprimé de Google Agenda, administration (code et appareil de confiance), déconnexion ; assistant de première connexion (parcours complet,
  * tout passé, reprise après rechargement, relance depuis les Paramètres, mini-tour, compte existant, réinitialisation
  * par un administrateur) ; émulation mobile tactile 390×844 DPR 3 (barre du bas, feuille « Plus », tirer pour
  * rafraîchir, glisser pour marquer fait puis annuler, réglage des gestes) ; signale toute requête externe.
@@ -22,6 +22,8 @@ import { createRequire } from 'node:module';
 // require (et non import) : Playwright peut être installé hors du dépôt (NODE_PATH), ignoré par les imports ESM.
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
+/** IA sans clé, appelée par le navigateur : toujours simulée ici. */
+const KEYLESS_HOST = 'oai.endpoints.kepler.ai.cloud.ovh.net';
 const BASE = process.env.E2E_BASE ?? 'http://localhost:5173';
 const SETTINGS_PAGES = [
   'affichage',
@@ -53,7 +55,8 @@ async function fresh(browser) {
   const page = await ctx.newPage();
   page.on('request', (r) => {
     const u = new URL(r.url());
-    if (u.hostname !== 'localhost') results.push(`EXTERNAL ${r.url()}`);
+    if (u.hostname !== 'localhost' && u.hostname !== KEYLESS_HOST)
+      results.push(`EXTERNAL ${r.url()}`);
   });
   page.on('pageerror', (e) => results.push(`PAGEERROR ${e.message}`));
   return { ctx, page };
@@ -461,6 +464,54 @@ const loginWith = async (page, user) => {
     await page.click('.setting:has-text("Supprimer la clé et les analyses") button');
     await page.click('.panel-pop-up-buttons button:has-text("Supprimer")');
     await page.waitForSelector('text=Clé supprimée.', { timeout: 5000 });
+    await page.goto(BASE + '/app/0/gmail');
+  });
+
+  await step('Assistant IA sans clé : limite atteinte, analyse, puis désactivée', async () => {
+    let status = 429;
+    const sent = [];
+    await page.route(`https://${KEYLESS_HOST}/**`, (route) => {
+      sent.push(route.request());
+      const content = '{"needsReply":true,"minutes":5,"dueDate":""}';
+      return route.fulfill({
+        status,
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        json: { choices: [{ finish_reason: 'stop', message: { content } }] },
+      });
+    });
+    const activate = async () => {
+      await page.goto(BASE + '/app/0/settings/connexions');
+      await page.click('.panel-ai-provider .selected');
+      await page.locator('.panel-ai-provider label:has-text("OVHcloud")').click();
+      await page.click('button:has-text("Activer")');
+      await page.waitForSelector('text=IA activée.', { timeout: 5000 });
+    };
+    const disable = async () => {
+      await page.goto(BASE + '/app/0/settings/connexions');
+      await page.click('.setting:has-text("Désactiver et supprimer") button');
+      await page.click('.panel-pop-up-buttons button:has-text("Désactiver")');
+      await page.waitForSelector('text=IA désactivée.', { timeout: 5000 });
+    };
+    const analyze = async () => {
+      const saved = page.waitForResponse('**/api/gmail/replies/keyless/answer');
+      await page.goto(BASE + '/app/0/gmail');
+      await saved;
+    };
+    await activate();
+    await analyze();
+    await page.goto(BASE + '/app/0/settings/connexions');
+    await page.waitForSelector('text=La limite de l’IA gratuite est atteinte.', { timeout: 5000 });
+    await disable();
+    status = 200;
+    await activate();
+    await analyze();
+    await badge('Conservatoire').filter({ hasText: 'Demain • 5 min' }).waitFor({ timeout: 5000 });
+    for (const request of sent) {
+      const { authorization, cookie, referer } = await request.allHeaders();
+      if (authorization || cookie || referer) throw new Error('clé, cookie ou référent transmis');
+    }
+    if (sent.length !== 2) throw new Error(`deux appels attendus, ${sent.length} reçus`);
+    await disable();
     await page.goto(BASE + '/app/0/gmail');
   });
 

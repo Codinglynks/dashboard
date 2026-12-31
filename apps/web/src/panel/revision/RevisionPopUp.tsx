@@ -33,7 +33,7 @@ import {
 } from '../ui';
 import { CalendarNotice } from './CalendarPopUp';
 import { changeText, type ExamChange } from './exam-changes';
-import { examStatement } from './objectives';
+import { examStatement, proposeKeyless } from './objectives';
 import {
   adapt,
   arrange,
@@ -260,7 +260,8 @@ function RevisionForm({
   const open = rows.filter((r) => !isDone(r) && r.date);
   const propose = () =>
     objectives.run(async () => {
-      const found = await taskData.proposeObjectives({
+      const ask = availability.aiKeyless ? proposeKeyless : taskData.proposeObjectives;
+      const found = await ask({
         subject: exam.subject,
         statement: await examStatement(exam),
         sessions: open.map((r) => ({
@@ -392,7 +393,7 @@ function RevisionForm({
           />
         ))}
       </ul>
-      {availability.aiLinked && !over && open.length > 0 && (
+      {(availability.aiLinked || availability.aiKeyless) && !over && open.length > 0 && (
         <div className="panel-revision-objectives">
           <Button
             state={objectives.busy ? 'submitting' : ''}
@@ -401,7 +402,11 @@ function RevisionForm({
           >
             Proposer des objectifs
           </Button>
-          <span className="panel-muted">L’énoncé du contrôle est transmis à votre IA.</span>
+          <span className="panel-muted">
+            {availability.aiKeyless
+              ? 'Le début de l’énoncé du contrôle est transmis à OVHcloud.'
+              : 'L’énoncé du contrôle est transmis à votre IA.'}
+          </span>
           {objectives.error && <p className="panel-form-error">{objectives.error}</p>}
         </div>
       )}
