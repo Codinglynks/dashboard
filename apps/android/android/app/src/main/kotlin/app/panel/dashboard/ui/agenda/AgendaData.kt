@@ -22,15 +22,15 @@ import app.panel.dashboard.data.model.Travel
 import app.panel.dashboard.data.model.WeekView
 import app.panel.dashboard.data.repo.query
 import app.panel.dashboard.data.repo.quietly
+import app.panel.dashboard.domain.courseDuplicates
+import app.panel.dashboard.domain.courseTime
 import app.panel.dashboard.domain.dayOf
 import app.panel.dashboard.domain.instantOf
 import app.panel.dashboard.domain.mondayOf
 import app.panel.dashboard.ui.home.sectionError
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneId
-import java.time.format.DateTimeParseException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -185,13 +185,6 @@ val AgendaWeek?.isAwaited get() = this == null || (reading > 0 && view == null &
 
 fun rangeStart(date: LocalDate, zone: ZoneId): String = date.atStartOfDay(zone).toInstant().toString()
 
-/** Heure d'un cours : « AAAA-MM-JJ HH:MM », à l'heure de l'établissement. */
-private fun courseTime(value: String): LocalDateTime? = try {
-    LocalDateTime.of(LocalDate.parse(value.take(10)), LocalTime.parse(value.drop(11).take(5)))
-} catch (_: DateTimeParseException) {
-    null
-}
-
 /** Blocs d'une semaine, selon les couches affichées. */
 fun AgendaWeek.blocks(view: AgendaView, sessions: List<Task>, zone: ZoneId): List<AgendaBlock> = buildList {
     fun local(iso: String) = instantOf(iso).atZone(zone).toLocalDateTime()
@@ -205,13 +198,15 @@ fun AgendaWeek.blocks(view: AgendaView, sessions: List<Task>, zone: ZoneId): Lis
     }
     val drawn = mutableSetOf<String>()
     val sessionEvents = mutableMapOf<String, CalendarEvent>()
-    for (event in this@blocks.view?.events?.data.orEmpty()) {
+    val events = this@blocks.view?.events?.data.orEmpty()
+    val duplicates = if (Layer.COURSES in view.shown) courseDuplicates(events, courses.orEmpty(), cancelled, zone) else emptySet()
+    for (event in events) {
         // Une séance se dessine une fois, à l'heure de Panel ; supprimée de Panel, son événement est ordinaire.
         if (event.taskId != null && event.planId != null && sessions.any { it.id == event.taskId }) {
             sessionEvents[event.taskId] = event
             continue
         }
-        if (event.allDay) continue
+        if (event.allDay || event.id in duplicates) continue
         event.taskId?.let(drawn::add)
         val isTask = event.taskId != null && event.planId == null
         if ((if (isTask) Layer.TASK else Layer.EVENT) !in view.shown) continue

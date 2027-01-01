@@ -869,6 +869,18 @@ function calendarEvents(from, to) {
         htmlLink: null,
         taskId: null,
       });
+    // Cours recopié dans Google Agenda : masqué dans l'Agenda quand les cours sont affichés.
+    if (wd === 2 && schoolLinked())
+      out.push({
+        id: `ev-cours-${isoDate(d)}`,
+        title: 'Maths',
+        start: at(d, 8).toISOString(),
+        end: at(d, 9).toISOString(),
+        allDay: false,
+        location: null,
+        htmlLink: null,
+        taskId: null,
+      });
     if (wd === 3)
       out.push({
         id: `ev-sport-${isoDate(d)}`,

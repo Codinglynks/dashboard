@@ -293,6 +293,15 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
   déborde par un pseudo-élément (`mobile.css`).
 - **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375 px, thèmes clair et sombre ; aucun débordement.
 
+## Cours recopiés dans Google Agenda (2027-01-01)
+
+- **Modèle EDP** : la carte de cours de `Timetable.jsx`, seule dessinée. Aucun élément ni style ajouté ; `vendor/edp` inchangé.
+- **Règle** (`tasks/course-duplicates.ts`, `domain/CourseDuplicates.kt` sur Android) : un événement Google aux heures exactes
+  d'un cours est masqué tant que la couche « Cours » est affichée. Jamais une tâche planifiée. À l'heure d'un cours annulé,
+  seulement l'événement reconnu comme ce cours par l'API : un autre rendez-vous peut avoir pris sa place.
+- **Accueil** : « Agenda du jour » n'affiche pas les cours, donc ne masque rien.
+- **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375 px, thèmes clair et sombre ; aucun débordement.
+
 ## Envoi de messages École Directe (2026-12-23)
 
 - **Modèles EDP** : « Modifier le dossier » de `Messaging.jsx` (`.edit-folder-tooltip`) pour « Envoyer un message »,

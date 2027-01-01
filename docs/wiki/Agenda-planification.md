@@ -15,6 +15,10 @@ L'Agenda superpose jusqu'à quatre couches, à afficher ou masquer une par une. 
 
 Avec un compte scolaire rattaché, la couche Créneaux libres est masquée au départ : la toucher pour l'afficher.
 
+Un événement de Google Agenda qui a **exactement** les heures d'un cours est masqué : c'est ce cours, recopié. Il réapparaît
+si la couche Cours est masquée, et rien n'est supprimé de Google Agenda. Une tâche planifiée reste toujours affichée. À
+l'heure d'un cours annulé, seul l'événement [reconnu comme ce cours](#cours-annulés-dans-google-agenda) est masqué.
+
 Toucher un événement ouvre son détail : on peut le **déplacer**, l'ouvrir dans Google Agenda ou, pour une tâche, la
 **retirer de l'agenda**. Une séance de révision se déplace et se supprime au même endroit, avec ou sans Google. Seul le calendrier Google principal est pris en compte. Les événements sur la journée entière ne
 sont pas dessinés dans la grille.
