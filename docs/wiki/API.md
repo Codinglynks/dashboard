@@ -16,6 +16,7 @@ API interne, réservée au frontend de Panel : pas de clé d'API, pas de garanti
 | 400    | `validation_error`               | Données refusées par le schéma                                                   |
 | 403    | `privacy_not_accepted`           | Politique de confidentialité à accepter                                          |
 | 403    | `totp_setup_required`            | Administrateur sans double authentification                                      |
+| 403    | `client_check_failed`            | Connexion sans preuve Turnstile (site) ou attestation (application) valable      |
 | 409    | `reauth_required`                | Session de l'établissement expirée                                               |
 | 403    | `password_confirmation_required` | Confirmer le mot de passe (`POST /api/account/reauth`), puis renvoyer la requête |
 | 403    | `recent_login_required`          | Se reconnecter (compte sans mot de passe)                                        |
@@ -33,6 +34,7 @@ API interne, réservée au frontend de Panel : pas de clé d'API, pas de garanti
 | `GET /api/auth/config`, `/csrf`, `/session`             | Fonctions disponibles, jeton CSRF, session                 |
 | `POST /api/auth/login`, `/login/totp`, `/logout`        | Connexion par mot de passe, code, déconnexion              |
 | `GET`, `POST /api/auth/bootstrap`                       | Premier administrateur                                     |
+| `POST /api/auth/app-challenge`                          | Défi à attester avant une connexion depuis l'application   |
 | `GET /api/auth/invitation/:token`                       | Lire une invitation                                        |
 | `POST /api/auth/register`, `/reset-password`            | Créer un compte, changer de mot de passe par lien          |
 | `POST /api/auth/ecoledirecte/login`, `/mfa`             | Connexion École Directe et QCM                             |

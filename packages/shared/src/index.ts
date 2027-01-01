@@ -13,6 +13,7 @@ export * from './text';
 export interface ApiErrorBody {
   error: { code: string; message: string; issues?: { path: string; message: string }[] };
 }
+export * from './official-client';
 export * from './privacy';
 export * from './app-refresh';
 export * from './announcements';

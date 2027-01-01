@@ -14,29 +14,49 @@ Tout se règle sur le Worker **`panel-api`**. `panel-web` n'a aucun secret.
 | `GOOGLE_CLIENT_SECRET`    | Non         | Code secret OAuth Google                                                                                |
 | `ED_RELAY_KEY`            | Non         | Clé partagée avec le relais École Directe                                                               |
 | `FCM_SERVICE_ACCOUNT`     | Non         | Notifications de l'application Android ([mise en place](../android.md#notifications-de-panel-firebase)) |
+| `TURNSTILE_SECRET_KEY`    | Non         | Clé secrète de Turnstile ([mise en place](#turnstile-et-attestation-de-lapplication))                   |
 | `GITHUB_TOKEN`            | Non         | Lecture des releases GitHub, pour les patch notes                                                       |
 
 ## Variables
 
-| Nom                     | Défaut | Rôle                                                                                |
-| ----------------------- | ------ | ----------------------------------------------------------------------------------- |
-| `APP_URL`               | vide   | Adresse publique. Vide : celle de la requête.                                       |
-| `ALLOWED_ORIGINS`       | vide   | Origines supplémentaires acceptées (contrôle CSRF)                                  |
-| `ED_API_BASE`           | —      | Adresse du relais, terminée par `/v3`. Vide : École Directe désactivé.              |
-| `ED_PROTOCOL`           | `web`  | Protocole École Directe : `web` ou `mobile`                                         |
-| `DISABLE_GMAIL`         | vide   | `true` coupe Gmail, sans toucher à Calendar ni à la connexion Google                |
-| `DISABLE_PRONOTE`       | vide   | `true` coupe Pronote                                                                |
-| `PRONOTE_ALLOWED_HOSTS` | vide   | Domaines Pronote acceptés en plus d'`index-education.net`, séparés par des virgules |
-| `ADMIN_CONTACT_EMAIL`   | vide   | Contact affiché dans la politique de confidentialité                                |
-| `GITHUB_REPO`           | —      | Dépôt dont les releases sont annoncées (`propriétaire/dépôt`)                       |
-| `SYNC_BATCH_SIZE`       | `3`    | Utilisateurs synchronisés par passage (20 au plus)                                  |
-| `LOG_RETENTION_DAYS`    | `90`   | Conservation des journaux, en jours                                                 |
+| Nom                     | Défaut | Rôle                                                                                          |
+| ----------------------- | ------ | --------------------------------------------------------------------------------------------- |
+| `APP_URL`               | vide   | Adresse publique. Vide : celle de la requête.                                                 |
+| `ALLOWED_ORIGINS`       | vide   | Origines supplémentaires acceptées (contrôle CSRF)                                            |
+| `ED_API_BASE`           | —      | Adresse du relais, terminée par `/v3`. Vide : École Directe désactivé.                        |
+| `ED_PROTOCOL`           | `web`  | Protocole École Directe : `web` ou `mobile`                                                   |
+| `DISABLE_GMAIL`         | vide   | `true` coupe Gmail, sans toucher à Calendar ni à la connexion Google                          |
+| `DISABLE_PRONOTE`       | vide   | `true` coupe Pronote                                                                          |
+| `PRONOTE_ALLOWED_HOSTS` | vide   | Domaines Pronote acceptés en plus d'`index-education.net`, séparés par des virgules           |
+| `ADMIN_CONTACT_EMAIL`   | vide   | Contact affiché dans la politique de confidentialité                                          |
+| `GITHUB_REPO`           | —      | Dépôt dont les releases sont annoncées (`propriétaire/dépôt`)                                 |
+| `TURNSTILE_SITE_KEY`    | vide   | Clé publique de Turnstile. Vide : connexions non vérifiées, sur le site et dans l'application |
+| `SYNC_BATCH_SIZE`       | `3`    | Utilisateurs synchronisés par passage (20 au plus)                                            |
+| `LOG_RETENTION_DAYS`    | `90`   | Conservation des journaux, en jours                                                           |
 
 **Où les définir ?** Une variable écrite dans `apps/api/wrangler.toml` écrase celle du tableau de bord Cloudflare à chaque
 déploiement. Une variable absente du fichier est conservée, grâce à `keep_vars = true`. Un secret ne doit jamais être écrit
 dans le dépôt.
 
 En local, les valeurs vont dans `apps/api/.dev.vars`, à copier depuis `.dev.vars.example`.
+
+## Turnstile et attestation de l'application
+
+Une fois activée, la connexion et la création de compte n'acceptent que le site (Turnstile) et l'application Android publiée
+(attestation matérielle). Les **deux** clés activent les deux contrôles ensemble ; en retirer une les coupe aussitôt.
+
+À faire **dans cet ordre**, sinon les applications déjà installées ne peuvent plus se connecter :
+
+1. Publier une release Android qui contient l'attestation, puis l'exiger dans Admin › « Application Android » (version
+   nécessaire) : les téléphones se mettent à jour.
+2. Cloudflare › Turnstile › Ajouter un widget : domaine du site, mode **Invisible** (un autre mode afficherait un cadre
+   étranger à l'interface).
+3. Sur le Worker `panel-api` : variable `TURNSTILE_SITE_KEY` et secret `TURNSTILE_SECRET_KEY`.
+
+Ensuite, un APK d'essai ne peut plus se connecter à la production : sa clé de signature est publique.
+
+Un refus figure dans les journaux (`client_check_failed`, avec sa raison). `client_check_unavailable` signale une panne de
+Cloudflare ou de Google, ou un secret faux : les connexions passent alors sans ce contrôle.
 
 ## Versions et patch notes
 

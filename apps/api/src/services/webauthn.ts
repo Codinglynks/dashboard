@@ -13,8 +13,18 @@ import {
   verifyRegistrationResponse,
   type VerifiedRegistrationResponse,
 } from '@simplewebauthn/server';
-import { decodeAttestationObject, isoBase64URL } from '@simplewebauthn/server/helpers';
-import type { DeviceAssertion, DeviceRegistration } from '@panel/shared';
+import {
+  convertCertBufferToPEM,
+  decodeAttestationObject,
+  isoBase64URL,
+  validateCertificatePath,
+} from '@simplewebauthn/server/helpers';
+import {
+  ANDROID_CERT_SHA256,
+  ANDROID_PACKAGE,
+  type DeviceAssertion,
+  type DeviceRegistration,
+} from '@panel/shared';
 import { b64ToBytes } from '../lib/crypto';
 import { ES256 } from './trusted-devices';
 
@@ -164,10 +174,9 @@ function assertNotSynced(info: { credentialDeviceType: string; credentialBackedU
 }
 
 /**
- * Description de la clé, signée par la puce : créée dedans, non exportable, inutilisable sans empreinte ou code récent, sur
- * un téléphone au démarrage vérifié, par les services Google Play (qui affichent la demande et posent le drapeau « vérifié »).
+ * Description de la clé, signée par la puce : créée dedans, non exportable, sur un téléphone au démarrage vérifié.
  */
-function assertHardwareKey(certificates: Certificate[]): NonStandardKeyDescription['teeEnforced'] {
+function readHardwareKey(certificates: Certificate[]): NonStandardKeyDescription {
   const descriptions = certificates.map((certificate) =>
     certificate.tbsCertificate.extensions?.find((e) => e.extnID === id_ce_keyDescription),
   );
@@ -175,14 +184,45 @@ function assertHardwareKey(certificates: Certificate[]): NonStandardKeyDescripti
   // Une description plus haut dans la chaîne : certificat fabriqué avec une clé créée par une application.
   requireThat(own !== undefined && !descriptions.slice(1).some(Boolean), 'certificate_chain');
   const key = AsnParser.parse(own.extnValue, NonStandardKeyDescription);
-  const { teeEnforced: hardware, softwareEnforced: software } = key;
-
   requireThat(
     key.attestationSecurityLevel >= SecurityLevel.trustedEnvironment &&
       key.keymasterSecurityLevel >= SecurityLevel.trustedEnvironment,
     'software_key',
   );
-  requireThat(hardware.findProperty('origin') === ORIGIN_GENERATED, 'imported_key');
+  requireThat(key.teeEnforced.findProperty('origin') === ORIGIN_GENERATED, 'imported_key');
+  const boot = key.teeEnforced.findProperty('rootOfTrust');
+  requireThat(
+    boot?.deviceLocked === true && boot.verifiedBootState === VerifiedBootState.verified,
+    'unverified_boot',
+  );
+  return key;
+}
+
+/** La clé a été demandée par cette application et aucune autre, signée avec l'un de ces certificats. */
+function assertApplication(
+  key: NonStandardKeyDescription,
+  packageName: string,
+  certificates: ReadonlySet<string>,
+): void {
+  const applicationId = key.softwareEnforced.findProperty('attestationApplicationId');
+  requireThat(applicationId !== undefined, 'unknown_application');
+  const app = AsnParser.parse(octets(applicationId), AttestationApplicationId);
+  const names = app.packageInfos.map((p) => new TextDecoder().decode(octets(p.packageName)));
+  requireThat(
+    names.includes(packageName) &&
+      app.signatureDigests.length > 0 &&
+      app.signatureDigests.every((digest) => certificates.has(toHex(octets(digest)))),
+    'unknown_application',
+  );
+}
+
+/**
+ * Clé d'un appareil de confiance : inutilisable sans empreinte ou code récent, créée par les services Google Play (qui
+ * affichent la demande et posent le drapeau « vérifié »).
+ */
+function assertHardwareKey(certificates: Certificate[]): NonStandardKeyDescription['teeEnforced'] {
+  const key = readHardwareKey(certificates);
+  const { teeEnforced: hardware, softwareEnforced: software } = key;
   const purposes = [...(hardware.findProperty('purpose') ?? [])];
   requireThat(purposes.length === 1 && purposes[0] === PURPOSE_SIGN, 'key_purpose');
 
@@ -200,23 +240,46 @@ function assertHardwareKey(certificates: Certificate[]): NonStandardKeyDescripti
     'no_user_verification',
   );
 
-  const boot = hardware.findProperty('rootOfTrust');
-  requireThat(
-    boot?.deviceLocked === true && boot.verifiedBootState === VerifiedBootState.verified,
-    'unverified_boot',
-  );
-
-  const applicationId = software.findProperty('attestationApplicationId');
-  requireThat(applicationId !== undefined, 'unknown_application');
-  const app = AsnParser.parse(octets(applicationId), AttestationApplicationId);
-  const names = app.packageInfos.map((p) => new TextDecoder().decode(octets(p.packageName)));
-  requireThat(
-    names.includes(GMS_PACKAGE) &&
-      app.signatureDigests.length > 0 &&
-      app.signatureDigests.every((digest) => GMS_CERTIFICATES.has(toHex(octets(digest)))),
-    'unknown_application',
-  );
+  assertApplication(key, GMS_PACKAGE, GMS_CERTIFICATES);
   return hardware;
+}
+
+/** Certificats d'une attestation : trois à cinq selon les téléphones. */
+const CHAIN_MAX = 8;
+
+/**
+ * Preuve que la requête vient de l'application publiée, sur un téléphone non modifié : Android a fait attester le défi par la
+ * puce, avec le nom et la signature de l'application qui le demandait. Aucune ancienneté de correctif n'est exigée.
+ */
+export async function verifyAppAttestation(
+  chain: string[],
+  consumeChallenge: (challenge: string) => Promise<boolean>,
+): Promise<void> {
+  requireThat(chain.length > 1 && chain.length <= CHAIN_MAX, 'no_certificate');
+  let pems: string[];
+  let certificates: Certificate[];
+  let key: NonStandardKeyDescription;
+  try {
+    const ders = chain.map((certificate) => Uint8Array.from(b64ToBytes(certificate)));
+    pems = ders.map(convertCertBufferToPEM);
+    certificates = ders.map((der) => AsnParser.parse(der, Certificate));
+    key = readHardwareKey(certificates);
+  } catch (err) {
+    throw err instanceof DeviceRefused ? err : invalid(err);
+  }
+  assertApplication(key, ANDROID_PACKAGE, new Set([ANDROID_CERT_SHA256]));
+  // Le défi d'abord : sans lui, les signatures ne sont même pas calculées.
+  const challenge = new TextDecoder().decode(octets(key.attestationChallenge));
+  requireThat(await consumeChallenge(challenge), 'challenge');
+  const root = pems.pop()!;
+  const roots = SettingsService.getRootCertificates({ identifier: 'android-key' });
+  requireThat(roots.includes(root), 'unknown_root');
+  try {
+    await validateCertificatePath(pems, [root]);
+  } catch (err) {
+    throw invalid(err);
+  }
+  await assertNotRevoked(certificates);
 }
 
 /** Correctifs du système et, si la puce les indique, ceux du fabricant : dates `AAAAMM` ou `AAAAMMJJ` qu'elle a signées. */

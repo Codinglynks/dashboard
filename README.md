@@ -198,28 +198,30 @@ Réglages, une seule fois :
 
 **Worker `panel-api`**
 
-| Nom                       | Type       | Description                                                                                                                                                                       |
-| ------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DB`                      | Binding D1 | Base `panel-db` (`wrangler.toml`)                                                                                                                                                 |
-| `ANDROID_RELEASES`        | Binding KV | Espace `panel-android` : APK et manifestes de l'application Android (`wrangler.toml`, [docs/android.md](docs/android.md))                                                         |
-| `ENCRYPTION_KEY`          | **Secret** | Clé AES-256 en base64 (32 octets) : `openssl rand -base64 32`. **À sauvegarder : la perdre rend les jetons chiffrés illisibles.**                                                 |
-| `ENCRYPTION_KEY_PREVIOUS` | **Secret** | Optionnel. Ancienne clé, le temps d'un changement de clé ([procédure](docs/wiki/Configuration.md#changer-la-clé-de-chiffrement))                                                  |
-| `GOOGLE_CLIENT_ID`        | **Secret** | ID client OAuth Google                                                                                                                                                            |
-| `GOOGLE_CLIENT_SECRET`    | **Secret** | Code secret OAuth Google                                                                                                                                                          |
-| `DISABLE_GMAIL`           | Variable   | Optionnel. `true` désactive **uniquement Gmail** (menu, tableau de bord, routes `/api/gmail`, cron) ; Calendar et la connexion Google restent actifs                              |
-| `APP_URL`                 | Variable   | Optionnel. Origine publique (`https://panel.tondomaine.fr`). Vide = origine de la requête                                                                                         |
-| `ALLOWED_ORIGINS`         | Variable   | Optionnel. Origines supplémentaires acceptées pour le contrôle `Origin` (CSRF)                                                                                                    |
-| `SYNC_BATCH_SIZE`         | Variable   | Utilisateurs synchronisés par exécution de cron (défaut `3`, limite de sous-requêtes du plan gratuit)                                                                             |
-| `ADMIN_CONTACT_EMAIL`     | Variable   | Optionnel. Adresse de contact de l'administrateur, affichée dans la politique de confidentialité (`/privacy`) et à l'écran d'acceptation. Vide ou invalide = non affichée.        |
-| `LOG_RETENTION_DAYS`      | Variable   | Rétention des logs (défaut `90`)                                                                                                                                                  |
-| `ED_API_BASE`             | Variable   | URL du **relais École Directe** sur votre VPS, ex. `https://relais.exemple.fr/v3` (§ « École Directe »). Vide = École Directe désactivé                                           |
-| `ED_PROTOCOL`             | Variable   | Protocole École Directe : `web` (défaut) ou `mobile` (§ « Identifiants invalides »)                                                                                               |
-| `ED_RELAY_KEY`            | **Secret** | Clé partagée avec le relais (valeur de `RELAY_KEY` sur le VPS)                                                                                                                    |
-| `GITHUB_REPO`             | Variable   | Dépôt dont les releases sont annoncées dans l'application                                                                                                                         |
-| `FCM_SERVICE_ACCOUNT`     | **Secret** | Optionnel. Compte de service Firebase (JSON), pour les notifications de l'application Android ([docs/android.md](docs/android.md#notifications-de-panel-firebase))                |
-| `GITHUB_TOKEN`            | **Secret** | Optionnel. Jeton GitHub en lecture seule, pour annoncer les releases ([Versions et patch notes](docs/wiki/Configuration.md#versions-et-patch-notes))                              |
-| `DISABLE_PRONOTE`         | Variable   | Optionnel. `true` désactive l'intégration **Pronote** (section des Paramètres, routes `/api/pronote`) ; École Directe n'est pas concerné                                          |
-| `PRONOTE_ALLOWED_HOSTS`   | Variable   | Optionnel. Domaines Pronote acceptés en plus de `index-education.net`, séparés par des virgules (ex. `pronote.lycee.fr`), pour les établissements qui hébergent Pronote eux-mêmes |
+| Nom                       | Type       | Description                                                                                                                                                                                                     |
+| ------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DB`                      | Binding D1 | Base `panel-db` (`wrangler.toml`)                                                                                                                                                                               |
+| `ANDROID_RELEASES`        | Binding KV | Espace `panel-android` : APK et manifestes de l'application Android (`wrangler.toml`, [docs/android.md](docs/android.md))                                                                                       |
+| `ENCRYPTION_KEY`          | **Secret** | Clé AES-256 en base64 (32 octets) : `openssl rand -base64 32`. **À sauvegarder : la perdre rend les jetons chiffrés illisibles.**                                                                               |
+| `ENCRYPTION_KEY_PREVIOUS` | **Secret** | Optionnel. Ancienne clé, le temps d'un changement de clé ([procédure](docs/wiki/Configuration.md#changer-la-clé-de-chiffrement))                                                                                |
+| `GOOGLE_CLIENT_ID`        | **Secret** | ID client OAuth Google                                                                                                                                                                                          |
+| `GOOGLE_CLIENT_SECRET`    | **Secret** | Code secret OAuth Google                                                                                                                                                                                        |
+| `DISABLE_GMAIL`           | Variable   | Optionnel. `true` désactive **uniquement Gmail** (menu, tableau de bord, routes `/api/gmail`, cron) ; Calendar et la connexion Google restent actifs                                                            |
+| `APP_URL`                 | Variable   | Optionnel. Origine publique (`https://panel.tondomaine.fr`). Vide = origine de la requête                                                                                                                       |
+| `ALLOWED_ORIGINS`         | Variable   | Optionnel. Origines supplémentaires acceptées pour le contrôle `Origin` (CSRF)                                                                                                                                  |
+| `SYNC_BATCH_SIZE`         | Variable   | Utilisateurs synchronisés par exécution de cron (défaut `3`, limite de sous-requêtes du plan gratuit)                                                                                                           |
+| `ADMIN_CONTACT_EMAIL`     | Variable   | Optionnel. Adresse de contact de l'administrateur, affichée dans la politique de confidentialité (`/privacy`) et à l'écran d'acceptation. Vide ou invalide = non affichée.                                      |
+| `LOG_RETENTION_DAYS`      | Variable   | Rétention des logs (défaut `90`)                                                                                                                                                                                |
+| `ED_API_BASE`             | Variable   | URL du **relais École Directe** sur votre VPS, ex. `https://relais.exemple.fr/v3` (§ « École Directe »). Vide = École Directe désactivé                                                                         |
+| `ED_PROTOCOL`             | Variable   | Protocole École Directe : `web` (défaut) ou `mobile` (§ « Identifiants invalides »)                                                                                                                             |
+| `ED_RELAY_KEY`            | **Secret** | Clé partagée avec le relais (valeur de `RELAY_KEY` sur le VPS)                                                                                                                                                  |
+| `TURNSTILE_SITE_KEY`      | Variable   | Optionnel, avec le suivant. Réserve les connexions au site (Turnstile) et à l'application Android publiée (attestation) ([ordre à suivre](docs/wiki/Configuration.md#turnstile-et-attestation-de-lapplication)) |
+| `TURNSTILE_SECRET_KEY`    | **Secret** | Clé secrète de Turnstile                                                                                                                                                                                        |
+| `GITHUB_REPO`             | Variable   | Dépôt dont les releases sont annoncées dans l'application                                                                                                                                                       |
+| `FCM_SERVICE_ACCOUNT`     | **Secret** | Optionnel. Compte de service Firebase (JSON), pour les notifications de l'application Android ([docs/android.md](docs/android.md#notifications-de-panel-firebase))                                              |
+| `GITHUB_TOKEN`            | **Secret** | Optionnel. Jeton GitHub en lecture seule, pour annoncer les releases ([Versions et patch notes](docs/wiki/Configuration.md#versions-et-patch-notes))                                                            |
+| `DISABLE_PRONOTE`         | Variable   | Optionnel. `true` désactive l'intégration **Pronote** (section des Paramètres, routes `/api/pronote`) ; École Directe n'est pas concerné                                                                        |
+| `PRONOTE_ALLOWED_HOSTS`   | Variable   | Optionnel. Domaines Pronote acceptés en plus de `index-education.net`, séparés par des virgules (ex. `pronote.lycee.fr`), pour les établissements qui hébergent Pronote eux-mêmes                               |
 
 ```bash
 cd apps/api
@@ -376,7 +378,8 @@ messages est assaini par DOMPurify, qui retire aussi les ressources externes ; l
 Gmail passent par le même assainissement, et leurs images distantes sont lues par l'API (`/api/gmail/image`, jeton chiffré
 lié à l'utilisateur) : le navigateur ne contacte jamais l'expéditeur, qui peut toutefois savoir que le mail a été ouvert. Le test
 `apps/web/test/no-external-domains.test.ts` vérifie qu'aucune URL absolue externe n'est présente dans `apps/web/src`,
-hors liens de crédit et deux exceptions, seules requêtes externes du navigateur : le test de connectivité
+hors liens de crédit et trois exceptions, seules requêtes externes du navigateur : Turnstile
+(`challenges.cloudflare.com`, sur les pages de connexion, s'il est configuré), le test de connectivité
 (`connectivitycheck.gstatic.com`, sans cookie ni référent, quand Panel ne répond pas) et la connexion Google par FedCM
 (`accounts.google.com`, au clic sur le bouton).
 
@@ -628,6 +631,8 @@ aussi l'IP de votre VPS (essayez un autre hébergeur/une IP résidentielle).
   fait par l'API : toute route `/api/admin/*` est verrouillée par défaut, sauf le déverrouillage et les invitations (un
   test énumère les routes). Un code ne sert qu'une fois. Un admin ne peut pas détacher son mot de passe, dont dépend le
   TOTP. Les déverrouillages vont au journal d'audit, les échecs dans les logs.
+- **Clients officiels** (facultatif) : connexions réservées au site (Turnstile invisible) et à l'application Android publiée
+  (attestation matérielle) ; voir [Sécurité](docs/wiki/Securite.md#clients-officiels).
 - **Appareils de confiance** : WebAuthn, avec une clé créée dans la puce du téléphone. L'API n'en accepte une que si Android
   prouve où elle est (attestation matérielle signée par Google), donc jamais une clé synchronisée ou enregistrée dans un
   gestionnaire de mots de passe.

@@ -74,6 +74,10 @@ Les cookies `__Host-session` et `__Host-csrf` sont ceux du site, gardés dans le
 lancement après l'ancienne application, elle **reprend la session** de sa WebView : pas de reconnexion. À la déconnexion,
 toutes les données de l'appareil sont effacées, même hors ligne.
 
+À la connexion et à la création d'un compte, `data/api/AppAttestation.kt` fait certifier par la puce du téléphone que
+l'application est bien celle publiée ([Sécurité](wiki/Securite.md#clients-officiels)). Rien n'est demandé tant que l'API n'a pas
+activé ce contrôle.
+
 ### Hors ligne
 
 Mêmes règles que le service worker du site (`apps/web/sw/policy.ts`) : le réseau d'abord, une copie s'il ne répond pas. Le
@@ -401,6 +405,7 @@ Rien de ce qui suit n'a été essayé sur un appareil :
 
 - [ ] Mise à jour depuis l'ancienne application (nightly) : **session gardée**, alertes toujours actives.
 - [ ] Connexion, déconnexion, session gardée après fermeture de l'app ; double authentification.
+- [ ] Attestation activée, avec l'APK publié : connexion sur un Pixel, un Samsung, un Xiaomi et un téléphone Android 8 ou 9.
 - [ ] Couleurs du fond d'écran, puis « désactivé » ; changement de thème ; icônes des barres système.
 - [ ] Installation, icône (dont icône thématique), écran de démarrage en clair et en sombre.
 - [ ] Clavier dans une page, une fenêtre et une feuille du bas ; geste de retour prédictif ; TalkBack.
