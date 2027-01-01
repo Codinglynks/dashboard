@@ -33,6 +33,15 @@ migrations_dir = "migrations"
 binding = "ANDROID_RELEASES"
 id = "9f9dcaae3c164df2b838eb88a56692ca"
 
+# File d'attente du relais École Directe, utilisée seulement avec le secret ED_WIREGUARD_CONF (services/relay-queue.ts).
+[[durable_objects.bindings]]
+name = "RELAY_QUEUE"
+class_name = "RelayQueue"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RelayQueue"]
+
 # Cron Triggers (UTC) :
 #  - toutes les 15 min      : synchro Gmail (history.list)
 #  - 5, 20, 35 et 50       : rappel du soir (notifications), puis analyse des mails à répondre par l'IA de l'utilisateur

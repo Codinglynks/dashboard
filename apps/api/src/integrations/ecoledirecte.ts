@@ -52,6 +52,10 @@ export type { EdAccount, EdGrade, EdHomework, EdStudent, FaToken } from '@panel/
 export interface EdTransportConfig {
   apiBase?: string;
   relayKey?: string;
+  /** Contenu d'un `.conf` WireGuard : le relais sort alors par ce serveur (voir deploy/ed-proxy/tunnel.mjs). */
+  wireguardConf?: string;
+  /** File d'attente obligatoire avec WireGuard (services/relay-queue.ts). */
+  relayQueue?: DurableObjectNamespace;
   /** `web` (défaut, comme hacf-fr/ecoledirecte_api) ou `mobile` (comme BlocksHub/BlocksDirecte). */
   protocol?: string;
 }
@@ -60,6 +64,9 @@ let relayBase: string | undefined;
 let protocol: EdProtocol = 'web';
 /** Clé du relais : envoyée UNIQUEMENT au relais configuré, jamais à École Directe. */
 let relayKey: string | undefined;
+/** `.conf` en base64 : envoyé UNIQUEMENT au relais, avec sa clé. */
+let wireguard: string | undefined;
+let relayQueue: DurableObjectNamespace | undefined;
 
 /**
  * Normalise ED_API_BASE : accepte `relais.exemple.fr/v3` (schéma omis → https://), refuse `http://`
@@ -85,6 +92,9 @@ export function configureEd(cfg: EdTransportConfig = {}): void {
   protocol = cfg.protocol?.trim().toLowerCase() === 'mobile' ? 'mobile' : 'web';
   relayBase = normalizeEdBase(cfg.apiBase);
   relayKey = relayBase ? cfg.relayKey?.trim() || undefined : undefined;
+  const conf = relayKey ? cfg.wireguardConf?.trim() : undefined;
+  wireguard = conf ? btoa(String.fromCharCode(...new TextEncoder().encode(conf))) : undefined;
+  relayQueue = cfg.relayQueue;
 }
 
 /** Vrai si le serveur dispose d'un chemin vers École Directe qui n'est pas bloqué (relais configuré). */
@@ -100,6 +110,19 @@ function edUrl(path: string): string {
 
 function applyRelayHeaders(headers: Record<string, string>): void {
   if (relayKey) headers['x-relay-key'] = relayKey;
+  if (wireguard) headers['x-relay-wireguard'] = wireguard;
+}
+
+/** `fetch` vers École Directe ; avec WireGuard, par la file d'attente et jamais hors du tunnel. */
+async function edFetch(url: string, init: RequestInit): Promise<Response> {
+  if (!wireguard) return fetch(url, init);
+  if (!relayQueue) throw new EdError('relay_down');
+  const res = await relayQueue.get(relayQueue.idFromName('wireguard')).fetch(url, init);
+  // Un relais pas encore mis à jour ignore le `.conf` et répond en direct.
+  if (res.ok && res.headers.get('x-relay-tunnel') !== 'wireguard') {
+    throw new EdError('relay_down', res.status);
+  }
+  return res;
 }
 
 const WEB_USER_AGENT =
@@ -199,13 +222,13 @@ async function edPost<T>(
   }
   let res: Response;
   try {
-    res = await fetch(edUrl(path), {
+    res = await edFetch(edUrl(path), {
       method: 'POST',
       headers,
       body: formBody(payload),
     });
-  } catch {
-    throw new EdError('unavailable');
+  } catch (err) {
+    throw err instanceof EdError ? err : new EdError('unavailable');
   }
   // 401 d'un relais configuré : clé ED_RELAY_KEY absente ou incorrecte.
   if (res.status === 401 && relayBase) throw new EdError('relay', 401);
@@ -247,7 +270,7 @@ export async function fetchGtk(): Promise<string | undefined> {
   applyRelayHeaders(headers);
   let res: Response;
   try {
-    res = await fetch(edUrl(edPaths.gtk()), { headers });
+    res = await edFetch(edUrl(edPaths.gtk()), { headers });
   } catch {
     return undefined;
   }
@@ -574,13 +597,13 @@ export async function edDownload(
   applyRelayHeaders(headers);
   let res: Response;
   try {
-    res = await fetch(edUrl(edPaths.download(fileId, type, idDevoir)), {
+    res = await edFetch(edUrl(edPaths.download(fileId, type, idDevoir)), {
       method: 'POST',
       headers,
       body: formBody({ forceDownload: 0 }),
     });
-  } catch {
-    throw new EdError('unavailable');
+  } catch (err) {
+    throw err instanceof EdError ? err : new EdError('unavailable');
   }
   if (res.status === 401 && relayBase) throw new EdError('relay', 401);
   if (res.status === 403 || res.status === 429) throw new EdError('blocked', res.status);

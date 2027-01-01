@@ -56,7 +56,8 @@ Deux points à ne pas manquer :
 Reporter ensuite l'adresse du relais dans `ED_API_BASE` et sa clé dans `ED_RELAY_KEY`. Les identifiants des élèves transitent
 par ce relais : il doit être de confiance. Procédures :
 [VPS](../../README.md#installer-le-relais-sur-un-vps-ubuntu-server-2204--2404) et
-[Netlify](../../README.md#sans-vps--relais-sur-netlify-functions-gratuit).
+[Netlify](../../README.md#sans-vps--relais-sur-netlify-functions-gratuit), avec sortie possible par un
+[serveur WireGuard](../../README.md#sortir-par-un-serveur-wireguard-relais-netlify).
 
 ## Pronote (facultatif)
 

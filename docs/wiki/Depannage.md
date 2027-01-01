@@ -97,11 +97,12 @@ adresses de prévisualisation ne fonctionnent pas avec Google.
 
 ### École Directe ne fonctionne pas
 
-| Message                                              | Cause et solution                                                                       |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| « Le relais École Directe a refusé la clé »          | `ED_RELAY_KEY` diffère de la clé du relais                                              |
-| « École Directe a refusé la requête (HTTP 403/429) » | L'adresse IP du relais est bloquée : changer d'hébergeur                                |
-| Identifiants refusés alors qu'ils sont corrects      | Lancer `deploy/ed-proxy/tools/ed-login-test.mjs`, puis essayer `ED_PROTOCOL = "mobile"` |
+| Message                                               | Cause et solution                                                                                                    |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| « Le relais École Directe a refusé la clé »           | `ED_RELAY_KEY` diffère de la clé du relais                                                                           |
+| « École Directe a refusé la requête (HTTP 403/429) »  | L'adresse IP du relais est bloquée : changer d'hébergeur                                                             |
+| École Directe ne répond plus avec `ED_WIREGUARD_CONF` | Lire les lignes `wireguard : …` des logs de la fonction Netlify ; vérifier que le `.conf` n'est pas utilisé ailleurs |
+| Identifiants refusés alors qu'ils sont corrects       | Lancer `deploy/ed-proxy/tools/ed-login-test.mjs`, puis essayer `ED_PROTOCOL = "mobile"`                              |
 
 Diagnostic détaillé :
 [README](../../README.md#-identifiants-invalides--alors-quils-sont-corrects--diagnostic-sur-le-vps).

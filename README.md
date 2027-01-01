@@ -215,6 +215,8 @@ Réglages, une seule fois :
 | `ED_API_BASE`             | Variable   | URL du **relais École Directe** sur votre VPS, ex. `https://relais.exemple.fr/v3` (§ « École Directe »). Vide = École Directe désactivé                                           |
 | `ED_PROTOCOL`             | Variable   | Protocole École Directe : `web` (défaut) ou `mobile` (§ « Identifiants invalides »)                                                                                               |
 | `ED_RELAY_KEY`            | **Secret** | Clé partagée avec le relais (valeur de `RELAY_KEY` sur le VPS)                                                                                                                    |
+| `ED_WIREGUARD_CONF`       | **Secret** | Optionnel. Contenu complet d'un `.conf` WireGuard : le relais Netlify joint École Directe par ce serveur (§ « Sortir par un serveur WireGuard »)                                  |
+| `RELAY_QUEUE`             | Binding DO | File d'attente des appels au relais, utilisée seulement avec `ED_WIREGUARD_CONF` (`wrangler.toml`)                                                                                |
 | `GITHUB_REPO`             | Variable   | Dépôt dont les releases sont annoncées dans l'application                                                                                                                         |
 | `FCM_SERVICE_ACCOUNT`     | **Secret** | Optionnel. Compte de service Firebase (JSON), pour les notifications de l'application Android ([docs/android.md](docs/android.md#notifications-de-panel-firebase))                |
 | `GITHUB_TOKEN`            | **Secret** | Optionnel. Jeton GitHub en lecture seule, pour annoncer les releases ([Versions et patch notes](docs/wiki/Configuration.md#versions-et-patch-notes))                              |
@@ -561,6 +563,36 @@ sur AWS Lambda (IP hors Cloudflare). Ce sont des IP de datacenter : École Direc
 3. Cloudflare (`panel-api`) : `ED_API_BASE` = `https://<projet>.netlify.app/v3` et secret `ED_RELAY_KEY` = la clé.
 4. Vérifier : `curl -s -X POST https://<projet>.netlify.app/v3/login.awp -H "x-relay-key: <clé>"` doit répondre un
    JSON d'École Directe ; un 403 signifie qu'École Directe bloque aussi ces IP.
+
+### Sortir par un serveur WireGuard (relais Netlify)
+
+Si École Directe refuse les IP de Netlify, le relais peut la joindre par un serveur WireGuard. Un Worker ne peut pas ouvrir ce
+tunnel lui-même (pas d'UDP sortant) : il envoie le `.conf` au relais, qui ouvre le tunnel le temps de la requête.
+
+```
+Worker panel-api ──HTTPS──► Netlify (relay.mjs ► wireguard-tunnel) ══UDP══► serveur WireGuard ──► api.ecoledirecte.com
+```
+
+1. **Mettre le relais à jour d'abord**, avec build : il compile `deploy/ed-proxy/wireguard` ([Go](https://go.dev/dl/) ≥ 1.24 si le
+   build est fait sur votre machine).
+   ```bash
+   cd deploy/ed-proxy && npx netlify-cli deploy --build --prod
+   ```
+2. **Déployer `panel-api`**, puis y ajouter le secret `ED_WIREGUARD_CONF` avec tout le contenu du `.conf` :
+   ```bash
+   cd apps/api && pnpm exec wrangler secret put ED_WIREGUARD_CONF < /chemin/vers/panel.conf
+   ```
+
+Pour revenir à une sortie directe, supprimer le secret.
+
+- **Réserver ce `.conf` à Panel** : utilisé en même temps sur un autre appareil, les deux connexions se coupent.
+- Un seul `[Peer]`, dont `AllowedIPs` couvre École Directe (`0.0.0.0/0`). `DNS`, `PostUp`, etc. sont ignorés.
+- Les appels passent un par un (Durable Object `RelayQueue`) : École Directe est plus lente qu'en direct.
+- Tunnel en échec : la requête n'est **jamais** envoyée en direct. La raison (sans clé) est dans les logs de la fonction Netlify,
+  lignes `wireguard : …`.
+- Le `.conf` contient une clé privée et transite par Netlify à chaque appel (HTTPS, jamais journalisé). Le serveur WireGuard, lui,
+  ne voit que du trafic chiffré vers École Directe.
+- Non pris en charge par le relais VPS (`server.mjs`) : y configurer WireGuard sur la machine.
 
 ### Installation manuelle (équivalent du script)
 

@@ -95,6 +95,93 @@ describe('relais ED_API_BASE', () => {
   });
 });
 
+describe('relais par WireGuard (ED_WIREGUARD_CONF)', () => {
+  const KEY = 'cle-relais-de-test-0123456789';
+  const CONF =
+    '[Interface]\nPrivateKey = clé-privée-de-test\n\n[Peer]\nEndpoint = vpn.exemple.fr:51820';
+  const over = {
+    ED_API_BASE: 'https://relais.exemple.fr/v3',
+    ED_RELAY_KEY: KEY,
+    ED_WIREGUARD_CONF: `${CONF}\n`,
+  };
+  const link = async (ed: ReturnType<typeof newEdState>, env: Record<string, unknown> = over) =>
+    callWithEnv(
+      await bootstrapAdmin('admin'),
+      '/api/ecoledirecte/link',
+      { identifiant: ed.identifiant, password: ed.password },
+      env,
+    );
+
+  /** Faux relais ; `tunnel: false` = version qui ne connaît pas encore WireGuard. */
+  function relayMock(ed: ReturnType<typeof newEdState>, tunnel = true) {
+    const inner = edHandler(ed);
+    return installFetchMock(async (call) => {
+      if (call.url.host !== 'relais.exemple.fr') return undefined;
+      const url = new URL(call.url.pathname + call.url.search, 'https://api.ecoledirecte.com');
+      const res = await inner({ ...call, url });
+      if (res && tunnel) res.headers.set('x-relay-tunnel', 'wireguard');
+      return res;
+    });
+  }
+
+  it('envoie le .conf au relais avec chaque appel, sans jamais le journaliser', async () => {
+    const ed = newEdState();
+    mock = relayMock(ed);
+    expect((await link(ed)).status).toBe(200);
+    expect(mock.calls.length).toBeGreaterThan(1);
+    for (const call of mock.calls) {
+      const bytes = Uint8Array.from(atob(call.headers.get('x-relay-wireguard')!), (c) =>
+        c.charCodeAt(0),
+      );
+      expect(new TextDecoder().decode(bytes)).toBe(CONF);
+      expect(call.headers.get('x-relay-key')).toBe(KEY);
+    }
+    const logs = JSON.stringify((await env.DB.prepare('SELECT * FROM logs').all()).results);
+    expect(logs).not.toContain('privée');
+  });
+
+  it('refuse la réponse d’un relais qui n’est pas passé par le tunnel', async () => {
+    const ed = newEdState();
+    mock = relayMock(ed, false);
+    const res = await link(ed);
+    expect(res.status).toBe(502);
+    expect(res.body.error.code).toBe('ecoledirecte_relay_down');
+  });
+
+  it('signale un tunnel en échec (523) comme un relais indisponible', async () => {
+    const ed = newEdState();
+    mock = installFetchMock(() => new Response('{"error":"tunnel_failed"}', { status: 523 }));
+    expect((await link(ed)).body.error.code).toBe('ecoledirecte_relay_down');
+  });
+
+  it('n’envoie jamais le .conf sans relais ni clé', async () => {
+    const ed = newEdState();
+    mock = installFetchMock(edHandler(ed));
+    expect((await link(ed, { ...over, ED_API_BASE: '' })).status).toBe(200);
+    expect(mock.calls.every((c) => c.headers.get('x-relay-wireguard') === null)).toBe(true);
+  });
+
+  it('n’a qu’un appel en cours à la fois, même après un échec', async () => {
+    let active = 0;
+    let max = 0;
+    let count = 0;
+    mock = installFetchMock(async () => {
+      max = Math.max(max, ++active);
+      await new Promise((r) => setTimeout(r, 10));
+      active--;
+      if (++count === 2) throw new Error('coupure');
+      return new Response('ok');
+    });
+    const queue = env.RELAY_QUEUE!.get(env.RELAY_QUEUE!.idFromName('test'));
+    const res = await Promise.all(
+      [1, 2, 3, 4].map((i) => queue.fetch(`https://relais.exemple.fr/v3/${i}`)),
+    );
+    expect(max).toBe(1);
+    expect(res.map((r) => r.status).sort()).toEqual([200, 200, 200, 504]);
+    await Promise.all(res.map((r) => r.text()));
+  });
+});
+
 describe('relais VPS (ED_API_BASE + ED_RELAY_KEY)', () => {
   const KEY = 'cle-relais-de-test-0123456789';
   const BASE = 'https://relais.exemple.fr/v3';

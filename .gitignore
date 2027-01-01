@@ -17,3 +17,6 @@ onboarding-captures/
 
 # Liaison locale du CLI Netlify (relais deploy/ed-proxy)
 .netlify
+
+# Programme compilé par le build du relais (deploy/ed-proxy/wireguard)
+deploy/ed-proxy/bin/

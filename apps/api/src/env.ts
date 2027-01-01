@@ -19,6 +19,10 @@ export type Bindings = {
   ED_PROTOCOL?: string;
   /** Secret optionnel : clé partagée avec le relais (en-tête x-relay-key). */
   ED_RELAY_KEY?: string;
+  /** Secret optionnel : contenu complet d'un `.conf` WireGuard, par lequel le relais joint École Directe. */
+  ED_WIREGUARD_CONF?: string;
+  /** File d'attente des appels au relais, utilisée seulement avec ED_WIREGUARD_CONF. */
+  RELAY_QUEUE?: DurableObjectNamespace;
   /** `true` : désactive l'intégration Pronote (proposée par défaut, jamais activée sans rattachement). */
   DISABLE_PRONOTE?: string;
   /** Domaines Pronote acceptés en plus de index-education.net (séparés par des virgules). */
