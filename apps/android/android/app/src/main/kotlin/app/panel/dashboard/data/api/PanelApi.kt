@@ -63,6 +63,7 @@ class PanelApi(
     private val cache: ResponseCache,
     private val connectivity: Connectivity,
     private val scope: CoroutineScope,
+    private val certify: suspend (challenge: String) -> String? = AppAttestation()::certify,
 ) {
     @Volatile
     private var csrf: String? = null
@@ -86,6 +87,16 @@ class PanelApi(
 
     suspend inline fun <reified T> post(path: String, body: JsonElement = JsonObject(emptyMap())): T =
         send("POST", path, body, serializer<T>())
+
+    /** Connexion ou création de compte : l'API n'y accepte que l'application publiée ([AppAttestation]). */
+    suspend inline fun <reified T> postAttested(path: String, body: JsonElement): T =
+        send("POST", path, body, serializer<T>(), attestation())
+
+    suspend fun attestation(): Map<String, String> {
+        val challenge = post<AppChallenge>("/api/auth/app-challenge").challenge ?: return emptyMap()
+        // Sans preuve, l'API refuse et donne le message à afficher.
+        return certify(challenge)?.let { mapOf(ATTESTATION_HEADER to it) }.orEmpty()
+    }
 
     suspend inline fun <reified T> put(path: String, body: JsonElement): T = send("PUT", path, body, serializer<T>())
 
@@ -121,10 +132,16 @@ class PanelApi(
 
     suspend fun saved(path: String): SavedResponse? = cache.read(path)
 
-    suspend fun <T> send(method: String, path: String, body: JsonElement?, type: KSerializer<T>): T {
+    suspend fun <T> send(
+        method: String,
+        path: String,
+        body: JsonElement?,
+        type: KSerializer<T>,
+        headers: Map<String, String> = emptyMap(),
+    ): T {
         val text = body?.toString()
         try {
-            return decode(type, sendWithCsrf(method, path, text))
+            return decode(type, sendWithCsrf(method, path, text, headers))
         } catch (error: ApiException) {
             val confirmed = when (error.code) {
                 "password_confirmation_required" -> onPasswordRequired()
@@ -132,17 +149,17 @@ class PanelApi(
                 else -> false
             }
             if (!confirmed) throw error
-            return decode(type, sendWithCsrf(method, path, text))
+            return decode(type, sendWithCsrf(method, path, text, headers))
         }
     }
 
     /** Jeton CSRF périmé : un seul nouvel essai. */
-    private suspend fun sendWithCsrf(method: String, path: String, body: String?): String = try {
-        fetch(method, path, body)
+    private suspend fun sendWithCsrf(method: String, path: String, body: String?, headers: Map<String, String>): String = try {
+        fetch(method, path, body, headers)
     } catch (error: ApiException) {
         if (error.status != 403 || error.code != "csrf") throw error
         csrf = null
-        fetch(method, path, body)
+        fetch(method, path, body, headers)
     }
 
     private suspend fun loadCsrf(): String = csrf ?: decode(
@@ -166,10 +183,11 @@ class PanelApi(
         }
     }
 
-    private suspend fun fetch(method: String, path: String, body: String?): String {
+    private suspend fun fetch(method: String, path: String, body: String?, headers: Map<String, String> = emptyMap()): String {
         val request = request(path)
             .method(method, body?.toRequestBody(JSON) ?: if (method in WITH_BODY) "".toRequestBody() else null)
             .header("Accept", "application/json")
+        headers.forEach { (name, value) -> request.header(name, value) }
         if (method != "GET") request.header("X-CSRF-Token", loadCsrf())
         val (status, text, retryAfter) = execute(request.build(), method).use { response ->
             Triple(response.code, readText(response, method), response.header("Retry-After")?.toLongOrNull())
@@ -256,6 +274,7 @@ class PanelApi(
 
     private companion object {
         const val PRIVACY_HEADER = "X-Panel-Privacy-Consent"
+        const val ATTESTATION_HEADER = "X-Panel-Attestation"
         const val BUSY_RETRIES = 3
         val JSON = "application/json; charset=utf-8".toMediaType()
         val WITH_BODY = setOf("POST", "PUT", "PATCH")
@@ -264,6 +283,9 @@ class PanelApi(
 
 @kotlinx.serialization.Serializable
 private class CsrfToken(val csrfToken: String)
+
+@kotlinx.serialization.Serializable
+private class AppChallenge(val challenge: String? = null)
 
 private class BusyException(val error: ApiException, val seconds: Long) : Exception(error)
 

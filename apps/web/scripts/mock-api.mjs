@@ -23,6 +23,7 @@
  *   MOCK_AI=1                                      # IA déjà reliée ; invalid_key, quota ou error : dans cet état
  *   MOCK_ADMIN_TOTP=0                              # admin sans double authentification (écran d'ajout imposé) ;
  *                                                  # avec MOCK_ADMIN_PASSWORD=0 : sans mot de passe non plus
+ *   MOCK_TURNSTILE=1x00000000000000000000BB        # clé de test Turnstile (2x… : refuse toujours)
  *   MOCK_REAUTH=1                                  # connexion ancienne : mot de passe redemandé avant de toucher
  *                                                  # aux méthodes de connexion (« faux » est refusé)
  *
@@ -869,6 +870,18 @@ function calendarEvents(from, to) {
         htmlLink: null,
         taskId: null,
       });
+    // Cours recopié dans Google Agenda : masqué dans l'Agenda quand les cours sont affichés.
+    if (wd === 2 && schoolLinked())
+      out.push({
+        id: `ev-cours-${isoDate(d)}`,
+        title: 'Maths',
+        start: at(d, 8).toISOString(),
+        end: at(d, 9).toISOString(),
+        allDay: false,
+        location: null,
+        htmlLink: null,
+        taskId: null,
+      });
     if (wd === 3)
       out.push({
         id: `ev-sport-${isoDate(d)}`,
@@ -1411,7 +1424,9 @@ route('GET', '/api/auth/config', () => ({
   edServerEnabled: ED_SERVER,
   pronoteEnabled: PRONOTE,
   contactEmail: process.env.MOCK_CONTACT_EMAIL || null,
+  turnstileSiteKey: process.env.MOCK_TURNSTILE || null,
 }));
+route('POST', '/api/auth/app-challenge', () => ({ challenge: null }));
 route('GET', '/api/auth/csrf', () => ({ csrfToken: 'mock-csrf' }));
 let refreshToken = '0';
 route('GET', '/api/app/refresh', () => ({ token: refreshToken }));
@@ -1452,7 +1467,14 @@ function totpChallenge() {
   challenges.set(id, 'totp');
   return id;
 }
-route('POST', '/api/auth/login', ({ body, res }) => {
+route('POST', '/api/auth/login', ({ req, body, res }) => {
+  if (process.env.MOCK_TURNSTILE && !req.headers['x-panel-turnstile'])
+    return err(
+      res,
+      403,
+      'client_check_failed',
+      'La vérification de sécurité n’a pas abouti. Rechargez la page et désactivez votre bloqueur de publicités, puis réessayez.',
+    );
   if (!body.username || !body.password) return err(res, 400, 'validation', 'Champs requis');
   if (body.username === 'faux')
     return err(res, 401, 'invalid_credentials', 'Identifiants invalides');

@@ -17,6 +17,7 @@ import VLoginForm from '../vendor/edp/components/Login/LoginForm';
 import VA2FLogin from '../vendor/edp/components/Login/A2FLogin';
 import { PrivacyCheckBox } from './auth/PrivacyConsent';
 import { TotpPopUp } from './auth/TotpPopUp';
+import { turnstileHeaders } from './auth/turnstile';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const LoginForm = VLoginForm as ComponentType<any>;
@@ -145,7 +146,8 @@ export function EdLinkForm({
           : mode === 'link'
             ? { identifiant, password, rememberPassword }
             : { identifiant, password };
-      await finish(await api.post<LoginResult>(loginPath, body));
+      const headers = mode === 'link' ? {} : await turnstileHeaders();
+      await finish(await api.post<LoginResult>(loginPath, body, headers));
     } catch (err) {
       setState('Échec de la connexion');
       setError(

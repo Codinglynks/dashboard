@@ -18,6 +18,7 @@ import { EdLinkForm } from '../EdLinkForm';
 import { PrivacyLink } from '../PrivacyLink';
 import { fedcmSupported, loginWithFedcm } from './googleFedcm';
 import { TotpPopUp } from './TotpPopUp';
+import { turnstileHeaders, useTurnstile } from './turnstile';
 import './auth.css';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -42,6 +43,8 @@ export interface AuthConfig {
   pronoteEnabled?: boolean;
   /** Contact de l'administrateur (variable ADMIN_CONTACT_EMAIL de l'API), ou null. */
   contactEmail: string | null;
+  /** Clé publique de Turnstile, ou null s'il n'est pas configuré. */
+  turnstileSiteKey?: string | null;
 }
 
 export function useAuthConfig(): AuthConfig | null {
@@ -75,7 +78,11 @@ function PasswordLogin({ onDone }: { onDone: () => Promise<void> }) {
     setState('Connexion...');
     setError('');
     try {
-      const res = await api.post<LoginResult>('/api/auth/login', { username, password });
+      const res = await api.post<LoginResult>(
+        '/api/auth/login',
+        { username, password },
+        await turnstileHeaders(),
+      );
       if (res.status === 'totp_required') {
         setChallenge(res.challengeId);
         setState('');
@@ -196,6 +203,7 @@ export function LoginPage() {
     new URLSearchParams(hash.slice(1)).get('totp'),
   );
   const config = useAuthConfig();
+  useTurnstile(config?.turnstileSiteKey);
   // Message de la connexion par FedCM, qui reste sur la page (null : celui de l'adresse s'applique).
   const [googleError, setGoogleError] = useState<string | null>(null);
   const [needsSetup, setNeedsSetup] = useState<boolean | null>(null);

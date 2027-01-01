@@ -7,6 +7,8 @@ import { useAuthConfig } from '../auth/LoginPage';
 import PanelLogoFullWidth from '../../vendor/edp/components/graphics/PanelLogoFullWidth';
 import './privacy.css';
 
+const TURNSTILE_PRIVACY = 'https://www.cloudflare.com/turnstile-privacy-policy/';
+
 export function PrivacyPage() {
   const contact = useAuthConfig()?.contactEmail ?? null;
   const contactLink = contact ? <a href={`mailto:${contact}`}>{contact}</a> : null;
@@ -17,7 +19,9 @@ export function PrivacyPage() {
       </Link>
       <main className="privacy-box">
         <h1>Politique de confidentialité</h1>
-        <p className="privacy-updated">Dernière mise à jour : 31 décembre 2026</p>
+        <p className="privacy-updated">
+          Dernière mise à jour : 1<sup>er</sup> janvier 2027
+        </p>
 
         <p>
           Panel est un tableau de bord personnel qui regroupe vos tâches, votre agenda Google, vos
@@ -150,7 +154,9 @@ export function PrivacyPage() {
             technique et journal d&apos;audit des actions sensibles (connexion, invitation,
             suppression de compte). Ces journaux ne contiennent strictement aucune donnée sensible :
             ni mot de passe, ni jeton, ni contenu de mail, ni note, devoir ou message École Directe
-            ou Pronote.
+            ou Pronote. Dans l&apos;application Android, la puce du téléphone certifie aussi, à la
+            connexion, que l&apos;application est authentique et le téléphone non modifié : Panel
+            vérifie ce certificat sans l&apos;enregistrer ni le transmettre.
           </li>
         </ul>
 
@@ -176,7 +182,8 @@ export function PrivacyPage() {
           et un cookie de protection contre la falsification de requêtes (CSRF), valables 14 jours
           au maximum. Une connexion avec Google en ajoute un, valable 10 minutes. Aucun cookie
           publicitaire ou de mesure d&apos;audience n&apos;est déposé et aucune police ou ressource
-          externe n&apos;est chargée.
+          externe n&apos;est chargée, sauf la vérification de sécurité de Cloudflare sur les pages
+          de connexion.
         </p>
         <p>
           Pour fonctionner hors connexion, une copie de vos données récentes est enregistrée sur
@@ -190,7 +197,14 @@ export function PrivacyPage() {
         <h2>Prestataires et destinataires</h2>
         <ul>
           <li>
-            <strong>Cloudflare</strong> héberge l&apos;application et la base de données.
+            <strong>Cloudflare</strong> héberge l&apos;application et la base de données. Sur les
+            pages de connexion et d&apos;invitation du site, son service Turnstile vérifie aussi,
+            sans rien afficher, que la demande ne vient pas d&apos;un robot : il reçoit votre
+            adresse IP et des informations techniques sur votre navigateur, traitées selon{' '}
+            <a href={TURNSTILE_PRIVACY} target="_blank" rel="noopener noreferrer">
+              l&apos;avenant de confidentialité de Turnstile
+            </a>
+            .
           </li>
           <li>
             <strong>Google</strong> (Gmail, Agenda, connexion Google), uniquement si vous activez

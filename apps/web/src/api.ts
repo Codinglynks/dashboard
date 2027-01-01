@@ -89,12 +89,14 @@ async function request<T>(
   body?: unknown,
   retry = true,
   busyRetries = BUSY_RETRIES,
+  extraHeaders: Record<string, string> = {},
 ): Promise<T> {
   // Ce client sait afficher la page d'acceptation de la politique de confidentialité.
   const headers: Record<string, string> = {
     Accept: 'application/json',
     [PRIVACY_CLIENT_HEADER]: '1',
     ...appRefreshHeaders(),
+    ...extraHeaders,
   };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (method !== 'GET') headers['X-CSRF-Token'] = await loadCsrf();
@@ -125,7 +127,7 @@ async function request<T>(
     // Jeton CSRF périmé (session renouvelée dans un autre onglet) : un seul nouvel essai.
     if (retry && err instanceof ApiError && err.status === 403 && err.code === 'csrf') {
       csrfToken = null;
-      return request<T>(method, path, body, false);
+      return request<T>(method, path, body, false, busyRetries, extraHeaders);
     }
     if (
       err instanceof ApiError &&
@@ -160,7 +162,8 @@ export const isSavedResponse = (data: object): boolean => savedResponses.has(dat
 
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
-  post: <T>(path: string, body: unknown = {}) => request<T>('POST', path, body),
+  post: <T>(path: string, body: unknown = {}, headers?: Record<string, string>) =>
+    request<T>('POST', path, body, true, BUSY_RETRIES, headers),
   put: <T>(path: string, body: unknown = {}) => request<T>('PUT', path, body),
   patch: <T>(path: string, body: unknown = {}) => request<T>('PATCH', path, body),
   del: <T>(path: string) => request<T>('DELETE', path),

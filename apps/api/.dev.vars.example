@@ -16,6 +16,10 @@ GOOGLE_CLIENT_SECRET=
 # Optionnel : compte de service Firebase (JSON sur une ligne), pour l'application Android (docs/android.md)
 # FCM_SERVICE_ACCOUNT=
 
+# Optionnel : Turnstile. Clés de test de Cloudflare, toujours acceptées ; l'application Android est alors refusée en local.
+# TURNSTILE_SITE_KEY=1x00000000000000000000BB
+# TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+
 # Optionnel : origine publique. En local : http://localhost:8788 (le Worker web).
 # Si vide, l'origine de la requête est utilisée.
 APP_URL=http://localhost:8788

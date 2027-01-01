@@ -6,17 +6,22 @@ import android.webkit.CookieManager
 import androidx.test.core.app.ApplicationProvider
 import app.panel.dashboard.AppContainer
 import app.panel.dashboard.data.api.ApiException
+import app.panel.dashboard.data.api.PanelApi
 import app.panel.dashboard.data.api.PanelCookies
 import app.panel.dashboard.data.model.Ok
 import app.panel.dashboard.data.model.TaskStatus
 import app.panel.dashboard.data.model.TasksResponse
 import app.panel.dashboard.data.offline.OfflinePolicy
 import app.panel.dashboard.data.offline.Pending
+import app.panel.dashboard.data.offline.ResponseCache
 import app.panel.dashboard.data.model.School
+import java.io.File
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,6 +68,39 @@ class PanelApiTest {
         assertEquals("1", first.headers["X-Panel-Privacy-Consent"])
         assertEquals("/api/auth/csrf", server.takeRequest().url.encodedPath)
         assertEquals("neuf", server.takeRequest().headers["X-CSRF-Token"])
+    }
+
+    private fun attestingApi(certify: suspend (String) -> String?) = PanelApi(
+        container.origin,
+        OkHttpClient(),
+        ResponseCache(File(container.context.filesDir, "attestation")),
+        container.connectivity,
+        container.scope,
+        certify,
+    ).apply { setCsrf("a") }
+
+    @Test
+    fun `connexion avec l attestation du defi, gardee si le jeton CSRF est perime`() = runBlocking {
+        answer(200, """{"challenge":"defi"}""")
+        answer(403, error("csrf"))
+        answer(200, """{"csrfToken":"neuf"}""")
+        answer(200, """{"ok":true}""")
+        attestingApi { "certifie-$it" }.postAttested<Ok>("/api/auth/login", JsonObject(emptyMap()))
+        assertEquals("/api/auth/app-challenge", server.takeRequest().url.encodedPath)
+        assertEquals("certifie-defi", server.takeRequest().headers["X-Panel-Attestation"])
+        server.takeRequest()
+        assertEquals("certifie-defi", server.takeRequest().headers["X-Panel-Attestation"])
+    }
+
+    @Test
+    fun `connexion sans attestation si elle n est pas demandee ou impossible`() = runBlocking {
+        for (challenge in listOf("null", "\"defi\"")) {
+            answer(200, """{"challenge":$challenge}""")
+            answer(200, """{"ok":true}""")
+            attestingApi { null }.postAttested<Ok>("/api/auth/login", JsonObject(emptyMap()))
+            server.takeRequest()
+            assertNull(server.takeRequest().headers["X-Panel-Attestation"])
+        }
     }
 
     @Test

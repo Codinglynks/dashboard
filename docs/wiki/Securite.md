@@ -31,6 +31,20 @@
 
 Un réseau est une adresse IPv4 ou un préfixe IPv6 /64. Une requête de plus de 1 Mo est refusée.
 
+## Clients officiels
+
+Facultatif ([mise en place](Configuration.md#turnstile-et-attestation-de-lapplication)). Concerne la connexion par mot de passe
+ou École Directe, la création de compte et le changement de mot de passe par lien.
+
+- **Site** : Turnstile, invisible, chargé sur ces seules pages. L'API fait valider le jeton, à usage unique, par Cloudflare.
+- **Application Android** : la puce du téléphone certifie un défi de l'API, à usage unique et valable 2 minutes. Le certificat,
+  signé par Google, donne le nom et la signature de l'application et l'état du téléphone. L'API refuse une autre application, un
+  autre signataire et un téléphone au chargeur de démarrage déverrouillé ou au système modifié, qui peuvent utiliser le site.
+- **Ce que cela ne prouve pas** : un navigateur piloté par un robot peut passer Turnstile, et une session ouverte peut être
+  utilisée par un autre programme. Les droits et les limites restent vérifiés par l'API à chaque requête.
+
+Code : `apps/api/src/services/official-client.ts`, `apps/web/src/panel/auth/turnstile.ts` et `AppAttestation.kt`.
+
 ## Appareils de confiance
 
 Un administrateur peut ouvrir l'administration avec l'empreinte ou le code de déverrouillage de son téléphone (WebAuthn). Panel
@@ -104,7 +118,8 @@ Chaque table métier porte l'identifiant de l'utilisateur, et chaque requête fi
 - Toute modification exige une origine valide et un jeton CSRF lié à la session.
 - Le HTML des messages est nettoyé avant affichage : scripts, champs, identifiants, classes et ressources externes sont
   retirés.
-- La politique de sécurité (CSP) n'autorise que l'origine de Panel, avec trois exceptions : la connexion Google, un test de
+- La politique de sécurité (CSP) n'autorise que l'origine de Panel, avec quatre exceptions : Turnstile
+  (`challenges.cloudflare.com`, seul script externe), la connexion Google, un test de
   connectivité (`connectivitycheck.gstatic.com`) qui distingue une panne du serveur d'une coupure d'Internet, et l'IA sans clé
   d'OVHcloud (`oai.endpoints.kepler.ai.cloud.ovh.net`), contactée seulement si l'utilisateur l'a activée.
 - `panel-api` n'est pas exposé sur Internet : seul `panel-web` peut le joindre.

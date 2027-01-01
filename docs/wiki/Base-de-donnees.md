@@ -18,6 +18,7 @@ en `_ts` sont en secondes ; les autres dates sont en ISO 8601 UTC, sauf quelques
 | `login_challenges`          | Étapes intermédiaires : code TOTP, QCM                                                              |
 | `trusted_devices`           | Appareils de confiance des administrateurs : nom, clé publique, compteur, dates                     |
 | `trusted_device_challenges` | Demandes d'ajout ou d'ouverture en cours, à usage unique                                            |
+| `app_challenges`            | Défis attestés par l'application Android à la connexion, à usage unique, valables 2 minutes         |
 | `rate_limits`               | Compteurs de tentatives                                                                             |
 | `user_settings`             | Règles de temps libre                                                                               |
 | `user_avatars`              | Photos de profil                                                                                    |

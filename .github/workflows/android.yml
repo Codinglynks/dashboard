@@ -4,13 +4,10 @@ name: Android
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
-  # Nightly de dev. GitHub lit toujours cette planification sur la branche par défaut (main). Il lance souvent ces
-  # exécutions avec des heures de retard, surtout à heure pile : un essai par heure, dont un seul construit.
-  schedule:
-    - cron: '23 0-5 * * *'
-      timezone: 'Europe/Paris'
-  # Nightly de dev à la demande, même sans changement : Actions › Android › Run workflow. Le travail « nightly » s'en
-  # sert aussi, pour relancer ce workflow sur dev.
+    # Nightly : chaque push sur dev.
+    branches: [dev]
+  # Nightly de dev à la demande : Actions › Android › Run workflow. Le travail « nightly » s'en sert aussi, pour relancer
+  # ce workflow sur dev.
   workflow_dispatch:
   # Pull request : rien ne se construit sans l'accord d'un mainteneur (review approuvée ou étiquette
   # « build-android », car GitHub interdit d'approuver sa propre pull request).
@@ -29,45 +26,15 @@ jobs:
   # Relance ce workflow sur dev au lieu de construire dev ici : du code de dev exécuté sur main pourrait écrire dans le
   # cache de main, relu par toutes les branches.
   nightly:
-    if: >-
-      github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && github.ref_name != 'dev')
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && github.ref_name != 'dev'
     runs-on: ubuntu-latest
     permissions:
       actions: write # Lancement du workflow sur dev.
-      contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: dev
-          fetch-depth: 0
-          persist-credentials: false
-      # La nuit, un changement du site seul ne publie pas de nightly identique à la précédente, dont le titre contient le
-      # commit (v1.2.0+abcdef0).
       - name: Nightly de dev
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
-            title="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/nightly" --jq .name || true)"
-            last="${title##*+}"
-            # Nightly absente ou commit introuvable : on construit.
-            if git cat-file -e "$last^{commit}" 2> /dev/null &&
-              git diff --quiet "$last" HEAD -- apps/android .github/workflows/android.yml; then
-              echo "::notice::Rien de nouveau dans l'application depuis $title : pas de nightly."
-              exit 0
-            fi
-            # Une seule nightly par nuit : déjà lancée ici et en cours ou réussie. Après un échec, on réessaie.
-            since="$(date -u -d '8 hours ago' +%Y-%m-%dT%H:%M:%SZ)"
-            started="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/android.yml/runs" \
-              -f branch=dev -f event=workflow_dispatch -f actor='github-actions[bot]' -f created=">=$since" \
-              --jq '[.workflow_runs[] | select(.conclusion == null or .conclusion == "success")] | length')"
-            if [ "$started" -gt 0 ]; then
-              echo "::notice::Nightly déjà lancée cette nuit."
-              exit 0
-            fi
-          fi
-          gh workflow run android.yml --repo "$GITHUB_REPOSITORY" --ref dev
+        run: gh workflow run android.yml --repo "$GITHUB_REPOSITORY" --ref dev
 
   accord:
     if: >-
