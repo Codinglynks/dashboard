@@ -47,7 +47,13 @@ export async function cleanup(env: Bindings): Promise<void> {
 }
 
 export async function runScheduled(controller: ScheduledController, env: Bindings): Promise<void> {
-  configureEd({ apiBase: env.ED_API_BASE, relayKey: env.ED_RELAY_KEY, protocol: env.ED_PROTOCOL });
+  configureEd({
+    apiBase: env.ED_API_BASE,
+    relayKey: env.ED_RELAY_KEY,
+    wireguardConf: env.ED_WIREGUARD_CONF,
+    relayQueue: env.RELAY_QUEUE,
+    protocol: env.ED_PROTOCOL,
+  });
   try {
     switch (controller.cron) {
       case CRON_CLEANUP:

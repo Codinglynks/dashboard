@@ -30,6 +30,7 @@ export default defineConfig(async () => {
             // Les tests simulent École Directe en direct (pas de relais) sauf mention contraire.
             ED_API_BASE: '',
             ED_RELAY_KEY: '',
+            ED_WIREGUARD_CONF: '',
             GITHUB_REPO: 'exemple/panel',
             GITHUB_TOKEN: 'test-github-token',
             FCM_SERVICE_ACCOUNT: JSON.stringify(serviceAccount),

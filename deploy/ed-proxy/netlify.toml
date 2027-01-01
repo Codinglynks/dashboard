@@ -1,7 +1,9 @@
 # Relais École Directe sur Netlify : « Base directory » = deploy/ed-proxy (voir README).
 [build]
-  command = ""
+  # Programme du tunnel WireGuard, pour les machines de Netlify Functions (Linux x86-64).
+  command = "cd wireguard && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o ../bin/wireguard-tunnel ."
   publish = "public"
 
 [functions]
   directory = "netlify/functions"
+  included_files = ["bin/wireguard-tunnel"]

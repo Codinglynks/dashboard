@@ -5,6 +5,9 @@
  *
  * Sécurité identique à server.mjs : clé `x-relay-key` comparée en temps constant, destination FIXE,
  * chemins `/v3/` uniquement, en-têtes filtrés, corps et débit limités, aucune donnée journalisée.
+ *
+ * WireGuard : si le Worker envoie un `.conf` (base64, en-tête `x-relay-wireguard`), la requête sort par ce serveur
+ * et la réponse porte `x-relay-tunnel: wireguard`. Tunnel en échec = 523, jamais de repli en direct.
  */
 const REQUEST_HEADERS = [
   'content-type',
@@ -64,6 +67,7 @@ export function createHandler(options = {}) {
     maxResponseBytes = 5 * 1024 * 1024,
     timeoutMs = 20_000,
     fetchImpl = fetch,
+    tunnelFetch,
     log = (line) => console.log(line),
   } = options;
 
@@ -124,16 +128,27 @@ export function createHandler(options = {}) {
       const v = req.headers.get(name);
       if (v !== null) headers[name] = v;
     }
+    const wireguard = req.headers.get('x-relay-wireguard');
+    if (wireguard !== null && !tunnelFetch) return json(523, { error: 'tunnel_unsupported' });
+    const target = `${upstreamOrigin}${upstreamPathname}${url.search}`;
+    const init = {
+      method: req.method,
+      headers,
+      body,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(timeoutMs),
+    };
     let upstreamRes;
     try {
-      upstreamRes = await fetchImpl(`${upstreamOrigin}${upstreamPathname}${url.search}`, {
-        method: req.method,
-        headers,
-        body,
-        redirect: 'manual',
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+      upstreamRes =
+        wireguard === null
+          ? await fetchImpl(target, init)
+          : await tunnelFetch(Buffer.from(wireguard, 'base64').toString('utf8'), target, init);
     } catch (err) {
+      if (err instanceof Error && err.name === 'TunnelError') {
+        log(`wireguard : ${err.message}`);
+        return json(523, { error: 'tunnel_failed' });
+      }
       const timeout = err instanceof Error && err.name === 'TimeoutError';
       return json(timeout ? 504 : 502, {
         error: timeout ? 'upstream_timeout' : 'upstream_unreachable',
@@ -145,6 +160,7 @@ export function createHandler(options = {}) {
       return json(502, { error: 'upstream_response_too_large' });
     }
     const out = new Headers({ 'cache-control': 'no-store' });
+    if (wireguard !== null) out.set('x-relay-tunnel', 'wireguard');
     for (const name of RESPONSE_HEADERS) {
       const v = upstreamRes.headers.get(name);
       if (v) out.set(name, v);

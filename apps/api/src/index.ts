@@ -31,6 +31,8 @@ import { googleAuthRoutes, googleRoutes } from './routes/google';
 import { runScheduled } from './cron';
 import type { AppEnv } from './types';
 
+export { RelayQueue } from './services/relay-queue';
+
 export const app = new Hono<AppEnv>();
 
 // Toute réponse indique au client s'il doit recharger la page (ordre de rechargement d'un admin).
@@ -57,6 +59,8 @@ app.use('/api/*', async (c, next) => {
   configureEd({
     apiBase: c.env.ED_API_BASE,
     relayKey: c.env.ED_RELAY_KEY,
+    wireguardConf: c.env.ED_WIREGUARD_CONF,
+    relayQueue: c.env.RELAY_QUEUE,
     protocol: c.env.ED_PROTOCOL,
   });
   return next();
