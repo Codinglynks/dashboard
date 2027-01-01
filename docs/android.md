@@ -60,6 +60,11 @@ Tout passe par `ui/components/Motion.kt` et `Skeleton.kt` ; aucune durée ni cou
 | Texte ou nombre qui change               | `RollingText`                                                                       |
 | Changement de page ou d'onglet           | `PageMotion`, réglé une fois dans `SignedInApp`                                     |
 
+Les pages **glissent** avec les valeurs d'Android pour ses propres écrans (`activity_open_enter.xml` et les trois autres, dans
+`data/res/anim` du SDK) : 96 dp, 450 ms, fondu très court. Navigation a des animations à part pour le geste de retour
+(`predictivePop…`) : sans elles, la page rétrécit dans une boîte. Pendant ce geste, la page s'efface sur les premiers 35 %, puis la
+précédente apparaît.
+
 Une arrivée ne se joue qu'une fois, pas à chaque retour sur la page. « Supprimer les animations », dans les réglages
 d'Android, les coupe toutes.
 
@@ -68,6 +73,10 @@ d'Android, les coupe toutes.
 Les cookies `__Host-session` et `__Host-csrf` sont ceux du site, gardés dans le stockage privé de l'application. Au premier
 lancement après l'ancienne application, elle **reprend la session** de sa WebView : pas de reconnexion. À la déconnexion,
 toutes les données de l'appareil sont effacées, même hors ligne.
+
+À la connexion et à la création d'un compte, `data/api/AppAttestation.kt` fait certifier par la puce du téléphone que
+l'application est bien celle publiée ([Sécurité](wiki/Securite.md#clients-officiels)). Rien n'est demandé tant que l'API n'a pas
+activé ce contrôle.
 
 ### Hors ligne
 
@@ -80,6 +89,13 @@ retour du réseau. Une barre en bas de l'écran indique la date des données et 
 Un mail simple s'affiche en texte natif. Un mail avec sa propre mise en page (tableaux, images, styles) reste dans une **WebView
 verrouillée** : ni JavaScript, ni réseau, ni accès aux fichiers ; les images passent par l'API. Compose ne sait pas afficher un
 mail HTML. C'est la seule WebView de l'application.
+
+### IA gratuite et sans clé
+
+Avec l'IA d'OVHcloud, c'est le **téléphone** qui contacte OVHcloud (`data/api/KeylessAi.kt`), comme le navigateur sur le site :
+sans clé ni cookie de Panel, à deux requêtes par minute. Pour les mails, l'API prépare les requêtes et vérifie les réponses par groupes de quatre ; les
+objectifs de révision sont demandés avec les mêmes consignes que le site (`domain/Keyless.kt`, comparé par `golden.mjs`). Un APK
+plus ancien ne connaît pas cette IA : il n'analyse pas les mails et ne propose pas d'objectifs quand elle est choisie.
 
 ### L'API et l'APK évoluent séparément
 
@@ -174,15 +190,16 @@ même valeur.
 
 `.github/workflows/android.yml` :
 
-- **Nightly** : construite depuis `dev` chaque nuit, seulement si `apps/android` ou ce workflow a changé depuis la
-  précédente. GitHub retarde souvent les exécutions planifiées, parfois de plusieurs heures : il y a donc un essai par
-  heure, de 0 h 23 à 5 h 23 (heure de Paris), et le premier qui aboutit suffit pour la nuit. GitHub lit cet horaire dans le
-  workflow de `main` : un changement sur `dev` ne compte qu'une fois fusionné.
-  À la demande, même sans changement : Actions › Android › **Run workflow**, en laissant la branche `main` ; c'est
-  toujours `dev` qui est construite. Le workflow de `main` ne construit rien : il se relance sur `dev`, pour que le code
-  de `dev` n'ait jamais accès au cache de `main` (d'où deux exécutions par nightly). Version `vX.Y.Z+<sha court>`, où X.Y.Z est la dernière release. Ses notes
+- **Nightly** : construite à chaque push sur `dev`, même si l'application n'a pas changé. Seule exception : la fusion de `main`
+  dans `dev` par `sync-dev.yml`, car un push fait avec le jeton de GitHub Actions ne lance aucun workflow. Elle sera dans la
+  nightly du push suivant.
+  À la demande : Actions › Android › **Run workflow**, en laissant la branche `main` ; c'est toujours `dev` qui est
+  construite. Le workflow de `main` ne construit rien : il se relance sur `dev`, pour que le code de `dev` n'ait jamais accès
+  au cache de `main`. Version `vX.Y.Z+<sha court>`, où X.Y.Z est la dernière release. Ses notes
   listent les commits, avec leurs contributeurs, depuis cette release puis depuis la nightly précédente : tous sur GitHub,
   15 par section dans l'app. Le tag de la pre-release reste `nightly`, remplacé à chaque fois ; KV garde les 5 dernières.
+  Après plusieurs push rapprochés, seule la plus récente compte : une nightly plus ancienne encore en attente est annulée, ou
+  refusée si elle se termine après une plus récente.
   Si `dev` modifie les workflows avant `main`, GitHub refuse de déplacer ce tag : la nightly est publiée quand même, avec
   un avertissement.
 - **Release** : un tag `vX.Y.Z` posé sur `main`, le plus simple étant de publier une release depuis GitHub. Ses notes
@@ -389,6 +406,7 @@ Rien de ce qui suit n'a été essayé sur un appareil :
 
 - [ ] Mise à jour depuis l'ancienne application (nightly) : **session gardée**, alertes toujours actives.
 - [ ] Connexion, déconnexion, session gardée après fermeture de l'app ; double authentification.
+- [ ] Attestation activée, avec l'APK publié : connexion sur un Pixel, un Samsung, un Xiaomi et un téléphone Android 8 ou 9.
 - [ ] Couleurs du fond d'écran, puis « désactivé » ; changement de thème ; icônes des barres système.
 - [ ] Installation, icône (dont icône thématique), écran de démarrage en clair et en sombre.
 - [ ] Clavier dans une page, une fenêtre et une feuille du bas ; geste de retour prédictif ; TalkBack.

@@ -189,6 +189,20 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
 - **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375, thèmes clair et sombre ; IA reliée, clé refusée,
   quota épuisé. Non vérifié : appels réels aux fournisseurs, vrai compte Gmail, appareil réel.
 
+### IA gratuite et sans clé d'OVHcloud (2026-12-31)
+
+- **Modèle EDP** : lignes `.setting` des Paramètres, comme les autres IA ; ni nouveau composant, ni CSS. « Activer » remplace le
+  champ de clé.
+- **Appel par le navigateur** (`panel/ai/keyless.ts`) : la limite est par adresse IP, l'API la partagerait entre tous.
+  L'API de Panel n'est appelée que deux fois pour quatre mails, et jamais pour des objectifs de révision.
+- **Limites mesurées sans clé** : 2 requêtes par minute, 1000 caractères par requête (format de réponse compris), 500 jetons
+  de réponse (raisonnement compris, donc désactivé). Seul `Qwen3.8-27B` les accorde ; les autres modèles essayés n'acceptent
+  qu'une requête par an, contrairement à la documentation d'OVHcloud. À revérifier si l'analyse s'arrête.
+- **Scaleway** : pas d'accès sans clé (401), donc absent.
+- **Vérifié à l'écran** (API factice, Playwright) : Paramètres à 1440, 768, 390 et 375, clair et sombre ; Gmail et plan de
+  révision à 390, avec de vrais appels à OVHcloud sous la CSP de production. Non vérifié : vrai compte Gmail, appareil réel.
+- **Application Android** : même IA, avec ses propres composants (`docs/android.md`).
+
 ## Double authentification des admins et verrou du panel (2026-12-22)
 
 - **Modèles EDP** : `A2FLogin` (fenêtre du code), `Login` (écran d'ajout imposé), `Window` (« Accès protégé »),
@@ -277,6 +291,15 @@ normal`). Si le texte reste trop serré à l'usage, c'est un défaut d'EDP à co
 - **Calcul** : `apps/api/src/services/travel.ts`, route à part (`/api/dashboard/week/travel`) car il dépend des cours.
 - **Au doigt** : la carte garde la hauteur de sa durée (44px la glisseraient sous l'événement voisin) ; sa zone cliquable
   déborde par un pseudo-élément (`mobile.css`).
+- **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375 px, thèmes clair et sombre ; aucun débordement.
+
+## Cours recopiés dans Google Agenda (2027-01-01)
+
+- **Modèle EDP** : la carte de cours de `Timetable.jsx`, seule dessinée. Aucun élément ni style ajouté ; `vendor/edp` inchangé.
+- **Règle** (`tasks/course-duplicates.ts`, `domain/CourseDuplicates.kt` sur Android) : un événement Google aux heures exactes
+  d'un cours est masqué tant que la couche « Cours » est affichée. Jamais une tâche planifiée. À l'heure d'un cours annulé,
+  seulement l'événement reconnu comme ce cours par l'API : un autre rendez-vous peut avoir pris sa place.
+- **Accueil** : « Agenda du jour » n'affiche pas les cours, donc ne masque rien.
 - **Vérifié à l'écran** (API factice, Playwright) : 1440, 768, 390 et 375 px, thèmes clair et sombre ; aucun débordement.
 
 ## Envoi de messages École Directe (2026-12-23)

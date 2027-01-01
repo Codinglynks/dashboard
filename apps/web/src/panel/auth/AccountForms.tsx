@@ -21,6 +21,7 @@ import { PROVIDER_LABEL } from '../../format';
 import { EdLinkForm } from '../EdLinkForm';
 import { AuthFooter, FullPageLoading, useAuthConfig } from './LoginPage';
 import { PrivacyCheckBox } from './PrivacyConsent';
+import { turnstileHeaders, useTurnstile } from './turnstile';
 import './auth.css';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -122,6 +123,7 @@ export function InvitePage() {
   const [finished, setFinished] = useState(false);
   const [method, setMethod] = useState<'ecoledirecte' | 'password'>('ecoledirecte');
   const config = useAuthConfig();
+  useTurnstile(config?.turnstileSiteKey);
   const { state, error, submit } = useSubmit();
 
   useEffect(() => {
@@ -209,15 +211,23 @@ export function InvitePage() {
           className="panel-auth-form"
           onSubmit={submit(async () => {
             if (reset) {
-              await api.post('/api/auth/reset-password', {
-                token,
-                password: form.password,
-                unlink,
-                ...(info.needsUsername ? { username: form.username } : {}),
-              });
+              await api.post(
+                '/api/auth/reset-password',
+                {
+                  token,
+                  password: form.password,
+                  unlink,
+                  ...(info.needsUsername ? { username: form.username } : {}),
+                },
+                await turnstileHeaders(),
+              );
               setFinished(true);
             } else {
-              await api.post('/api/auth/register', { token, ...form, acceptPrivacy });
+              await api.post(
+                '/api/auth/register',
+                { token, ...form, acceptPrivacy },
+                await turnstileHeaders(),
+              );
               await refresh();
               // L'assistant de première connexion s'ouvre de lui-même (compte neuf en cours) : on passe par /app.
               navigate('/app', { replace: true });

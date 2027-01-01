@@ -16,8 +16,13 @@ import {
   type X509Certificate,
 } from '@peculiar/x509';
 import { SettingsService } from '@simplewebauthn/server';
-import type { DeviceCreationOptions, DeviceRequestOptions } from '@panel/shared';
-import { b64UrlToBytes, bytesToB64Url } from '../src/lib/crypto';
+import {
+  ANDROID_CERT_SHA256,
+  ANDROID_PACKAGE,
+  type DeviceCreationOptions,
+  type DeviceRequestOptions,
+} from '@panel/shared';
+import { b64UrlToBytes, bytesToB64, bytesToB64Url } from '../src/lib/crypto';
 import { ORIGIN } from './helpers';
 
 /** Téléphone Android simulé : clé P-256, attestation `android-key` signée par une racine propre aux tests. */
@@ -200,6 +205,17 @@ export class FakePhone {
         attestationObject: bytesToB64Url(attestationObject),
       },
     };
+  }
+
+  /** Chaîne d'attestation demandée par l'application elle-même, comme `AndroidKeyStore`. */
+  async attest(challenge: string, traits: KeyTraits = {}): Promise<string> {
+    this.keys = (await crypto.subtle.generateKey(EC, true, ['sign', 'verify'])) as CryptoKeyPair;
+    const chain = await this.certificates(encoder.encode(challenge), {
+      packageName: ANDROID_PACKAGE,
+      packageDigest: ANDROID_CERT_SHA256,
+      ...traits,
+    });
+    return chain.map(bytesToB64).join(',');
   }
 
   private async certificates(challenge: Uint8Array, traits: KeyTraits): Promise<Uint8Array[]> {

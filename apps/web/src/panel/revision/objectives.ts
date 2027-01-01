@@ -1,7 +1,13 @@
 /** Énoncé du contrôle, lu dans le Cahier de textes quand on demande des objectifs à l'IA reliée. */
-import { REVISION_STATEMENT_MAX } from '@panel/shared';
+import {
+  keylessObjectives,
+  readKeylessObjectives,
+  REVISION_STATEMENT_MAX,
+  type RevisionObjectivesInput,
+} from '@panel/shared';
 import { edData } from '../../edp/data';
 import type { LinkedHomework } from '../../edp/EdpProvider';
+import { askKeyless, KeylessError, keylessTurn } from '../ai/keyless';
 import { decodeBase64 } from '../../vendor/edp/utils/utils';
 
 /** Texte d'un contenu HTML, un paragraphe par ligne, tronqué à ce que l'API accepte. */
@@ -24,4 +30,13 @@ export async function examStatement(exam: LinkedHomework): Promise<string> {
   const { matieres } = await edData.homeworkDay(exam.date);
   const homework = matieres.find((m) => m.id === id)?.aFaire as { contenu?: string } | undefined;
   return statementText(decodeBase64(homework?.contenu ?? ''));
+}
+
+/** Objectifs demandés à l'IA sans clé par le navigateur : un par séance, dans le même ordre. */
+export async function proposeKeyless(input: RevisionObjectivesInput): Promise<(string | null)[]> {
+  await keylessTurn();
+  const answer = await askKeyless(keylessObjectives(input));
+  const objectives = readKeylessObjectives(answer, input.sessions.length);
+  if (!objectives) throw new KeylessError('bad_output');
+  return objectives;
 }

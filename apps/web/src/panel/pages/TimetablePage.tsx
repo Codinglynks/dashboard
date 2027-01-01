@@ -31,6 +31,7 @@ import { useRefreshHandler } from '../mobile/refresh';
 import { toHHMM } from '../tasks/plan-time';
 import { CancelledCoursesPopUp, type CancelledCourses } from '../tasks/CancelledCoursesPopUp';
 import { CoursesNotice } from '../tasks/CoursesNotice';
+import { courseDuplicates, type CourseHours } from '../tasks/course-duplicates';
 import { SuggestionsPopUp } from '../tasks/SuggestionsPopUp';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -57,6 +58,12 @@ const LAYER_LABELS: Record<Layer, string> = {
   slot: 'Créneaux libres',
   task: 'Tâches planifiées',
 };
+
+/**
+ * Cours lus, par élève et par semaine. Gardés hors de la page comme le cache du Timetable d'EDP, qui ne les redemande
+ * pas quand on y revient.
+ */
+let knownCourses: Record<string, CourseHours[]> = {};
 
 interface OverlayItem {
   id: string;
@@ -260,20 +267,28 @@ export function TimetablePage() {
   }, [travelStart, nextWeekStart, ed?.selectedStudentId, ed?.needsReauth]);
   const trips = travelStart ? travel.data : null;
 
-  // Cours annulés encore dans Google Agenda : cherchés seulement si la période affichée a un cours annulé.
-  const [cancelledCount, setCancelledCount] = useState<Record<string, number>>({});
+  const [courses, setCourses] = useState(knownCourses);
+  const student = edp.accountsListState[edp.activeAccount]?.id ?? edp.activeAccount;
   const { fetchTimetable: fetchCourses } = edp;
   const fetchTimetable = useCallback<typeof fetchCourses>(
     async (args) => {
-      const courses = await fetchCourses(args);
-      const count = courses.filter((c) => c.isAnnule).length;
-      setCancelledCount((old) => ({ ...old, [localIsoDate(args.startDate)]: count }));
-      return courses;
+      const read = await fetchCourses(args);
+      knownCourses = { ...knownCourses, [`${student}:${localIsoDate(args.startDate)}`]: read };
+      setCourses(knownCourses);
+      return read;
     },
-    [fetchCourses],
+    [fetchCourses, student],
   );
+  const coursesHere = useMemo(
+    () =>
+      [weekStart, nextWeekStart].flatMap((start) =>
+        start ? (courses[`${student}:${start}`] ?? []) : [],
+      ),
+    [courses, student, weekStart, nextWeekStart],
+  );
+  // Cours annulés encore dans Google Agenda : cherchés seulement si la période affichée a un cours annulé.
   const cancelledHere =
-    canPlan && edLinked ? weekStarts.reduce((n, start) => n + (cancelledCount[start] ?? 0), 0) : 0;
+    canPlan && edLinked ? coursesHere.filter((course) => course.isAnnule).length : 0;
   const periodFrom = weekStart ? new Date(`${weekStart}T00:00:00`).toISOString() : '';
   const cancelled = useLoad<CancelledCourses | null>(async () => {
     if (!cancelledHere) return null;
@@ -321,8 +336,14 @@ export function TimetablePage() {
 
   // Séances de révision : lues avec les tâches, déjà à jour quand on les coche, les déplace ou les supprime.
   const sessions = useMemo(() => edp.panelTasks?.filter((t) => t.planId) ?? [], [edp.panelTasks]);
+  const coursesShown = edLinked && coursesReady && layers.courses;
+  const cancelledEvents = cancelledCourses?.events;
   const overlayItems = useMemo<OverlayItem[]>(() => {
     const items: OverlayItem[] = [];
+    const duplicates =
+      coursesShown && week?.events.ok
+        ? courseDuplicates(week.events.data, coursesHere, cancelledEvents ?? [], week.timezone)
+        : null;
     const eventTaskIds = new Set<string>();
     const sessionEvents = new Map<string, CalendarEvent>();
     if (week?.events.ok) {
@@ -332,7 +353,7 @@ export function TimetablePage() {
           sessionEvents.set(e.taskId, e);
           continue;
         }
-        if (e.allDay) continue;
+        if (e.allDay || duplicates?.has(e.id)) continue;
         if (e.taskId) eventTaskIds.add(e.taskId);
         const kind = e.taskId && !e.planId ? 'task' : 'event';
         if (!layers[kind]) continue;
@@ -380,7 +401,7 @@ export function TimetablePage() {
       });
     }
     return items;
-  }, [week, sessions, layers, trips, freeSlots]);
+  }, [week, sessions, layers, trips, freeSlots, coursesShown, coursesHere, cancelledEvents]);
 
   const available: Layer[] = [
     ...(edLinked ? (['courses'] as const) : []),
@@ -485,7 +506,7 @@ export function TimetablePage() {
         accountId={edp.accountsListState[edp.activeAccount]?.id}
         fetchTimetable={fetchTimetable}
         fetchCoursework={edp.fetchTimetableCoursework}
-        edEnabled={edLinked && coursesReady && layers.courses}
+        edEnabled={coursesShown}
         overlayItems={overlayItems}
         layerControls={layerControls}
         onPeriodChange={onPeriodChange}

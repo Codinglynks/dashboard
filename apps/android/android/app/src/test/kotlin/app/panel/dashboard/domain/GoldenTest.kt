@@ -2,6 +2,7 @@ package app.panel.dashboard.domain
 
 import app.panel.dashboard.TestData
 import app.panel.dashboard.data.api.PanelJson
+import app.panel.dashboard.data.model.AiMessage
 import app.panel.dashboard.data.model.RawGrades
 import app.panel.dashboard.data.model.RevisionAvailability
 import app.panel.dashboard.data.model.Slot
@@ -106,6 +107,19 @@ class GoldenTest {
 
     private fun slots(element: JsonElement) =
         PanelJson.decodeFromJsonElement<List<Slot>>(element).map { instantOf(it.start) to instantOf(it.end) }
+
+    @Test
+    fun `objectifs demandes a l'IA sans cle`() {
+        cases("keyless").forEachIndexed { index, case ->
+            val sessions = case.getValue("sessions").jsonArray.map { it.jsonObject.integer("daysBefore") to it.jsonObject.integer("minutes") }
+            val expected = PanelJson.decodeFromJsonElement<List<AiMessage>>(case.getValue("expected"))
+            assertEquals("$index", expected, keylessObjectives(case.text("subject")!!, case.text("statement")!!, sessions))
+        }
+        cases("keylessAnswers").forEach { case ->
+            val expected = PanelJson.decodeFromJsonElement<List<String?>?>(case.getValue("expected"))
+            assertEquals("$case", expected, readKeylessObjectives(case.getValue("answer"), 3))
+        }
+    }
 
     @Test
     fun `seances de revision`() {

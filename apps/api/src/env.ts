@@ -35,6 +35,9 @@ export type Bindings = {
   GITHUB_TOKEN?: string;
   /** Secret optionnel : compte de service Firebase (JSON), pour les notifications de l'application Android. */
   FCM_SERVICE_ACCOUNT?: string;
+  /** Optionnels, ensemble : connexions réservées au site (Turnstile) et à l'application (attestation matérielle). */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
   SYNC_BATCH_SIZE?: string;
   LOG_RETENTION_DAYS?: string;
 };

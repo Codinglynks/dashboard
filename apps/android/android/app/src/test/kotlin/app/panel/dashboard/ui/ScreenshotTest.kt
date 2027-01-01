@@ -51,6 +51,7 @@ abstract class ScreenshotTest(private val shot: Shot, private val dark: Boolean)
         shot.page?.let { request.url = it }
         compose.settle(panel)
         shot.taps.forEach { compose.tap(it, panel) }
+        shot.scrollTo?.let { compose.scrollTo(it, panel) }
         if (shot.offline) {
             panel.offline = true
             container.connectivity.report(offline = true, savedAt = PanelClock.millis())
