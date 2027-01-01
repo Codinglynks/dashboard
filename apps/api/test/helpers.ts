@@ -17,6 +17,7 @@ const TABLES = [
   'logs',
   'oauth_states',
   'web_handoffs',
+  'app_challenges',
   'trusted_device_challenges',
   'trusted_devices',
   'login_challenges',

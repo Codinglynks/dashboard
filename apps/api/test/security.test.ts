@@ -28,6 +28,8 @@ const PUBLIC_GET = new Set([
 ]);
 
 const PUBLIC_POST = new Set([
+  // Défi à attester avant une connexion depuis l'application Android.
+  '/api/auth/app-challenge',
   '/api/auth/bootstrap',
   '/api/auth/login',
   '/api/auth/login/totp',

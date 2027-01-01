@@ -135,6 +135,7 @@ import {
   SCHOOL_API_LIMIT,
   writeEdCache,
 } from '../services/ed-cache';
+import { requireOfficialClient } from '../services/official-client';
 import type { AppEnv } from '../types';
 import { finishFirstFactor, finishLogin, logLoginFailure } from './auth';
 import { gradeGoalRoutes } from './grade-goals';
@@ -466,9 +467,9 @@ async function answerMfa(c: Ctx, purpose: Purpose): Promise<Response> {
 
 /** Connexion et création de compte publiques par École Directe. Montée sur /api/auth/ecoledirecte. */
 export const edAuthRoutes = new Hono<AppEnv>();
-edAuthRoutes.post('/login', (c) => startLogin(c, 'login'));
+edAuthRoutes.post('/login', requireOfficialClient, (c) => startLogin(c, 'login'));
 edAuthRoutes.post('/mfa', (c) => answerMfa(c, 'login'));
-edAuthRoutes.post('/register', (c) => startLogin(c, 'register'));
+edAuthRoutes.post('/register', requireOfficialClient, (c) => startLogin(c, 'register'));
 edAuthRoutes.post('/register/mfa', (c) => answerMfa(c, 'register'));
 
 /** Gestion du compte École Directe lié. Montée sur /api/ecoledirecte. */

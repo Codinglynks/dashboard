@@ -98,7 +98,7 @@ private fun PanelLoginForm(onDone: suspend () -> Unit) {
     val submit = {
         if (ready) {
             action.run {
-                val result = api.post<LoginResult>(
+                val result = api.postAttested<LoginResult>(
                     "/api/auth/login",
                     buildJsonObject {
                         put("username", username.trim())
@@ -235,7 +235,7 @@ private fun NewAccountForm(token: String, info: InvitationInfo, reset: Boolean, 
     val submit = {
         if (ready) {
             action.run {
-                api.post<Ok>(
+                api.postAttested<Ok>(
                     if (reset) "/api/auth/reset-password" else "/api/auth/register",
                     buildJsonObject {
                         put("token", token)

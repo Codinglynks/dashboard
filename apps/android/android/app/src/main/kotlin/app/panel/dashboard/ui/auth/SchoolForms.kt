@@ -101,7 +101,10 @@ fun EcoleDirecteForm(
                     }
                 }
                 val result = try {
-                    api.post<LoginResult>(mode.path, body)
+                    when (mode) {
+                        SchoolFormMode.LINK -> api.post<LoginResult>(mode.path, body)
+                        else -> api.postAttested<LoginResult>(mode.path, body)
+                    }
                 } catch (error: ApiException) {
                     if (error.code != "invalid_credentials") throw error
                     throw ApiException(

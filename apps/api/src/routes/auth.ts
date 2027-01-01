@@ -6,6 +6,7 @@ import {
   registerSchema,
   resetPasswordSchema,
   totpLoginSchema,
+  type AppChallenge,
   type InvitationInfo,
   type LoginResult,
   type SessionInfo,
@@ -59,6 +60,11 @@ import {
   releaseInvitation,
   revokeResetLinks,
 } from '../services/invitations';
+import {
+  createAppChallenge,
+  requireOfficialClient,
+  turnstileSiteKey,
+} from '../services/official-client';
 import { unlinkIdentity } from '../services/unlink';
 import { consumeWebHandoff, createWebHandoff } from '../services/web-handoff';
 import type { Bindings } from '../env';
@@ -81,10 +87,17 @@ authRoutes.get('/config', (c) =>
     edServerEnabled: edServerReachable({ apiBase: c.env.ED_API_BASE }),
     // Pronote : facultatif, proposé tant que DISABLE_PRONOTE n'est pas « true ».
     pronoteEnabled: pronoteEnabled(c.env),
+    // Turnstile sur les pages de connexion : null s'il n'est pas configuré.
+    turnstileSiteKey: turnstileSiteKey(c.env),
   }),
 );
 
 authRoutes.get('/csrf', (c) => c.json({ csrfToken: ensureCsrfToken(c) }));
+
+/** Application Android : défi à attester juste avant une connexion ou une création de compte. */
+authRoutes.post('/app-challenge', async (c) =>
+  c.json({ challenge: await createAppChallenge(c) } satisfies AppChallenge),
+);
 
 authRoutes.get('/session', (c) => {
   const csrfToken = ensureCsrfToken(c);
@@ -197,7 +210,7 @@ authRoutes.post('/bootstrap', async (c) => {
 
 // --- Login classique ------------------------------------------------------------------------
 
-authRoutes.post('/login', async (c) => {
+authRoutes.post('/login', requireOfficialClient, async (c) => {
   const { username, password } = await parseJson(c, loginSchema);
   await enforceLoginLimits(c, 'login', username);
 
@@ -332,7 +345,7 @@ authRoutes.get('/invitation/:token', async (c) => {
   return c.json(body);
 });
 
-authRoutes.post('/register', async (c) => {
+authRoutes.post('/register', requireOfficialClient, async (c) => {
   await enforceRateLimit(
     c.env.DB,
     `register:ip:${clientNetwork(c)}`,
@@ -371,7 +384,7 @@ authRoutes.post('/register', async (c) => {
   return c.json({ status: 'ok' } satisfies LoginResult, 201);
 });
 
-authRoutes.post('/reset-password', async (c) => {
+authRoutes.post('/reset-password', requireOfficialClient, async (c) => {
   await enforceRateLimit(
     c.env.DB,
     `register:ip:${clientNetwork(c)}`,

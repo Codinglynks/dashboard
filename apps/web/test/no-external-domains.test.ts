@@ -26,6 +26,12 @@ const FEDCM_CONFIG = new Set(['https://accounts.google.com/gsi/fedcm/config/acti
 /** IA sans clé (src/panel/ai/keyless.ts) : seulement si l'utilisateur l'a activée, sans cookie ni référent. */
 const KEYLESS_AI = new Set(['https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions']);
 
+/** Turnstile (src/panel/auth/turnstile.ts) : pages de connexion seulement, et lien vers son avenant de confidentialité. */
+const TURNSTILE = new Set([
+  'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
+  'https://www.cloudflare.com/turnstile-privacy-policy/',
+]);
+
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -49,7 +55,8 @@ function externalUrls(path: string): string[] {
     .filter((u) => !CREDIT_LINKS.has(u.replace(/[.,;]+$/, '')))
     .filter((u) => !CONNECTIVITY_CHECK.has(u.replace(/[.,;]+$/, '')))
     .filter((u) => !FEDCM_CONFIG.has(u.replace(/[.,;]+$/, '')))
-    .filter((u) => !KEYLESS_AI.has(u.replace(/[.,;]+$/, '')));
+    .filter((u) => !KEYLESS_AI.has(u.replace(/[.,;]+$/, '')))
+    .filter((u) => !TURNSTILE.has(u));
 }
 
 describe('aucun domaine externe dans le frontend', () => {
@@ -75,6 +82,12 @@ describe('aucun domaine externe dans le frontend', () => {
     const headers = readFileSync(join(ROOT, 'public/_headers'), 'utf8');
     const hosts = [...KEYLESS_AI].map((url) => new URL(url).origin);
     expect(headers.match(/https:\/\/[^\s;]*ovh[^\s;]*/g)).toEqual(hosts);
+  });
+
+  it('la CSP n’autorise un script externe que pour Turnstile', () => {
+    const headers = readFileSync(join(ROOT, 'public/_headers'), 'utf8');
+    expect(headers).toContain("script-src 'self' https://challenges.cloudflare.com;");
+    expect(headers).toContain('frame-src https://challenges.cloudflare.com;');
   });
 
   it('le test détecte bien une URL externe', () => {
