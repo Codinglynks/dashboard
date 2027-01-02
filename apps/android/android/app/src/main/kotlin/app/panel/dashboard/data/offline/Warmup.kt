@@ -14,6 +14,9 @@ import kotlinx.serialization.json.JsonElement
 private const val START_DELAY_MS = 8_000L
 private const val STEP_DELAY_MS = 250L
 
+/** Après une lecture de l'établissement : laisse de la place aux pages ouvertes sous la limite par compte. */
+private const val SCHOOL_DELAY_MS = 3_000L
+
 /**
  * Précharge ce qui s'ouvre hors ligne, porté de panel/offline/warmup.ts : une lecture à la fois, sans gêner la page affichée.
  * Chaque réponse est enregistrée par le client de l'API ; une page indisponible n'arrête pas les suivantes.
@@ -41,6 +44,16 @@ private suspend fun AppContainer.step(load: suspend () -> Unit): Boolean {
     return true
 }
 
+private fun MutableList<suspend () -> Unit>.addSchool(load: suspend () -> Unit) {
+    add {
+        try {
+            load()
+        } finally {
+            delay(SCHOOL_DELAY_MS)
+        }
+    }
+}
+
 private suspend fun AppContainer.warmUpOnce() {
     val today = LocalDate.now(planner.state.value.zone)
     val linked = integrations.value
@@ -51,13 +64,14 @@ private suspend fun AppContainer.warmUpOnce() {
         warmupWeeks(today).forEach { add(read("/api/dashboard/week?start=$it")) }
         if (linked.google.hasGmail && !linked.google.needsReauth) add(read("/api/gmail/threads?label=INBOX"))
         if (linked.schoolReady) {
-            add { school.grades() }
+            addSchool { school.grades() }
             linked.school.selectedStudentId?.let { student -> add { school.goals(student) } }
-            warmupWeeks(today).forEach { monday -> add { school.courses(monday, monday.plusDays(6)) } }
-            add { school.schoolLife() }
-            add { school.documents() }
-            add { school.messages("received") }
-            add { school.messages("sent") }
+            addSchool { school.schoolLife() }
+            addSchool { school.documents() }
+            addSchool { school.messages("received") }
+            addSchool { school.messages("sent") }
+            // En dernier : les créneaux libres, juste après, les trouvent encore récents dans le cache du serveur.
+            warmupWeeks(today).forEach { monday -> addSchool { school.courses(monday, monday.plusDays(6)) } }
         }
         warmupWeeks(today).forEach { add(read("/api/dashboard/week/travel?start=$it")) }
         add(read("/api/dashboard/today/slots"))
@@ -65,7 +79,7 @@ private suspend fun AppContainer.warmUpOnce() {
         warmupWeeks(today).filter { it >= mondayOf(today) }.forEach { add(read("/api/dashboard/week/slots?start=$it")) }
         if (linked.schoolReady) {
             val upcoming = planner.state.value.homework.keys.filter { it >= today }
-            warmupHomeworkDays(today, upcoming).forEach { day -> add { planner.loadDay(day) } }
+            warmupHomeworkDays(today, upcoming).forEach { day -> addSchool { planner.loadDay(day) } }
         }
     }
     for (load in steps) if (!step(load)) return

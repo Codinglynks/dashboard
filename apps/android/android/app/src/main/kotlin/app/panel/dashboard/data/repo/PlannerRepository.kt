@@ -243,7 +243,7 @@ class PlannerRepository(
                     school.setHomeworkDone(homework, source)
                     sent = true
                 } catch (error: ApiException) {
-                    if (error.isOffline) return
+                    if (error.canRetryLater) return
                 }
                 homework.forEach { (id, done) ->
                     current.update { state ->
@@ -261,7 +261,7 @@ class PlannerRepository(
                     apply(patchTask(id, buildJsonObject { put("status", statusName(status)) }))
                     sent = true
                 } catch (error: ApiException) {
-                    if (error.isOffline) return
+                    if (error.canRetryLater) return
                 }
                 outbox.update { it.withoutTask(id, status) }
             }

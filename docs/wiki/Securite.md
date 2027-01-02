@@ -31,6 +31,26 @@
 
 Un réseau est une adresse IPv4 ou un préfixe IPv6 /64. Une requête de plus de 1 Mo est refusée.
 
+Toute l'API est aussi limitée à 300 requêtes par minute et par compte, et à 900 par réseau.
+
+## Appels à École Directe
+
+Tout Panel joint École Directe par une seule adresse IP, qu'un trop grand nombre d'appels pourrait faire bloquer. Chaque appel
+réel (connexion, lecture, téléchargement, synchronisation automatique) est donc compté trois fois :
+
+| Limite          | En 1 minute | En 10 minutes |
+| --------------- | ----------- | ------------- |
+| Par compte      | 30          | 150           |
+| Par réseau      | 60          | 300           |
+| Pour tout Panel | 100         | 600           |
+
+- Une lecture servie par le cache ne compte pas, un appel refusé non plus.
+- Limite atteinte : Panel affiche la dernière copie enregistrée, ou une erreur `rate_limited` s'il n'y en a pas.
+- La page Administration → Logs signale chaque limite atteinte (`ed_rate_limited`), une fois par fenêtre.
+- La synchronisation automatique n'a pas de réseau : elle compte pour le compte synchronisé et pour tout Panel.
+- Les valeurs sont dans `apps/api/src/lib/ed-limits.ts`. La limite par minute de tout Panel doit rester sous celle du relais
+  (`RATE_LIMIT_PER_MINUTE`, 120 par défaut).
+
 ## Clients officiels
 
 Facultatif ([mise en place](Configuration.md#turnstile-et-attestation-de-lapplication)). Concerne la connexion par mot de passe

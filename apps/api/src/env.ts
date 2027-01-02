@@ -23,6 +23,9 @@ export type Bindings = {
   ED_WIREGUARD_CONF?: string;
   /** File d'attente des appels au relais, utilisée seulement avec ED_WIREGUARD_CONF. */
   RELAY_QUEUE?: DurableObjectNamespace;
+  /** Limites générales de l'API, par réseau et par compte (`[[ratelimits]]` de wrangler.toml). */
+  NETWORK_LIMITER: RateLimit;
+  USER_LIMITER: RateLimit;
   /** `true` : désactive l'intégration Pronote (proposée par défaut, jamais activée sans rattachement). */
   DISABLE_PRONOTE?: string;
   /** Domaines Pronote acceptés en plus de index-education.net (séparés par des virgules). */

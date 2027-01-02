@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '@panel/shared';
+import { ApiError, canRetryLater } from '../src/api';
 import {
   applyToHomeworkDay,
   applyToHomeworkList,
@@ -20,8 +21,8 @@ vi.stubGlobal('localStorage', {
   removeItem: (k: string) => void store.delete(k),
 });
 
-const offline = Object.assign(new Error('hors ligne'), { offline: true });
-const isOffline = (err: unknown) => (err as { offline?: boolean }).offline === true;
+const offline = new ApiError(0, 'network', 'hors ligne');
+const limited = new ApiError(429, 'rate_limited', 'limite atteinte');
 
 function task(id: string, status: Task['status']): Task {
   return { id, status, completedAt: null } as Task;
@@ -76,7 +77,7 @@ describe('actions hors ligne du cahier de textes', () => {
     queueTaskStatus('t2', 'todo');
     const homework = vi.fn().mockResolvedValue({ ok: true });
     const sendTask = vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(offline);
-    expect(await flushOutbox({ homework, task: sendTask, isOffline })).toBe(true);
+    expect(await flushOutbox({ homework, task: sendTask, canRetryLater })).toBe(true);
     expect(homework).toHaveBeenCalledWith([10], [11], 'ecoledirecte');
     expect(readOutbox()).toEqual({ homework: {}, tasks: { t2: 'todo' } });
   });
@@ -86,20 +87,23 @@ describe('actions hors ligne du cahier de textes', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await flushOutbox({
       homework: vi.fn(),
-      task: vi.fn().mockRejectedValue(new Error('404')),
-      isOffline,
+      task: vi.fn().mockRejectedValue(new ApiError(404, 'not_found', 'Introuvable')),
+      canRetryLater,
     });
     expect(pendingCount()).toBe(0);
     errors.mockRestore();
   });
 
-  it('toujours hors ligne : rien n’est perdu', async () => {
+  it.each([
+    ['toujours hors ligne', offline],
+    ['limite de requêtes atteinte', limited],
+  ])('%s : rien n’est perdu', async (_, err) => {
     queueHomeworkDone([10], []);
     queueTaskStatus('t1', 'done');
     await flushOutbox({
-      homework: vi.fn().mockRejectedValue(offline),
+      homework: vi.fn().mockRejectedValue(err),
       task: vi.fn(),
-      isOffline,
+      canRetryLater,
     });
     expect(pendingCount()).toBe(2);
   });
@@ -112,7 +116,7 @@ describe('actions hors ligne du cahier de textes', () => {
     expect(readOutbox()).toEqual({ homework: {}, tasks: { t1: 'done' } });
     const homework = vi.fn().mockResolvedValue(undefined);
     const sendTask = vi.fn().mockResolvedValue(undefined);
-    await flushOutbox({ homework, task: sendTask, isOffline });
+    await flushOutbox({ homework, task: sendTask, canRetryLater });
     expect(homework).not.toHaveBeenCalled();
     expect(sendTask).toHaveBeenCalledWith('t1', 'done');
     // Les devoirs Pronote ne sont pas perdus : ils repartent quand Pronote est de nouveau affiché.
@@ -128,7 +132,7 @@ describe('actions hors ligne du cahier de textes', () => {
     const homework = vi.fn().mockImplementation(async () => {
       setOutboxSchool('ecoledirecte');
     });
-    await flushOutbox({ homework, task: vi.fn(), isOffline });
+    await flushOutbox({ homework, task: vi.fn(), canRetryLater });
     expect(homework).toHaveBeenCalledWith([9], [], 'pronote');
     // Le devoir École Directe n'a été ni envoyé ni effacé.
     expect(readOutbox()).toEqual({ homework: { 3: true }, tasks: {} });

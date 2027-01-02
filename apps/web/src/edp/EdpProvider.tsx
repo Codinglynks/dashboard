@@ -26,7 +26,7 @@ import type {
   RevisionResult,
   Task,
 } from '@panel/shared';
-import { errorMessage, isOfflineError } from '../api';
+import { canRetryLater, errorMessage } from '../api';
 import { getOfflineState, subscribeOffline } from '../panel/offline/status';
 import { followExams } from '../panel/revision/exam-changes';
 import type { ExamChange, UpcomingHomework } from '../panel/revision/exam-changes';
@@ -551,7 +551,7 @@ export function EdpProvider({
       void flushOutbox({
         homework: sendHomeworkDone,
         task: (id, status) => taskData.update(id, { status }),
-        isOffline: isOfflineError,
+        canRetryLater,
       }).then((sent) => {
         if (sent) void reloadPanelTasks();
       });

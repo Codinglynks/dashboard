@@ -166,8 +166,8 @@ export interface OutboxSenders {
   /** `to` : source des devoirs envoyés (celle affichée au début de l'envoi). */
   homework: (done: number[], notDone: number[], to: SchoolSource) => Promise<unknown>;
   task: (id: string, status: TaskStatus) => Promise<unknown>;
-  /** Vrai si l'erreur vient de l'absence de connexion (l'action est alors gardée). */
-  isOffline: (err: unknown) => boolean;
+  /** Vrai si l'action n'a pas été traitée, faute de connexion ou à cause d'une limite : elle est gardée. */
+  canRetryLater: (err: unknown) => boolean;
 }
 
 let flushing: Promise<boolean> | null = null;
@@ -197,7 +197,7 @@ async function run(send: OutboxSenders): Promise<boolean> {
       await send.homework(done, notDone, source);
       sent = true;
     } catch (err) {
-      if (send.isOffline(err)) return sent;
+      if (send.canRetryLater(err)) return sent;
       console.error(err);
     }
     forget(source, (p) => {
@@ -209,7 +209,7 @@ async function run(send: OutboxSenders): Promise<boolean> {
       await send.task(id, status);
       sent = true;
     } catch (err) {
-      if (send.isOffline(err)) return sent;
+      if (send.canRetryLater(err)) return sent;
       console.error(err);
     }
     forget(source, (p) => {

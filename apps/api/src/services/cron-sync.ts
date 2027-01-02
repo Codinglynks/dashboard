@@ -3,6 +3,8 @@ import { setSyncState } from '../db/sync';
 import { getIdentity } from '../db/users';
 import { gmailEnabled } from '../lib/google-config';
 import { featuresOf, readGoogleData } from '../integrations/google/tokens';
+import { asEdCaller } from '../lib/ed-limits';
+import { HttpError } from '../lib/http';
 import { writeLog } from '../lib/logger';
 import { EdSyncError, syncEcoleDirecte } from './ed';
 import { analyzeMails } from './mail-analysis';
@@ -47,7 +49,9 @@ async function pickUsers(
 export async function runEdSync(env: Bindings): Promise<void> {
   for (const userId of await pickUsers(env, 'ecoledirecte', 'ecoledirecte')) {
     try {
-      const { newGrades, newHomework } = await syncEcoleDirecte(env, userId);
+      const { newGrades, newHomework } = await asEdCaller({ db: env.DB, userId }, () =>
+        syncEcoleDirecte(env, userId),
+      );
       if (newGrades.length > 0) await notifyNewGrades(env, userId, newGrades);
       if (newHomework.length > 0) await notifyNewHomework(env, userId, newHomework);
     } catch (err) {
@@ -56,7 +60,8 @@ export async function runEdSync(env: Bindings): Promise<void> {
         if (err.code === 'reauth_required' || err.code === 'student_required') {
           await setSyncState(env.DB, userId, 'ecoledirecte', { status: 'error', error: err.code });
         }
-      } else {
+      } else if (!(err instanceof HttpError)) {
+        // HttpError : limite d'appels atteinte, le compte passera en premier la prochaine fois.
         await writeLog(env.DB, {
           level: 'error',
           category: 'sync',

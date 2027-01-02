@@ -217,6 +217,8 @@ Réglages, une seule fois :
 | `ED_RELAY_KEY`            | **Secret** | Clé partagée avec le relais (valeur de `RELAY_KEY` sur le VPS)                                                                                                                                                  |
 | `ED_WIREGUARD_CONF`       | **Secret** | Optionnel. Contenu complet d'un `.conf` WireGuard : le relais Netlify joint École Directe par ce serveur (§ « Sortir par un serveur WireGuard »)                                                                |
 | `RELAY_QUEUE`             | Binding DO | File d'attente des appels au relais, utilisée seulement avec `ED_WIREGUARD_CONF` (`wrangler.toml`)                                                                                                              |
+| `NETWORK_LIMITER`         | Binding    | Limite générale de l'API par réseau (`[[ratelimits]]` de `wrangler.toml`)                                                                                                                                       |
+| `USER_LIMITER`            | Binding    | Limite générale de l'API par compte (`[[ratelimits]]` de `wrangler.toml`)                                                                                                                                       |
 | `TURNSTILE_SITE_KEY`      | Variable   | Optionnel, avec le suivant. Réserve les connexions au site (Turnstile) et à l'application Android publiée (attestation) ([ordre à suivre](docs/wiki/Configuration.md#turnstile-et-attestation-de-lapplication)) |
 | `TURNSTILE_SECRET_KEY`    | **Secret** | Clé secrète de Turnstile                                                                                                                                                                                        |
 | `GITHUB_REPO`             | Variable   | Dépôt dont les releases sont annoncées dans l'application                                                                                                                                                       |
@@ -672,6 +674,11 @@ aussi l'IP de votre VPS (essayez un autre hébergeur/une IP résidentielle).
   15 minutes, ou la confirmation du mot de passe (`POST /api/account/reauth`).
 - **Rate limiting** (D1) sur toutes les routes de connexion : par réseau (IPv4 ou /64 IPv6), par identifiant depuis ce
   réseau et par identifiant (login, TOTP, École Directe, amorçage, invitations, OAuth).
+- **Limites générales de l'API** (`[[ratelimits]]` de `apps/api/wrangler.toml`, sans écriture en base) : 300 requêtes par minute
+  et par compte, 900 par réseau.
+- **Limites des appels à École Directe** (`apps/api/src/lib/ed-limits.ts`, D1) : tout Panel y passe par une seule adresse IP. Chaque
+  appel réel est compté par compte, par réseau et pour tout Panel ; au-delà, la copie en cache est servie, sinon une 429.
+  Valeurs : [Sécurité](docs/wiki/Securite.md#appels-à-école-directe).
 - **Mots de passe** : PBKDF2-SHA256, sel aléatoire, **100 000 itérations** (maximum accepté par Workers) ;
   **secrets** (jetons Google, jeton École Directe, secret TOTP), **notes École Directe** et **réponses École Directe**
   mises en cache (`ed_cache`, 7 jours au plus, vidé au détachement) chiffrés en **AES-256-GCM** (`ENCRYPTION_KEY`),

@@ -2,6 +2,8 @@
 name = "panel-api"
 main = "src/index.ts"
 compatibility_date = "2025-10-01"
+# AsyncLocalStorage : compte et réseau au nom desquels École Directe est appelé (src/lib/ed-limits.ts).
+compatibility_flags = ["nodejs_als"]
 
 # Le Worker API n'est joignable QUE via la Service Binding `API` du Worker web
 # (même origine, pas de CORS, cookies first-party).
@@ -41,6 +43,18 @@ class_name = "RelayQueue"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["RelayQueue"]
+
+# Limites générales de l'API, par minute : par réseau (un établissement peut partager une adresse) et par compte. Comptées
+# par centre de données Cloudflare, sans écriture en base. Les appels à École Directe ont les leurs (src/lib/ed-limits.ts).
+[[ratelimits]]
+name = "NETWORK_LIMITER"
+namespace_id = "1001"
+simple = { limit = 900, period = 60 }
+
+[[ratelimits]]
+name = "USER_LIMITER"
+namespace_id = "1002"
+simple = { limit = 300, period = 60 }
 
 # Cron Triggers (UTC) :
 #  - toutes les 15 min      : synchro Gmail (history.list)

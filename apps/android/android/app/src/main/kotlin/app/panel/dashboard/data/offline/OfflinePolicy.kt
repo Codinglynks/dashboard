@@ -30,6 +30,6 @@ object OfflinePolicy {
         return NEVER_STORED.none { it.containsMatchIn(bare) }
     }
 
-    /** Pas de réseau ou serveur en panne : la copie enregistrée est préférable. */
-    fun shouldFallBack(status: Int) = status == 0 || status >= 500
+    /** Pas de réseau, serveur en panne ou limite de requêtes atteinte : la copie enregistrée est préférable. */
+    fun shouldFallBack(status: Int) = status == 0 || status == 429 || status >= 500
 }

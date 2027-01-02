@@ -9,6 +9,9 @@ class ApiException(
 ) : Exception(message) {
     val isOffline get() = status == 0 && code == NETWORK
 
+    /** L'action peut être renvoyée telle quelle plus tard : pas de connexion, ou limite de requêtes atteinte. */
+    val canRetryLater get() = isOffline || status == 429
+
     /** Jeton École Directe ou Pronote expiré : il faut se reconnecter à l'école. */
     val isSchoolReauth get() = status == 409 && code == "reauth_required"
 

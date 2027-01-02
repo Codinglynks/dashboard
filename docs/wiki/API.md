@@ -21,7 +21,7 @@ API interne, réservée au frontend de Panel : pas de clé d'API, pas de garanti
 | 403    | `password_confirmation_required` | Confirmer le mot de passe (`POST /api/account/reauth`), puis renvoyer la requête |
 | 403    | `recent_login_required`          | Se reconnecter (compte sans mot de passe)                                        |
 | 413    | `body_too_large`                 | Requête de plus de 1 Mo                                                          |
-| 429    | `rate_limited`                   | Trop de tentatives ; voir `Retry-After`                                          |
+| 429    | `rate_limited`                   | Trop de requêtes ou de tentatives ; voir `Retry-After`                           |
 | 503    | `misconfigured`                  | `ENCRYPTION_KEY` manquante                                                       |
 
 ## Routes

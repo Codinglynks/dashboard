@@ -6,7 +6,8 @@ import type { Bindings } from './env';
 import { configureEd } from './integrations/ecoledirecte';
 import { appRefreshMiddleware } from './lib/app-refresh';
 import { gmailEnabled, googleEnabled } from './lib/google-config';
-import { forbidden, HttpError, unauthorized } from './lib/http';
+import { asEdCaller } from './lib/ed-limits';
+import { clientNetwork, forbidden, HttpError, tooManyRequests, unauthorized } from './lib/http';
 import { errorSummary, logEvent } from './lib/logger';
 import { writeCookie } from './lib/cookies';
 import { randomToken } from './lib/crypto';
@@ -65,6 +66,13 @@ app.use('/api/*', async (c, next) => {
   });
   return next();
 });
+// Limites générales, sans écriture en base. Celle du réseau passe avant la lecture de la session.
+const LIMITER_PERIOD_SEC = 60;
+app.use('/api/*', async (c, next) => {
+  const { success } = await c.env.NETWORK_LIMITER.limit({ key: clientNetwork(c) });
+  if (!success) throw tooManyRequests(LIMITER_PERIOD_SEC);
+  return next();
+});
 // La plus grosse requête légitime est une photo de profil (256 Ko, encodée en base64).
 app.use(
   '/api/*',
@@ -76,6 +84,13 @@ app.use(
   }),
 );
 app.use('/api/*', baseMiddleware);
+app.use('/api/*', async (c, next) => {
+  const userId = c.get('auth')?.userId;
+  if (userId && !(await c.env.USER_LIMITER.limit({ key: userId })).success) {
+    throw tooManyRequests(LIMITER_PERIOD_SEC);
+  }
+  return asEdCaller({ db: c.env.DB, userId, network: clientNetwork(c) }, next);
+});
 app.use('/api/*', csrfProtection);
 // Tant que la politique de confidentialité en vigueur n'est pas acceptée, seules l'authentification, la
 // session et l'acceptation elle-même sont accessibles. Un client qui ne sait pas afficher la page

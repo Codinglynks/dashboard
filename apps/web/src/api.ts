@@ -174,6 +174,11 @@ export function isOfflineError(err: unknown): boolean {
   return err instanceof ApiError && err.status === 0 && err.code === 'network';
 }
 
+/** Vrai si l'action peut être renvoyée telle quelle plus tard : pas de connexion, ou limite de requêtes atteinte. */
+export function canRetryLater(err: unknown): boolean {
+  return isOfflineError(err) || (err instanceof ApiError && err.status === 429);
+}
+
 export function errorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.issues?.length) return err.issues.map((i) => i.message).join(' · ');

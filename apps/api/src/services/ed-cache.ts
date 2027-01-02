@@ -70,7 +70,8 @@ export async function writeEdCache(
 }
 
 /**
- * Réponse de l'établissement, ou `copy` s'il tarde ou est en panne (pas s'il demande une reconnexion).
+ * Réponse de l'établissement, ou `copy` s'il tarde, est en panne ou ne peut plus être appelé pour l'instant (429) ;
+ * pas s'il demande une reconnexion.
  * `background` laisse l'appel se terminer pour mettre le cache à jour.
  */
 export async function freshOrCopy<T>(
@@ -88,7 +89,7 @@ export async function freshOrCopy<T>(
     await background(fresh);
     return copy;
   } catch (err) {
-    if (err instanceof HttpError && err.status >= 500) return copy;
+    if (err instanceof HttpError && (err.status === 429 || err.status >= 500)) return copy;
     throw err;
   } finally {
     clearTimeout(timer);

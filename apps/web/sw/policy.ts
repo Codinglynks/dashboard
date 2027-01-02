@@ -85,9 +85,9 @@ export function isSessionRefused(status: number): boolean {
   return status === 401;
 }
 
-/** Le serveur ne répond pas utilement : la copie enregistrée est préférable (relais, panne). */
+/** Le serveur ne répond pas utilement : la copie enregistrée est préférable (relais, panne, limite atteinte). */
 export function shouldFallBack(status: number): boolean {
-  return status >= 500;
+  return status === 429 || status >= 500;
 }
 
 export interface SessionSnapshot {

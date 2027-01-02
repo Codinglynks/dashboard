@@ -19,8 +19,13 @@ import { warmupCourseRanges, warmupDue, warmupHomeworkDays, warmupWeeks } from '
 const KEY_PREFIX = 'panel:offline:warmup:';
 /** Laisse la page courante charger ses propres données d'abord. */
 const START_DELAY_MS = 8_000;
-/** Pause entre deux requêtes (le relais École Directe est partagé). */
+/** Pause entre deux requêtes. */
 const STEP_DELAY_MS = 250;
+/**
+ * Pause après une lecture de l'établissement : le préchargement reste sous la limite par compte
+ * (apps/api/src/lib/ed-limits.ts) et laisse de la place aux pages ouvertes.
+ */
+const SCHOOL_DELAY_MS = 3_000;
 
 function readLast(userId: string): number | null {
   try {
@@ -55,7 +60,10 @@ export function useOfflineWarmup(): void {
       let stopped = false;
       // Chaque étape est indépendante : une erreur (page indisponible…) n'arrête pas les suivantes, sauf
       // la perte de connexion.
-      const step = async <T>(load: () => Promise<T>): Promise<T | undefined> => {
+      const step = async <T>(
+        load: () => Promise<T>,
+        delay = STEP_DELAY_MS,
+      ): Promise<T | undefined> => {
         if (stopped || unmounted || getOfflineState().offline) {
           stopped = true;
           return undefined;
@@ -66,7 +74,7 @@ export function useOfflineWarmup(): void {
           if (isOfflineError(err)) stopped = true;
           return undefined;
         } finally {
-          await wait(STEP_DELAY_MS);
+          await wait(delay);
         }
       };
 
@@ -98,22 +106,24 @@ export function useOfflineWarmup(): void {
       }
       if (gmail) await step(() => api.get('/api/gmail/threads?label=INBOX'));
 
+      const schoolStep = <T>(load: () => Promise<T>) => step(load, SCHOOL_DELAY_MS);
       if (edReady) {
-        await step(() => edData.grades());
+        await schoolStep(() => edData.grades());
         await step(() => edData.storedGrades());
         if (studentId !== null) await step(() => edData.gradeGoals(studentId));
-        const upcoming = await step(() => edData.homeworkList());
+        const upcoming = await schoolStep(() => edData.homeworkList());
         for (const day of warmupHomeworkDays(today, Object.keys(upcoming?.days ?? {}))) {
-          await step(() => edData.homeworkDay(day));
+          await schoolStep(() => edData.homeworkDay(day));
         }
+        await schoolStep(() => edData.timeline());
+        await schoolStep(() => edData.schoolLife());
+        await schoolStep(() => edData.documents());
+        await schoolStep(() => edData.messages('received'));
+        await schoolStep(() => edData.messages('sent'));
+        // En dernier : les créneaux libres, juste après, les trouvent encore récents dans le cache du serveur.
         for (const [start, end] of warmupCourseRanges(today)) {
-          await step(() => edData.courses(start, end));
+          await schoolStep(() => edData.courses(start, end));
         }
-        await step(() => edData.timeline());
-        await step(() => edData.schoolLife());
-        await step(() => edData.documents());
-        await step(() => edData.messages('received'));
-        await step(() => edData.messages('sent'));
       }
       // Trajets et créneaux libres, après les cours dont ils dépendent (déjà en cache côté serveur) ; aucun
       // créneau dans le passé.

@@ -28,6 +28,7 @@ import {
   type RawGrade,
   type RawHomeworkItem,
 } from '@panel/shared';
+import { enforceEdLimits } from '../lib/ed-limits';
 
 export { ED_BASE_URL };
 export type { EdAccount, EdGrade, EdHomework, EdStudent, FaToken } from '@panel/shared';
@@ -113,8 +114,22 @@ function applyRelayHeaders(headers: Record<string, string>): void {
   if (wireguard) headers['x-relay-wireguard'] = wireguard;
 }
 
-/** `fetch` vers École Directe ; avec WireGuard, par la file d'attente et jamais hors du tunnel. */
-async function edFetch(url: string, init: RequestInit): Promise<Response> {
+/**
+ * Seul accès réseau à École Directe, compté dans les limites (lib/ed-limits.ts). Limite atteinte : 429 (`HttpError`) ;
+ * appel impossible : `EdError`.
+ */
+async function edFetch(path: string, init: RequestInit): Promise<Response> {
+  const url = edUrl(path);
+  await enforceEdLimits();
+  try {
+    return await send(url, init);
+  } catch (err) {
+    throw err instanceof EdError ? err : new EdError('unavailable');
+  }
+}
+
+/** `fetch` ; avec WireGuard, par la file d'attente et jamais hors du tunnel. */
+async function send(url: string, init: RequestInit): Promise<Response> {
   if (!wireguard) return fetch(url, init);
   if (!relayQueue) throw new EdError('relay_down');
   const res = await relayQueue.get(relayQueue.idFromName('wireguard')).fetch(url, init);
@@ -220,16 +235,11 @@ async function edPost<T>(
     const gtk = /(?:^|;\s*)GTK=([^;]+)/.exec(opts.gtkCookie)?.[1];
     if (gtk) headers['X-GTK'] = gtk;
   }
-  let res: Response;
-  try {
-    res = await edFetch(edUrl(path), {
-      method: 'POST',
-      headers,
-      body: formBody(payload),
-    });
-  } catch (err) {
-    throw err instanceof EdError ? err : new EdError('unavailable');
-  }
+  const res = await edFetch(path, {
+    method: 'POST',
+    headers,
+    body: formBody(payload),
+  });
   // 401 d'un relais configuré : clé ED_RELAY_KEY absente ou incorrecte.
   if (res.status === 401 && relayBase) throw new EdError('relay', 401);
   if (res.status === 403 || res.status === 429) throw new EdError('blocked', res.status);
@@ -270,8 +280,9 @@ export async function fetchGtk(): Promise<string | undefined> {
   applyRelayHeaders(headers);
   let res: Response;
   try {
-    res = await edFetch(edUrl(edPaths.gtk()), { headers });
-  } catch {
+    res = await edFetch(edPaths.gtk(), { headers });
+  } catch (err) {
+    if (!(err instanceof EdError)) throw err;
     return undefined;
   }
   const pairs = res.headers
@@ -595,16 +606,11 @@ export async function edDownload(
   const headers = protocolHeaders();
   headers['X-Token'] = token;
   applyRelayHeaders(headers);
-  let res: Response;
-  try {
-    res = await edFetch(edUrl(edPaths.download(fileId, type, idDevoir)), {
-      method: 'POST',
-      headers,
-      body: formBody({ forceDownload: 0 }),
-    });
-  } catch (err) {
-    throw err instanceof EdError ? err : new EdError('unavailable');
-  }
+  const res = await edFetch(edPaths.download(fileId, type, idDevoir), {
+    method: 'POST',
+    headers,
+    body: formBody({ forceDownload: 0 }),
+  });
   if (res.status === 401 && relayBase) throw new EdError('relay', 401);
   if (res.status === 403 || res.status === 429) throw new EdError('blocked', res.status);
   if (isRelayDown(res.status)) throw new EdError('relay_down', res.status);

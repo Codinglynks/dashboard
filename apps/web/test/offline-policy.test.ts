@@ -92,6 +92,7 @@ describe('service worker : stratégie par requête', () => {
     expect(isSessionRefused(403)).toBe(false);
     expect(isSessionRefused(409)).toBe(false);
     expect(shouldFallBack(502)).toBe(true);
+    expect(shouldFallBack(429)).toBe(true);
     expect(shouldFallBack(409)).toBe(false);
     expect(shouldFallBack(200)).toBe(false);
   });

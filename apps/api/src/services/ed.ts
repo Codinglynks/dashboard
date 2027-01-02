@@ -21,6 +21,7 @@ import {
   type FaToken,
 } from '../integrations/ecoledirecte';
 import { decryptJson, encryptJson } from '../lib/crypto';
+import { HttpError } from '../lib/http';
 import { writeLog } from '../lib/logger';
 
 /** Identifiants enregistrés à la demande de l'utilisateur (case « Enregistrer le mot de passe »). */
@@ -395,6 +396,8 @@ export async function fetchUpcomingHomework(env: Bindings, userId: string): Prom
     await saveEdToken(env, identity.id, result.token);
     return result.homework;
   } catch (err) {
+    // Limite d'appels atteinte, déjà journalisée.
+    if (err instanceof HttpError && err.status === 429) return [];
     if (!(err instanceof EdError)) throw err;
     await writeLog(env.DB, {
       level: 'warn',

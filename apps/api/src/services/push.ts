@@ -21,6 +21,7 @@ import type { StoredSubscription } from '../db/push';
 import { DEFAULT_SETTINGS } from '../db/settings';
 import type { EdGrade, EdHomework } from '../integrations/ecoledirecte';
 import { decryptJson, encryptJson } from '../lib/crypto';
+import { asEdCaller } from '../lib/ed-limits';
 import { fcmAccessToken, fcmAccount, sendFcm } from '../lib/fcm';
 import { nowIso, nowSec } from '../lib/http';
 import { writeLog } from '../lib/logger';
@@ -313,7 +314,10 @@ export function reminderMessage(homework: EdHomework[], tasks: string[]): PushMe
 }
 
 async function remind(env: Bindings, userId: string, tomorrow: string, tz: string): Promise<void> {
-  const homework = (await fetchUpcomingHomework(env, userId)).filter((h) => h.dueDate === tomorrow);
+  const upcoming = await asEdCaller({ db: env.DB, userId }, () =>
+    fetchUpcomingHomework(env, userId),
+  );
+  const homework = upcoming.filter((h) => h.dueDate === tomorrow);
   const range = [tomorrow, addDays(tomorrow, 1)].map((day) =>
     new Date(zonedToUtcMs(day, '00:00', tz)).toISOString(),
   );
